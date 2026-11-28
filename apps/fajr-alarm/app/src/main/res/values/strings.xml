@@ -279,9 +279,10 @@
     <string name="alert_sound_sound">Sound</string>
     <string name="alert_sound_vibrate">Vibration only</string>
     <string name="alert_sound_silent">Silent</string>
-    <!-- The side menu and the pages it leads to; the settings pages are named by their section_ strings -->
+    <!-- The side menu and the pages it leads to; the page for the place and the method has the two section_ strings as headings inside it -->
     <string name="menu">Menu</string>
     <string name="tab_prayers">Prayers</string>
+    <string name="page_location_calculation">Location &amp; calculation</string>
     <string name="tab_fajr_alarm">Fajr alarm</string>
     <!-- Main screen: Moon. moon_lit: a percentage. moon_day: the day of the cycle and how many it has. moon_picture: a phase -->
     <string name="section_moon">Moon</string>
@@ -311,6 +312,12 @@
     <string name="alert_full_screen">Notification + full-screen notice</string>
     <string name="alert_alarm">The alarm rings</string>
     <string name="alert_keep">Keep a notification for</string>
+    <!-- The full-screen notice of a time closes by itself after this long -->
+    <string name="alert_screen_close">Close a full-screen notice after</string>
+    <plurals name="seconds">
+        <item quantity="one">%d second</item>
+        <item quantity="other">%d seconds</item>
+    </plurals>
     <string name="optional_times_hint">Duha starts 15 minutes after sunrise. Midnight and the last third of the night are measured from sunset to the next Fajr.</string>
     <!-- The icon before each prayer in the list: what kind of prayer it is, read out by a screen reader -->
     <string name="mark_obligatory">Obligatory</string>

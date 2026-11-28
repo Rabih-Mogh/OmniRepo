@@ -6,6 +6,7 @@ import android.app.Notification
 import android.app.NotificationManager
 import android.appwidget.AppWidgetManager
 import android.content.Context
+import android.os.Looper
 import android.os.Bundle
 import android.util.SizeF
 import android.view.View
@@ -35,6 +36,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import app.fajralarm.core.AlarmSettings
 import app.fajralarm.core.AlertSound
 import app.fajralarm.core.AsrEnd
+import app.fajralarm.core.CalculationMethod
 import app.fajralarm.core.DismissMission
 import app.fajralarm.core.IshaEnd
 import app.fajralarm.core.LockScreenCountdown
@@ -363,6 +365,50 @@ class PrayerTimesTest {
         PrayerTicker.refresh(app)
         assertTrue(notifications.isEmpty())
         assertTrue(queued().isEmpty())
+    }
+
+    @Test
+    fun `a full-screen notice left unanswered closes by itself`() {
+        assertEquals("after a minute unless changed", 60, AlarmSettings().alertScreenSeconds)
+        fun open(): PrayerAlertActivity =
+            Robolectric.buildActivity(PrayerAlertActivity::class.java, PrayerAlertActivity.intent(app, at(15, 0).next)).setup().get()
+        fun pass(seconds: Long) = shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(seconds))
+
+        store.save(beirut)
+        val notice = open()
+        pass(59)
+        assertFalse("still up inside the minute", notice.isFinishing)
+        pass(2)
+        assertTrue(notice.isFinishing)
+
+        // Sooner where the settings say so, and the choice is kept.
+        store.save(beirut.copy(alertScreenSeconds = 15))
+        assertEquals(15, store.load().alertScreenSeconds)
+        val brief = open()
+        pass(14)
+        assertFalse(brief.isFinishing)
+        pass(2)
+        assertTrue(brief.isFinishing)
+
+        // A later time that comes up while one is showing starts the count again.
+        val again = Robolectric.buildActivity(PrayerAlertActivity::class.java, PrayerAlertActivity.intent(app, at(15, 0).next))
+        again.setup()
+        pass(10)
+        again.newIntent(PrayerAlertActivity.intent(app, at(17, 0).next))
+        pass(10)
+        assertFalse(again.get().isFinishing)
+        pass(6)
+        assertTrue(again.get().isFinishing)
+    }
+
+    @Test
+    fun `out of the box the times are Dar al-Fatwa's`() {
+        assertEquals(CalculationMethod.DAR_AL_FATWA_LEBANON, AlarmSettings().method)
+        // Nothing stored yet: the same. A method chosen earlier is kept.
+        app.getSharedPreferences("fajr_alarm", Context.MODE_PRIVATE).edit().clear().apply()
+        assertEquals(CalculationMethod.DAR_AL_FATWA_LEBANON, store.load().method)
+        store.save(beirut.copy(method = CalculationMethod.MUSLIM_WORLD_LEAGUE))
+        assertEquals(CalculationMethod.MUSLIM_WORLD_LEAGUE, store.load().method)
     }
 
     private val names = listOf("Imsak", "Fajr", "Shuruq", "Duha", "Dhuhr", "Asr", "Maghrib", "Isha", "Midnight", "Qiyam")

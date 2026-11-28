@@ -19,7 +19,7 @@ and update address keep the old name, so installed copies update as before.
 - **Two home screen widgets**: every time of the day as a table, and the current prayer with a live countdown. Both show more when made bigger.
 - **The current prayer on the lock screen**: a silent notification that counts down the time it has left.
 - **Location** from the device (coarse, no Google Play services needed) or typed in manually.
-- **Calculation methods**: Dar al-Fatwa (Lebanon), MWL, ISNA, Egypt, Umm al-Qura, Karachi, Tehran, Dubai, Gulf, Kuwait, Qatar, Singapore, Diyanet, UOIF, or custom Fajr and Isha angles. Asr by the standard rule or the Hanafi one. A ± minute adjustment for each of the five prayers lets you match your mosque's timetable. See [Dar al-Fatwa, Lebanon](#dar-al-fatwa-lebanon).
+- **Calculation methods**: Dar al-Fatwa (Lebanon), MWL, ISNA, Egypt, Umm al-Qura, Karachi, Tehran, Dubai, Gulf, Kuwait, Qatar, Singapore, Diyanet, UOIF, or custom Fajr and Isha angles. Asr by the standard rule or the Hanafi one. A ± minute adjustment for each of the five prayers lets you match your mosque's timetable. A fresh install starts on Dar al-Fatwa's, the timetable followed in Lebanon; a method already chosen on a phone is kept. See [Dar al-Fatwa, Lebanon](#dar-al-fatwa-lebanon).
 - **High-latitude rules** (angle-based, one-seventh, middle of the night) for places where twilight never ends in summer.
 - **Ringing**:
   - full-screen alarm over the lock screen
@@ -57,13 +57,13 @@ How it works and its limits:
 
 ## Prayer times, widgets and the lock screen
 
-**Pages.** The app opens on the prayers: the moon at the top, then the day's times. The button at the top left opens a side menu with the other pages: **Fajr alarm** (the next alarm, the last one, and the settings for the alarm, its sound and its mission, each folded up to a line that says what is set), **Location**, **Calculation** and **Lock screen & widgets**. Back returns to the prayers.
+**Pages.** The app opens on the prayers: the moon at the top, then the day's times. The button at the top left opens a side menu with the other pages: **Fajr alarm** (the next alarm, the last one, and the settings for the alarm, its sound and its mission, each folded up to a line that says what is set), **Location & calculation** (where the times are for, then how they are worked out) and **Lock screen & widgets**. Back returns to the prayers.
 
 **The times.** The **Times of the day** card lists the day from Imsak to Qiyam, the night prayer, with the current prayer marked and the time it has left. Each prayer, obligatory or voluntary, has its icon before its name, when it starts and, under that, when its time runs out. The icons of the two voluntary prayers (nafl), Duha and Qiyam, are pink. Imsak, Shuruq (sunrise) and midnight are not prayers: their icons are quieter (a fork and knife struck through, the whole sun clear of the peaks it was behind at Fajr, a disc half dark) and they are single moments with no end. What the icons mean is under **About these times**.
 
 | Time | How it is worked out |
 |---|---|
-| Imsak | A set number of minutes before Fajr, 10 unless changed under **Calculation → Imsak before Fajr**; 0 leaves it out |
+| Imsak | A set number of minutes before Fajr, 10 unless changed under **Location & calculation → Imsak before Fajr**; 0 leaves it out |
 | Fajr, Isha | The sun at the method's angle below the horizon. Umm al-Qura, Gulf and Qatar put Isha 90 minutes after Maghrib instead (Umm al-Qura's 120 minutes in Ramadan is not applied). The high-latitude rule applies to both |
 | Shuruq (sunrise), Maghrib | The sun's upper edge on the horizon. The Tehran method puts Maghrib at 4.5° below it |
 | Duha | 15 minutes after sunrise: the start of the Duha prayer's time, which is taken to run until 10 minutes before Dhuhr |
@@ -74,7 +74,7 @@ How it works and its limits:
 
 A prayer's time is taken to end when the next prayer starts. Fajr ends at sunrise, and Isha is counted until the next Fajr. Between sunrise and Dhuhr no prayer is current, and the app counts down to Dhuhr instead. Midnight and the last third usually fall after 12 at night, so they are listed with the day whose night they belong to; the list moves on to the next day once the last third has begun.
 
-**Where a school puts the end.** Asr's time lasts until Maghrib and Isha's until Fajr, but the schools set a point inside each after which delaying the prayer is disliked or is only for someone with an excuse. **Calculation → Asr ends** and **Isha ends** choose which one the list and the widgets show as the end:
+**Where a school puts the end.** Asr's time lasts until Maghrib and Isha's until Fajr, but the schools set a point inside each after which delaying the prayer is disliked or is only for someone with an excuse. **Location & calculation → Asr ends** and **Isha ends** choose which one the list and the widgets show as the end:
 
 | Setting | Choices |
 |---|---|
@@ -96,7 +96,7 @@ The countdown runs to the chosen end. From then until the next prayer starts no 
 
 These icons are in the app only; the widgets don't show them. Each time has its own setting. The menu has two groups, **Notification only** or **Notification + full-screen notice**, and **Sound**, **Vibration only** or **Silent**, and stays open so both can be set in one go; **Nothing** turns the time off. None of it is the alarm: nothing rings on the alarm stream and there is no mission. The notification stays in the shade until it is cleared, or until 30 minutes after the time itself; **Keep a notification for**, under the list, changes that. One that would be more than 10 minutes late (the phone was off) is skipped.
 
-**Full-screen notice.** It comes with the notification, never instead of it, and opens over the whole screen, lock screen included. The screen is black with a few pale marks, like a phone's always-on clock: the prayer's icon and name, its clock time large and thin, the date, and an **OK** button, which closes the screen and leaves the notification where it is. On a phone that is unlocked and in use Android shows only the notification, as a banner. It needs the same "full-screen" permission as the alarm, which the warnings at the top ask for.
+**Full-screen notice.** It comes with the notification, never instead of it, and opens over the whole screen, lock screen included. The screen is black with a few pale marks, like a phone's always-on clock: the prayer's icon and name, its clock time large and thin, the date, and an **OK** button, which closes the screen and leaves the notification where it is. Left unanswered it closes by itself, after a minute unless **Close a full-screen notice after** under the list says otherwise (15 seconds to 10 minutes); the notification stays then too. On a phone that is unlocked and in use Android shows only the notification, as a banner. It needs the same "full-screen" permission as the alarm, which the warnings at the top ask for.
 
 Android fixes a notification category's sound when the category is first made, so sound, vibration and silence each have a category of their own under the phone's settings for the app. Which sound plays is set there, under **Prayer time notifications**.
 
@@ -116,7 +116,7 @@ Both show more when you make them bigger (touch and hold the widget, then drag i
 | 250 dp tall and 340 dp wide | The same with AM/PM: "4:52 AM – 6:20 AM" |
 | 330 dp tall | Also a bottom line with the next alarm |
 
-**The dates.** The top line has the Hijri date, with its year from 280 dp wide, and the day's date. The Hijri date comes from the Umm al-Qura calendar built into Android, which is calculated, and moves on at Maghrib, when the Islamic day begins. **Calculation → Hijri date adjustment** adds or takes off up to two days where a country announced the month differently. The same date is beside **Today** in the app.
+**The dates.** The top line has the Hijri date, with its year from 280 dp wide, and the day's date. The Hijri date comes from the Umm al-Qura calendar built into Android, which is calculated, and moves on at Maghrib, when the Islamic day begins. **Location & calculation → Hijri date adjustment** adds or takes off up to two days where a country announced the month differently. The same date is beside **Today** in the app.
 
 **The time left.** The highlighted row has a live countdown at its right, the size of the clock times. While a prayer is current it is the time that prayer has left, to the end chosen for it in the settings, on a pill filled with the colour of the row's text and behind an hourglass. When none is current (between sunrise and Dhuhr, or after an end chosen for Asr or Isha) the highlighted row is the next prayer and the countdown is the wait for it to start: the pill is then only an outline, behind a clock. Where the widget is wide enough (360 dp in two columns, 280 dp in one) the row keeps its clock time as well and the pill has its icon; narrower than that, the countdown takes the clock time's place. Nothing else in the widget repeats it.
 
@@ -149,7 +149,7 @@ None of this adds a library: the widgets and notifications use what Android has 
 
 ## Dar al-Fatwa, Lebanon
 
-The **Dar al-Fatwa, Lebanon** method follows Lebanon's official Sunni timetable. It is worked out from the sun for your own coordinates, with nothing downloaded, so it holds for any place in Lebanon and works offline.
+The **Dar al-Fatwa, Lebanon** method follows Lebanon's official Sunni timetable, and is the one the app starts with. It is worked out from the sun for your own coordinates, with nothing downloaded, so it holds for any place in Lebanon and works offline.
 
 | Time | Rule |
 |---|---|

@@ -295,9 +295,10 @@
     <string name="alert_sound_sound">صوت</string>
     <string name="alert_sound_vibrate">اهتزاز فقط</string>
     <string name="alert_sound_silent">صامت</string>
-    <!-- The side menu and the pages it leads to; the settings pages are named by their section_ strings -->
+    <!-- The side menu and the pages it leads to; the page for the place and the method has the two section_ strings as headings inside it -->
     <string name="menu">القائمة</string>
     <string name="tab_prayers">الصلوات</string>
+    <string name="page_location_calculation">الموقع والحساب</string>
     <string name="tab_fajr_alarm">منبّه الفجر</string>
     <!-- Main screen: Moon. moon_lit: a percentage. moon_day: the day of the cycle and how many it has. moon_picture: a phase -->
     <string name="section_moon">القمر</string>
@@ -327,6 +328,16 @@
     <string name="alert_full_screen">إشعار + تنبيه بملء الشاشة</string>
     <string name="alert_alarm">يرنّ المنبّه</string>
     <string name="alert_keep">إبقاء الإشعار لمدة</string>
+    <!-- The full-screen notice of a time closes by itself after this long -->
+    <string name="alert_screen_close">إغلاق التنبيه بملء الشاشة بعد</string>
+    <plurals name="seconds">
+        <item quantity="zero">%d ثانية</item>
+        <item quantity="one">ثانية واحدة</item>
+        <item quantity="two">ثانيتان</item>
+        <item quantity="few">%d ثوانٍ</item>
+        <item quantity="many">%d ثانية</item>
+        <item quantity="other">%d ثانية</item>
+    </plurals>
     <string name="optional_times_hint">يبدأ الضحى بعد الشروق بـ 15 دقيقة. يُحسب منتصف الليل والثلث الأخير من غروب الشمس إلى الفجر التالي.</string>
     <!-- The icon before each prayer in the list: what kind of prayer it is, read out by a screen reader -->
     <string name="mark_obligatory">فريضة</string>

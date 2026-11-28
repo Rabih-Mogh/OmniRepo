@@ -87,7 +87,8 @@ data class AlarmSettings(
     /** Minutes relative to the anchor; negative = before, positive = after. */
     val offsetMinutes: Int = 0,
     val days: Set<DayOfWeek> = DayOfWeek.values().toSet(),
-    val method: CalculationMethod = CalculationMethod.MUSLIM_WORLD_LEAGUE,
+    /** Out of the box: the timetable of Dar al-Fatwa, the one followed in Lebanon. */
+    val method: CalculationMethod = CalculationMethod.DAR_AL_FATWA_LEBANON,
     val customFajrAngle: Double = 18.0,
     val customIshaAngle: Double = 17.0,
     val asrRule: AsrRule = AsrRule.STANDARD,
@@ -117,6 +118,8 @@ data class AlarmSettings(
     val alerts: Map<PrayerTime, PrayerAlert> = emptyMap(),
     /** How long after a time arrives its notification stays up if nobody clears it, in minutes. */
     val alertKeepMinutes: Int = DEFAULT_ALERT_KEEP_MINUTES,
+    /** How long a time's full-screen notice stays up before it closes by itself, in seconds. */
+    val alertScreenSeconds: Int = DEFAULT_ALERT_SCREEN_SECONDS,
     /** Keep the current prayer and the time it has left in a silent notification, for the lock screen. */
     val lockScreenCountdown: LockScreenCountdown = LockScreenCountdown.OFF,
     val widgetTheme: WidgetTheme = WidgetTheme.FROST,
@@ -164,6 +167,7 @@ data class AlarmSettings(
 
     companion object {
         const val DEFAULT_ALERT_KEEP_MINUTES = 30
+        const val DEFAULT_ALERT_SCREEN_SECONDS = 60
 
         /** Time kept free before sunrise to wash and pray. */
         const val PRAYER_MINUTES = 15L
