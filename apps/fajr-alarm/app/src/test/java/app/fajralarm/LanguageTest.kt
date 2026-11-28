@@ -2,6 +2,7 @@ package app.fajralarm
 
 import android.app.Activity
 import android.content.Context
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
@@ -91,7 +92,7 @@ class LanguageTest {
             compose.onNodeWithText("الصلاة الحالية على شاشة القفل").assertIsDisplayed()
         }
         open<MainActivity>("ar-location") {
-            goTo("الموقع")
+            goTo("الموقع والحساب")
             compose.onNodeWithText("الموقع الحالي", substring = true).assertIsDisplayed()
         }
     }
@@ -112,7 +113,7 @@ class LanguageTest {
             assertTrue("the title starts from the left", !startsFromTheRight("Prayer Times"))
             // The side menu lists the other pages.
             compose.onNodeWithContentDescription("Menu").performClick()
-            listOf("Prayers", "Fajr alarm", "Location", "Calculation", "Lock screen & widgets").forEach {
+            listOf("Prayers", "Fajr alarm", "Location & calculation", "Lock screen & widgets").forEach {
                 compose.onNodeWithText(it).assertIsDisplayed()
             }
         }
@@ -128,14 +129,13 @@ class LanguageTest {
             compose.onNodeWithText("ALARM").performClick()
             compose.onNodeWithText("Ring relative to").assertIsDisplayed()
         }
-        open<MainActivity>("en-location") {
-            goTo("Location")
+        open<MainActivity>("en-location-calculation") {
+            // One page for where the times are for and how they are worked out, the place first.
+            goTo("Location & calculation")
             compose.onNodeWithText("Current location: 33.8938, 35.5018").assertIsDisplayed()
             compose.onNodeWithText("Use my current location").assertIsDisplayed()
-        }
-        open<MainActivity>("en-calculation") {
+            assertTrue("the place comes before the method", top("LOCATION") < top("CALCULATION"))
             // The adjustments inside the page open in turn.
-            goTo("Calculation")
             compose.onNodeWithText("Method").assertIsDisplayed()
             compose.onNodeWithText("Imsak before Fajr").assertIsDisplayed()
             compose.onNodeWithText("Fajr +2").assertIsDisplayed()
@@ -183,9 +183,10 @@ class LanguageTest {
     @Config(qualifiers = "ar-rLB-w411dp-h891dp-420dpi")
     fun methodListInArabic() {
         open<MainActivity>("ar-methods") {
-            goTo("الحساب")
+            goTo("الموقع والحساب")
             compose.onNodeWithText("الطريقة").performScrollTo().performClick()
-            compose.onNodeWithText("دار الفتوى – لبنان", substring = true).assertIsDisplayed()
+            // The method the app starts with: on its row as the one in use, and in the list.
+            compose.onAllNodesWithText("دار الفتوى – لبنان", substring = true).assertCountEquals(2)
             compose.onNodeWithText("أم القرى، مكة المكرمة", substring = true).assertIsDisplayed()
             compose.onNodeWithText("إغلاق").assertIsDisplayed()
         }

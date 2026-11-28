@@ -159,8 +159,7 @@ class MainActivity : ComponentActivity() {
 private enum class Page(@StringRes val title: Int) {
     PRAYERS(R.string.tab_prayers),
     FAJR_ALARM(R.string.tab_fajr_alarm),
-    LOCATION(R.string.section_location),
-    CALCULATION(R.string.section_calculation),
+    LOCATION_CALCULATION(R.string.page_location_calculation),
     WIDGETS(R.string.section_lock_widgets),
 }
 
@@ -282,6 +281,7 @@ private fun SettingsScreen() {
                     PrayerTimesCard(
                         settings, resumeTick,
                         onKeepChange = { update(settings.copy(alertKeepMinutes = it)) },
+                        onScreenChange = { update(settings.copy(alertScreenSeconds = it)) },
                     ) { prayer, alert ->
                         if (alert != null) askForNotifications()
                         update(settings.copy(alerts = if (alert != null) settings.alerts + (prayer to alert) else settings.alerts - prayer))
@@ -459,7 +459,8 @@ private fun SettingsScreen() {
                     }
                 }
 
-                Page.LOCATION -> {
+                Page.LOCATION_CALCULATION -> {
+                    // Where the times are for, then how they are worked out.
                     val locationText = if (settings.hasLocation) {
                         stringResource(
                             R.string.location_value,
@@ -469,7 +470,7 @@ private fun SettingsScreen() {
                     } else {
                         stringResource(R.string.location_none)
                     }
-                    Section(title = null) {
+                    Section(title = stringResource(R.string.section_location)) {
                         Text(locationText, style = MaterialTheme.typography.bodyMedium)
                         FilledTonalButton(
                             enabled = !locating,
@@ -498,9 +499,7 @@ private fun SettingsScreen() {
                             update(settings.copy(latitude = lat, longitude = lng, locationLabel = LOCATION_MANUAL))
                         }
                     }
-                }
 
-                Page.CALCULATION -> {
                     val methodLabel: @Composable (CalculationMethod) -> String = { m ->
                         if (m == CalculationMethod.CUSTOM) {
                             stringResource(m.label)
@@ -508,7 +507,7 @@ private fun SettingsScreen() {
                             stringResource(R.string.method_with_angle, stringResource(m.label), m.fajrAngle)
                         }
                     }
-                    Section(title = null) {
+                    Section(title = stringResource(R.string.section_calculation)) {
                         ChoiceRow(
                             title = stringResource(R.string.method),
                             current = settings.method,

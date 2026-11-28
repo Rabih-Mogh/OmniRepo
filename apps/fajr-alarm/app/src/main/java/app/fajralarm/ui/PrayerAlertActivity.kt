@@ -4,6 +4,8 @@ import android.content.Context
 import android.content.Intent
 import android.os.Build
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import android.view.WindowManager
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
@@ -39,6 +41,7 @@ import androidx.compose.ui.unit.dp
 import app.fajralarm.R
 import app.fajralarm.core.PrayerMoment
 import app.fajralarm.core.PrayerTime
+import app.fajralarm.data.SettingsStore
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
@@ -47,10 +50,14 @@ import java.util.Locale
 
 /**
  * The full-screen alert for a prayer time that has arrived: its name and clock time
- * on a black screen, lock screen included, until it is answered. Its notification stays behind. It is not the Fajr
+ * on a black screen, lock screen included, until it is answered or the time set for it in
+ * the settings is up, when it closes by itself. Its notification stays behind. It is not the Fajr
  * alarm: the notification makes whatever sound was chosen for it and there is no mission.
  */
 class PrayerAlertActivity : ComponentActivity() {
+
+    private val clock = Handler(Looper.getMainLooper())
+    private val close = Runnable { finish() }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -86,12 +93,20 @@ class PrayerAlertActivity : ComponentActivity() {
             return
         }
         val moment = PrayerMoment(prayer, Instant.ofEpochMilli(at).atZone(ZoneId.systemDefault()))
+        // Left unanswered it goes away by itself, counted from when this time came up on the screen.
+        clock.removeCallbacks(close)
+        clock.postDelayed(close, SettingsStore(this).load().alertScreenSeconds * 1000L)
         setContent {
             FajrTheme {
                 // OK closes this screen only: the notification stays in the shade for as long as the settings keep it.
                 PrayerAlert(moment) { finish() }
             }
         }
+    }
+
+    override fun onDestroy() {
+        clock.removeCallbacks(close)
+        super.onDestroy()
     }
 
     companion object {

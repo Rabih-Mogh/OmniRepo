@@ -65,6 +65,7 @@ internal fun PrayerTimesCard(
     settings: AlarmSettings,
     tick: Int,
     onKeepChange: (Int) -> Unit,
+    onScreenChange: (Int) -> Unit,
     onAlertChange: (PrayerTime, PrayerAlert?) -> Unit,
 ) {
     val context = LocalContext.current
@@ -197,7 +198,20 @@ internal fun PrayerTimesCard(
             current = settings.alertKeepMinutes,
             options = (listOf(5, 10, 15, 30, 45, 60, 120) + settings.alertKeepMinutes).distinct().sorted(),
             label = { pluralStringResource(R.plurals.minutes, it, it) },
+            stacked = true,
             onSelect = onKeepChange,
+        )
+        // How long a full-screen notice stays up before it closes by itself.
+        ChoiceRow(
+            title = stringResource(R.string.alert_screen_close),
+            current = settings.alertScreenSeconds,
+            options = (listOf(15, 30, 60, 120, 300, 600) + settings.alertScreenSeconds).distinct().sorted(),
+            label = {
+                if (it % 60 == 0) pluralStringResource(R.plurals.minutes, it / 60, it / 60)
+                else pluralStringResource(R.plurals.seconds, it, it)
+            },
+            stacked = true,
+            onSelect = onScreenChange,
         )
         // What the bells, the optional times and the icons mean: there when wanted, out of the way otherwise.
         Fold(stringResource(R.string.times_about)) {
