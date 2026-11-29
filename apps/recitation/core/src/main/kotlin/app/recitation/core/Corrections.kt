@@ -161,6 +161,38 @@ class WordRecited(
  * that none of them is corrected for sounds that were the unsaid word's.
  */
 object Corrections {
+    /**
+     * How careful it is before it says one letter was said for another, which is where the
+     * model is least to be trusted: of the letters it said so about on expert reciters (who
+     * said them right) and on learners, nearly all were its own mishearing.
+     *
+     * Two letters that a reciter does mix up (twins such as ت and ط, and others made close
+     * together such as ث and س) are told at the usual sureness, except that a twin is passed
+     * over where the model gave the right letter a real chance too ([rival] or more). Two
+     * letters nothing alike need the model to be very sure ([far]): a reciter doesn't say م
+     * for ج, though they may say ي for ت from memory. Several sounds changed at once need
+     * more sureness too ([several]). And a letter heard where a vowel or a sign of length
+     * stands, or the other way about, is not a letter said for another at all unless
+     * [signs] says to tell it as one.
+     */
+    class Care(val far: Float = 0.95f, val several: Float = 0.8f, val rival: Float = 0.05f, val signs: Boolean = false) {
+        companion object {
+            /** As careful as it is by itself. */
+            val USUAL = Care()
+
+            /** As the rule engine the corrections were written after: every difference told at the same sureness. */
+            val ENGINE = Care(far = 0f, several = 0f, rival = 2f, signs = true)
+        }
+    }
+
+    private const val CONSONANTS = "ءبتثجحخدذرزسشصضطظعغفقكلمنهوي"
+
+    /** Letters made close together, which a reciter may say for one another, besides the twins. */
+    private val CLOSE = listOf("ضظ", "ظز", "ذز", "ذد", "ثس", "ثت", "قغ", "غخ", "حخ", "عح", "هء", "زس", "صز")
+
+    private fun twins(a: Char, b: Char) = a != b && HeardScript.TWINS.any { a in it && b in it }
+    private fun mixedUp(a: Char, b: Char) = twins(a, b) || CLOSE.any { a in it && b in it }
+
     private const val LONG = "اۥۦ"
     private const val VOWELS = "َُِ"
     private const val LENGTH_SIGNS = "ںڇ۾"
@@ -187,15 +219,15 @@ object Corrections {
      * [tempo] is kept by the caller through a session: the natural madds heard so far, in
      * seconds, for a verse with too few of its own to set the pace by.
      */
-    fun of(expected: Expected, heard: HeardScript, sure: Float = 0.3f, sureOfClear: Float = 0.7f, tempo: MutableList<Float>? = null): List<WordRecited> {
+    fun of(expected: Expected, heard: HeardScript, sure: Float = 0.3f, sureOfClear: Float = 0.7f, tempo: MutableList<Float>? = null, care: Care = Care.USUAL): List<WordRecited> {
         val ref = expected.script
         val got = heard.symbols
         val at = boundaries(ref, got, Edits.between(ref, got))
         val unsaid = unsaid(expected, got, at)
-        if (unsaid.none { it }) return judged(expected, heard, sure, sureOfClear, tempo)
+        if (unsaid.none { it }) return judged(expected, heard, sure, sureOfClear, tempo, care)
         // The words that were said, gone over without the others; and the others in their places.
         val left = expected.without(unsaid, got)
-        val said = if (left.words == 0) emptyList() else judged(left, heard, sure, sureOfClear, tempo)
+        val said = if (left.words == 0) emptyList() else judged(left, heard, sure, sureOfClear, tempo, care)
         val ends = left.ends.toSet()
         var j = 0
         return List(expected.words) { k ->
@@ -257,7 +289,7 @@ object Corrections {
     }
 
     /** The corrections of [expected] as it stands: every word of it taken to have been said, or passed over whole. */
-    private fun judged(expected: Expected, heard: HeardScript, sure: Float, sureOfClear: Float, tempo: MutableList<Float>?): List<WordRecited> {
+    private fun judged(expected: Expected, heard: HeardScript, sure: Float, sureOfClear: Float, tempo: MutableList<Float>?, care: Care): List<WordRecited> {
         val ref = expected.script
         val got = heard.symbols
         val changes = Edits.between(ref, got)
@@ -373,6 +405,21 @@ object Corrections {
             val heardCore = withoutLength(was)
             if (wantedCore == heardCore) continue // only lengths differ
             if (unsure(c.toFrom, c.toUntil, sureOfClear)) continue
+            // One letter said for another is where the model is least to be trusted (see Care).
+            if (c.kind == Edits.Kind.REPLACED) {
+                // One sound for one, or for a sign that is no sound of its own (an echo, a sign of length).
+                val one = wantedCore.length <= 1 && heardCore.length <= 1
+                val w = wantedCore.firstOrNull() ?: ' '
+                val h = heardCore.firstOrNull() ?: ' '
+                when {
+                    one && w in VOWELS && h in VOWELS -> {}
+                    // A sign or a vowel on one side: no letter was said for another.
+                    one && (w !in CONSONANTS || h !in CONSONANTS) -> if (!care.signs) continue
+                    one && mixedUp(w, h) -> if (twins(w, h) && heard.rivals.getOrElse(c.toFrom) { 0f } >= care.rival) continue
+                    one -> if (unsure(c.toFrom, c.toUntil, care.far)) continue
+                    else -> if (unsure(c.toFrom, c.toUntil, care.several)) continue
+                }
+            }
             when (c.kind) {
                 Edits.Kind.REPLACED ->
                     if (wantedCore.length == 1 && heardCore.length == 1 && wantedCore[0] in VOWELS && heardCore[0] in VOWELS) {

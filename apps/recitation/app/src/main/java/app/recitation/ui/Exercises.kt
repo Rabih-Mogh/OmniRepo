@@ -362,6 +362,7 @@ fun DrillScreen(
         guide = { DrillGuide(drill.topic, drill.letters, ink) },
         summary = false, card = !measured,
         onPlayBack = { reciter.play(it) },
+        reachedPart = reciter.reachedPart, level = reciter.level,
     )
 }
 
@@ -804,6 +805,7 @@ fun EchoScreen(echoes: List<Echo>, verseOf: suspend (VerseRef) -> Verse?, fetchi
         },
         canPrevious = at > 0, canNext = at < echoes.lastIndex,
         onPlayBack = { reciter.play(it) },
+        reachedPart = reciter.reachedPart, level = reciter.level,
     )
 }
 

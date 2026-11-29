@@ -1,5 +1,7 @@
 package app.recitation.ui
 
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -10,6 +12,7 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
@@ -53,6 +56,7 @@ import androidx.compose.ui.unit.sp
 import app.recitation.R
 import app.recitation.core.Correction
 import app.recitation.core.Fault
+import app.recitation.core.Spoken
 import app.recitation.core.Surah
 import app.recitation.core.WordRecited
 import app.recitation.data.Verse
@@ -106,6 +110,11 @@ sealed interface Reciting {
  * heard in its own way, what there is to go over word by word ([card]). A word with
  * something to go over can be played back as the reader said it ([onPlayBack]).
  *
+ * While the microphone is open, [reachedPart] is how far through the word being recited
+ * the reader is (0..1): the letter they are saying is lit and the ones still to come are
+ * faint, as far as that can be told a moment after it is said. [level] is how loud the
+ * microphone hears them (0..1), shown so they can see that it does. Negative for neither.
+ *
  * It is in the language chosen for teaching (see [Taught]), which its top bar changes.
  */
 @OptIn(ExperimentalLayoutApi::class)
@@ -137,6 +146,8 @@ fun ReciteContent(
     summary: Boolean = true,
     card: Boolean = true,
     onPlayBack: ((WordRecited) -> Unit)? = null,
+    reachedPart: Float = -1f,
+    level: Float = -1f,
 ) = Taught {
     val colors = MaterialTheme.colorScheme
     val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
@@ -176,6 +187,8 @@ fun ReciteContent(
                             else -> colors.onSurface
                         }
                         // In an exercise on a rule, the letters the rule falls on are in its colour.
+                        // The word being recited: the letter being said in the light, the ones after it faint.
+                        val saying = if (reciting && i == reached && reachedPart >= 0f) remember(word.arabic, reachedPart) { Spoken.letter(word.arabic, reachedPart) } else null
                         RuledWord(
                             word.arabic, focus.getOrNull(i).orEmpty(), focusInk ?: colors.primary,
                             (if (marked) {
@@ -185,6 +198,7 @@ fun ReciteContent(
                                 Modifier.background(colors.primary.copy(alpha = 0.2f)).testTag("reciting-word")
                             } else Modifier).padding(horizontal = 6.dp),
                             color = ink,
+                            more = if (saying == null) emptyList() else listOf((saying.last + 1 until word.arabic.length) to colors.outline, saying to LocalHighlight.current),
                         )
                         // Where an exercise asks for a stop: the sign for pausing, after the word to stop on.
                         if (i == stopAfter) {
@@ -200,7 +214,16 @@ fun ReciteContent(
                     if (onHear != null) ThemeButton(stringResource(R.string.echo_play), onHear, Modifier.testTag("hear-reciter"), icon = AppIcons.Sound)
                 }
                 // It closes the microphone by itself when the reader falls silent: said, so they don't wait to be asked.
-                Reciting.Listening -> Text(stringResource(R.string.recite_stops_itself), Modifier.testTag("listening-hint"), style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant)
+                Reciting.Listening -> {
+                    // How loud the phone hears the reader, so they can see that it does.
+                    if (level >= 0f) {
+                        val shown by animateFloatAsState(level, tween(90), label = "level")
+                        Box(Modifier.fillMaxWidth().height(8.dp).clip(RoundedCornerShape(4.dp)).background(colors.surfaceContainerHighest).testTag("mic-level")) {
+                            Box(Modifier.fillMaxWidth(shown.coerceIn(0.02f, 1f)).height(8.dp).clip(RoundedCornerShape(4.dp)).background(colors.primary))
+                        }
+                    }
+                    Text(stringResource(R.string.recite_stops_itself), Modifier.testTag("listening-hint"), style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant)
+                }
                 // What is being done is a picture: the ear in its turning ring, the fetch with its ring filling.
                 Reciting.Checking -> Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
                     WorkIcon(Picture(AppIcons.Ear), stringResource(R.string.recite_checking), size = 56.dp)
@@ -420,5 +443,6 @@ fun ReciteScreen(surah: Surah, startVerse: Int, verseOf: suspend (Int) -> Verse?
         onBack = onBack,
         reached = reciter.reached,
         onPlayBack = { reciter.play(it) },
+        reachedPart = reciter.reachedPart, level = reciter.level,
     )
 }

@@ -89,12 +89,18 @@ import kotlin.math.sin
  * A word of the Quran with some of its letters in another colour: the letters a rule is
  * about ([ranges], stretches of [text]), in the rule's colour ([ink]). The colour is
  * painted over the letters where they stand (see [Repaint]), so the word keeps its shape.
+ * [more] are other stretches, each in a colour of its own, painted after those: the letter
+ * a reader is saying this moment, and the ones they haven't come to.
  */
 @Composable
-internal fun RuledWord(text: String, ranges: List<IntRange>, ink: Color, modifier: Modifier = Modifier, color: Color = MaterialTheme.colorScheme.onSurface, fontSize: TextUnit = 30.sp, lineHeight: TextUnit = 62.sp) {
+internal fun RuledWord(
+    text: String, ranges: List<IntRange>, ink: Color, modifier: Modifier = Modifier, color: Color = MaterialTheme.colorScheme.onSurface,
+    fontSize: TextUnit = 30.sp, lineHeight: TextUnit = 62.sp, more: List<Pair<IntRange, Color>> = emptyList(),
+) {
     val context = LocalContext.current
     val sizePx = with(LocalDensity.current) { fontSize.toPx() }
-    val repaint = remember(text, sizePx, ranges.isEmpty()) { if (ranges.isEmpty()) null else Typefaces.of(context, Script.AMIRI)?.let { Repaint(text, it, sizePx) } }
+    val painted = ranges.isNotEmpty() || more.isNotEmpty()
+    val repaint = remember(text, sizePx, painted) { if (!painted) null else Typefaces.of(context, Script.AMIRI)?.let { Repaint(text, it, sizePx) } }
     var layout by remember { mutableStateOf<TextLayoutResult?>(null) }
     Text(
         text,
@@ -106,6 +112,7 @@ internal fun RuledWord(text: String, ranges: List<IntRange>, ink: Color, modifie
                 val box = RectF(-room, -room, size.width + room, size.height + room)
                 drawIntoCanvas { canvas ->
                     for (range in ranges) repaint.draw(canvas.nativeCanvas, range.first, range.last + 1, placed.getLineRight(0), placed.firstBaseline, box, ink)
+                    for ((range, paint) in more) if (!range.isEmpty()) repaint.draw(canvas.nativeCanvas, range.first, range.last + 1, placed.getLineRight(0), placed.firstBaseline, box, paint)
                 }
             },
         ),

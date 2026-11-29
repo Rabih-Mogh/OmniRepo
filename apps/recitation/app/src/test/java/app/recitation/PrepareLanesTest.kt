@@ -5,7 +5,6 @@ import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
-import androidx.work.Data
 import androidx.work.WorkInfo
 import androidx.work.WorkManager
 import androidx.work.testing.TestListenableWorkerBuilder
@@ -105,6 +104,8 @@ class PrepareLanesTest {
 
     @After
     fun restore() {
+        PrepareWorker.preferred = null
+        PrepareWorker.asked.clear()
         PrepareWorker.sounds = real
         PrepareWorker.preferred = null
         PrepareWorker.seen(false)
@@ -131,13 +132,15 @@ class PrepareLanesTest {
     }
 
     @Test
-    fun aRecordingIsListenedToWhileAnothersSoundIsStillBeingDownloaded() {
+    fun theOpenRecordingIsListenedToWhileAnothersSoundIsStillBeingDownloaded() {
         val library = library(
             Track("lanes-far", "Far", 60, 1, wanted = true),
             Track("lanes-here", "Here", 60, 1, wanted = true),
             Track("lanes-farther", "Farther", 60, 1, wanted = true),
         )
         standIn(File(library.audioPart("lanes-here", "m4a").path.removeSuffix(".part")), 1_000)
+        // The reader has the one with its sound open.
+        PrepareWorker.preferred = "lanes-here"
 
         val asked = Collections.synchronizedList(ArrayList<String>())
         var takenUpMeanwhile = false
@@ -151,23 +154,62 @@ class PrepareLanesTest {
         }
         run()
 
-        assertTrue("the one with its sound was listened to while the other's was being downloaded", takenUpMeanwhile)
+        assertTrue("the open one was listened to while the other's sound was being downloaded", takenUpMeanwhile)
         assertTrue("and the download showed as its own line of work meanwhile", shownMeanwhile)
         assertEquals("the sounds were fetched one after another, in order", listOf("lanes-far", "lanes-farther"), asked.filter { it in mine })
         for (id in listOf("lanes-far", "lanes-farther")) {
+            val track = library.track(id)!!
             assertNotNull("$id has its sound on the phone", library.audio(id))
-            assertTrue("$id can be played before it has been listened to", library.track(id)!!.playable)
+            assertTrue("$id can be played before it has been listened to", track.playable)
             assertTrue("and has the timings to play by", library.timings(id, 1).exists())
-            assertNotNull("$id was then taken up by the listening", library.track(id)!!.error)
+            // It is listened to when it is opened, not before: nothing more is wanted of it, and nothing was tried on it.
+            assertNull("$id was not taken up by the listening", track.error)
+            assertTrue("$id is in no line", !track.wanted && !track.ready)
         }
         assertNull("nothing is left showing as being fetched", PrepareWorker.fetching.value)
         assertNull(PrepareWorker.progress.value)
+        assertEquals("no run is left for a phone charging and unused", emptyList<WorkInfo>(), unused())
+    }
+
+    @Test
+    fun aRecordingThatIsMerelyOnThePhoneIsNotListenedToByItself() {
+        val library = library(Track("lanes-idle", "Idle", 60, 1, wanted = true))
+        standIn(File(library.audioPart("lanes-idle", "m4a").path.removeSuffix(".part")), 1_000)
+        PrepareWorker.sounds = sounds(Collections.synchronizedList(ArrayList())) { _, _ -> }
+        // The app is open, on another screen: nobody has the recording open.
+        run()
+        assertNull("it was not taken up", library.track("lanes-idle")!!.error)
+        assertNull(PrepareWorker.progress.value)
+        assertEquals(emptyList<WorkInfo>(), unused())
+        // Asked for by name (to be listened to again, say), it is, though it isn't open.
+        PrepareWorker.asked += "lanes-idle"
+        run()
+        // The stand-in engine can't listen, so it fails: that it was taken up is the point.
+        assertNotNull("it was taken up", library.track("lanes-idle")!!.error)
+        assertTrue("and the asking is done with", "lanes-idle" !in PrepareWorker.asked)
+    }
+
+    @Test
+    fun theOpenRecordingIsTakenUpWhileItsOwnSoundIsStillArriving() {
+        val library = library(Track("lanes-arriving", "Arriving", 60, 1, wanted = true))
+        PrepareWorker.preferred = "lanes-arriving"
+        var takenUpMeanwhile = false
+        // The download doesn't end until the listening has taken the recording up, on what has arrived of it.
+        PrepareWorker.sounds = sounds(Collections.synchronizedList(ArrayList())) { id, _ ->
+            standIn(library.audioPart(id, "m4a"), 500)
+            takenUpMeanwhile = wait { library.track(id)?.error != null }
+        }
+        run()
+        // The stand-in engine can't listen, so it fails: that it was taken up before its sound was all here is the point.
+        assertTrue("the listening began on it while its sound was still arriving", takenUpMeanwhile)
     }
 
     @Test
     fun withTheAppClosedSoundsAreStillFetchedButNothingIsListenedTo() {
         val library = library(Track("lanes-closed-far", "Far", 60, 1, wanted = true), Track("lanes-closed-here", "Here", 60, 1, wanted = true))
         standIn(File(library.audioPart("lanes-closed-here", "m4a").path.removeSuffix(".part")), 1_000)
+        // Even the one that was open when the app was closed.
+        PrepareWorker.preferred = "lanes-closed-here"
         val asked = Collections.synchronizedList(ArrayList<String>())
         PrepareWorker.sounds = sounds(asked) { _, _ -> }
         closeTheApp()
@@ -178,29 +220,13 @@ class PrepareLanesTest {
         for (id in mine) {
             val track = library.track(id)!!
             assertNull("$id was not taken up by the listening", track.error)
-            assertTrue("$id stays in the queue", track.wanted && !track.ready)
+            assertTrue("$id has not been listened to", !track.ready)
         }
+        assertTrue("the open one is taken up when the app is opened again", library.track("lanes-closed-here")!!.wanted)
         assertNull(PrepareWorker.progress.value)
-        // What is left is for when the phone is charging and nobody is using it; and no run is left asking for a connection it has.
-        val waiting = unused().single()
-        assertEquals(WorkInfo.State.ENQUEUED, waiting.state)
-        assertTrue("only while charging and unused", waiting.constraints.requiresCharging() && waiting.constraints.requiresDeviceIdle())
+        // No run is left to listen with the phone charging and unused, and none asking for a connection it has.
+        assertEquals(emptyList<WorkInfo>(), unused())
         assertEquals(emptyList<WorkInfo.State>(), WorkManager.getInstance(context).getWorkInfosForUniqueWork(PrepareWorker.WAITING_NAME).get().map { it.state })
-    }
-
-    @Test
-    fun theRunForAPhoneChargingAndUnusedListensWithTheAppClosed() {
-        val library = library(Track("lanes-unused", "Unused", 60, 1, wanted = true))
-        standIn(File(library.audioPart("lanes-unused", "m4a").path.removeSuffix(".part")), 1_000)
-        PrepareWorker.sounds = sounds(Collections.synchronizedList(ArrayList())) { _, _ -> }
-        closeTheApp()
-        runBlocking {
-            withTimeout(120_000) {
-                TestListenableWorkerBuilder<PrepareWorker>(context).setInputData(Data.Builder().putBoolean("unattended", true).build()).build().doWork()
-            }
-        }
-        // The stand-in engine can't listen, so it fails: that it was taken up is the point.
-        assertNotNull("it was taken up", library.track("lanes-unused")!!.error)
     }
 
     @Test
@@ -208,6 +234,7 @@ class PrepareLanesTest {
         val library = library(Track("lanes-glance", "Glance", 60, 1, wanted = true))
         standIn(File(library.audioPart("lanes-glance", "m4a").path.removeSuffix(".part")), 1_000)
         PrepareWorker.sounds = sounds(Collections.synchronizedList(ArrayList())) { _, _ -> }
+        PrepareWorker.preferred = "lanes-glance"
         // Off the screen this very moment: not yet long enough to count as closed.
         PrepareWorker.seen(false)
         run()
@@ -276,8 +303,7 @@ class PrepareLanesTest {
         run()
 
         assertTrue("the download under way stepped aside", steppedAside)
-        assertEquals("the opened one's sound came next, and then the first one's again", listOf("lanes-first", "lanes-opened", "lanes-first"), asked.filter { it in mine })
-        assertNotNull(library.audio("lanes-opened"))
+        assertEquals("the opened one's sound came next, and then the first one's again", listOf("lanes-first", "lanes-opened", "lanes-first"), asked.filter { it in mine }.take(3))
         assertNotNull(library.audio("lanes-first"))
     }
 }

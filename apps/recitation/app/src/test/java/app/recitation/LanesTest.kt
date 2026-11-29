@@ -26,23 +26,39 @@ class LanesTest {
     }
 
     @Test
-    fun onlyWhatHasItsSoundIsListenedToTheOpenOneFirst() {
-        assertEquals("b", Lanes.toHear(waiting, open = null, online = true, fetching = null))
+    fun onlyTheOpenRecordingIsListenedToAndWhatWasAskedForByName() {
+        // Nothing is open, and nothing was asked for: what is merely on the phone is not listened to by itself.
+        assertNull(Lanes.toHear(waiting, open = null, online = true, fetching = null))
+        // The open one, if its sound is here.
         assertEquals("d", Lanes.toHear(waiting, open = "d", online = true, fetching = null))
-        // The open one's sound isn't here yet: the listening carries on with the rest until it is.
-        assertEquals("b", Lanes.toHear(waiting, open = "a", online = true, fetching = "a"))
-        assertNull(Lanes.toHear(waiting.filter { !it.hasSound }, open = "a", online = true, fetching = "a"))
+        // The open one's sound isn't here yet: nothing else is listened to in its place.
+        assertNull(Lanes.toHear(waiting, open = "a", online = true, fetching = "a"))
+        // One the reader asked for by name is listened to though it isn't open, after the open one.
+        val named = waiting.map { if (it.id == "b") Waiting("b", hasSound = true, asked = true) else it }
+        assertEquals("b", Lanes.toHear(named, open = null, online = true, fetching = null))
+        assertEquals("d", Lanes.toHear(named, open = "d", online = true, fetching = null))
+        assertEquals("b", Lanes.toHear(named, open = "a", online = true, fetching = "a"))
     }
 
     @Test
     fun aSoundThatHasOnlyJustArrivedIsLeftToTheFetchingUntilItIsDoneWithIt() {
-        assertEquals("d", Lanes.toHear(waiting, open = "b", online = true, fetching = "b"))
+        assertNull(Lanes.toHear(waiting, open = "b", online = true, fetching = "b"))
+    }
+
+    @Test
+    fun theOpenRecordingIsListenedToWhileItsSoundIsStillArriving() {
+        val coming = waiting.map { if (it.id == "a") Waiting("a", hasSound = false, arriving = true) else it }
+        assertEquals("a", Lanes.toHear(coming, open = "a", online = true, fetching = "a"))
+        // Only if it is the one that is open: another's sound arriving is nothing to the listening.
+        assertEquals("d", Lanes.toHear(coming, open = "d", online = true, fetching = "a"))
+        assertNull(Lanes.toHear(coming, open = null, online = true, fetching = "a"))
     }
 
     @Test
     fun withNoConnectionOnlyWhatNeedsNothingMoreFetchedIsListenedTo() {
-        val some = listOf(Waiting("a", hasSound = true, needsFetched = true), Waiting("b", hasSound = true))
+        val some = listOf(Waiting("a", hasSound = true, needsFetched = true), Waiting("b", hasSound = true, asked = true))
         assertEquals("b", Lanes.toHear(some, open = "a", online = false, fetching = null))
         assertEquals("a", Lanes.toHear(some, open = "a", online = true, fetching = null))
+        assertNull(Lanes.toHear(some.take(1), open = "a", online = false, fetching = null))
     }
 }

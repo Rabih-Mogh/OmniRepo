@@ -11,9 +11,10 @@ import java.io.RandomAccessFile
  * [part] and renames it to [whole] when it is all there.
  *
  * [stillWanted] is asked while waiting; when it says no, the read fails, so nothing is left
- * waiting for a download that was given up.
+ * waiting for a download that was given up. [ended] is another way of saying the download
+ * has ended, for a reader that isn't the one downloading.
  */
-class Arriving(private val part: File, private val whole: File, private val stillWanted: () -> Boolean) : MediaDataSource() {
+class Arriving(private val part: File, private val whole: File, private val ended: () -> Boolean = { false }, private val stillWanted: () -> Boolean) : MediaDataSource() {
 
     /** The download has ended, whether or not it got everything. */
     @Volatile var over = false
@@ -25,7 +26,7 @@ class Arriving(private val part: File, private val whole: File, private val stil
         if (size <= 0) return 0
         while (true) {
             // Asked before the length is looked at, so the last bytes to arrive aren't missed.
-            val ended = over
+            val ended = over || ended()
             // Once open, the file is the same one whatever it is renamed to.
             val file = input ?: (part.takeIf { it.exists() } ?: whole.takeIf { it.exists() })?.let { RandomAccessFile(it, "r") }?.also { input = it }
             val have = file?.length() ?: 0

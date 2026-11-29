@@ -12,6 +12,7 @@ import androidx.compose.runtime.Stable
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -29,6 +30,8 @@ import app.recitation.core.Follower
 import app.recitation.core.Mel
 import app.recitation.core.Silences
 import app.recitation.core.TajweedReference
+import app.recitation.core.HeardScript
+import app.recitation.core.Trail
 import app.recitation.core.WordRecited
 import app.recitation.data.Mistakes
 import app.recitation.speech.EngineStore
@@ -39,6 +42,8 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.async
+import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.takeWhile
@@ -69,6 +74,14 @@ class Reciter(private val context: Context, private val scope: CoroutineScope, p
 
     /** The word of that verse being recited, counted from 0, while the microphone is open; -1 before the first sound. */
     var reached by mutableIntStateOf(-1)
+        private set
+
+    /** How far through that word the reader is, 0..1, as far as can be told: for lighting the letter being said. */
+    var reachedPart by mutableFloatStateOf(0f)
+        private set
+
+    /** How loud the microphone hears the reader this moment, 0..1: shown while it listens, so they can see that it does. */
+    var level by mutableFloatStateOf(0f)
         private set
 
     /** Every verse recited so far as it was heard the last time, by its number. */
@@ -169,6 +182,8 @@ class Reciter(private val context: Context, private val scope: CoroutineScope, p
         job?.cancel()
         state = Reciting.Idle
         reached = -1
+        reachedPart = 0f
+        level = 0f
     }
 
     private fun recite(surah: Int, verse: Int) {
@@ -197,42 +212,83 @@ class Reciter(private val context: Context, private val scope: CoroutineScope, p
                 for (block in blocks) { System.arraycopy(block, 0, sound, at, block.size); at += block.size }
                 return sound
             }
-            val whole = forms?.let { Expected.breath(it, 0, it.size) }
+            /** The last [count] samples of what has been recited. */
+            fun tail(count: Int): FloatArray {
+                val sound = FloatArray(count)
+                var at = count
+                for (block in blocks.asReversed()) {
+                    val take = minOf(at, block.size)
+                    System.arraycopy(block, block.size - take, sound, at - take, take)
+                    at -= take
+                    if (at == 0) break
+                }
+                return sound
+            }
+            val trail = forms?.let { Trail(Expected.breath(it, 0, it.size)) }
+            // What was recited, gone over ahead of its end: begun as soon as the reader falls quiet,
+            // so that if they are done the answer is that much nearer. Dropped if they go on.
+            val outer = this
+            var early: Deferred<Pair<FloatArray, HeardScript>?>? = null
+            var earlyAt = 0
             try {
                 coroutineScope {
-                    // About once a second the model listens to what has been recited so far, only to
-                    // find which word has been reached, and that word is lit. It judges nothing yet.
+                    // The model listens to the last few seconds of what is being recited, over and over, as
+                    // fast as it can, only to find the word and the letter that have been reached, which are
+                    // lit. Only the last few seconds, so that it is as quick at the end of a long verse as at
+                    // its start. It judges nothing yet.
                     val following = launch {
-                        while (whole != null) {
-                            delay(FOLLOW_EVERY_MS)
-                            if (samples < Mel.SAMPLE_RATE / 2) continue
-                            val sound = soFar()
-                            val at = withContext(Dispatchers.Default) { runCatching { whole.reached(Ears.get(context).hear(sound).symbols) }.getOrNull() }
-                            if (at != null) reached = at
+                        var looked = 0
+                        while (trail != null) {
+                            delay(LOOK_GAP_MS)
+                            // Not while what was recited is being gone over ahead of its end: the two would only slow each other.
+                            if (samples < Mel.SAMPLE_RATE / 2 || samples == looked || early != null) continue
+                            looked = samples
+                            val fromTheStart = samples <= TAIL
+                            val sound = if (fromTheStart) soFar() else tail(TAIL)
+                            val symbols = withContext(Dispatchers.Default) { runCatching { Ears.get(context).hear(sound).symbols }.getOrNull() } ?: continue
+                            trail.heard(symbols, fromTheStart)
+                            reached = trail.word
+                            reachedPart = trail.part
                         }
                     }
                     // Until the reader is done, or the model has as much as it takes at once. The reader needn't say
-                    // so: they are done when they fall silent after reciting, sooner if the verse's last word has
-                    // been reached, and when no voice has come at all (see Ending).
+                    // so: they are done when they fall silent after reciting, the sooner the nearer the verse's end
+                    // they have been heard to be, and when no voice has come at all (see Ending and Trail).
                     val ending = Ending()
                     Mic.sound().takeWhile { !done }.collect { block ->
                         blocks += block
                         samples += block.size
                         ending.add(block)
-                        if (samples >= LONGEST || ending.over(atEnd = forms != null && reached >= forms.size - 1, found = reached >= 0)) done = true
+                        level = maxOf(loudness(block), level * LEVEL_FALL)
+                        val quiet = ending.quiet()
+                        // The reader went on after falling quiet: what was begun on is of no use.
+                        if (early != null && quiet < (samples - earlyAt).toFloat() / Mel.SAMPLE_RATE) {
+                            early?.cancel()
+                            early = null
+                        }
+                        if (early == null && forms != null && quiet >= EARLY_SECONDS) {
+                            earlyAt = samples
+                            val taken = soFar()
+                            early = outer.async(Dispatchers.Default) { runCatching { taken to Ears.get(context).hear(taken) }.getOrNull() }
+                        }
+                        if (samples >= LONGEST || ending.over(trail?.wait() ?: Ending.MID_VERSE, found = (trail?.place ?: 0) > 0)) done = true
                     }
                     following.cancel()
                 }
             } catch (e: Mic.Unavailable) {
+                early?.cancel()
                 state = Reciting.Failed(says.busy)
                 return@launch
             }
-            val sound = soFar()
+            level = 0f
             state = Reciting.Checking
+            // If it was begun on while the reader was quiet, and they stayed quiet, that is the answer.
+            val ahead = early?.await()
+            val sound = ahead?.first ?: soFar()
             state = try {
                 withContext(Dispatchers.Default) {
                     if (forms == null) Reciting.Failed(says.unknown) else {
-                        val script = Ears.get(context).hear(sound)
+                        val script = ahead?.second ?: Ears.get(context).hear(sound)
                         if (script.symbols.length < 2) Reciting.Failed(says.nothing)
                         // Where the reciter fell silent, a word may have been stopped on: not a mistake.
                         else Reciting.Heard(Corrections.of(Expected.recited(forms, script.symbols, silences = Silences.among(script, sound)), script, tempo = tempo))
@@ -491,8 +547,28 @@ internal object Ears {
 /** The longest a recitation is listened to in one go, in samples: what the model takes at once. */
 private const val LONGEST = TajweedEar.LONGEST_SECONDS * Mel.SAMPLE_RATE
 
-/** How often, while the reader recites, the word they have reached is looked for. */
+/** How often, while the reader recites a surah, the word they have reached is looked for. */
 private const val FOLLOW_EVERY_MS = 900L
+
+/** How long is left between two looks for the word and letter reached in a verse: they follow one another as fast as the model answers. */
+private const val LOOK_GAP_MS = 150L
+
+/** How much of the end of what is being recited is listened to at each look, in samples: three and a half seconds. */
+private const val TAIL = 7 * Mel.SAMPLE_RATE / 2
+
+/** How long the reader has to have been quiet before what they recited is gone over ahead of its end, in seconds. */
+private const val EARLY_SECONDS = 0.35f
+
+/** How fast the level shown falls back between two blocks of sound. */
+private const val LEVEL_FALL = 0.85f
+
+/** How loud a block of sound is, 0..1: from a whisper's level to a full voice's, by ear (in decibels). */
+private fun loudness(block: FloatArray): Float {
+    var sum = 0.0
+    for (sample in block) sum += sample.toDouble() * sample
+    val rms = kotlin.math.sqrt(sum / block.size.coerceAtLeast(1))
+    return (((20 * kotlin.math.log10(rms + 1e-6)) + 55) / 45).toFloat().coerceIn(0f, 1f)
+}
 
 /** How much is played either side of a word played back, in seconds: enough to hear how it was come to and left. */
 private const val BEFORE_SECONDS = 0.15f
