@@ -108,6 +108,9 @@ enum class PrayerTime(val obligatory: Boolean) {
      * third. Imsak, sunrise and midnight are not: they are moments, not prayers.
      */
     val nafl: Boolean get() = this == DUHA || this == LAST_THIRD
+
+    /** Whether it is a stretch of time that runs out and not just a moment: the prayers, the voluntary ones included. */
+    val hasEnd: Boolean get() = obligatory || nafl
 }
 
 /**

@@ -11,7 +11,9 @@ import app.fajralarm.FajrAlarmApp
 import app.fajralarm.R
 import app.fajralarm.core.AlarmSettings
 import app.fajralarm.core.AlertSound
+import app.fajralarm.core.NoticeKind
 import app.fajralarm.core.PrayerMoment
+import app.fajralarm.core.PrayerNotice
 import app.fajralarm.core.PrayerNow
 import app.fajralarm.ui.MainActivity
 import app.fajralarm.ui.PrayerAlertActivity
@@ -20,11 +22,13 @@ import app.fajralarm.ui.clockTime
 import app.fajralarm.ui.label
 import java.time.ZonedDateTime
 
-/** The two notifications about the day's prayers: a time arriving, and the one that stays on the lock screen. */
+/** The notifications about the day's prayers: a time arriving, the reminders before it starts and ends, and the one that stays on the lock screen. */
 object PrayerNotifications {
 
     private const val ALERT_ID = 31
     private const val CURRENT_ID = 32
+    private const val REMIND_BEFORE_ID = 33
+    private const val REMIND_ENDING_ID = 34
     private const val REQ_OPEN = 22
     private const val REQ_ALERT_SCREEN = 25
 
@@ -72,6 +76,44 @@ object PrayerNotifications {
             .apply { if (fullScreen) setFullScreenIntent(screen, true) }
             .build()
         post(context, ALERT_ID, n)
+    }
+
+    /**
+     * A reminder that a time is about to arrive or that a prayer's time is about to run
+     * out, counting down to that moment and gone once it has passed. Always a plain
+     * notification, heard the way [sound] says.
+     */
+    fun remind(context: Context, notice: PrayerNotice, sound: AlertSound = AlertSound.SOUND) {
+        val ending = notice.kind == NoticeKind.ENDING
+        val until = notice.target.toInstant().toEpochMilli()
+        val left = until - System.currentTimeMillis()
+        val minutes = ((left + 59_999) / 60_000).toInt().coerceAtLeast(1)
+        val channel = when (sound) {
+            AlertSound.SOUND -> FajrAlarmApp.CHANNEL_PRAYER
+            AlertSound.VIBRATE -> FajrAlarmApp.CHANNEL_PRAYER_VIBRATE
+            AlertSound.SILENT -> FajrAlarmApp.CHANNEL_PRAYER_SILENT
+        }
+        val n = NotificationCompat.Builder(context, channel)
+            .setSmallIcon(R.drawable.ic_notification)
+            .setContentTitle(
+                context.getString(
+                    if (ending) R.string.remind_ending_title else R.string.remind_before_title,
+                    context.getString(notice.moment.label), notice.target.clockTime(context),
+                ),
+            )
+            .setContentText(context.resources.getQuantityString(R.plurals.remind_in, minutes, minutes))
+            .setCategory(NotificationCompat.CATEGORY_REMINDER)
+            .setPriority(NotificationCompat.PRIORITY_HIGH)
+            .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
+            .setWhen(until)
+            .setShowWhen(true)
+            .setUsesChronometer(true)
+            .setChronometerCountDown(true)
+            .setAutoCancel(true)
+            .setTimeoutAfter(left.coerceAtLeast(ALERT_SHORTEST_MS))
+            .setContentIntent(openApp(context))
+            .build()
+        post(context, if (ending) REMIND_ENDING_ID else REMIND_BEFORE_ID, n)
     }
 
     /**

@@ -6,9 +6,14 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import app.fajralarm.alarm.AlarmScheduler
+import app.fajralarm.core.AlarmSettings
 import app.fajralarm.core.LockScreenCountdown
+import app.fajralarm.core.NoticeKind
 import app.fajralarm.core.PrayerClock
 import app.fajralarm.core.PrayerMoment
+import app.fajralarm.core.PrayerNotice
+import app.fajralarm.core.PrayerNotices
+import app.fajralarm.data.Awaited
 import app.fajralarm.data.SettingsStore
 import app.fajralarm.widget.PrayerWidgets
 import java.time.Instant
@@ -17,7 +22,8 @@ import java.time.ZonedDateTime
 
 /**
  * Keeps the widgets and the lock screen notification on the right prayer, and posts a
- * notification for the times that asked for one. Nothing runs in between: an alarm is
+ * notification for the times that asked for one: as it arrives, a while before it
+ * does, or a while before its time runs out. Nothing runs in between: an alarm is
  * queued for the next time that matters, and the app sleeps until then.
  *
  * The phone is only woken for a time whose bell is on, to put the lock screen
@@ -41,26 +47,30 @@ object PrayerTicker {
         val settings = store.load()
         val zone = ZoneId.systemDefault()
 
-        // The time that was being waited for has come: say so, once.
-        store.awaitedPrayer?.let { (prayer, at) ->
-            if (at <= nowMillis) {
-                store.awaitedPrayer = null
-                val alert = settings.alerts[prayer]
-                if (alert != null && nowMillis - at < ALERT_GRACE_MS) {
-                    PrayerNotifications.alert(
-                        context, PrayerMoment(prayer, Instant.ofEpochMilli(at).atZone(zone)),
-                        alert.fullScreen, alert.sound, settings.alertKeepMinutes,
-                    )
+        val now = ZonedDateTime.ofInstant(Instant.ofEpochMilli(nowMillis), zone)
+        val state = settings.calcParams()?.let { PrayerClock.at(now, it) }
+        // Everything the bells ask for: a time arriving, and the reminders before it starts and before it ends.
+        val notices = state?.let { PrayerNotices.all(it, settings) }.orEmpty()
+        fun ZonedDateTime.millis() = toInstant().toEpochMilli()
+        fun at(millis: Long) = Instant.ofEpochMilli(millis).atZone(zone)
+
+        // What was being waited for has come: say so, once.
+        store.awaited?.let { due ->
+            if (due.at <= nowMillis) {
+                store.awaited = null
+                if (nowMillis - due.at < ALERT_GRACE_MS) {
+                    give(context, settings, PrayerNotice(PrayerMoment(due.prayer, at(due.momentAt)), due.kind, at(due.at), at(due.target)))
+                    // And anything else that falls due at that same minute, such as one prayer's end and the next one's start.
+                    notices
+                        .filter { it.at.millis() == due.at && !(it.moment.prayer == due.prayer && it.kind == due.kind) }
+                        .forEach { give(context, settings, it) }
                 }
             }
         }
 
-        val now = ZonedDateTime.ofInstant(Instant.ofEpochMilli(nowMillis), zone)
-        val state = settings.calcParams()?.let { PrayerClock.at(now, it) }
-
         // Queue what comes next before drawing anything, so a failure to draw can't stop the chain.
-        val nextAlert = state?.upcoming?.firstOrNull { it.prayer in settings.alerts }
-        store.awaitedPrayer = nextAlert?.let { it.prayer to it.at.toInstant().toEpochMilli() }
+        val nextNotice = notices.firstOrNull { it.at.millis() > nowMillis }
+        store.awaited = nextNotice?.let { Awaited(it.moment.prayer, it.at.millis(), it.kind, it.moment.at.millis(), it.target.millis()) }
         // What is on show goes out of date at the next time of the day, or sooner where
         // a prayer is counted down to an end chosen inside its time.
         val changeAt = state?.nextChange?.toInstant()?.toEpochMilli()
@@ -75,13 +85,25 @@ object PrayerTicker {
         }
         val noticeUp = noticeFrom != null && nowMillis >= noticeFrom
         val noticeWake = if (noticeUp) changeAt else noticeFrom
-        val wakeAt = listOfNotNull(nextAlert?.at?.toInstant()?.toEpochMilli(), noticeWake).minOrNull()
+        val wakeAt = listOfNotNull(nextNotice?.at?.millis(), noticeWake).minOrNull()
         val redrawAt = changeAt?.takeIf { it != wakeAt && PrayerWidgets.anyPlaced(context) }
         queue(context, REQ_WAKE, AlarmManager.RTC_WAKEUP, wakeAt)
         queue(context, REQ_REDRAW, AlarmManager.RTC, redrawAt)
 
         PrayerWidgets.update(context, state, settings)
         PrayerNotifications.showCurrent(context, state.takeIf { noticeUp })
+    }
+
+    /** Posts [notice] the way its time's bell says, if the bell still asks for it. */
+    private fun give(context: Context, settings: AlarmSettings, notice: PrayerNotice) {
+        val alert = settings.alerts[notice.moment.prayer] ?: return
+        when (notice.kind) {
+            NoticeKind.START -> if (alert.atStart) {
+                PrayerNotifications.alert(context, notice.moment, alert.fullScreen, alert.sound, settings.alertKeepMinutes)
+            }
+            NoticeKind.BEFORE -> if (alert.before) PrayerNotifications.remind(context, notice, alert.sound)
+            NoticeKind.ENDING -> if (alert.ending) PrayerNotifications.remind(context, notice, alert.sound)
+        }
     }
 
     /** Sets the alarm [request] for [at], or clears it when [at] is null. */

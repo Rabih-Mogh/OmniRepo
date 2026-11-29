@@ -305,9 +305,28 @@
     <string name="duration_hours_minutes">%1$d h %2$d min</string>
     <string name="duration_minutes">%1$d min</string>
     <string name="alert_at">Notify at %1$s</string>
-    <string name="alerts_hint">Tap the icon beside a time to choose what the phone does when it arrives: nothing, a notification, or a notification with a full-screen notice, and with a sound, a vibration or silently. The full-screen notice is black with the clock time, over the lock screen too; on a phone in use only the notification shows, as a banner. The notification stays until you clear it, or for the time set under the list. None of this is the alarm: Fajr has the alarm.</string>
+    <string name="alerts_hint">Tap the icon beside a time to choose what the phone does about it. When: as it starts, a set time before it starts (a clock), a set time before it ends (an hourglass), or any of these together. How: a notification, or a notification with a full-screen notice, with a sound, a vibration or silently. The bell above the list, All times, sets every time at once. The full-screen notice is black with the clock time, over the lock screen too; on a phone in use only the notification shows, as a banner. A notification that a time has arrived stays until you clear it, or for the time set under the list; a reminder goes when the moment it counts down to has passed. None of this is the alarm: Fajr\'s start has the alarm, and its icon has the two reminders only.</string>
     <!-- What the phone does at a time, chosen from the icon beside it -->
     <string name="alert_none">Nothing</string>
+    <!-- When a time's notification comes; the last two take a length of time, "10 minutes" -->
+    <string name="alert_when_start">When it starts</string>
+    <string name="alert_when_before">%1$s before it starts</string>
+    <string name="alert_when_ending">%1$s before it ends</string>
+    <!-- The bell above the list that sets every time at once -->
+    <string name="alert_all">All times</string>
+    <string name="alert_all_description">Notify at all times</string>
+    <string name="alert_mixed">Set one by one</string>
+    <!-- Fajr's button: its start is the alarm, so the menu has only the reminders. %1$s the prayer -->
+    <string name="alert_reminders_for">Reminders for %1$s</string>
+    <string name="alert_before_lead">Remind before a time starts</string>
+    <string name="alert_ending_lead">Remind before a prayer ends</string>
+    <!-- The reminders' notifications. %1$s the time's name, %2$s a clock time -->
+    <string name="remind_before_title">%1$s starts at %2$s</string>
+    <string name="remind_ending_title">%1$s ends at %2$s</string>
+    <plurals name="remind_in">
+        <item quantity="one">In %d minute</item>
+        <item quantity="other">In %d minutes</item>
+    </plurals>
     <string name="alert_notification">Notification only</string>
     <string name="alert_full_screen">Notification + full-screen notice</string>
     <string name="alert_alarm">The alarm rings</string>

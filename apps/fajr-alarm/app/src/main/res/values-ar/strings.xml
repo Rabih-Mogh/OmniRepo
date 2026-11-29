@@ -321,9 +321,32 @@
     <string name="duration_hours_minutes">%1$d س %2$d د</string>
     <string name="duration_minutes">%1$d د</string>
     <string name="alert_at">إشعار عند %1$s</string>
-    <string name="alerts_hint">اضغط على الأيقونة بجانب الوقت لتختار ما يفعله الهاتف عند دخوله: لا شيء، أو إشعار، أو إشعار مع تنبيه بملء الشاشة، مع صوت أو اهتزاز أو بصمت. التنبيه بملء الشاشة أسود مع الساعة ويظهر فوق شاشة القفل أيضاً، وإذا كان الهاتف قيد الاستعمال يظهر الإشعار وحده شريطاً. يبقى الإشعار حتى تمسحه، أو للمدة المحددة تحت القائمة. هذا كله ليس المنبّه: المنبّه للفجر.</string>
+    <string name="alerts_hint">اضغط على الأيقونة بجانب الوقت لتختار ما يفعله الهاتف بشأنه. متى: عند دخوله، أو قبل دخوله بمدة محددة (ساعة)، أو قبل انتهائه بمدة محددة (ساعة رملية)، أو أيٌّ من ذلك معاً. كيف: إشعار، أو إشعار مع تنبيه بملء الشاشة، مع صوت أو اهتزاز أو بصمت. الجرس فوق القائمة، «كل الأوقات»، يضبط الأوقات كلها دفعة واحدة. التنبيه بملء الشاشة أسود وعليه الوقت، ويظهر فوق شاشة القفل أيضاً؛ وعلى هاتف قيد الاستعمال يظهر الإشعار وحده. إشعار دخول الوقت يبقى حتى تمسحه، أو للمدة المحددة تحت القائمة؛ والتذكير يزول بعد مرور اللحظة التي يعدّ إليها. لا شيء من هذا هو المنبّه: دخول الفجر له المنبّه، ولأيقونته التذكيران فقط.</string>
     <!-- What the phone does at a time, chosen from the icon beside it -->
     <string name="alert_none">لا شيء</string>
+    <!-- When a time's notification comes; the last two take a length of time, "10 minutes" -->
+    <string name="alert_when_start">عند دخول الوقت</string>
+    <string name="alert_when_before">قبل دخول الوقت بـ %1$s</string>
+    <string name="alert_when_ending">قبل انتهاء الوقت بـ %1$s</string>
+    <!-- The bell above the list that sets every time at once -->
+    <string name="alert_all">كل الأوقات</string>
+    <string name="alert_all_description">إشعار عند كل الأوقات</string>
+    <string name="alert_mixed">مضبوطة كلٌّ على حدة</string>
+    <!-- Fajr's button: its start is the alarm, so the menu has only the reminders. %1$s the prayer -->
+    <string name="alert_reminders_for">تذكيرات %1$s</string>
+    <string name="alert_before_lead">التذكير قبل دخول الوقت بـ</string>
+    <string name="alert_ending_lead">التذكير قبل انتهاء وقت الصلاة بـ</string>
+    <!-- The reminders' notifications. %1$s the time's name, %2$s a clock time -->
+    <string name="remind_before_title">يدخل وقت %1$s عند %2$s</string>
+    <string name="remind_ending_title">ينتهي وقت %1$s عند %2$s</string>
+    <plurals name="remind_in">
+        <item quantity="zero">بعد %d دقيقة</item>
+        <item quantity="one">بعد دقيقة واحدة</item>
+        <item quantity="two">بعد دقيقتين</item>
+        <item quantity="few">بعد %d دقائق</item>
+        <item quantity="many">بعد %d دقيقة</item>
+        <item quantity="other">بعد %d دقيقة</item>
+    </plurals>
     <string name="alert_notification">إشعار فقط</string>
     <string name="alert_full_screen">إشعار + تنبيه بملء الشاشة</string>
     <string name="alert_alarm">يرنّ المنبّه</string>

@@ -6,6 +6,7 @@ import app.fajralarm.core.AlarmSettings
 import app.fajralarm.core.AlertSound
 import app.fajralarm.core.DismissMission
 import app.fajralarm.core.LockScreenCountdown
+import app.fajralarm.core.NoticeKind
 import app.fajralarm.core.PrayerAlert
 import app.fajralarm.core.PrayerTime
 import app.fajralarm.core.WidgetColors
@@ -58,10 +59,16 @@ class SettingsStore(context: Context) {
                             prefs.getString(K_ALERT_SOUND_OF + prayer.name, null),
                             enumOr(prefs.getString(K_ALERT_SOUND, null), AlertSound.SOUND),
                         ),
+                        // Before version 1.89 a bell was always for the moment the time arrives, and only that.
+                        atStart = prefs.getBoolean(K_ALERT_START_OF + prayer.name, true),
+                        before = prefs.getBoolean(K_ALERT_BEFORE_OF + prayer.name, false),
+                        ending = prefs.getBoolean(K_ALERT_ENDING_OF + prayer.name, false),
                     )
                 },
             alertKeepMinutes = prefs.getInt(K_ALERT_KEEP, d.alertKeepMinutes),
             alertScreenSeconds = prefs.getInt(K_ALERT_SCREEN, d.alertScreenSeconds),
+            alertBeforeMinutes = prefs.getInt(K_ALERT_BEFORE_MIN, d.alertBeforeMinutes),
+            alertEndingMinutes = prefs.getInt(K_ALERT_ENDING_MIN, d.alertEndingMinutes),
             lockScreenCountdown = enumOr(
                 prefs.getString(K_LOCK_NOTICE, null),
                 // Earlier versions stored it as an on/off switch.
@@ -112,15 +119,23 @@ class SettingsStore(context: Context) {
                 if (alert != null) {
                     putBoolean(K_ALERT_FULL + prayer.name, alert.fullScreen)
                     putString(K_ALERT_SOUND_OF + prayer.name, alert.sound.name)
+                    putBoolean(K_ALERT_START_OF + prayer.name, alert.atStart)
+                    putBoolean(K_ALERT_BEFORE_OF + prayer.name, alert.before)
+                    putBoolean(K_ALERT_ENDING_OF + prayer.name, alert.ending)
                 } else {
                     remove(K_ALERT_FULL + prayer.name)
                     remove(K_ALERT_SOUND_OF + prayer.name)
+                    remove(K_ALERT_START_OF + prayer.name)
+                    remove(K_ALERT_BEFORE_OF + prayer.name)
+                    remove(K_ALERT_ENDING_OF + prayer.name)
                 }
             }
             remove(K_FULL_SCREEN_ALERTS)
             remove(K_ALERT_SOUND)
             putInt(K_ALERT_KEEP, s.alertKeepMinutes)
             putInt(K_ALERT_SCREEN, s.alertScreenSeconds)
+            putInt(K_ALERT_BEFORE_MIN, s.alertBeforeMinutes)
+            putInt(K_ALERT_ENDING_MIN, s.alertEndingMinutes)
             putStringSet(K_WIDGET_TIMES, s.widgetTimes.map { it.name }.toSet())
             putString(K_LOCK_NOTICE, s.lockScreenCountdown.name)
             remove(K_LOCK_SCREEN)
@@ -152,13 +167,31 @@ class SettingsStore(context: Context) {
      * notification can be posted for it when it does. Null with nothing queued.
      */
     var awaitedPrayer: Pair<PrayerTime, Long>?
+        get() = awaited?.let { it.prayer to it.at }
+        set(value) {
+            awaited = value?.let { Awaited(it.first, it.second) }
+        }
+
+    /** The notification the phone is next to be woken for: which time, what about it, and when. */
+    var awaited: Awaited?
         get() {
             val prayer = prefs.getString(K_AWAITED, null)?.let { n -> PrayerTime.values().firstOrNull { it.name == n } }
-            return prayer?.let { it to prefs.getLong(K_AWAITED_AT, 0L) }
+                ?: return null
+            val at = prefs.getLong(K_AWAITED_AT, 0L)
+            return Awaited(
+                prayer, at,
+                kind = enumOr(prefs.getString(K_AWAITED_KIND, null), NoticeKind.START),
+                momentAt = prefs.getLong(K_AWAITED_MOMENT, at),
+                target = prefs.getLong(K_AWAITED_TARGET, at),
+            )
         }
         set(value) = prefs.edit().apply {
-            if (value == null) remove(K_AWAITED).remove(K_AWAITED_AT)
-            else putString(K_AWAITED, value.first.name).putLong(K_AWAITED_AT, value.second)
+            if (value == null) {
+                remove(K_AWAITED).remove(K_AWAITED_AT).remove(K_AWAITED_KIND).remove(K_AWAITED_MOMENT).remove(K_AWAITED_TARGET)
+            } else {
+                putString(K_AWAITED, value.prayer.name).putLong(K_AWAITED_AT, value.at)
+                putString(K_AWAITED_KIND, value.kind.name).putLong(K_AWAITED_MOMENT, value.momentAt).putLong(K_AWAITED_TARGET, value.target)
+            }
         }.apply()
 
     /** The latest ringing, or null if the alarm has never rung. */
@@ -234,6 +267,14 @@ class SettingsStore(context: Context) {
         const val K_WIDGET_TIMES = "widget_times"
         const val K_ALERT_KEEP = "alert_keep_minutes"
         const val K_ALERT_SCREEN = "alert_screen_seconds"
+        const val K_ALERT_START_OF = "alert_start_" // + the time's name
+        const val K_ALERT_BEFORE_OF = "alert_before_" // + the time's name
+        const val K_ALERT_ENDING_OF = "alert_ending_" // + the time's name
+        const val K_ALERT_BEFORE_MIN = "alert_before_minutes"
+        const val K_ALERT_ENDING_MIN = "alert_ending_minutes"
+        const val K_AWAITED_KIND = "awaited_kind"
+        const val K_AWAITED_MOMENT = "awaited_moment"
+        const val K_AWAITED_TARGET = "awaited_target"
         const val K_AWAITED = "awaited_prayer"
         const val K_AWAITED_AT = "awaited_prayer_at"
         const val K_NEXT_AT = "next_alarm_at"
@@ -245,3 +286,14 @@ class SettingsStore(context: Context) {
     }
 }
 
+/**
+ * A notification that is waited for: [kind] about [prayer], due [at]. The time itself
+ * arrives at [momentAt], and a reminder counts down to [target]; for the arrival all three are the same.
+ */
+data class Awaited(
+    val prayer: PrayerTime,
+    val at: Long,
+    val kind: NoticeKind = NoticeKind.START,
+    val momentAt: Long = at,
+    val target: Long = at,
+)

@@ -1,5 +1,6 @@
 <resources>
-    <color name="night">#FF0E1830</color>
+    <!-- The app's background, light here and dark in values-night: as in Theme.kt. -->
+    <color name="app_background">#FFF4F6F4</color>
 
     <!-- Widgets, before they are first drawn: the Night theme's colours. The themes themselves are in WidgetPalette.kt. -->
     <color name="widget_text">#FFE6EBF4</color>
