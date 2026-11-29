@@ -117,50 +117,55 @@ phone and nowhere else.
 2. **Get recordings ready.** For each recording the app:
    - downloads the sound (not the video);
    - fetches the surah's words, each word's meaning, and the verse translation;
-   - has a speech model listen to the whole recording on the phone;
+   - has a speech model listen to the recording on the phone, when it is opened;
    - lines the surah's words up with what the model heard.
 
-   This runs in the background with its progress in a notification, and the rest of the
-   app stays usable meanwhile. Listening is the heavy step: while it goes on it keeps the
-   phone's processor busy.
+   The downloading runs in the background with its progress in a notification, and the
+   rest of the app stays usable meanwhile. Listening is the heavy step: while it goes on
+   it keeps the phone's processor busy. So it is done live, for the recording being read
+   along with, and not for whatever else is on the phone:
+   - **A recording is listened to when it is opened, from where it is played.** The model
+     hears a recitation several times faster than it is recited, so it keeps ahead of the
+     reader: the words light up as they are reached, and the listening goes on to the end
+     of that recording for as long as it stays open. Left unfinished, it is taken up from
+     where it stopped the next time it is opened. **It begins while the sound is still
+     arriving**: a recording opened before its download is done is listened to as it
+     comes in, and once it is all there the listening carries on over the whole of it
+     (what it heard as it arrived is not heard twice). If a sound can't be read before it
+     is whole, nothing is lost: it is listened to once it is.
+   - **Nothing is listened to by itself.** The recordings that are merely on the phone are
+     not worked through in the background, with the app open or closed, and there is no
+     run while the phone charges. Earlier versions did both; a recording they had put in
+     line and not got to is in no line now, and is listened to when it is opened. A
+     recording is still listened to without being open when it is asked for by name:
+     **Listen again**, and **Listen again to some verses…**, in its menu.
    - **The listening goes on only while the app is on the screen.** Closed, or left for
      more than ten seconds, it stops at the end of the ten seconds of sound it is at and
      keeps what it has heard; the sounds still to come go on downloading, which costs the
-     phone next to nothing, and then the work ends. What is left is listened to when the
-     app is opened again, from where it stopped. Left unopened, it is also listened to,
-     unasked, **while the phone is charging and nobody is using it** (its screen off for a
-     while): Android starts that run by itself and stops it the moment the phone is
-     unplugged or picked up. So a long playlist is ready by morning without the phone
-     ever being slowed while it is in the hand.
+     phone next to nothing, and then the work ends.
    - **It gives way to everything else.** The engine runs at a low priority, one step
      above Android's own for background work, so the screen, the playing and any other
      app get the processor first; it uses at most half the phone's cores, and fewer
      unless more are clearly faster; and it holds still while the reader recites to the
      phone, so that the checking of their recitation has the engine to itself.
-   - **A recording can be played before it is ready.** As soon as its sound is
-     downloaded it has a play button. The listening carries on meanwhile, and words light
-     up as far as it has got; the player says how far. Past that point the recitation
+   - **A recording can be played as soon as its sound is on the phone.** It has a play
+     button from then on, whether or not it has been listened to: playing it is what has
+     it listened to. Words light up as far as the listening has got; the player says how
+     far. Past that point the recitation
      plays and the words are there to read, but none is lit until the listening catches
      up. Tapping a word, or **Next verse**, jumps only to words that have been placed.
    - **The sounds are downloaded beside the listening, not in its way.** Downloading
      takes the connection and hardly any of the phone's strength; listening takes all of
      that strength and no connection. So the sounds are fetched one after another, with
-     a short while between them so YouTube isn't asked for too much at once, and
-     meanwhile the recordings already on the phone are listened to, one at a time. Every
-     recording of a playlist can so be played long before the last has been listened to.
-     The status card shows both: the listening, and under it the surah whose sound is
-     being downloaded; each has its own ring on its row in the lists.
-   - The recording that is open goes first in both: its sound is fetched ahead of the
-     one being downloaded, and it is listened to ahead of the one being listened to.
+     a short while between them so YouTube isn't asked for too much at once, while the
+     open recording is listened to. The status card shows both: the listening, and under
+     it the surah whose sound is being downloaded; each has its own ring on its row in
+     the lists.
+   - The recording that is open goes first: its sound is fetched ahead of the one being
+     downloaded.
    - **Pause** stops the work where it is and keeps what was fetched; **Resume** carries
      on from there, also after the app was closed.
    - **Cancel** empties the queue. The cross on a recording takes just that one out.
-   - **The speech model is never left idle while the app is open.** Every recording whose
-     sound is on the phone and that hasn't been listened to the end goes into the queue
-     by itself, when the app opens and whenever the work runs out. That needs no
-     connection. It doesn't happen while the work is paused, nor for a recording taken
-     out of the queue with its cross or by **Cancel**, nor for one that failed: those
-     wait to be asked for.
    - What the app is at is shown in pictures, not told in words. Each kind of work has
      its own icon (an arrow for the sound being downloaded, a book for the verses, an ear
      for the listening, bars over words for the matching; and, only while the app is
@@ -437,20 +442,67 @@ each word is found in it by when its first sound and the next word's began
 (`WordRecited.heardFrom`). A word that wasn't said has nothing to play. On the page of a
 surah, where the reader is followed through many verses, there is no such button yet.
 
+**While a verse is recited, the letter being said is lit, and the phone shows that it
+hears.** The word being recited stands on a block of the app's colour, as before, and now
+the letter being said is in the light, the letters after it faint (`core/Trail.kt`,
+`core/Spoken.kt`). A bar under the verse moves with the loudness of the voice. The
+model listens to the last three and a half seconds of what is being recited, over and
+over, as fast as it answers, and the place reached is found from those sounds alone
+(`Expected.place`): only the tail, so that the work is the same at the end of a long
+verse as at its start (before, everything recited so far was heard again about once a
+second, which took longer and longer). Followed that way through the 361 expert verses
+of the measurements, a look every 0.4 s, the word found was the word that hearing
+everything finds in 98.4 looks in 100, and in 0.7 the place couldn't be told and stayed
+where it was (7,930 looks; the tail's sounds were cut from the hearing of the whole
+verse, so a real tail, which begins in the middle of a word, will do a little worse).
+Which letter of the word is lit is an estimate, from how far through the word's sounds
+the reader is, and it trails the voice by as long as the model takes to answer: about
+half a second to a second on a phone that hears five times faster than recitation.
+
 **A verse recited there, or in an exercise, is gone over without a second press**
 (`core/Ending.kt`). The microphone closes by itself once the reader falls silent: after
-one second of quiet if the verse's last word has been reached, and after two and a half
-otherwise, which leaves room for a breath and for a stop made on purpose in the middle of
-a verse. And it closes by itself after eight seconds in which nothing that could be a
-voice has come (a microphone that gives nothing, a room with no one reciting): what was
-taken is gone over, and the page says nothing was heard. Quiet is judged by loudness
-against the take itself: a moment is quiet when it is under three tenths of the take's
-loud level, and a voice has been heard once the loud level stands about ten decibels
-clear of the quiet one. In a room so noisy that the voice doesn't stand clear, the
-microphone stays open, as long as the model makes out the verse's words, and the reader
-ends it with the button as before; the button ends it sooner at any time. Reciting a
-whole surah on its page is not ended this way: there a silence is a breath between
-verses. Checked on sounds made up for the tests, not on a voice in a room.
+0.6 s of quiet if the verse's last sounds have been heard, after one second if its last
+word has been reached, and after two and a half otherwise, which leaves room for a
+breath and for a stop made on purpose in the middle of a verse. And it closes by itself
+after eight seconds in which nothing that could be a voice has come (a microphone that
+gives nothing, a room with no one reciting): what was taken is gone over, and the page
+says nothing was heard. **The going over begins before the microphone closes**: a third
+of a second into a quiet, what was recited is handed to the model, and if the reader
+stays quiet that answer is the one used, so the wait for it is shorter by as long as the
+quiet lasted; if they go on, it is dropped. Quiet is judged by loudness against the take
+itself: a moment is quiet when it is under three tenths of the take's loud level, and a
+voice has been heard once the loud level stands about ten decibels clear of the quiet
+one. In a room so noisy that the voice doesn't stand clear, the microphone stays open,
+as long as the model makes out the verse's words, and the reader ends it with the button
+as before; the button ends it sooner at any time. Reciting a whole surah on its page is
+not ended this way: there a silence is a breath between verses. Checked on sounds made up
+for the tests, not on a voice in a room.
+
+**It is slower to say that one letter was said for another** (`Corrections.Care`), which
+is where the model is least to be trusted. Measured on the 361 expert verses (2,333
+words, every one said right) and the 159 learner clips (1,272 words, in which the human
+experts' transcript has three letters said for others), without the silences that tell
+the stops, so the counts are higher than in the app: the model said so 73 times of the
+experts, all wrongly, and 53 times of the learners, once rightly. Nearly all were letters
+nothing alike (a م heard as a ج), a sign of length or an echo heard where a letter
+stands, or several sounds garbled at once. So now:
+- two letters a reciter does mix up (the twins ص س, ض د, ط ت, ظ ذ, ق ك, ح ه, ع ء, and
+  others made close together, such as ث and س) are told at the usual sureness;
+- two letters nothing alike are told only if the model is very sure (0.95 of 1, not
+  0.7): a reciter may well say ي for ت from memory, but then the model hears it plainly;
+- several sounds changed at once need more sureness too (0.8);
+- an echo or a sign of length heard for a letter, or the other way about, is not told
+  as a letter said for another;
+- a twin is passed over where the model gave the right letter a real chance at that
+  moment (one in twenty or more): it was torn between the two.
+
+With these the same count is 51 of the experts and 27 of the learners, the one right
+remark still among them: three in ten fewer false ones on experts, half fewer on
+learners. **What this does not show is ت and ط, or ك and ق**: in all that data the model
+never once said one of those twins for the other (nor any twin, of the experts), so
+there was nothing to measure the last rule on, and the model itself hears no better than
+it did. Making it hear better means training it, on recordings marked letter by letter,
+which this app has none of.
 
 How it listens:
 
@@ -753,6 +805,14 @@ A row for each says what is chosen now; a tap opens the list.
   whole under its verse's last word, so nothing of the source is left out. The text is
   shown as it comes, vowels and all; a word with no meaning has none, not the English
   one. QuranEnc.com gives no version number for it through its API.
+- **English has one word-by-word translation, and no second one was found to offer.**
+  Quran.com has a single English one (its no. 59). The two word-by-word editions of
+  alquran.cloud, one of them named as Dr. Shehnaz Shaikh's, turned out to be the same
+  work: of 1,102 words in surahs 1, 36, 67 and 112, 23 are worded differently. The
+  Quranic Arabic Corpus's reads the same, and the Quranic Universal Library lists the
+  same one, plain and in colour. So there is nothing better to add yet; a word-by-word
+  translation that exists as a book or inside another app could be added if its words
+  can be had in a form that may be used.
 - **Each one in a list says where it stands:** a tick on the one chosen; "With the app"
   on what needs no download; its size and a bin on one that is on the phone (the bin
   takes it off again; the one in use has none); a ring filling on the one being
@@ -904,12 +964,10 @@ gone back to, as many as they have room for (`Repeats.saidBefore`).
 
 None of this has to be asked for, recording by recording. A recording's timings say
 which way of placing the words they were made by (`Timings.method`). One that is ready
-but was placed an earlier way is listened to once more by itself when nothing else is
-waiting, one at a time, and keeps the timings it has, whole, until the new ones are
-whole too. That is a recording's worth of listening each, so going through a whole
-library takes many hours of the app being open; **Pause** holds it, and taking one out
-of the queue leaves that one as it is. **Listen again**, in a recording's menu, still
-does it for one right away.
+but was placed an earlier way is listened to once more when it is opened, as it is
+played, and keeps the timings it has, whole, until the new ones are whole too; closed
+before that, it is as it was. **Listen again**, in a recording's menu, does it for one
+right away, open or not.
 
 **Listen again to some verses…**, in the same menu, does that for a part of the recording
 only: choose the first and last verse, and just that stretch of the sound is heard again
@@ -1111,8 +1169,8 @@ to four threads, with the same result.
   the recording being prepared says so, with Android's own wording.
   Two things about the listening rest on how Android behaves and could only be checked
   on a phone: that the engine's own threads take the low priority of the thread that
-  makes them, and when exactly Android counts the phone as charging and unused and
-  starts the run for that.
+  makes them, and that a sound still being downloaded can be read from its start by
+  Android's decoder (if it can't, the listening waits for the whole of it, as before).
 - **One surah per video.** A video with several surahs, part of a surah, or verses
   repeated (as in prayer) won't line up; the app will usually say it doesn't match.
 - **Old or echoing recordings** are heard less clearly and line up less tightly.

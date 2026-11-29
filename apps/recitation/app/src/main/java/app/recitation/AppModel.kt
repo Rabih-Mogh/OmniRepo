@@ -200,6 +200,13 @@ class AppModel(app: Application) : AndroidViewModel(app) {
         private set
 
     init {
+        // Recordings an earlier version put in line to be listened to by themselves, and whose
+        // sound is on the phone, are in no line now: each is listened to when it is opened.
+        viewModelScope.launch(Dispatchers.IO) {
+            val idle = library.playlists.value.flatMap { it.tracks }
+                .filter { it.wanted && it.againFrom < 0 && it.id != PrepareWorker.preferred && it.id !in PrepareWorker.asked && library.audio(it.id) != null }.map { it.id }.toSet()
+            if (idle.isNotEmpty()) library.updateAll { if (it.id in idle) it.copy(wanted = false, refresh = false) else it }
+        }
         keepBusy()
         // Whenever the work runs out while the app is open, what else could be listened to is looked for.
         viewModelScope.launch {
@@ -272,8 +279,11 @@ class AppModel(app: Application) : AndroidViewModel(app) {
      */
     fun openSurah(number: Int, prefer: Track? = null) {
         val track = prefer?.takeIf(::playable) ?: recordingOf(number)
-        // Whatever recording of it is still being prepared goes to the front of the queue.
-        PrepareWorker.preferred = (prefer ?: track ?: anyRecordingOf(number))?.takeIf { !it.ready }?.id
+        // The recording of it that is open is the one listened to, live: from where it is played.
+        val open = prefer ?: track ?: anyRecordingOf(number)
+        leaveRecording(except = open?.id)
+        PrepareWorker.preferred = open?.id
+        if (open != null) hearOpen(open)
         val from = (screen as? Screen.Surah)?.from ?: screen
         screen = Screen.Surah(number, track?.id, from)
         load(number, track)
@@ -706,7 +716,10 @@ class AppModel(app: Application) : AndroidViewModel(app) {
             }
             is Screen.Recordings -> Screen.Home
             is Screen.Collection -> Screen.Home
-            is Screen.Surah -> s.from
+            is Screen.Surah -> {
+                leaveRecording()
+                s.from
+            }
             is Screen.Recite -> s.from
             is Screen.Madd -> s.from
             is Screen.Drills, is Screen.Lesson, is Screen.Spots, is Screen.Echoes -> Screen.Home
@@ -754,6 +767,8 @@ class AppModel(app: Application) : AndroidViewModel(app) {
     /** Asks for recordings to be downloaded and prepared. Ones without a known surah are left for the user to set. */
     fun want(tracks: List<Track>) {
         val asked = tracks.associateBy { it.id }
+        // One whose sound is on the phone is asked for by name: it is listened to though it isn't open.
+        for (track in tracks) if (!track.ready && library.audio(track.id) != null) PrepareWorker.asked += track.id
         // All of them in one go: a whole playlist is one change to keep, not one for each recording.
         library.updateAll {
             val track = asked[it.id]
@@ -784,20 +799,50 @@ class AppModel(app: Application) : AndroidViewModel(app) {
         // Only with the app on the screen: closed, the listening stops (see PrepareWorker).
         if (paused || !PrepareWorker.watched) return
         viewModelScope.launch(Dispatchers.IO) {
+            // The recording that is open, or one asked for by name, waits and could be listened to
+            // this minute, and nothing is at it: a run that ended as the app was being opened again.
             val tracks = library.playlists.value.flatMap { it.tracks }
-            fun mayBeTakenUp(track: Track) = !track.wanted && !track.aside && track.error == null && track.surah in 1..SURAHS.size && library.audio(track.id) != null
-            val more = tracks.filter { !it.ready && mayBeTakenUp(it) }.map { it.id }.toSet()
-            if (more.isNotEmpty()) {
-                library.updateAll { if (it.id in more) it.copy(wanted = true) else it }
-            } else {
-                // Some wait that could be listened to this minute, and nothing is at them: a run
-                // that ended as the app was being opened again. Started afresh.
-                if (tracks.any { waiting(it) && hearable(it) }) PrepareWorker.start(getApplication())
-                if (tracks.any { it.wanted }) return@launch
-                val old = tracks.firstOrNull { it.ready && mayBeTakenUp(it) && madeBy(it) < Timings.METHOD } ?: return@launch
-                library.update(old.id) { it.copy(wanted = true, refresh = true) }
+            if (tracks.any { (it.id == PrepareWorker.preferred || it.id in PrepareWorker.asked || it.againFrom >= 0) && waiting(it) && hearable(it) }) PrepareWorker.start(getApplication())
+        }
+    }
+
+    /**
+     * The listening goes with the reader: a recording is listened to while they have it open.
+     * When they leave it unfinished, nothing more is wanted of it until they open it again,
+     * unless they asked for it by name. What it has heard so far is kept.
+     */
+    private fun leaveRecording(except: String? = null) {
+        val id = PrepareWorker.preferred?.takeIf { it != except } ?: return
+        PrepareWorker.preferred = null
+        if (id in PrepareWorker.asked) return
+        viewModelScope.launch(Dispatchers.IO) {
+            library.update(id) {
+                when {
+                    it.againFrom >= 0 || library.audio(id) == null -> it
+                    !it.ready && it.wanted -> it.copy(wanted = false)
+                    it.ready && it.refresh -> it.copy(wanted = false, refresh = false)
+                    else -> it
+                }
             }
-            if (!paused) PrepareWorker.start(getApplication())
+        }
+    }
+
+    /**
+     * Has the recording the reader opens listened to, from where they play it, if it hasn't
+     * been to the end: its sound is on the phone or on its way. One placed the way an
+     * earlier version placed its words is listened to once more, keeping what it has
+     * meanwhile. Not while the recordings are paused.
+     */
+    private fun hearOpen(track: Track) {
+        if (paused || track.error != null || track.surah !in 1..SURAHS.size) return
+        viewModelScope.launch(Dispatchers.IO) {
+            val now = library.track(track.id) ?: return@launch
+            when {
+                !now.ready && !now.wanted && library.audio(now.id) != null -> library.update(now.id) { it.copy(wanted = true, aside = false) }
+                now.ready && !now.wanted && !now.aside && madeBy(now) < Timings.METHOD -> library.update(now.id) { it.copy(wanted = true, refresh = true) }
+                !now.wanted -> return@launch
+            }
+            PrepareWorker.start(getApplication())
         }
     }
 
@@ -816,7 +861,9 @@ class AppModel(app: Application) : AndroidViewModel(app) {
      */
     fun carryOn() {
         val app = getApplication<Application>()
-        if (!paused && (Settings.tajweedWanted(app) || library.playlists.value.any { p -> p.tracks.any(::waiting) })) PrepareWorker.start(app)
+        // A sound still to fetch, or the open recording still to listen to: not the ones merely on the phone.
+        fun toDo(track: Track) = waiting(track) && (library.audio(track.id) == null || track.id == PrepareWorker.preferred || track.id in PrepareWorker.asked || track.againFrom >= 0)
+        if (!paused && (Settings.tajweedWanted(app) || library.playlists.value.any { p -> p.tracks.any(::toDo) })) PrepareWorker.start(app)
         // What the reader chose for the page is fetched whether or not the recordings are paused.
         else if (extras.wanted.value.isNotEmpty()) PrepareWorker.start(app)
     }
@@ -855,6 +902,7 @@ class AppModel(app: Application) : AndroidViewModel(app) {
     fun cancel() {
         Settings.setTajweedWanted(getApplication(), false)
         val queued = library.playlists.value.flatMap { it.tracks }.filter { it.wanted }
+        PrepareWorker.asked.clear()
         library.updateAll { if (it.wanted) it.copy(wanted = false, aside = true) else it }
         for (track in queued) library.dropPartial(track.id)
         paused = false
@@ -887,6 +935,7 @@ class AppModel(app: Application) : AndroidViewModel(app) {
      * afresh: much quicker than the whole of it, when the words were off in one place.
      */
     fun listenAgain(track: Track, verses: IntRange) {
+        PrepareWorker.asked += track.id
         library.update(track.id) { it.copy(wanted = true, error = null, againFrom = verses.first, againTo = verses.last) }
         resume()
     }

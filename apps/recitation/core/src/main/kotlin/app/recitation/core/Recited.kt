@@ -200,16 +200,61 @@ class Expected(
      * Which word a reciter has reached who has so far been heard to say [heard]: for
      * lighting the word up while they recite. -1 before the first sound.
      */
-    fun reached(heard: String): Int {
-        val at = Edits.reach(script, heard)
-        if (at == 0) return -1
-        for (k in 0 until words) if (at <= spans[2 * k + 1]) return index[k]
+    fun reached(heard: String): Int = wordAt(place(heard))
+
+    /** How far through the script a reciter is who has so far been heard to say [heard], all of it from the start: a place in [script], 0 before the first sound. */
+    fun place(heard: String): Int = Edits.reach(script, heard)
+
+    /**
+     * How far through the script a reciter is whose last few seconds were heard as [tail]:
+     * the place in [script] where those sounds end, wherever in it they begin. [before] is
+     * the place they were last known to have reached: the tail is looked for from a little
+     * before it to as far past it as the tail is long, and if it isn't there, anywhere. Null
+     * if what was heard is too unlike any stretch of the script to say.
+     *
+     * Hearing only the tail keeps the work the same however long the recitation has gone
+     * on, so the place is known as soon after it is reached at the end of a long verse as
+     * at its start.
+     */
+    fun place(tail: String, before: Int): Int? {
+        if (tail.length < LEAST_TAIL) return null
+        fun near(found: Edits.Found?) = found?.takeIf { it.cost * TAIL_PARTS <= tail.length * TAIL_OFF }?.until
+        val from = (before - TAIL_BACK).coerceAtLeast(0)
+        val until = (before + tail.length + TAIL_AHEAD).coerceAtMost(script.length)
+        return near(Edits.within(script, tail, from, until, before)) ?: near(Edits.within(script, tail, after = before))
+    }
+
+    /** The word of the verse (counted from 0) that [place] in the script falls in; -1 before the first sound. */
+    fun wordAt(place: Int): Int {
+        if (place <= 0) return -1
+        for (k in 0 until words) if (place <= spans[2 * k + 1]) return index[k]
         return index[words - 1]
+    }
+
+    /** How far through its word [place] is, 0..1: for telling which of the word's letters is being said. */
+    fun partAt(place: Int): Float {
+        if (place <= 0) return 0f
+        for (k in 0 until words) if (place <= spans[2 * k + 1]) {
+            val length = spans[2 * k + 1] - spans[2 * k]
+            return if (length <= 0) 1f else ((place - spans[2 * k]).toFloat() / length).coerceIn(0f, 1f)
+        }
+        return 1f
     }
 
     companion object {
         private const val LONG = "اۥۦ"
         private const val VOWELS = "َُِ"
+
+        /** The fewest sounds of a tail that say where a reciter is. */
+        private const val LEAST_TAIL = 3
+
+        /** A tail may differ from the script by this many sounds in every [TAIL_PARTS] and still be placed. */
+        private const val TAIL_OFF = 2
+        private const val TAIL_PARTS = 5
+
+        /** How many sounds before the place last reached, and past where the tail would end, it is looked for first. */
+        private const val TAIL_BACK = 24
+        private const val TAIL_AHEAD = 24
 
         /** How far from a silence, in sounds, the end of a breath may be lined up and still be taken to end there. */
         private const val NEAR = 2

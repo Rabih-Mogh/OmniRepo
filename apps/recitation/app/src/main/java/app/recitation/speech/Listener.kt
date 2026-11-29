@@ -67,6 +67,20 @@ class Listener(model: File, tuning: Tuning = Tuning.USUAL) : SpeechModel, AutoCl
         hearing.listen(source, notes, stillWanted, onPiece, onProgress, next)
     }
 
+    /**
+     * Listens to a recording as it is read from [source]: one still being downloaded (see
+     * [Arriving]), from its start. What is heard is kept in [notes] as for any listening,
+     * so the whole recording, once it is here, is carried on with from there.
+     */
+    fun listen(
+        source: android.media.MediaDataSource,
+        notes: File,
+        stillWanted: () -> Boolean,
+        onPiece: (piece: Int, frames: IntArray, rows: FloatArray) -> Unit,
+        onProgress: (Float) -> Unit,
+        next: (done: Set<Int>) -> Int? = { null },
+    ): Heard? = AudioDecoder(source).use { whole -> hearing.listen(whole, notes, stillWanted, onPiece, onProgress, next) }
+
     /** What an earlier, unfinished listening left in [notes]; see [Hearing.resume]. */
     fun resume(notes: File): Map<Int, Heard> = hearing.resume(notes)
 

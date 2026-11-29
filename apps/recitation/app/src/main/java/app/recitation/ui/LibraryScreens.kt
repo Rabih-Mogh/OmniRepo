@@ -473,7 +473,8 @@ fun RecordingsContent(
     var again by remember { mutableStateOf<Track?>(null) }
     var menu by remember { mutableStateOf(false) }
     var removing by remember { mutableStateOf(false) }
-    val waiting = playlist.tracks.filter { !it.ready && !it.wanted && it.surah > 0 }
+    // The ones to get: whose sound isn't on the phone. One that is there is played, and listened to as it plays.
+    val waiting = playlist.tracks.filter { !it.canPlay && !it.wanted && it.surah > 0 }
 
     Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.navigationBars)) {
         Banner {
@@ -632,9 +633,8 @@ private fun RecordingRow(
             }
         }
         when {
-            track.ready -> IconButton(onClick = onOpen) { Icon(AppIcons.Play, stringResource(R.string.play), tint = colors.primary) }
-            // It can be played as soon as its sound is here, while the listening carries on. (Cancel moves to the menu.)
-            listening && track.canPlay -> IconButton(onClick = onOpen) { Icon(AppIcons.Play, stringResource(R.string.play), tint = colors.primary) }
+            // It can be played as soon as its sound is here: it is listened to as it plays. (Cancel moves to the menu.)
+            track.ready || track.canPlay -> IconButton(onClick = onOpen) { Icon(AppIcons.Play, stringResource(R.string.play), tint = colors.primary) }
             listening -> IconButton(onClick = onCancel) { Icon(AppIcons.Close, stringResource(R.string.cancel), tint = colors.onSurfaceVariant) }
             track.error != null -> IconButton(onClick = onGet, enabled = surah != null) { Icon(AppIcons.Retry, stringResource(R.string.try_again), tint = colors.primary) }
             else -> IconButton(onClick = onGet, enabled = surah != null) {

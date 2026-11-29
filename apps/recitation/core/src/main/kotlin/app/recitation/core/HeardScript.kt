@@ -10,13 +10,22 @@ import kotlin.math.exp
  *
  * [symbols] is the script, a character a sound. [sureness] is how sure the model was of
  * each (0..1). [times] says when each began, in seconds from the start of the sound, and
- * has one more entry than there are symbols: when the last one ended.
+ * has one more entry than there are symbols: when the last one ended. [rivals] is, for a
+ * letter that has a twin made close to it (ت and ط, ك and ق: see [TWINS]), the chance the
+ * model gave the twin at that same moment: how near it came to hearing the other one.
+ * Empty where that wasn't kept.
  */
-class HeardScript(val symbols: String, val sureness: FloatArray, val times: FloatArray) {
+class HeardScript(val symbols: String, val sureness: FloatArray, val times: FloatArray, val rivals: FloatArray = FloatArray(0)) {
 
     companion object {
         /** The script's symbols in the model's own order; the model's first output, before these, is "nothing here". */
         const val ALPHABET = "ءبتثجحخدذرزسشصضطظعغفقكلمنهوياۦۥَُِ۪ـٲڇں۾ؙۜ"
+
+        /** The pairs of letters made close to each other, which a listener, and the model, most easily takes for one another. */
+        val TWINS = listOf("صس", "ضد", "طت", "ظذ", "قك", "حه", "عء")
+
+        /** The twin of [letter]; null if it has none. */
+        fun twinOf(letter: Char): Char? = TWINS.firstOrNull { letter in it }?.let { if (it[0] == letter) it[1] else it[0] }
 
         /** The model gives a row of scores every 20 ms. */
         const val FRAME_SECONDS = 0.02f
@@ -35,6 +44,7 @@ class HeardScript(val symbols: String, val sureness: FloatArray, val times: Floa
             val symbols = StringBuilder()
             val sureness = ArrayList<Float>()
             val times = ArrayList<Float>()
+            val rivals = ArrayList<Float>()
             val lead = LEAD_SAMPLES / Mel.SAMPLE_RATE.toFloat()
             var previous = 0
             var lastSounding = -1
@@ -45,12 +55,13 @@ class HeardScript(val symbols: String, val sureness: FloatArray, val times: Floa
                 if (best != previous && best != 0) {
                     symbols.append(ALPHABET[best - 1])
                     sureness += exp(scores[t * width + best])
+                    rivals += twinOf(ALPHABET[best - 1])?.let { exp(scores[t * width + ALPHABET.indexOf(it) + 1]) } ?: 0f
                     times += (t + 0.5f) * FRAME_SECONDS - lead
                 }
                 previous = best
             }
             times += if (lastSounding >= 0) (lastSounding + 1) * FRAME_SECONDS - lead else 0f
-            return HeardScript(symbols.toString(), sureness.toFloatArray(), times.toFloatArray())
+            return HeardScript(symbols.toString(), sureness.toFloatArray(), times.toFloatArray(), rivals.toFloatArray())
         }
     }
 }

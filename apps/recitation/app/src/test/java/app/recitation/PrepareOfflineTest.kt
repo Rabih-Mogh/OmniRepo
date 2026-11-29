@@ -42,13 +42,17 @@ class PrepareOfflineTest {
     }
 
     @After
-    fun closed() = PrepareWorker.seen(false)
+    fun closed() {
+        PrepareWorker.preferred = null
+        PrepareWorker.seen(false)
+    }
 
     @Test
     fun withNoConnectionOnlyWhatIsOnThePhoneIsWorkedOn() {
         WorkManagerTestInitHelper.initializeTestWorkManager(context)
-        // The app is open: closed, nothing would be listened to.
+        // The app is open, on the recording that is all here: closed, or with it closed, nothing would be listened to.
         PrepareWorker.seen(true)
+        PrepareWorker.preferred = "offline-here"
         val connectivity = context.getSystemService(ConnectivityManager::class.java)
         shadowOf(connectivity).setActiveNetworkInfo(null)
         shadowOf(connectivity).setDefaultNetworkActive(false)

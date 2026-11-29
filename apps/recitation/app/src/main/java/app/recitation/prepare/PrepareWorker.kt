@@ -13,7 +13,6 @@ import android.os.PowerManager
 import android.os.SystemClock
 import androidx.core.app.NotificationCompat
 import androidx.work.Constraints
-import androidx.work.Data
 import androidx.work.CoroutineWorker
 import androidx.work.ExistingWorkPolicy
 import androidx.work.ForegroundInfo
@@ -113,8 +112,14 @@ internal interface Sounds {
  *
  * The sounds are fetched beside the listening, not in its way (see [Lanes]): one after
  * another, each with its surah's words and a rough idea of where its verses begin, so it
- * can be played before it has been listened to. Meanwhile those already on the phone are
- * listened to, one at a time.
+ * can be played before it has been listened to.
+ *
+ * The listening is live. A recording is listened to when the reader has it open, from
+ * where they are playing it, and it may begin while the sound is still arriving; or when
+ * they ask for it by name (to be listened to again). The recordings that are merely on the
+ * phone are not worked through by themselves: the model hears a recitation several times
+ * faster than it is recited, so it keeps ahead of the reader, and the phone is left alone
+ * the rest of the time.
  *
  * Only the fetching needs a connection. Without one, the recordings that have everything
  * they need on the phone are still listened to; the rest wait for the connection to come back.
@@ -123,10 +128,9 @@ internal interface Sounds {
  *
  * The listening is the heavy part: it keeps the phone's processor busy for as long as it
  * goes on. So it goes on only while the app is on the screen ([seen]), and holds still
- * while the reader recites to the phone. With the app closed it stops at the end of the
- * piece it is at, keeping what it has heard, and the run ends once the sounds are in. What
- * is left is listened to when the app is opened again, or, unasked, in a run of its own
- * that Android starts only while the phone is charging and not being used ([whenUnused]).
+ * while the reader recites to the phone. With the app closed, or the recording closed, it
+ * stops at the end of the piece it is at, keeping what it has heard, and the run ends
+ * once the sounds are in. It is taken up from there when the recording is opened again.
  */
 class PrepareWorker(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {
 
@@ -135,11 +139,8 @@ class PrepareWorker(context: Context, params: WorkerParameters) : CoroutineWorke
     private val quran = QuranStore(context)
     private val model = TajweedStore(context)
 
-    /** A run Android started because the phone is charging and not in use: it listens with nobody watching. */
-    private val unattended = params.inputData.getBoolean(UNATTENDED, false)
-
-    /** Whether the listening may go on now: someone has the app open, or the phone is charging and left alone. */
-    private fun mayListen() = unattended || attended()
+    /** Whether the listening may go on now: someone has the app open. */
+    private fun mayListen() = attended()
     private val engine = EngineStore(context)
     private val journal = Journal.get(context)
     private var listener: Listener? = null
@@ -160,8 +161,21 @@ class PrepareWorker(context: Context, params: WorkerParameters) : CoroutineWorke
     /** YouTube has refused this phone during this run: no more is asked of it until a later one. */
     @Volatile private var refused = false
 
-    /** The recording whose sound is being fetched right now: the listening leaves it alone until that is done with it. */
+    /** The recording whose sound is being fetched right now: the listening leaves it alone until that is done with it, unless it can hear it as it arrives. */
     @Volatile private var fetchingId: String? = null
+
+    /**
+     * A recording's sound on its way: where it is being written ([part]) and what it will be
+     * called once it is all here ([whole]). [over] is set when the download has ended and the
+     * file, if it got all of it, has its name; [failed] if it didn't get all of it.
+     */
+    private class Coming(val id: String, val part: File, val whole: File) {
+        @Volatile var over = false
+        @Volatile var failed = false
+    }
+
+    /** The sound arriving right now, which the listening may begin on before it is all here. */
+    @Volatile private var coming: Coming? = null
 
     /** The engine is being tried for speed on this phone, which is timed: the fetching holds still meanwhile. */
     @Volatile private var trying = false
@@ -196,30 +210,18 @@ class PrepareWorker(context: Context, params: WorkerParameters) : CoroutineWorke
             }
             if (ended != null) return ended
             // With the recordings paused, the run was for what the reader chose for the page alone.
-            val left = if (paused()) 0 else library.playlists.value.sumOf { p -> p.tracks.count(::waits) }
+            // What is left is what still wants its sound: the listening doesn't wait for a run, it goes with the reader.
+            val left = if (paused()) 0 else library.playlists.value.sumOf { p -> p.tracks.count { waits(it) && library.audio(it.id) == null } }
             val tajweedLeft = Settings.tajweedWanted(applicationContext)
             // What the reader chose for the page and couldn't be fetched waits for a connection too,
             // or a while if there was one and it didn't help.
             val chosenLeft = extras.wanted.value.isNotEmpty()
             if (chosenLeft) journal.note("${extras.wanted.value.size} of what was chosen for the page still to fetch")
             val wait = if ((left > 0 && refused) || tajweedFailed || extrasFailed) REFUSED_WAIT_MINUTES else 0L
-            if (mayListen()) {
-                // What is left needs something fetched: it is taken up when there is a connection
-                // again, and, if YouTube was refusing, not before it has had a while to relent.
-                journal.note("work done" + (if (left > 0) ", $left left waiting" + (if (refused) " on YouTube" else " for a connection") else "") + if (tajweedLeft) ", the tajweed model still to fetch" else "")
-                if (left > 0 || tajweedLeft || chosenLeft) whenOnline(applicationContext, wait, byYouTube = left > 0 && refused)
-            } else {
-                // The app is closed: what is left is listened to when it is opened again, or
-                // when the phone is charging and left alone. A connection is waited for only
-                // if this run had none, or YouTube refused: with one, all that could be
-                // fetched has been.
-                journal.note("work done with the app closed" + if (left > 0) ", $left left to listen to" else "")
-                val couldFetch = online() && !refused
-                if ((left > 0 && !couldFetch) || (tajweedLeft && (!online() || tajweedFailed)) || chosenLeft) {
-                    whenOnline(applicationContext, wait, byYouTube = left > 0 && refused)
-                }
-                if (left > 0) whenUnused(applicationContext)
-            }
+            // What is left needs something fetched: it is taken up when there is a connection
+            // again, and, if YouTube was refusing, not before it has had a while to relent.
+            journal.note("work done" + (if (left > 0) ", $left left waiting" + (if (refused) " on YouTube" else " for a connection") else "") + if (tajweedLeft) ", the tajweed model still to fetch" else "")
+            if (left > 0 || tajweedLeft || chosenLeft) whenOnline(applicationContext, wait, byYouTube = left > 0 && refused)
             return Result.success()
         } finally {
             _progress.value = null
@@ -446,11 +448,12 @@ class PrepareWorker(context: Context, params: WorkerParameters) : CoroutineWorke
     private fun waiting(): List<Lanes.Waiting> {
         // The speech model and the engine are for every recording.
         val shared = !engine.isReady || !model.isReady
+        val arriving = coming?.takeIf { !it.over }?.id
         return library.playlists.value.flatMap { it.tracks }.filter(::waits)
-            .map { Lanes.Waiting(it.id, library.audio(it.id) != null, shared || !quran.onPhone(it.surah)) }
+            .map { Lanes.Waiting(it.id, library.audio(it.id) != null, shared || !quran.onPhone(it.surah), it.id == arriving, it.id in asked || it.againFrom >= 0) }
     }
 
-    /** The recording to listen to next: the one the reader has open, if its sound is here; otherwise the first in line that has its sound. */
+    /** The recording to listen to next: the one the reader has open, if its sound is here or arriving; otherwise one they asked for. Nothing else. */
     private fun next(): Track? = if (!mayListen() || paused()) null else Lanes.toHear(waiting(), preferred, online(), fetchingId)?.let(library::track)
 
     /** The reader paused the recordings' work; a run started since is for what they chose for the page, and leaves the recordings be. */
@@ -509,6 +512,7 @@ class PrepareWorker(context: Context, params: WorkerParameters) : CoroutineWorke
     /** Unless it has been given another surah since: then what went wrong was to do with the old one. */
     private fun fail(track: Track, message: String) {
         journal.note("surah ${track.surah}: failed: $message")
+        asked -= track.id
         library.update(track.id) {
             when {
                 it.surah != track.surah -> it
@@ -527,8 +531,9 @@ class PrepareWorker(context: Context, params: WorkerParameters) : CoroutineWorke
     private suspend fun prepare(track: Track, forgotten: Int): Unit = coroutineScope {
         val id = track.id
         // Not if it was taken out of the queue, forgotten, or given another surah: what is being done is for this one.
-        // Nor with the app closed: the listening waits for it to be opened, or for the phone to be left charging.
-        fun wanted() = !isStopped && mayListen() && library.timesForgotten(id) == forgotten &&
+        // Nor with the app closed, or the recording closed, unless it was asked for by name: the listening goes with the reader.
+        val byName = id in asked || track.againFrom >= 0
+        fun wanted() = !isStopped && mayListen() && (byName || preferred == id) && library.timesForgotten(id) == forgotten &&
             library.track(id)?.let { it.wanted && it.surah == track.surah } == true && !heardFirst.over(id)
         // The reader reciting to the phone is listened to with the same engine, and comes first:
         // the recording waits, between two of its pieces, until the microphone is let go of.
@@ -616,12 +621,23 @@ class PrepareWorker(context: Context, params: WorkerParameters) : CoroutineWorke
             }
         }
 
-        // The sound was put on the phone by the fetching; gone since, there is nothing to listen to.
-        val audio = library.audio(id) ?: throw Stopped()
+        // The sound was put on the phone by the fetching, or is being put there this moment: then
+        // the listening begins on what has arrived. Gone, there is nothing to listen to.
+        val arriving = coming?.takeIf { it.id == id && !it.over }
+        val here = library.audio(id)
+        if (here == null && arriving == null) throw Stopped()
+        /** The whole sound, once it is all on the phone; null if the download ended without it. */
+        suspend fun allOfIt(): File? {
+            while (arriving != null && !arriving.over && wanted()) delay(IDLE_MS)
+            return library.audio(id)
+        }
         // Roughly where each verse begins, as the fetching found it or as it is found now
         // (see pausesOf): by the side, waiting for nothing and holding nothing up.
         val text = CompletableDeferred<Recital>()
         val looking: Job? = if (track.ready) null else launch(Dispatchers.Default) {
+            // The fetching looks the sound over as it arrives, and keeps what it finds: that is waited for a little.
+            val audio = allOfIt() ?: return@launch
+            if (arriving != null) repeat(PAUSES_WAITS) { if (!library.pauses(id).exists() && isActive) delay(IDLE_MS) }
             val (pauses, total) = pausesOf(track, null, { audio }) { isActive && wanted() } ?: return@launch
             try {
                 starts.found(text.await().sketch(pauses, total))
@@ -654,6 +670,7 @@ class PrepareWorker(context: Context, params: WorkerParameters) : CoroutineWorke
         // words placed afresh, and put into the timings the recording already has.
         val old = if (track.ready && track.againFrom >= 0) timingsIn(timingsFile) else null
         if (old != null) {
+            val audio = allOfIt() ?: throw Stopped()
             val first = track.againFrom.coerceIn(0, verses.size - 1)
             val last = track.againTo.coerceIn(first, verses.size - 1)
             val span = old.spanOf(first, last) ?: throw TooShort()
@@ -674,6 +691,7 @@ class PrepareWorker(context: Context, params: WorkerParameters) : CoroutineWorke
             notes.delete()
             _live.value = Live(id, track.surah, timings)
             mark { it.copy(wanted = false, againFrom = -1, againTo = -1, error = null) }
+            asked -= id
             return@coroutineScope
         }
         // Timings that can't be read have nothing to put some verses back into: all of it is placed again.
@@ -737,32 +755,47 @@ class PrepareWorker(context: Context, params: WorkerParameters) : CoroutineWorke
                 lapPieces = 0
                 lapFrom = System.nanoTime()
             }
+            val onPiece = { piece: Int, frames: IntArray, rows: FloatArray ->
+                // The piece after the one just heard is, as a rule, the one being heard now.
+                hearingAt = (piece + 1) * Hearing.PIECE_MS
+                pieces[piece] = Heard(frames, rows)
+                handOn()
+                // Ten seconds of recitation in however long that took, evened out over the last few pieces.
+                val now = System.nanoTime()
+                val took = (now - last) / 1e9f
+                last = now
+                if (took > 0.05f) speed = if (speed == 0f) Hearing.PIECE_MS / 1000f / took else speed * 0.7f + 0.3f * Hearing.PIECE_MS / 1000f / took
+                if (++lapPieces >= LAP_PIECES) lap()
+                publish()
+            }
+            val next = { done: Set<Int> ->
+                afterTheReader()
+                val at = playing?.takeIf { it.trackId == id }?.ms?.div(Hearing.PIECE_MS)
+                // Nothing is being played, or what is has been heard in order already: on in
+                // order. Otherwise on from where the reader is, for as long as they stay:
+                // only with five minutes in hand is there time for the pieces in order.
+                if (at == null || at < inOrder) null else (at..at + AHEAD_PIECES).firstOrNull { it !in done }
+            }
             val whole = try {
-                listener.listen(
-                    audio, notes, ::wanted,
-                    onPiece = { piece, frames, rows ->
-                        // The piece after the one just heard is, as a rule, the one being heard now.
-                        hearingAt = (piece + 1) * Hearing.PIECE_MS
-                        pieces[piece] = Heard(frames, rows)
-                        handOn()
-                        // Ten seconds of recitation in however long that took, evened out over the last few pieces.
-                        val now = System.nanoTime()
-                        val took = (now - last) / 1e9f
-                        last = now
-                        if (took > 0.05f) speed = if (speed == 0f) Hearing.PIECE_MS / 1000f / took else speed * 0.7f + 0.3f * Hearing.PIECE_MS / 1000f / took
-                        if (++lapPieces >= LAP_PIECES) lap()
-                        publish()
-                    },
-                    onProgress = { report(Step.LISTEN, it) },
-                    next = { done ->
-                        afterTheReader()
-                        val at = playing?.takeIf { it.trackId == id }?.ms?.div(Hearing.PIECE_MS)
-                        // Nothing is being played, or what is has been heard in order already: on in
-                        // order. Otherwise on from where the reader is, for as long as they stay:
-                        // only with five minutes in hand is there time for the pieces in order.
-                        if (at == null || at < inOrder) null else (at..at + AHEAD_PIECES).firstOrNull { it !in done }
-                    },
-                )
+                // While the sound is still arriving it is listened to as it comes, from its start:
+                // by the time it is all here the listening is already under way. Whatever goes
+                // wrong with that (a sound that can't be read before it is whole) costs nothing:
+                // what was heard is in the notes, and the whole sound is listened to from there.
+                if (here == null && arriving != null) {
+                    journal.note("surah ${track.surah}: listening as its sound arrives")
+                    try {
+                        listener.listen(Arriving(arriving.part, arriving.whole, { arriving.over }) { wanted() }, notes, ::wanted, onPiece, { report(Step.LISTEN, it) }) ?: throw Stopped()
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (e: Stopped) {
+                        throw e
+                    } catch (e: Exception) {
+                        journal.note("surah ${track.surah}: couldn't be listened to as it arrived (${detail(e)}); waiting for all of it")
+                    }
+                }
+                // All of it: what the first pass heard is not heard again, and what it missed is.
+                val audio = allOfIt() ?: throw Stopped()
+                listener.listen(audio, notes, ::wanted, onPiece = onPiece, onProgress = { report(Step.LISTEN, it) }, next = next)
             } finally {
                 lap()
             } ?: throw Stopped()
@@ -791,6 +824,7 @@ class PrepareWorker(context: Context, params: WorkerParameters) : CoroutineWorke
             done.delete()
         }
         mark { it.copy(ready = true, playable = true, wanted = false, clarity = timings.clarity, error = null, refresh = false) }
+        asked -= id
     }
 
     /**
@@ -827,14 +861,23 @@ class PrepareWorker(context: Context, params: WorkerParameters) : CoroutineWorke
         var looking: Deferred<Pair<List<IntRange>, Int>?>? = null
         val arriving = Arriving(part, whole) { wanted() && looking?.isActive != false }
         if (!track.ready) looking = async(Dispatchers.Default) { pausesOf(track, arriving, arrived::await) { isActive && wanted() } }
+        // The listening may begin on it as it arrives, if it is the one the reader has open.
+        val onItsWay = Coming(id, part, whole).also { coming = it }
         try {
-            sounds.download(source, part, library.sizeNote(part), ::wanted) { report(Step.DOWNLOAD, it) }
-        } catch (_: InterruptedException) {
-            throw Stopped()
+            try {
+                sounds.download(source, part, library.sizeNote(part), ::wanted) { report(Step.DOWNLOAD, it) }
+            } catch (_: InterruptedException) {
+                throw Stopped()
+            } finally {
+                arriving.over = true
+            }
+            if (!part.renameTo(whole)) throw IOException("couldn't keep the download")
+        } catch (e: Throwable) {
+            onItsWay.failed = true
+            throw e
         } finally {
-            arriving.over = true
+            onItsWay.over = true
         }
-        if (!part.renameTo(whole)) throw IOException("couldn't keep the download")
         library.sizeNote(part).delete()
         arrived.complete(whole)
         journal.note("surah ${track.surah}: its sound is on the phone")
@@ -849,7 +892,9 @@ class PrepareWorker(context: Context, params: WorkerParameters) : CoroutineWorke
             val file = library.timings(id, track.surah)
             val soFar = timingsIn(file) ?: Timings(emptyList(), 1f, heardMs = 0)
             if (!soFar.complete) file.writeWhole(soFar.sketched(sketch).encode())
-            library.update(id) { if (it.surah == track.surah) it.copy(playable = true) else it }
+            // It can be played now. It is listened to when the reader opens it, not before: unless
+            // it is open already, or was asked for by name, nothing more is wanted of it.
+            library.update(id) { if (it.surah == track.surah) it.copy(playable = true, wanted = it.wanted && (id == preferred || id in asked)) else it }
         }
     }
 
@@ -1095,8 +1140,14 @@ class PrepareWorker(context: Context, params: WorkerParameters) : CoroutineWorke
         /** How often, while the reader recites to the phone, it is asked whether they are done, in ms. */
         private const val MIC_WAIT_MS = 200L
 
-        /** In a run's data: that it was started because the phone is charging and not in use. */
-        private const val UNATTENDED = "unattended"
+        /**
+         * The recordings the reader asked by name to have listened to, whether or not they
+         * have them open: listened to after the open one. Forgotten when the app is.
+         */
+        val asked: MutableSet<String> = java.util.concurrent.ConcurrentHashMap.newKeySet()
+
+        /** How many times the pauses the fetching finds in a sound are waited for, a moment each, before they are looked for afresh. */
+        private const val PAUSES_WAITS = 20
 
         /** How many ten-second pieces ahead of where it is being played a recording is listened to before the rest gets its turn: the reader comes first. */
         private const val AHEAD_PIECES = 30
@@ -1121,6 +1172,9 @@ class PrepareWorker(context: Context, params: WorkerParameters) : CoroutineWorke
         fun start(context: Context) {
             val request = OneTimeWorkRequestBuilder<PrepareWorker>().build()
             WorkManager.getInstance(context).enqueueUniqueWork(WORK_NAME, ExistingWorkPolicy.KEEP, request)
+            // An earlier version left a run waiting for the phone to be charging and unused, to
+            // listen to whatever was on it. Nothing is listened to that way now.
+            WorkManager.getInstance(context).cancelUniqueWork(UNUSED_NAME)
         }
 
         /**
@@ -1136,19 +1190,6 @@ class PrepareWorker(context: Context, params: WorkerParameters) : CoroutineWorke
                 .build()
             // In place of a run already waiting, rather than left to it: that run may be the very one asking, about to end.
             WorkManager.getInstance(context).enqueueUniqueWork(WAITING_NAME, ExistingWorkPolicy.REPLACE, request)
-        }
-
-        /**
-         * Has what is left to listen to listened to while the phone is charging and nobody is
-         * using it (its screen has been off a while): Android starts the run then, and stops
-         * it the moment either is no longer so. It takes up where it stopped the next time.
-         */
-        private fun whenUnused(context: Context) {
-            val request = OneTimeWorkRequestBuilder<PrepareWorker>()
-                .setConstraints(Constraints.Builder().setRequiresCharging(true).setRequiresDeviceIdle(true).build())
-                .setInputData(Data.Builder().putBoolean(UNATTENDED, true).build())
-                .build()
-            WorkManager.getInstance(context).enqueueUniqueWork(UNUSED_NAME, ExistingWorkPolicy.KEEP, request)
         }
 
         fun stop(context: Context) {

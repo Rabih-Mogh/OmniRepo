@@ -70,7 +70,8 @@ class CorrectionsTest {
         for (case in cases) {
             val verse = TajweedReference.verse(case.reference)
             val expected = Expected.recited(verse, case.heard.symbols)
-            val got = told(Corrections.of(expected, case.heard))
+            // As the engine tells them: the app itself is more careful about a letter said for another (see Corrections.Care).
+            val got = told(Corrections.of(expected, case.heard, care = Corrections.Care.ENGINE))
             if (got != case.words) differing += "${case.name}\n  want ${case.words}\n  got  $got"
         }
         assertEquals(emptyList(), differing.take(5), "${differing.size} of ${cases.size} cases differ")
@@ -178,6 +179,93 @@ class CorrectionsTest {
         assertEquals(4, words.size)
         for (k in 1..3) assertEquals(words[k - 1].heardUntil, words[k].heardFrom, 0.001f)
         assertEquals(heard.times.last(), words[3].heardUntil, 0.001f)
+    }
+
+    /** Al-Fatihah's second verse, said in one breath, and how it sounds when said right. */
+    private fun second(): Pair<Expected, String> {
+        val verse = TajweedReference.verse(cases().first { it.name.contains(" 1:2 as recited") }.reference)
+        val expected = Expected.breath(verse, 0, verse.size)
+        return expected to expected.script
+    }
+
+    /** [script] heard with [was] in place of the first [wanted] in it, the model [sure] of that sound and giving its twin a chance of [rival]. */
+    private fun misheard(script: String, wanted: Char, was: Char, sure: Float = 0.99f, rival: Float = 0f): HeardScript {
+        val at = script.indexOf(wanted)
+        val said = script.substring(0, at) + was + script.substring(at + 1)
+        return HeardScript(said, FloatArray(said.length) { if (it == at) sure else 1f }, FloatArray(0), FloatArray(said.length) { if (it == at) rival else 0f })
+    }
+
+    private fun letters(words: List<WordRecited>) = words.flatMap { w -> w.corrections.filter { it.fault == Fault.LETTER }.map { it.wanted + ">" + it.heard } }
+
+    @Test
+    fun `a letter said for its twin is told, unless the model nearly heard the right one`() {
+        val (expected, script) = second()
+        // «ٱلْحَمْدُ» said with a ه: the two are made close together, and a reciter does say one for the other.
+        assertEquals(listOf("ح>ه"), letters(Corrections.of(expected, misheard(script, 'ح', 'ه'))))
+        // The model wrote ه but gave ح one chance in ten at that moment: it was torn, and the reciter isn't corrected for it.
+        assertEquals(emptyList(), letters(Corrections.of(expected, misheard(script, 'ح', 'ه', rival = 0.1f))))
+        // One chance in a hundred is no doubt worth the name: told.
+        assertEquals(listOf("ح>ه"), letters(Corrections.of(expected, misheard(script, 'ح', 'ه', rival = 0.01f))))
+        // The rule engine the corrections follow knows nothing of this, and tells it either way.
+        assertEquals(listOf("ح>ه"), letters(Corrections.of(expected, misheard(script, 'ح', 'ه', rival = 0.1f), care = Corrections.Care.ENGINE)))
+    }
+
+    @Test
+    fun `two letters nothing alike are told only when the model is very sure`() {
+        val (expected, script) = second()
+        // A م heard as a ج: no reciter says that, so it takes more than the usual sureness to be told.
+        assertEquals(emptyList(), letters(Corrections.of(expected, misheard(script, 'م', 'ج', sure = 0.9f))))
+        assertEquals(listOf("م>ج"), letters(Corrections.of(expected, misheard(script, 'م', 'ج', sure = 0.99f))))
+        // Letters a reciter does mix up are told at the usual sureness.
+        assertEquals(listOf("ح>ه"), letters(Corrections.of(expected, misheard(script, 'ح', 'ه', sure = 0.9f))))
+        assertEquals(listOf("د>ذ"), letters(Corrections.of(expected, misheard(script, 'د', 'ذ', sure = 0.9f))))
+        // The echo of a qalqalah, or a sign of length, heard where a letter stands is not a letter said for another.
+        assertEquals(emptyList(), letters(Corrections.of(expected, misheard(script, 'م', 'ڇ'))))
+        assertEquals(listOf("م>ڇ"), letters(Corrections.of(expected, misheard(script, 'م', 'ڇ'), care = Corrections.Care.ENGINE)))
+        // As the engine tells them, every one is told at the one sureness.
+        assertEquals(listOf("م>ج"), letters(Corrections.of(expected, misheard(script, 'م', 'ج', sure = 0.9f), care = Corrections.Care.ENGINE)))
+    }
+
+    @Test
+    fun `the place a reciter has reached is found from the last few seconds heard`() {
+        // Every expert verse of three words or more, followed as it is recited: a look every 0.4 s at the last 3.5 s of sound.
+        var looks = 0
+        var same = 0
+        var lost = 0
+        for (case in cases().filter { it.name.contains("as recited") }) {
+            val verse = TajweedReference.verse(case.reference)
+            if (verse.size < 3) continue
+            val whole = Expected.breath(verse, 0, verse.size)
+            val symbols = case.heard.symbols
+            val times = case.heard.times
+            var before = 0
+            var t = 1.0f
+            while (t <= times[symbols.length - 1] + 0.4f) {
+                val said = symbols.indices.count { times[it] <= t }
+                val from = symbols.indices.count { times[it] <= t - 3.5f }
+                // Until there is more than the tail's length of sound, all of it is heard, from the start.
+                val at = if (from == 0) whole.place(symbols.substring(0, said)) else whole.place(symbols.substring(from, said), before)
+                looks++
+                if (at == null) lost++ else {
+                    before = at
+                    if (whole.wordAt(at) == whole.wordAt(whole.place(symbols.substring(0, said)))) same++
+                }
+                t += 0.4f
+            }
+        }
+        // The word it finds is the word hearing everything from the start finds, all but once in a hundred looks.
+        assertTrue(looks > 500, "$looks looks")
+        assertTrue(same * 100 >= looks * 97, "$same of $looks looks found the same word; $lost found none")
+        // The place in a word: nothing of it at its start, all of it at its end.
+        val whole = Expected.breath(TajweedReference.verse(cases().first { it.name.contains(" 1:2 as recited") }.reference), 0, 4)
+        assertEquals(-1, whole.wordAt(0))
+        assertEquals(0f, whole.partAt(0))
+        assertEquals(3, whole.wordAt(whole.script.length))
+        assertEquals(1f, whole.partAt(whole.script.length))
+        assertTrue(whole.partAt(whole.spans[3] + 1) in 0.01f..0.5f)
+        // A tail unlike anything in the verse says nothing.
+        assertEquals(null, whole.place("ققققققققققق", 5))
+        assertEquals(null, whole.place("قق", 5))
     }
 
     @Test

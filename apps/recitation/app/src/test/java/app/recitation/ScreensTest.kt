@@ -644,6 +644,24 @@ class ScreensTest {
 
     @Test
     @Config(qualifiers = "en-rUS-w411dp-h891dp-420dpi")
+    fun whileTheReaderRecitesTheLetterBeingSaidIsLitAndTheLevelOfTheirVoiceShows() {
+        // 1:2, the reader half way through its third word.
+        show("en-day-recite-live") {
+            ReciteContent(
+                app.recitation.core.SURAHS[0], 2, fatihah[1], Reciting.Listening, needsModel = false, onMic = {}, onFetch = {}, onPrevious = {}, onNext = {}, onBack = {},
+                reached = 2, reachedPart = 0.6f, level = 0.7f,
+            )
+        }
+        compose.onNodeWithTag("reciting-word").assertIsDisplayed()
+        // How loud the phone hears them, and that it stops by itself.
+        compose.onNodeWithTag("mic-level").assertIsDisplayed()
+        compose.onNodeWithText("It stops by itself when you fall silent", substring = true).assertIsDisplayed()
+        // The letter being said in «رَبِّ»: the second, with its signs.
+        assertEquals("بِّ", app.recitation.core.Spoken.letter("رَبِّ", 0.6f)?.let { "رَبِّ".substring(it.first, it.last + 1) })
+    }
+
+    @Test
+    @Config(qualifiers = "en-rUS-w411dp-h891dp-420dpi")
     fun aWordToGoOverCanBePlayedBackAsTheReaderSaidIt() {
         // 1:2 recited with its last madd held short: that word is where it is in the take, from 3.1 s to 4.4 s.
         val heard = List(4) { w ->
@@ -1831,10 +1849,13 @@ class ScreensTest {
         compose.onAllNodesWithContentDescription("Listening to the recitation… 43%").onFirst().assertIsDisplayed()
         compose.onAllNodesWithContentDescription("Play")[1].performClick()
         assertTrue(opened?.id == "b")
-        // One whose listening was stopped says so, and its button takes the listening up again.
+        // One that is on the phone and hasn't been listened to the end says so, and is played like any
+        // other: it is listened to as it plays, so there is nothing to ask for first.
         compose.onNodeWithContentDescription("Has a recitation on the phone, not listened to the end yet").assertIsDisplayed()
-        compose.onNodeWithContentDescription("Get ready").performClick()
-        assertTrue(asked?.single()?.id == "c")
+        compose.onNodeWithContentDescription("Get ready").assertDoesNotExist()
+        compose.onAllNodesWithContentDescription("Play")[2].performClick()
+        assertTrue(opened?.id == "c")
+        assertNull(asked)
     }
 
     /** Al-Fatihah as each script writes it: the Madinah mushaf's, the IndoPak one, and everyday spelling. */
