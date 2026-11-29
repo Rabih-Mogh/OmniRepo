@@ -19,6 +19,9 @@ object Prompt {
     const val PUZZLES = 2
     const val LESSONS = 2
 
+    /** The most reels of a day that show a photograph. */
+    const val PHOTOS = 5
+
     /** The most hooks of earlier reels a request lists, newest kept. */
     const val REMEMBERED = 150
 
@@ -60,6 +63,7 @@ object Prompt {
             }
             append("- $PUZZLES of kind \"puzzle\".\n- The rest of kind \"idea\".\n")
             append("Every \"id\" starts with \"$day-\". Give no reel a \"lesson\". Only a news reel has a \"source\".\n")
+            append("Up to $PHOTOS of the reels may show a photograph in place of a drawn visual: an \"image\" visual, on a reel about something that can be photographed.\n")
             append("\n# The reader\n\n").append(reader)
             used(used, "hooks", "its idea")
             if (news > 0) {
@@ -80,6 +84,8 @@ object Prompt {
         append("Today is $day. Write today's $LESSONS lessons and, for each, the one reel that leads to it: ")
         append("a reel of kind \"idea\" on the same subject, whose \"lesson\" is the lesson's id, which raises the question the lesson opens with and leaves it open.\n")
         append("Every \"id\" starts with \"$day-\". The lessons are on different subjects. No reel has a \"source\".\n")
+        append("Give each lesson one \"scene\", two if the idea needs them: a short film in which the lesson's central idea is seen to happen. ")
+        append("Work out every place and number in it, and keep everything on the stage.\n")
         append("\n# The reader\n\n").append(reader)
         used(used, "lessons and reels", "what it teaches")
         append("\nAnswer as {\"reels\": [ ... ], \"lessons\": [ ... ]}, with $LESSONS of each.\n")

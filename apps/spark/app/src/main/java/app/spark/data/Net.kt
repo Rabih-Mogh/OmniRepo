@@ -19,6 +19,21 @@ internal object Net {
         return reply.body
     }
 
+    /** The bytes at [url], for what isn't text. The same refusals as [get]. */
+    fun bytes(url: String, limit: Int, headers: Map<String, String> = emptyMap()): ByteArray {
+        val conn = URL(url).openConnection() as HttpURLConnection
+        try {
+            conn.connectTimeout = 20_000
+            conn.readTimeout = 30_000
+            conn.useCaches = false
+            for ((name, value) in headers) conn.setRequestProperty(name, value)
+            if (conn.responseCode != HttpURLConnection.HTTP_OK) throw IOException("HTTP ${conn.responseCode}")
+            return conn.inputStream.use { raw(it, limit).toByteArray() }
+        } finally {
+            conn.disconnect()
+        }
+    }
+
     /** Whatever is answered at [url], errors included. */
     fun fetch(url: String, headers: Map<String, String>, limit: Int): Reply = send(url, null, headers, limit, 30_000)
 
@@ -46,7 +61,9 @@ internal object Net {
         }
     }
 
-    private fun read(input: InputStream, limit: Int): String {
+    private fun read(input: InputStream, limit: Int): String = raw(input, limit).toString("UTF-8")
+
+    private fun raw(input: InputStream, limit: Int): ByteArrayOutputStream {
         val bytes = ByteArrayOutputStream()
         val buf = ByteArray(1 shl 14)
         while (true) {
@@ -55,6 +72,6 @@ internal object Net {
             bytes.write(buf, 0, n)
             if (bytes.size() > limit) throw IOException("Too large.")
         }
-        return bytes.toString("UTF-8")
+        return bytes
     }
 }

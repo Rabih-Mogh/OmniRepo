@@ -1,7 +1,9 @@
 package app.spark.data
 
 import android.content.Context
+import android.os.SystemClock
 import app.spark.core.Letter
+import app.spark.core.Pace
 import app.spark.core.Packs
 import app.spark.core.Prompt
 import app.spark.core.Supply
@@ -42,8 +44,11 @@ object Writer {
         /** It does. */
         data object Works : State
 
-        /** At work on [step] of [STEPS]: the news, the reels, the lessons. */
-        data class Working(val step: Int) : State
+        /**
+         * At work on [stage], since [since] on the phone's running clock ([clock]); the
+         * whole pack was begun at [began]. [Pace] turns these into how full a bar is.
+         */
+        data class Working(val stage: Pace.Stage, val since: Long, val began: Long) : State
         data class Done(val reels: Int, val lessons: Int) : State
 
         /** [said] is the service's own explanation, when it gave one. */
@@ -52,13 +57,16 @@ object Writer {
 
     enum class Why { OFFLINE, KEY, QUOTA, EMPTY, OTHER }
 
-    const val STEPS = 3
     private const val RESTING_MS = 60 * 60 * 1000L
     private const val BRIEF = "GENERATE.md"
     private const val STARTER = "starter.json"
 
     /** Today. Tests set their own. */
     internal var today: () -> LocalDate = LocalDate::now
+
+    /** The phone's running clock, in milliseconds: what the stages of the work are timed on. */
+    var clock: () -> Long = SystemClock::elapsedRealtime
+        internal set
 
     private val _state = MutableStateFlow<State>(State.Idle)
     val state: StateFlow<State> = _state.asStateFlow()
@@ -67,6 +75,11 @@ object Writer {
 
     /** The user's key, or null when they have given none. */
     val key: StateFlow<String?> = _key.asStateFlow()
+
+    /** Puts the writer in [state]. For tests of the screens that show it. */
+    internal fun show(state: State) {
+        _state.value = state
+    }
 
     private var opened = false
     private var tried = 0L
@@ -151,10 +164,11 @@ object Writer {
             tried = now
             val kept = Store.kept.value
             val shelf = Library.shelf.value
-            _state.value = State.Working(1)
+            val began = clock()
+            _state.value = State.Working(Pace.Stage.NEWS, began, began)
             _state.value = try {
                 withContext(Dispatchers.IO) {
-                    Draft(app, key, date, Letter.reader(kept.wishes, kept.taste), shelf).write { _state.value = State.Working(it) }
+                    Draft(app, key, date, Letter.reader(kept.wishes, kept.taste), shelf).write { _state.value = State.Working(it, clock(), began) }
                 }
             } catch (e: Gemini.Refused) {
                 when (e.why) {
@@ -179,17 +193,21 @@ object Writer {
         val starter = JSONObject(app.assets.open(STARTER).bufferedReader().use { it.readText() })
         var models = emptyList<String>()
 
-        fun write(step: (Int) -> Unit): State {
+        fun write(stage: (Pace.Stage) -> Unit): State {
             val stories = News.fetch()
             models = Gemini.models(key)
 
-            step(2)
+            stage(Pace.Stage.REELS)
             val hooks = shelf.reels.values.map { it.hook }
-            val reels = part(Prompt.system(brief, examples(lessons = false)), Prompt.reels(day, reader, hooks, stories), stories)
+            val reels = part(Prompt.system(brief, examples(lessons = false)), Prompt.reels(day, reader, hooks, stories), stories) { stage(Pace.Stage.REELS_AGAIN) }
 
-            step(3)
+            stage(Pace.Stage.LESSONS)
             val used = shelf.lessons.values.map { it.title } + list(reels, "reels").map { it.optString("hook") }
-            val lessons = part(Prompt.system(brief, examples(lessons = true)), Prompt.lessons(day, reader, used), emptyList())
+            val lessons = plain(part(Prompt.system(brief, examples(lessons = true)), Prompt.lessons(day, reader, used), emptyList()) { stage(Pace.Stage.LESSONS_AGAIN) })
+
+            stage(Pace.Stage.PICTURES)
+            pictured(reels)
+            pictured(lessons)
 
             val pack = pack(list(reels, "reels") + list(lessons, "reels"), list(lessons, "lessons"))
             val read = Packs.read(pack).pack
@@ -202,14 +220,16 @@ object Writer {
          * One of the pack's two answers. An answer the checker faults is sent back once with
          * its faults, and the better of the two is kept. News that doesn't point at one of
          * the [stories] it was given is left out: a link nobody handed the model is a link it made up.
+         * [again] is told when the answer is sent back.
          */
-        private fun part(system: String, ask: String, stories: List<Prompt.Story>): JSONObject {
+        private fun part(system: String, ask: String, stories: List<Prompt.Story>, again: () -> Unit): JSONObject {
             val urls = stories.map { it.url }.toSet()
             val answer = ask(system, ask)
             val first = read(answer)
             val faults = first?.let { faults(it, urls) } ?: listOf("the answer wasn't one JSON object")
             var best = first
             if (faults.isNotEmpty()) {
+                again()
                 // A second answer that never comes leaves the first to stand.
                 val second = try {
                     read(ask(system, Prompt.again(ask, answer, faults)))
@@ -222,6 +242,40 @@ object Writer {
             val reels = JSONArray()
             for (reel in list(kept, "reels")) if (sourced(reel, urls)) reels.put(reel)
             return kept.put("reels", reels)
+        }
+
+        /**
+         * A scene is the hardest thing in a pack to get right, and the one a lesson can
+         * best do without. A lesson the checker still turns down is offered once more with
+         * its scenes taken out: better the lesson without its film than no lesson.
+         */
+        private fun plain(answer: JSONObject): JSONObject {
+            val lessons = list(answer, "lessons")
+            val passed = Packs.read(pack(list(answer, "reels"), lessons)).pack?.lessons.orEmpty().map { it.id }.toSet()
+            for (lesson in lessons) {
+                if (lesson.optString("id") in passed) continue
+                val steps = lesson.optJSONArray("steps") ?: continue
+                for (i in 0 until steps.length()) {
+                    val step = steps.optJSONObject(i) ?: continue
+                    for (place in listOf("visual", "reveal")) if (step.optJSONObject(place)?.optString("kind") == "scene") step.remove(place)
+                }
+            }
+            return answer
+        }
+
+        /**
+         * Looks up every photograph the answer names, which also fetches it, so the feed
+         * has it at hand. One that Wikipedia has no picture for is taken out: the reel or
+         * step reads the same without it.
+         */
+        private fun pictured(answer: JSONObject) {
+            val holders = list(answer, "reels") + list(answer, "lessons").flatMap { lesson -> lesson.optJSONArray("steps")?.let { steps -> (0 until steps.length()).mapNotNull(steps::optJSONObject) }.orEmpty() }
+            for (holder in holders) {
+                for (place in listOf("visual", "reveal")) {
+                    val visual = holder.optJSONObject(place) ?: continue
+                    if (visual.optString("kind") == "image" && Images.find(app, visual.optString("wiki")) == null) holder.remove(place)
+                }
+            }
         }
 
         // The first model that answers is the one the rest of the pack is asked of.

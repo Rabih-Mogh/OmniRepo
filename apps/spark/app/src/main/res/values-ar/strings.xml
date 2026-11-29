@@ -46,7 +46,8 @@
         <item quantity="other">%1$d مقطع آخر يُكمل هدف اليوم.</item>
     </plurals>
     <string name="end_title">هذا كل شيء الآن</string>
-    <string name="end_body">تُجهَّز دفعة جديدة كل صباح. أخبر «شرارة» بما تريد أن تتعلّمه، وسيأتي في دفعة قادمة.</string>
+    <string name="end_body">يستطيع «شرارة» أن يكتب مقاطع جديدة بنفسه، بمفتاح مجاني من Google. أعدّه من الشاشة التي خلف سلسلة الأيام، وهناك أيضاً تقول ما تريد أن تتعلّمه.</string>
+    <string name="end_body_key">تُكتب مقاطع أخرى غداً. أخبر «شرارة» بما تريد أن تتعلّمه، وسيأتي فيها.</string>
     <string name="end_wishes">ما أريد أن أتعلّمه</string>
 
     <!-- A lesson -->
@@ -65,6 +66,8 @@
     <string name="lesson_done_title">انتهى الدرس</string>
     <string name="lesson_done_score">%1$d من %2$d صحيحة من أول مرة</string>
     <string name="lesson_done_back">العودة إلى المقاطع</string>
+    <string name="scene_again">أعد العرض</string>
+    <string name="photo_credit">الصورة: ويكيبيديا</string>
 
     <!-- The screen about you -->
     <string name="you_streak">أيام متتالية</string>
@@ -86,7 +89,7 @@
     <string name="goal_about">عدد المقاطع في اليوم، مع درس واحد. بعدها يخبرك التطبيق أنك انتهيت.</string>
     <string name="goal_reels">%1$d مقاطع</string>
     <string name="sounds_title">الأصوات والاهتزاز</string>
-    <string name="sounds_about">نغمة قصيرة واهتزازة خفيفة عند الإجابة وعند إنهاء درس أو بلوغ هدفك. تصمت النغمات ما دام الهاتف على الوضع الصامت.</string>
+    <string name="sounds_about">أصوات خفيفة مع وصول سطور المقطع وتحرّك صور الدرس، ونغمة مع اهتزازة خفيفة عند الإجابة وعند إنهاء درس أو بلوغ هدفك. تصمت كلها ما دام الهاتف على الوضع الصامت.</string>
     <string name="wishes_title">ما أريد أن أتعلّمه</string>
     <string name="wishes_about">المقاطع التي تطابق القائمة تأتي أولاً. لتُصنع مقاطع ودروس جديدة لها، أرسل القائمة.</string>
     <string name="wishes_about_writer">المقاطع التي تطابق القائمة تأتي أولاً، والمقاطع التالية التي تُكتب على هذا الهاتف تُصنع لها.</string>
@@ -108,17 +111,24 @@
     <string name="writer_written">كُتبت مقاطع اليوم. يمكن كتابة المزيد غداً.</string>
     <string name="writer_checking">جارٍ سؤال Google عن المفتاح…</string>
     <string name="writer_works">المفتاح يعمل.</string>
-    <string name="writer_working">جارٍ الكتابة، الخطوة %1$d من %2$d: %3$s. يستغرق ذلك بضع دقائق.</string>
-    <string name="writer_step_news">الأخبار</string>
-    <string name="writer_step_reels">المقاطع</string>
-    <string name="writer_step_lessons">الدروس</string>
+    <string name="writer_working">يستغرق ذلك بضع دقائق. يمكنك مغادرة هذه الشاشة: تستمر الكتابة.</string>
+    <string name="writer_stage_news">قراءة الأخبار</string>
+    <string name="writer_stage_reels">كتابة المقاطع</string>
+    <string name="writer_stage_reels_again">تصحيح المقاطع</string>
+    <string name="writer_stage_lessons">كتابة الدروس</string>
+    <string name="writer_stage_lessons_again">تصحيح الدروس</string>
+    <string name="writer_stage_pictures">البحث عن الصور</string>
+    <string name="writer_progress">%1$d%%، %2$s</string>
+    <string name="writer_feed">جارٍ كتابة مقاطع جديدة</string>
+    <string name="writer_end_title">تُكتب الآن مقاطع جديدة</string>
+    <string name="writer_end_body">تنضم إلى مقاطعك حال جهوزها.</string>
     <string name="writer_done">أُضيف إلى مقاطعك %1$d من المقاطع الجديدة و%2$d من الدروس.</string>
     <string name="writer_failed_offline">تعذّر الوصول إلى Google. هل الهاتف متصل بالإنترنت؟</string>
     <string name="writer_failed_key">لم يقبل Google هذا المفتاح. تأكد من نسخه كاملاً، أو أنشئ مفتاحاً جديداً.</string>
     <string name="writer_failed_quota">استُنفد الحدّ المجاني للمفتاح حالياً. يبدأ من جديد غداً.</string>
     <string name="writer_failed_empty">ما وصل خالف قواعد كثيرة فلا يصلح. حاول مرة أخرى.</string>
     <string name="writer_failed_other">ردّ Google بخطأ:</string>
-    <string name="writer_privacy">يبقى المفتاح على هذا الهاتف ولا يُرسل إلا إلى Google. يخبر كل طلب Google بما تريد تعلّمه وبالمواضيع التي شدّت انتباهك. في الخطة المجانية قد يستخدم Google ما يُرسل لتحسين منتجاته.</string>
+    <string name="writer_privacy">يبقى المفتاح على هذا الهاتف ولا يُرسل إلا إلى Google. يخبر كل طلب Google بما تريد تعلّمه وبالمواضيع التي شدّت انتباهك. في الخطة المجانية قد يستخدم Google ما يُرسل لتحسين منتجاته. تُجلب الصور من ويكيبيديا، ولا يُذكر لها إلا اسم المقالة التي تنتمي إليها كل صورة.</string>
     <string name="taste_title">ما تعلّمه «شرارة»</string>
     <string name="taste_about">مقدار ما شدّ كل موضوع انتباهك حتى الآن. بهذا تُرتَّب مقاطعك.</string>
     <string name="taste_empty">شاهد بضعة مقاطع أولاً.</string>

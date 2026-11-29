@@ -37,6 +37,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import app.spark.core.Scene
 import app.spark.core.Visual
 import java.util.Locale
 import kotlin.math.abs
@@ -56,7 +57,8 @@ fun plain(value: Double): String {
 /**
  * Draws [visual] as far along as [progress] (0 to 1) has it: a number partly counted, bars
  * partly grown, a curve partly drawn. [ink] is the colour of text here and [glow] what stands out.
- * A [compact] one is drawn smaller, for a reel with a lot to say.
+ * A [compact] one is drawn smaller, for a reel with a lot to say. A [Scene] plays itself
+ * through from the moment it is shown, whatever [progress] says.
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -277,6 +279,11 @@ fun VisualView(visual: Visual, progress: Float, ink: Color, glow: Color, modifie
                 if (lit > 0f) drawRoundRect(glow.copy(alpha = lit), at, square, corner)
             }
         }
+
+        is Visual.Image -> PhotoView(visual, ink, modifier, compact)
+
+        // A film runs on its own clock, not on the page's.
+        is Scene -> SceneView(visual, modifier)
 
         // Side by side, and on to a new line when the row is full.
         is Visual.Chain -> FlowRow(modifier.fillMaxWidth(), Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally), Arrangement.spacedBy(8.dp)) {

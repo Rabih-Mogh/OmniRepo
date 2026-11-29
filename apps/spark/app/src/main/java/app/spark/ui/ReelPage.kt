@@ -30,6 +30,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -108,6 +109,16 @@ fun ReelPage(
 
     val p = progress.value
     fun shown(part: Int): Float = ((p - starts[part]) * total / 350f).coerceIn(0f, 1f)
+
+    // Each line that comes up is heard as it lands: a soft note, a step up the tune from the one before.
+    val part = starts.indexOfLast { it <= p }
+    var heard by remember(reel) { mutableIntStateOf(part) }
+    LaunchedEffect(part) {
+        if (part > heard) {
+            heard = part
+            if (active) feel.hear(Chime.NOTE, Chime.tune(part + 1))
+        }
+    }
 
     // The reels are in English whatever the phone's language, so they always read from the left.
     CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
@@ -232,10 +243,16 @@ fun ReelPage(
                         tint = if (liked) look.glow else Ink,
                     )
                 }
-                IconButton(onClick = onLess) { Icon(AppIcons.Less, stringResource(R.string.reel_less), tint = Ink.copy(alpha = 0.8f)) }
+                IconButton(onClick = {
+                    feel(Chime.POP)
+                    onLess()
+                }) { Icon(AppIcons.Less, stringResource(R.string.reel_less), tint = Ink.copy(alpha = 0.8f)) }
                 Spacer(Modifier.weight(1f))
                 if (lessonDone != null) {
-                    Button(onClick = onLesson, colors = ButtonDefaults.buttonColors(containerColor = look.glow, contentColor = Night)) {
+                    Button(onClick = {
+                        feel(Chime.TAP)
+                        onLesson()
+                    }, colors = ButtonDefaults.buttonColors(containerColor = look.glow, contentColor = Night)) {
                         if (lessonDone) {
                             Icon(AppIcons.Check, null, Modifier.padding(end = 6.dp).width(18.dp))
                         }

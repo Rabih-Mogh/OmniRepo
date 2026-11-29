@@ -5,8 +5,11 @@ import android.os.Looper
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import app.spark.core.Kind
+import app.spark.core.Pace
+import app.spark.core.Visual
 import app.spark.core.Watch
 import app.spark.data.Gemini
+import app.spark.data.Images
 import app.spark.data.Library
 import app.spark.data.News
 import app.spark.data.Store
@@ -55,6 +58,11 @@ class WriterTest {
     private var refuses: Pair<Int, String>? = null
     private var gone = setOf<String>()
     private var reelsAnswer: (again: Boolean) -> String = { reels(reel("chip"), reel("doors")).toString() }
+    private var lessonsAnswer: () -> String = { lessons.toString() }
+
+    // What the writer said it was doing each time something was asked of the server.
+    private val stages = ArrayList<Pace.Stage?>()
+    private val looked = ArrayList<String>()
     private val asked = ArrayList<RecordedRequest>()
     private val bodies = ArrayList<String>()
 
@@ -70,6 +78,15 @@ class WriterTest {
                         """<rss><channel><item><title>A new chip</title><description>It does one thing well.</description><link>https://example.com/chip</link></item></channel></rss>""",
                     )
                 }
+                stages += (Writer.state.value as? Writer.State.Working)?.stage
+                // Standing in for Wikipedia: one article has a picture, the rest have none.
+                if (path.startsWith("/w/api.php")) {
+                    looked += request.requestUrl?.queryParameter("titles").orEmpty()
+                    val page = JSONObject().put("title", looked.last()).put("fullurl", "https://en.wikipedia.org/wiki/Monty_Hall_problem")
+                    if (looked.last() == "Monty Hall problem") page.put("thumbnail", JSONObject().put("source", server.url("/img/doors.png").toString()))
+                    return MockResponse().setBody(JSONObject().put("query", JSONObject().put("pages", JSONArray(listOf(page)))).toString())
+                }
+                if (path == "/img/doors.png") return MockResponse().setBody("not really a picture")
                 asked += request
                 val body = request.body.readUtf8()
                 bodies += body
@@ -83,7 +100,7 @@ class WriterTest {
                 val model = if (new) json.getString("model") else path.substringAfter("/models/").substringBefore(":")
                 if (model in gone) return error(404, "not_found", "No such model.")
                 val text = if (new) json.getString("input") else json.getJSONArray("contents").getJSONObject(0).getJSONArray("parts").getJSONObject(0).getString("text")
-                val answer = if ("Write today's reels" in text) reelsAnswer("# What is wrong with it" in text) else lessons.toString()
+                val answer = if ("Write today's reels" in text) reelsAnswer("# What is wrong with it" in text) else lessonsAnswer()
                 // Wrapped the way a model likes to wrap it.
                 val wrapped = "```json\n$answer\n```"
                 return MockResponse().setBody(
@@ -98,6 +115,9 @@ class WriterTest {
         server.start()
         Gemini.base = server.url("/v1beta/").toString()
         News.feeds = listOf(News.Feed("Example News", server.url("/feed.xml").toString()))
+        Images.api = server.url("/w/api.php").toString()
+        Images.ours = { true }
+        Images.reset()
         Library.base = null
         Library.load(context)
         Store.today = { LocalDate.parse(day).toEpochDay() }
@@ -195,6 +215,59 @@ class WriterTest {
         val again = JSONObject(written[1]).getString("input")
         assertTrue("# Your earlier answer" in again)
         assertTrue("- $day-doors: \"hook\" is 91 characters; the most is 90" in again)
+    }
+
+    @Test
+    fun `the writer says which stage it is at, for the bar to show`() {
+        val long = reel("doors").put("hook", "x".repeat(91))
+        val photo = reel("doors").put("visual", JSONObject().put("kind", "image").put("wiki", "Monty Hall problem").put("alt", "Three doors"))
+        reelsAnswer = { again -> if (again) reels(reel("chip"), photo).toString() else reels(reel("chip"), long).toString() }
+        key("k")
+        stages.clear()
+        write()
+        assertEquals(Writer.State.Done(reels = 3, lessons = 1), Writer.state.value)
+        // The models are listed while the news is read; then the reels, sent back once, the lessons, and the picture looked up and fetched.
+        assertEquals(
+            listOf(Pace.Stage.NEWS, Pace.Stage.REELS, Pace.Stage.REELS_AGAIN, Pace.Stage.LESSONS, Pace.Stage.PICTURES, Pace.Stage.PICTURES),
+            stages.filterNotNull(),
+        )
+    }
+
+    @Test
+    fun `a photograph is looked up and fetched as the pack is written, and one that isn't to be had is left out`() {
+        val found = reel("doors").put("visual", JSONObject().put("kind", "image").put("wiki", "Monty Hall problem").put("alt", "Three doors, one open"))
+        val bare = reel("chip").put("visual", JSONObject().put("kind", "image").put("wiki", "A chip nobody photographed").put("alt", "A chip"))
+        reelsAnswer = { reels(bare, found).toString() }
+        key("k")
+        write()
+        assertEquals(Writer.State.Done(reels = 3, lessons = 1), Writer.state.value)
+        assertEquals(listOf("A chip nobody photographed", "Monty Hall problem"), looked)
+        assertEquals(Visual.Image("Monty Hall problem", "Three doors, one open"), shelf.reels.getValue("$day-doors").visual)
+        // The reel whose article has no picture is kept, and reads the same without one.
+        assertNull(shelf.reels.getValue("$day-chip").visual)
+        // The picture is on the phone before the reel is ever shown.
+        val kept = Images.find(context, "Monty Hall problem")!!
+        assertEquals("not really a picture", kept.file.readText())
+        assertEquals("https://en.wikipedia.org/wiki/Monty_Hall_problem", kept.page)
+        assertEquals(2, looked.size)
+    }
+
+    @Test
+    fun `a lesson turned down only for its scene is kept without the scene`() {
+        // The same lesson, with a move made on a thing that was never drawn: sent back once, and wrong again.
+        val broken = lessons.toString().replace("\"do\":\"flash\",\"thing\":\"n\"", "\"do\":\"flash\",\"thing\":\"nobody\"")
+        assertTrue(broken != lessons.toString())
+        lessonsAnswer = { broken }
+        key("k")
+        write()
+        assertEquals(Writer.State.Done(reels = 3, lessons = 1), Writer.state.value)
+        assertEquals(3, written.size)
+        assertTrue("there is no thing \"nobody\"" in JSONObject(written[2]).getString("input"))
+        val steps = shelf.lessons.getValue("$day-pairs").steps
+        assertNull(steps[3].picture)
+        // Its other pictures are as they were.
+        assertTrue(steps[0].reveal != null && steps[3].reveal != null)
+        assertEquals("$day-pairs", shelf.reels.getValue("$day-birthday").lesson)
     }
 
     @Test

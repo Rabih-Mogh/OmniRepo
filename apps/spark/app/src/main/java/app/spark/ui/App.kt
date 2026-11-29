@@ -57,6 +57,13 @@ fun App() {
         if (met && !wasMet) feel(Chime.GOAL)
         wasMet = met
     }
+    // New reels written on the phone are heard as they join the feed.
+    val writer by Writer.state.collectAsStateWithLifecycle()
+    var wasWriting by remember { mutableStateOf(false) }
+    LaunchedEffect(writer) {
+        if (wasWriting && writer is Writer.State.Done) feel(Chime.ARRIVE)
+        wasWriting = writer is Writer.State.Working
+    }
     UpdateDialog()
 
     val current = screen

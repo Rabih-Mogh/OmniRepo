@@ -7,6 +7,7 @@ import kotlin.math.abs
 import kotlin.math.exp
 import kotlin.math.pow
 import kotlin.math.sin
+import kotlin.random.Random
 
 private const val C4 = 261.63
 private const val E4 = 329.63
@@ -19,8 +20,12 @@ private const val E6 = 1318.5
 private const val G6 = 1568.0
 private const val C7 = 2093.0
 
-/** One struck note: when it starts and how long it rings, in milliseconds, and how loud next to the others. */
-private class Note(val at: Int, val hz: Double, val lasts: Int, val loud: Double = 1.0, val to: Double = hz)
+/**
+ * One struck note: when it starts and how long it rings, in milliseconds, and how loud next
+ * to the others. One made of [air] is a breath of noise in place of a bell, its brightness
+ * sliding from [hz] to [to].
+ */
+private class Note(val at: Int, val hz: Double, val lasts: Int, val loud: Double = 1.0, val to: Double = hz, val air: Boolean = false)
 
 /**
  * The app's sounds. Each is a few bell-like notes worked out from sine waves, so no sound
@@ -29,6 +34,24 @@ private class Note(val at: Int, val hz: Double, val lasts: Int, val loud: Double
 enum class Chime(private val notes: List<Note>) {
     /** A light touch: an answer picked, a like. A quick blip that slides up. */
     TAP(listOf(Note(0, 660.0, 70, 0.45, to = 990.0))),
+
+    /** A slider crossing a notch: the shortest blip there is. */
+    TICK(listOf(Note(0, 1320.0, 45, 0.4))),
+
+    /** Something arriving on the page: a reel's next line, a shape drawn in a scene. One soft pluck, played up a scale. */
+    NOTE(listOf(Note(0, C5, 240, 0.5))),
+
+    /** Something travelling: a shape moved, a page turned. A breath of air that brightens and fades. */
+    SLIDE(listOf(Note(0, 500.0, 230, 0.45, to = 2600.0, air = true))),
+
+    /** One shape becoming another: two notes sliding up together, a fifth apart. */
+    MORPH(listOf(Note(0, C5, 300, 0.5, to = G5), Note(70, G5, 300, 0.35, to = C6))),
+
+    /** Something taken away: a quick blip that falls. */
+    POP(listOf(Note(0, 560.0, 100, 0.45, to = 280.0))),
+
+    /** New reels written and in the feed: three quick notes going up. */
+    ARRIVE(listOf(Note(0, E5, 160, 0.7), Note(80, G5, 160, 0.7), Note(160, C6, 420, 0.7))),
 
     /** A puzzle's answer shown: one note. */
     REVEAL(listOf(Note(0, A5, 280, 0.6))),
@@ -52,8 +75,18 @@ enum class Chime(private val notes: List<Note>) {
             val from = note.at * RATE / 1000
             val length = note.lasts * RATE / 1000
             var phase = 0.0
+            // The same hiss every time, so the sound is the same on every phone.
+            val hiss = Random(7)
+            var breath = 0.0
             for (i in 0 until length) {
                 val along = i / length.toDouble()
+                if (note.air) {
+                    // Noise with its top taken off, less of it as the note goes on; it swells and dies away with no edge.
+                    val open = 1 - exp(-2 * PI * (note.hz + (note.to - note.hz) * along) / RATE)
+                    breath += open * (hiss.nextDouble(-1.0, 1.0) - breath)
+                    mix[from + i] += note.loud * sin(PI * along).pow(2) * breath
+                    continue
+                }
                 phase += 2 * PI * (note.hz + (note.to - note.hz) * along) / RATE
                 // A bell: struck at once, dying away, its overtones dying sooner.
                 val struck = minOf(1.0, i / EDGE)
@@ -95,5 +128,22 @@ enum class Chime(private val notes: List<Note>) {
          * answers in a row before it: a note up the scale for each, as far as a fifth.
          */
         fun climb(run: Int): Float = 2.0.pow(CLIMB[run.coerceIn(0, CLIMB.lastIndex)] / 12.0).toFloat()
+
+        // A scale with no note that jars against another, so that any run of its notes is a tune. It runs
+        // from a fourth below the sound's own note to an octave above: as far as a phone will bend a sound.
+        private val TUNE = listOf(-5, -3, 0, 2, 4, 7, 9, 12)
+
+        /**
+         * How much faster, and so how much higher, a sound is played as the [step]th of a
+         * run of things arriving: the next note of the tune for each, and round its upper
+         * notes again once the top is reached.
+         */
+        fun tune(step: Int): Float {
+            val at = if (step < TUNE.size) maxOf(0, step) else 3 + (step - TUNE.size) % (TUNE.size - 3)
+            return 2.0.pow(TUNE[at] / 12.0).toFloat()
+        }
+
+        /** How much higher a slider's tick sounds [along] its line (0 to 1): an octave from end to end. */
+        fun pitch(along: Float): Float = 2.0.pow(along.coerceIn(0f, 1f) - 0.5).toFloat()
     }
 }

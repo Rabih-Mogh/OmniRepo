@@ -16,10 +16,12 @@ import androidx.compose.ui.test.swipeUp
 import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import app.spark.core.Pace
 import app.spark.core.Reel
 import app.spark.core.Watch
 import app.spark.data.Library
 import app.spark.data.Store
+import app.spark.data.Writer
 import app.spark.ui.FeedState
 import com.github.takahirom.roborazzi.captureScreenRoboImage
 import org.junit.Assert.assertEquals
@@ -93,6 +95,32 @@ class ScreensTest {
             val reel = onScreen()
             if (reel.kind == app.spark.core.Kind.PUZZLE) compose.onNodeWithText("Show the answer").assertIsDisplayed()
             compose.onNodeWithText(reel.takeaway).assertExists()
+        }
+    }
+
+    @Test
+    @Config(qualifiers = "en-rUS-w411dp-h891dp-420dpi")
+    fun theFeedShowsNewReelsBeingWritten() {
+        Store.welcomed()
+        Writer.load(context)
+        try {
+            // Half a minute into a pack, ten seconds into its lessons.
+            Writer.clock = { 30_000 }
+            Writer.show(Writer.State.Working(Pace.Stage.LESSONS, since = 20_000, began = 0))
+            open("en-feed-writing") {
+                compose.onNodeWithText("Writing new reels").assertIsDisplayed()
+                compose.onNodeWithText("${(Pace.share(Pace.Stage.LESSONS, 10_000) * 100).toInt()}%, 00:30").assertIsDisplayed()
+                // The feed is still there to watch underneath it.
+                compose.onNodeWithText(onScreen().hook).assertIsDisplayed()
+                // Once the pack is in, the bar goes.
+                Writer.show(Writer.State.Done(13, 2))
+                compose.waitForIdle()
+                compose.onNodeWithText("Writing new reels").assertDoesNotExist()
+                Writer.show(Writer.State.Working(Pace.Stage.LESSONS, since = 20_000, began = 0))
+            }
+        } finally {
+            Writer.clock = android.os.SystemClock::elapsedRealtime
+            Writer.load(context)
         }
     }
 

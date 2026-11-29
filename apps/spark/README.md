@@ -11,9 +11,14 @@ key of your own for Google's Gemini.
 
 - **Reels**: swipe up for the next. A reel's parts come up one after another; a tap brings
   the next part at once. Each has a subject, a picture the app draws and animates itself
-  (a number counting up, bars, dots, a curve, steps in a chain), and a takeaway. There are
-  three kinds: an **idea**, a piece of **news** with a link to its source, and a **puzzle**
-  that keeps its answer until you ask for it.
+  (a number counting up, bars, dots, a curve, steps in a chain) or a photograph, and a
+  takeaway. There are three kinds: an **idea**, a piece of **news** with a link to its
+  source, and a **puzzle** that keeps its answer until you ask for it.
+- **Photographs**: a reel or a lesson's step about something that can be photographed can
+  show the picture at the head of its English Wikipedia article. The pack names the
+  article and the app looks the picture up, so no address in a pack is ever trusted. Only
+  pictures Wikipedia marks as free to reuse are offered, each is shown whole over a line
+  saying where it is from, and a tap on that line opens the article.
 - **A feed that learns**: how long you stay on a reel, a like, opening its lesson, and
   **Not for me** all move what comes next. See [How the feed is ordered](#how-the-feed-is-ordered).
 - **Lessons**: five to eight steps each. Besides reading, a step can ask you to pick an
@@ -30,7 +35,14 @@ key of your own for Google's Gemini.
     with its explanation, drawn as it appears: the answer as bars, as a share of a ring,
     as points on a line, as squares in a grid, or as a curve with the answer marked on it
     and a second curve to set it against. Each says underneath what it shows. In the
-    starter lessons 40 of the 57 steps have one.
+    starter lessons 41 of the 57 steps have one.
+  - **Films that explain**: a step can play a scene, a short film on a dark board in the
+    manner of a maths-explainer video. Shapes are drawn stroke by stroke, slide, grow,
+    turn and bend into one another, a beat at a time, with a line of words under each
+    beat and a soft sound as it starts: a bar that halves and halves again, a patch of
+    light that spreads over four, a line that tilts towards its point. A tap plays it
+    again. Every starter lesson has one, and the model that writes new lessons is asked
+    for one in each. See [Scenes](#scenes).
 - **What I want to learn**: a list you write in the app. Reels that match it come first,
   and the next reels and lessons written are made for it.
 - **A daily goal, then a gentle stop**: 5, 10, 15 or 20 reels and one lesson a day. Once
@@ -41,11 +53,22 @@ key of your own for Google's Gemini.
   second ends the streak, and nothing announces it.
 - **New reels when you need them**: about 15 reels and 2 lessons, a few of them news from
   the last few days, written on the phone when the feed is running out or has gone old.
+  While they are written a bar says how far along the work is, on the feed and on the
+  screen behind the streak pill.
   See [Where the reels come from](#where-the-reels-come-from).
-- **Little sounds**: a chime and a tap of vibration for a right answer, a softer one for a
-  wrong one, and others for a pick, a puzzle's answer, a finished lesson and the day's goal.
-  Right answers in a row each sound a note higher than the last, and a slider ticks under
-  the finger as it moves.
+- **Little sounds**: what you do is marked with a chime and a tap of vibration, and what
+  the page does by itself with a quieter sound alone.
+  - **What you do**: a right answer, a softer wrong one, a pick, a puzzle's answer, a
+    finished lesson, the day's goal. Right answers in a row each sound a note higher than
+    the last. Things put in order climb a note with each pick, and one taken back falls.
+    A slider ticks as it moves, higher the further along it is. **Not for me** has a
+    falling blip.
+  - **What the page does**: each line of a reel lands on a soft note, a step up a tune
+    from the one before. Each beat of a scene has its sound: a note for a thing drawn, a
+    breath of air for one that moves, two rising notes for one shape becoming another, a
+    high note for a flash. A page of a lesson turns with a breath of air, and new reels
+    arriving in the feed play three rising notes.
+
   The app makes the sounds itself, so no sound file ships with it. They play at the media
   volume, keep quiet while the phone is on silent or vibrate, and can be turned off on the
   screen behind the streak pill.
@@ -53,7 +76,8 @@ key of your own for Google's Gemini.
   themselves are in English for now.
 - **Light**: no account in the app, no ads, no analytics. What it learns about you stays
   on the phone, except what goes to Google when the phone writes reels with your key (see
-  [Written on the phone](#written-on-the-phone)), and what you choose to send.
+  [Written on the phone](#written-on-the-phone)), the names of the Wikipedia articles
+  whose pictures it fetches, and what you choose to send.
 - **Updates itself** from this repo. See [Updates](#updates).
 
 ## How the feed is ordered
@@ -93,6 +117,26 @@ in the background, isn't counted as attention.
   the checker (`./gradlew -q :core:checkPack -Ppack=…`), and any reel or lesson that
   breaks a rule is left out, so one bad item can't break the feed.
 
+### Scenes
+
+A scene is written in a pack as a list of **things** (dots, circles, boxes, polygons,
+lines, arrows, curves and words, placed on a board 10 units across and 6 up) and a list
+of **moves** made on them in order: draw, fade in, move, grow, turn, change colour,
+flash, turn into another thing, hide. Moves marked to go together share a beat. The app
+works the film out from that and draws every frame itself, so a scene costs a few
+hundred characters of a pack and no video is stored or fetched.
+
+- **Any shape into any other**: every line is kept as the same number of points, so a
+  square can bend into a circle and a flat line into a steep one, point for point.
+- **Checked before it plays**: the checker runs the film through. It refuses a scene
+  that moves a thing before drawing it, draws one twice, leaves one unused, ends on an
+  empty board, or carries anything off the board's edge. Words are measured by their
+  letters.
+- **Only in lessons**: a reel is read in a few seconds and brings up its own lines; a
+  film needs a page that waits for it.
+
+[content/GENERATE.md](content/GENERATE.md) has the whole format.
+
 ### Written on the phone
 
 Behind the streak pill, **Reels written on this phone** takes a Gemini API key. The app
@@ -112,12 +156,24 @@ accept its terms, copy the key, paste it. The key is free and needs no subscript
   told to say no more than they do. A news reel whose link isn't one of those addresses
   is left out: a link nobody handed the model is one it made up.
 - **Checking**: each answer is checked like any pack and sent back once with what was
-  wrong. What still breaks a rule is left out.
+  wrong. What still breaks a rule is left out. A lesson turned down only because its
+  scene can't play is kept without the scene.
+- **The bar**: the work is a few stages (reading the news, writing the reels, correcting
+  them if the checker found fault, the same for the lessons, finding the pictures), each
+  a stretch of the bar, shown with the percent and the time taken so far. A model's
+  answer arrives all at once after a minute or so, so inside a stage the bar moves on
+  the clock, ever more slowly, and jumps on when the answer is in. It is an estimate of
+  how far along the work is, not a count of what has been received.
+- **Photographs**: up to five reels of a pack may name a Wikipedia article for a
+  photograph. The app looks each up as the pack is written and fetches the picture, so
+  the feed has it at hand. A reel whose article has no picture is kept without one.
 - **Which model**: the first that answers of the free ones Google lists for the key
   (Gemini 3.8 Flash first).
 - **Your key** is kept in a file of the app's that Android leaves out of backups. It goes
   to Google in a header with each request and nowhere else. The app shows only its last
   four characters, and **Remove** deletes it.
+- **What Wikipedia sees**: the name of each article whose picture is fetched, and that
+  the request comes from this app. Nothing about you.
 - **What Google sees**: your list, the subjects and tags that held you, and the hooks of
   reels you already have. On the free plan, Google's terms let it use what is sent to
   improve its products. Google's terms also treat the free plan differently for users in
@@ -128,7 +184,16 @@ accept its terms, copy the key, paste it. The key is free and needs no subscript
 - **Not tried on a phone yet.** The feed's choices, the lessons, the fetching, the storage
   and the screens are tested on a computer (see below). How the swiping and the animations
   feel on a real phone is only known from running it there.
-- The reels are text and drawings, not video.
+- The reels are text, drawings and photographs, not video. A scene is drawn by the app
+  from a few shapes: it can show what an explainer video shows with circles, boxes,
+  lines, curves and words, and nothing more elaborate.
+- **Scenes written by a model are untried.** The starter lessons' scenes were written by
+  hand and looked at frame by frame on a computer. Whether a model writes ones that are
+  as clear, and how often the checker turns its scenes down, is only known from use.
+- **Photographs are untried on a phone**, and a model chooses the article. The lookup
+  was tried by hand against Wikipedia and is tested against a stand-in server. The
+  picture is whatever heads the article: it can be a diagram where a photograph was
+  meant, or beside the point. Pictures need the network the first time each is shown.
 - The sounds are checked for their shape (length, loudness, rising or falling) and for when
   they play. How they sound on a phone's speaker is only known from listening there.
 - **Not tried with a real key yet.** The requests to Google are written from its
@@ -148,10 +213,10 @@ accept its terms, copy the key, paste it. The key is free and needs no subscript
 
 ```
 spark/
-├── core/      Pure Kotlin/JVM: the pack format and its checker, formulas, the feed's ordering, the day's goal and the streak, the sounds (unit-tested)
+├── core/      Pure Kotlin/JVM: the pack format and its checker, formulas, scenes and how each frame of one is worked out, the feed's ordering, the day's goal and the streak, the sounds, how full the writer's bar is (unit-tested)
 ├── app/       Android app (Kotlin, Jetpack Compose, Material 3)
-│   ├── data/    The library of packs (starter, fetched and written here), the writer that asks Gemini, the news feeds, and what is remembered about the user
-│   ├── ui/      The feed and its reels, the lesson screen, the screen about you, the first screen, playing the sounds
+│   ├── data/    The library of packs (starter, fetched and written here), the writer that asks Gemini, the news feeds, the photographs from Wikipedia, and what is remembered about the user
+│   ├── ui/      The feed and its reels, the lesson screen, drawing the pictures and playing the scenes, the screen about you, the first screen, playing the sounds
 │   ├── update/  The self-updater
 │   └── src/main/assets/starter.json  The starter pack
 └── content/   GENERATE.md: how to write, check and publish a pack
@@ -163,8 +228,8 @@ Requirements: Android Studio (Ladybug or newer) or the Android SDK with platform
 
 ```bash
 cd apps/spark
-./gradlew :core:test              # the pack reader, formulas, the feed's ordering, the goal and streak, the sounds' shape, what a model is asked (no Android SDK needed)
-./gradlew :app:testDebugUnitTest  # the feed walked through, a lesson taken, every picture of the starter lessons drawn, fetching packs from a stand-in server, a pack written with a stand-in for Google, the news feeds read, storage, when the sounds play, every starter reel on a small phone, the updater, and the screens in English and Arabic (pictures in app/build/screens)
+./gradlew :core:test              # the pack reader, formulas, scenes frame by frame and what makes one unplayable, the feed's ordering, the goal and streak, the sounds' shape, the writer's bar, what a model is asked (no Android SDK needed)
+./gradlew :app:testDebugUnitTest  # the feed walked through, a lesson taken, every picture of the starter lessons drawn, every starter scene played half way and to its end, a photograph looked up on a stand-in for Wikipedia and shown, fetching packs from a stand-in server, a pack written with a stand-in for Google, the news feeds read, storage, when the sounds play, every starter reel on a small phone, the updater, and the screens in English and Arabic (pictures in app/build/screens)
 ./gradlew :app:assembleDebug      # → app/build/outputs/apk/debug/app-debug.apk
 adb install app/build/outputs/apk/debug/app-debug.apk
 ```
@@ -213,10 +278,10 @@ at the bottom of the screen behind the streak pill.
 
 | Permission | Why |
 |---|---|
-| `INTERNET` | Asking Gemini for new reels with your key, reading the news feeds, fetching packs from this repo, and checking for and downloading the app's own updates |
+| `INTERNET` | Asking Gemini for new reels with your key, reading the news feeds, fetching photographs from Wikipedia, fetching packs from this repo, and checking for and downloading the app's own updates |
 | `REQUEST_INSTALL_PACKAGES`, `UPDATE_PACKAGES_WITHOUT_USER_ACTION` | Installing those updates |
 | `FOREGROUND_SERVICE`, `FOREGROUND_SERVICE_DATA_SYNC` | Keep an update downloading when the screen turns off |
 | `WAKE_LOCK` | Keep the phone awake while an update downloads |
 | `POST_NOTIFICATIONS` | An update's download progress (Android 13+) |
 
-A news reel's source link and **Send the list** open in the phone's browser.
+A news reel's source link, the line under a photograph and **Send the list** open in the phone's browser.
