@@ -85,7 +85,11 @@ class LessonTest {
         picture("order")
         tap("Continue")
 
+        // The question comes with a film: played through, its last line is under it.
+        compose.onNodeWithText("Every pair among four people").assertIsDisplayed()
+        compose.onNodeWithText("Six pairs from four people.").assertIsDisplayed()
         compose.onNodeWithText("2 people").assertIsDisplayed()
+        picture("estimate-asked")
         slide(24.4f)
         compose.onNodeWithText("24 people").assertIsDisplayed()
         tap("Check")

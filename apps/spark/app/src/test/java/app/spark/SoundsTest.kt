@@ -2,15 +2,21 @@ package app.spark
 
 import android.content.Context
 import android.media.AudioManager
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import app.spark.core.Chime
 import app.spark.core.Packs
 import app.spark.data.Store
 import app.spark.ui.LessonScreen
+import app.spark.ui.ReelPage
 import app.spark.ui.Sounds
 import app.spark.ui.SparkTheme
 import org.junit.Assert.assertEquals
@@ -111,6 +117,85 @@ class SoundsTest {
         tap("Check")
         compose.waitForIdle()
         assertEquals(1, played(Chime.WRONG))
+    }
+
+    @Test
+    fun `things picked in order climb a note each, a page turns with a breath, and a slider ticks higher as it rises`() {
+        val lesson = Packs.read(javaClass.getResource("/pack.json")!!.readText()).pack!!.lessons.single()
+        compose.setContent { SparkTheme { LessonScreen(lesson) {} } }
+        fun tap(text: String) = compose.onNodeWithText(text).performClick()
+        fun rates(chime: Chime) = pool.getPathPlaybacks(path(chime)).map { it.rate }
+
+        tap("6")
+        tap("Check")
+        assertEquals(0, played(Chime.SLIDE))
+        tap("Continue")
+        assertEquals(1, played(Chime.SLIDE))
+        tap("Continue")
+
+        // Three picked, one taken back and picked again.
+        tap("5 people")
+        tap("10 people")
+        tap("23 people")
+        assertEquals(listOf(1f, Chime.tune(2), Chime.tune(3), Chime.tune(4)), rates(Chime.TAP))
+        assertEquals(0, played(Chime.POP))
+        tap("23 people")
+        assertEquals(1, played(Chime.POP))
+        tap("23 people")
+        assertEquals(Chime.tune(4), rates(Chime.TAP).last())
+        tap("Check")
+        tap("Continue")
+
+        // The slider: low on its line, then high. Each crossing ticks, softly, and the second is higher.
+        compose.waitForIdle()
+        val before = played(Chime.TICK)
+        val slider = compose.onNode(androidx.compose.ui.test.SemanticsMatcher.keyIsDefined(androidx.compose.ui.semantics.SemanticsActions.SetProgress))
+        slider.performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.SetProgress) { it(20f) }
+        slider.performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.SetProgress) { it(90f) }
+        val ticks = pool.getPathPlaybacks(path(Chime.TICK)).drop(before)
+        assertEquals(2, ticks.size)
+        assertTrue(ticks[1].rate > ticks[0].rate)
+        Sounds.play(Chime.RIGHT)
+        assertTrue(ticks[0].leftVolume < pool.getPathPlaybacks(path(Chime.RIGHT)).last().leftVolume)
+    }
+
+    @Test
+    fun `each line of a reel is heard as it comes up, and a reel already played is silent`() {
+        val reel = Packs.read(javaClass.getResource("/pack.json")!!.readText()).pack!!.reels.first()
+        assertEquals(2, reel.beats.size)
+        var played by mutableStateOf(false)
+        compose.setContent { SparkTheme { key(played) { ReelPage(reel, active = true, played = played, liked = false, lessonDone = null, {}, {}, {}, {}, {}) } } }
+        compose.waitForIdle()
+        // Two beats and the takeaway, each a step up the tune. The hook comes with the swipe and has no note.
+        val notes = pool.getPathPlaybacks(path(Chime.NOTE))
+        assertEquals(listOf(Chime.tune(2), Chime.tune(3), Chime.tune(4)), notes.map { it.rate })
+        assertEquals(1f, Chime.tune(2))
+        Sounds.play(Chime.RIGHT)
+        assertTrue(notes[0].leftVolume < pool.getPathPlaybacks(path(Chime.RIGHT)).single().leftVolume / 2)
+
+        played = true
+        compose.waitForIdle()
+        assertEquals(3, played(Chime.NOTE))
+    }
+
+    @Test
+    fun `a scene in a lesson is heard as it plays, and not with sounds off`() {
+        val lesson = Packs.read(javaClass.getResource("/pack.json")!!.readText()).pack!!.lessons.single()
+        Store.sounds(false)
+        compose.setContent { SparkTheme { LessonScreen(lesson) {} } }
+        fun tap(text: String) = compose.onNodeWithText(text).performClick()
+        tap("6")
+        tap("Check")
+        tap("Continue")
+        tap("Continue")
+        for (item in listOf("5 people", "10 people", "23 people")) tap(item)
+        tap("Check")
+        Store.sounds(true)
+        assertEquals(0, Chime.entries.sumOf(::played))
+        tap("Continue")
+        compose.waitForIdle()
+        // The film on the fourth step: four beats draw something, each a note up from the last, and its flash is a note at the top.
+        assertEquals(listOf(Chime.tune(0), Chime.tune(1), Chime.tune(2), Chime.tune(3), 2f), pool.getPathPlaybacks(path(Chime.NOTE)).map { it.rate })
     }
 
     @Test

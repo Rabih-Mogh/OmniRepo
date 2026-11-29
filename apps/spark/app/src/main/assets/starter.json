@@ -1180,13 +1180,205 @@
           "unit": "times",
           "why": "At 3%, prices double every 24 years. In 48 years they double twice: 2 × 2 = 4 times higher (the exact figure is about 4.1). Slow rates still add up over a lifetime.",
           "reveal": {
-            "kind": "chain",
-            "items": [
-              "Now: ×1",
-              "24 years: ×2",
-              "48 years: ×4"
+            "kind": "scene",
+            "caption": "Prices rising 3% a year",
+            "things": [
+              {
+                "id": "p1",
+                "shape": "box",
+                "at": [
+                  2,
+                  1.6
+                ],
+                "w": 1.2,
+                "h": 0.8,
+                "color": "blue",
+                "fill": true
+              },
+              {
+                "id": "p2",
+                "shape": "box",
+                "at": [
+                  5,
+                  2
+                ],
+                "w": 1.2,
+                "h": 1.6,
+                "color": "blue",
+                "fill": true
+              },
+              {
+                "id": "p3",
+                "shape": "box",
+                "at": [
+                  8,
+                  2.8
+                ],
+                "w": 1.2,
+                "h": 3.2,
+                "color": "blue",
+                "fill": true
+              },
+              {
+                "id": "c1",
+                "shape": "box",
+                "at": [
+                  2,
+                  1.6
+                ],
+                "w": 1.2,
+                "h": 0.8,
+                "color": "blue"
+              },
+              {
+                "id": "c2",
+                "shape": "box",
+                "at": [
+                  5,
+                  2
+                ],
+                "w": 1.2,
+                "h": 1.6,
+                "color": "blue"
+              },
+              {
+                "id": "l1",
+                "shape": "text",
+                "at": [
+                  2,
+                  0.7
+                ],
+                "text": "Now",
+                "color": "grey"
+              },
+              {
+                "id": "l2",
+                "shape": "text",
+                "at": [
+                  5,
+                  0.7
+                ],
+                "text": "24 years",
+                "color": "grey"
+              },
+              {
+                "id": "l3",
+                "shape": "text",
+                "at": [
+                  8,
+                  0.7
+                ],
+                "text": "48 years",
+                "color": "grey"
+              },
+              {
+                "id": "t1",
+                "shape": "text",
+                "at": [
+                  2,
+                  2.5
+                ],
+                "text": "×1"
+              },
+              {
+                "id": "t2",
+                "shape": "text",
+                "at": [
+                  5,
+                  3.3
+                ],
+                "text": "×2"
+              },
+              {
+                "id": "t3",
+                "shape": "text",
+                "at": [
+                  8,
+                  4.9
+                ],
+                "text": "×4",
+                "color": "yellow"
+              },
+              {
+                "id": "rule",
+                "shape": "text",
+                "at": [
+                  5,
+                  5.5
+                ],
+                "text": "72 ÷ 3 = 24 years to double",
+                "color": "yellow"
+              }
             ],
-            "caption": "Prices rising 3% a year"
+            "moves": [
+              {
+                "do": "draw",
+                "thing": "p1",
+                "say": "Prices today."
+              },
+              {
+                "do": "draw",
+                "thing": "l1",
+                "with": true
+              },
+              {
+                "do": "draw",
+                "thing": "t1",
+                "with": true
+              },
+              {
+                "do": "draw",
+                "thing": "rule",
+                "say": "At 3% a year, prices double every 72 ÷ 3 = 24 years."
+              },
+              {
+                "do": "fade",
+                "thing": "c1",
+                "with": true
+              },
+              {
+                "do": "morph",
+                "thing": "c1",
+                "into": "p2",
+                "say": "24 years on, they are twice as high."
+              },
+              {
+                "do": "draw",
+                "thing": "l2",
+                "with": true
+              },
+              {
+                "do": "draw",
+                "thing": "t2",
+                "with": true
+              },
+              {
+                "do": "fade",
+                "thing": "c2",
+                "with": true
+              },
+              {
+                "do": "morph",
+                "thing": "c2",
+                "into": "p3",
+                "say": "Another 24 years doubles them again."
+              },
+              {
+                "do": "draw",
+                "thing": "l3",
+                "with": true
+              },
+              {
+                "do": "draw",
+                "thing": "t3",
+                "with": true
+              },
+              {
+                "do": "flash",
+                "thing": "t3",
+                "say": "Two doublings in 48 years: 4 times higher."
+              }
+            ]
           }
         },
         {
@@ -1268,17 +1460,177 @@
           "title": "Count people, not percentages",
           "text": "Imagine 100,000 people take the test.\n100 of them have the disease. The test catches 99.\n99,900 are healthy. The test wrongly flags 1% of them: 999 people.\nSo 1,098 people test positive, and only 99 of them are ill.",
           "visual": {
-            "kind": "bars",
-            "labels": [
-              "True alarms",
-              "False alarms"
+            "kind": "scene",
+            "caption": "100,000 people take the test",
+            "things": [
+              {
+                "id": "ill",
+                "shape": "box",
+                "at": [
+                  1.2,
+                  2.6
+                ],
+                "w": 0.6,
+                "h": 0.6,
+                "color": "red"
+              },
+              {
+                "id": "well",
+                "shape": "box",
+                "at": [
+                  5.9,
+                  2.6
+                ],
+                "w": 6.8,
+                "h": 3.6,
+                "color": "blue"
+              },
+              {
+                "id": "tp",
+                "shape": "box",
+                "at": [
+                  1.2,
+                  2.6
+                ],
+                "w": 0.6,
+                "h": 0.6,
+                "color": "yellow",
+                "fill": true
+              },
+              {
+                "id": "fp",
+                "shape": "box",
+                "at": [
+                  3,
+                  2.6
+                ],
+                "w": 1,
+                "h": 3.6,
+                "color": "yellow",
+                "fill": true
+              },
+              {
+                "id": "li",
+                "shape": "text",
+                "at": [
+                  1.2,
+                  3.4
+                ],
+                "text": "Ill: 100",
+                "color": "red"
+              },
+              {
+                "id": "lw",
+                "shape": "text",
+                "at": [
+                  6.4,
+                  4.9
+                ],
+                "text": "Healthy: 99,900",
+                "color": "blue"
+              },
+              {
+                "id": "ltp",
+                "shape": "text",
+                "at": [
+                  1.3,
+                  1.8
+                ],
+                "text": "99 caught",
+                "color": "yellow"
+              },
+              {
+                "id": "lfp",
+                "shape": "text",
+                "at": [
+                  6,
+                  2.6
+                ],
+                "text": "999 false alarms",
+                "color": "yellow"
+              },
+              {
+                "id": "title",
+                "shape": "text",
+                "at": [
+                  5,
+                  5.6
+                ],
+                "text": "Count people, not percent"
+              },
+              {
+                "id": "end",
+                "shape": "text",
+                "at": [
+                  5,
+                  5.6
+                ],
+                "text": "Only 99 of 1,098 are ill",
+                "color": "yellow"
+              }
             ],
-            "values": [
-              99,
-              999
-            ],
-            "highlight": 0,
-            "caption": "Positive results among 100,000 people"
+            "moves": [
+              {
+                "do": "draw",
+                "thing": "title",
+                "say": "Picture everyone who takes the test."
+              },
+              {
+                "do": "draw",
+                "thing": "ill",
+                "say": "100 of them are ill."
+              },
+              {
+                "do": "draw",
+                "thing": "li",
+                "with": true
+              },
+              {
+                "do": "draw",
+                "thing": "well",
+                "say": "99,900 are healthy: far more than this box can show."
+              },
+              {
+                "do": "draw",
+                "thing": "lw",
+                "with": true
+              },
+              {
+                "do": "fade",
+                "thing": "tp",
+                "say": "The test catches 99 of the 100 who are ill."
+              },
+              {
+                "do": "draw",
+                "thing": "ltp",
+                "with": true
+              },
+              {
+                "do": "fade",
+                "thing": "fp",
+                "say": "It also flags 1% of the healthy by mistake: 999 people."
+              },
+              {
+                "do": "draw",
+                "thing": "lfp",
+                "with": true
+              },
+              {
+                "do": "morph",
+                "thing": "title",
+                "into": "end",
+                "say": "So 1,098 people test positive, and only 99 of them are ill."
+              },
+              {
+                "do": "flash",
+                "thing": "tp"
+              },
+              {
+                "do": "flash",
+                "thing": "fp",
+                "with": true
+              }
+            ]
           }
         },
         {
@@ -1458,21 +1810,207 @@
           ],
           "why": "Three half-lives: 800 → 400 → 200 → 100. Each step removes half of what is left, not a fixed number, so the count shrinks ever more slowly instead of hitting zero.",
           "reveal": {
-            "kind": "bars",
-            "labels": [
-              "Start",
-              "10 years",
-              "20 years",
-              "30 years"
+            "kind": "scene",
+            "caption": "Atoms left, every 10 years",
+            "things": [
+              {
+                "id": "b0",
+                "shape": "box",
+                "at": [
+                  1.5,
+                  3
+                ],
+                "w": 1.2,
+                "h": 4,
+                "color": "teal",
+                "fill": true
+              },
+              {
+                "id": "b1",
+                "shape": "box",
+                "at": [
+                  3.7,
+                  2
+                ],
+                "w": 1.2,
+                "h": 2,
+                "color": "teal",
+                "fill": true
+              },
+              {
+                "id": "b2",
+                "shape": "box",
+                "at": [
+                  5.9,
+                  1.5
+                ],
+                "w": 1.2,
+                "h": 1,
+                "color": "teal",
+                "fill": true
+              },
+              {
+                "id": "b3",
+                "shape": "box",
+                "at": [
+                  8.1,
+                  1.25
+                ],
+                "w": 1.2,
+                "h": 0.5,
+                "color": "yellow",
+                "fill": true
+              },
+              {
+                "id": "c0",
+                "shape": "box",
+                "at": [
+                  1.5,
+                  3
+                ],
+                "w": 1.2,
+                "h": 4,
+                "color": "teal"
+              },
+              {
+                "id": "c1",
+                "shape": "box",
+                "at": [
+                  3.7,
+                  2
+                ],
+                "w": 1.2,
+                "h": 2,
+                "color": "teal"
+              },
+              {
+                "id": "c2",
+                "shape": "box",
+                "at": [
+                  5.9,
+                  1.5
+                ],
+                "w": 1.2,
+                "h": 1,
+                "color": "teal"
+              },
+              {
+                "id": "n0",
+                "shape": "text",
+                "at": [
+                  1.5,
+                  5.4
+                ],
+                "text": "800"
+              },
+              {
+                "id": "n1",
+                "shape": "text",
+                "at": [
+                  3.7,
+                  3.4
+                ],
+                "text": "400"
+              },
+              {
+                "id": "n2",
+                "shape": "text",
+                "at": [
+                  5.9,
+                  2.4
+                ],
+                "text": "200"
+              },
+              {
+                "id": "n3",
+                "shape": "text",
+                "at": [
+                  8.1,
+                  1.9
+                ],
+                "text": "100",
+                "color": "yellow"
+              },
+              {
+                "id": "fall",
+                "shape": "curve",
+                "plot": "1+4*0.5^((x-1.5)/2.2)",
+                "x": [
+                  1.5,
+                  9.5
+                ],
+                "color": "grey"
+              }
             ],
-            "values": [
-              800,
-              400,
-              200,
-              100
-            ],
-            "highlight": 3,
-            "caption": "Atoms left"
+            "moves": [
+              {
+                "do": "draw",
+                "thing": "b0",
+                "say": "800 unstable atoms."
+              },
+              {
+                "do": "draw",
+                "thing": "n0",
+                "with": true
+              },
+              {
+                "do": "fade",
+                "thing": "c0",
+                "with": true
+              },
+              {
+                "do": "morph",
+                "thing": "c0",
+                "into": "b1",
+                "say": "After 10 years half have decayed: 400 are left."
+              },
+              {
+                "do": "draw",
+                "thing": "n1",
+                "with": true
+              },
+              {
+                "do": "fade",
+                "thing": "c1",
+                "with": true
+              },
+              {
+                "do": "morph",
+                "thing": "c1",
+                "into": "b2",
+                "say": "Ten more years takes half of those: 200."
+              },
+              {
+                "do": "draw",
+                "thing": "n2",
+                "with": true
+              },
+              {
+                "do": "fade",
+                "thing": "c2",
+                "with": true
+              },
+              {
+                "do": "morph",
+                "thing": "c2",
+                "into": "b3",
+                "say": "And half again: 100 after 30 years."
+              },
+              {
+                "do": "draw",
+                "thing": "n3",
+                "with": true
+              },
+              {
+                "do": "draw",
+                "thing": "fall",
+                "say": "Always half of what is left, so the count never drops straight to zero."
+              },
+              {
+                "do": "flash",
+                "thing": "n3"
+              }
+            ]
           }
         },
         {
@@ -1667,11 +2205,207 @@
           ],
           "why": "The light that fell on your page now spreads over a patch twice as wide and twice as tall. That's four times the area, so each bit of page gets a quarter of the light.",
           "reveal": {
-            "kind": "grid",
-            "rows": 2,
-            "columns": 2,
-            "lit": 1,
-            "caption": "The same light, over four times the area"
+            "kind": "scene",
+            "caption": "One bulb's light at 1 m and at 2 m",
+            "things": [
+              {
+                "id": "r1",
+                "shape": "line",
+                "from": [
+                  1.2,
+                  2.7
+                ],
+                "to": [
+                  8.6,
+                  4.154
+                ],
+                "color": "grey"
+              },
+              {
+                "id": "r2",
+                "shape": "line",
+                "from": [
+                  1.2,
+                  2.7
+                ],
+                "to": [
+                  8.6,
+                  1.246
+                ],
+                "color": "grey"
+              },
+              {
+                "id": "near",
+                "shape": "box",
+                "at": [
+                  4,
+                  2.7
+                ],
+                "w": 1.1,
+                "h": 1.1
+              },
+              {
+                "id": "far",
+                "shape": "box",
+                "at": [
+                  6.8,
+                  2.7
+                ],
+                "w": 2.2,
+                "h": 2.2
+              },
+              {
+                "id": "h",
+                "shape": "line",
+                "from": [
+                  5.7,
+                  2.7
+                ],
+                "to": [
+                  7.9,
+                  2.7
+                ]
+              },
+              {
+                "id": "v",
+                "shape": "line",
+                "from": [
+                  6.8,
+                  1.6
+                ],
+                "to": [
+                  6.8,
+                  3.8
+                ]
+              },
+              {
+                "id": "light",
+                "shape": "box",
+                "at": [
+                  4,
+                  2.7
+                ],
+                "w": 1.1,
+                "h": 1.1,
+                "color": "yellow",
+                "fill": true
+              },
+              {
+                "id": "bulb",
+                "shape": "dot",
+                "at": [
+                  1.2,
+                  2.7
+                ],
+                "color": "yellow"
+              },
+              {
+                "id": "d1",
+                "shape": "text",
+                "at": [
+                  4,
+                  1.7
+                ],
+                "text": "1 m",
+                "color": "grey"
+              },
+              {
+                "id": "d2",
+                "shape": "text",
+                "at": [
+                  6.8,
+                  1.1
+                ],
+                "text": "2 m",
+                "color": "grey"
+              },
+              {
+                "id": "end",
+                "shape": "text",
+                "at": [
+                  5,
+                  5.3
+                ],
+                "text": "Same light, 4 times the area",
+                "color": "yellow"
+              }
+            ],
+            "moves": [
+              {
+                "do": "draw",
+                "thing": "bulb",
+                "say": "A bare bulb."
+              },
+              {
+                "do": "draw",
+                "thing": "r1",
+                "say": "Its light spreads out as it travels."
+              },
+              {
+                "do": "draw",
+                "thing": "r2",
+                "with": true
+              },
+              {
+                "do": "draw",
+                "thing": "near",
+                "say": "At 1 metre, this much of it lands on one patch of your page."
+              },
+              {
+                "do": "draw",
+                "thing": "d1",
+                "with": true
+              },
+              {
+                "do": "fade",
+                "thing": "light",
+                "with": true
+              },
+              {
+                "do": "draw",
+                "thing": "far",
+                "say": "At 2 metres the beam is twice as wide and twice as tall."
+              },
+              {
+                "do": "draw",
+                "thing": "d2",
+                "with": true
+              },
+              {
+                "do": "draw",
+                "thing": "h",
+                "with": true
+              },
+              {
+                "do": "draw",
+                "thing": "v",
+                "with": true
+              },
+              {
+                "do": "move",
+                "thing": "light",
+                "to": [
+                  6.8,
+                  2.7
+                ],
+                "say": "The same light now has to cover four patches."
+              },
+              {
+                "do": "grow",
+                "thing": "light",
+                "by": 2,
+                "with": true
+              },
+              {
+                "do": "draw",
+                "thing": "end",
+                "say": "So each patch gets a quarter of it."
+              },
+              {
+                "do": "flash",
+                "thing": "end"
+              }
+            ]
           }
         },
         {
@@ -1937,13 +2671,217 @@
             "caption": "The prediction falls short by 80"
           },
           "reveal": {
-            "kind": "curve",
-            "plot": "x*100+32",
-            "x": [
-              0.5,
-              2.5
+            "kind": "scene",
+            "caption": "The model's line and the one example",
+            "things": [
+              {
+                "id": "xaxis",
+                "shape": "arrow",
+                "from": [
+                  0.8,
+                  0.6
+                ],
+                "to": [
+                  8.4,
+                  0.6
+                ],
+                "color": "grey"
+              },
+              {
+                "id": "yaxis",
+                "shape": "arrow",
+                "from": [
+                  0.8,
+                  0.6
+                ],
+                "to": [
+                  0.8,
+                  5.4
+                ],
+                "color": "grey"
+              },
+              {
+                "id": "cl",
+                "shape": "text",
+                "at": [
+                  8.8,
+                  0.6
+                ],
+                "text": "°C",
+                "color": "grey"
+              },
+              {
+                "id": "fl",
+                "shape": "text",
+                "at": [
+                  0.8,
+                  5.7
+                ],
+                "text": "°F",
+                "color": "grey"
+              },
+              {
+                "id": "m1",
+                "shape": "line",
+                "from": [
+                  0.8,
+                  1.176
+                ],
+                "to": [
+                  7.8,
+                  2.976
+                ],
+                "color": "blue"
+              },
+              {
+                "id": "m2",
+                "shape": "line",
+                "from": [
+                  0.8,
+                  1.176
+                ],
+                "to": [
+                  7.8,
+                  3.696
+                ],
+                "color": "blue"
+              },
+              {
+                "id": "gap",
+                "shape": "line",
+                "from": [
+                  7.8,
+                  2.976
+                ],
+                "to": [
+                  7.8,
+                  4.416
+                ],
+                "color": "red"
+              },
+              {
+                "id": "gap2",
+                "shape": "line",
+                "from": [
+                  7.8,
+                  3.696
+                ],
+                "to": [
+                  7.8,
+                  4.416
+                ],
+                "color": "red"
+              },
+              {
+                "id": "g1",
+                "shape": "text",
+                "at": [
+                  8.85,
+                  3.7
+                ],
+                "text": "80 short",
+                "color": "red"
+              },
+              {
+                "id": "g2",
+                "shape": "text",
+                "at": [
+                  8.85,
+                  4.05
+                ],
+                "text": "40 short",
+                "color": "red"
+              },
+              {
+                "id": "pt",
+                "shape": "dot",
+                "at": [
+                  7.8,
+                  4.416
+                ],
+                "color": "yellow"
+              },
+              {
+                "id": "pl",
+                "shape": "text",
+                "at": [
+                  6,
+                  5
+                ],
+                "text": "100°C is 212°F",
+                "color": "yellow"
+              }
             ],
-            "caption": "The prediction for 100°C, as a goes from 0.5 to 2.5"
+            "moves": [
+              {
+                "do": "draw",
+                "thing": "xaxis",
+                "say": "Celsius along the bottom, Fahrenheit up the side."
+              },
+              {
+                "do": "draw",
+                "thing": "yaxis",
+                "with": true
+              },
+              {
+                "do": "draw",
+                "thing": "cl",
+                "with": true
+              },
+              {
+                "do": "draw",
+                "thing": "fl",
+                "with": true
+              },
+              {
+                "do": "draw",
+                "thing": "m1",
+                "say": "The model is a line. With a = 1 it is too flat."
+              },
+              {
+                "do": "draw",
+                "thing": "pt",
+                "say": "The example sits above it: 100°C is 212°F."
+              },
+              {
+                "do": "draw",
+                "thing": "pl",
+                "with": true
+              },
+              {
+                "do": "draw",
+                "thing": "gap",
+                "say": "The line says 132. It falls 80 short."
+              },
+              {
+                "do": "draw",
+                "thing": "g1",
+                "with": true
+              },
+              {
+                "do": "morph",
+                "thing": "m1",
+                "into": "m2",
+                "say": "Raise a to 1.4 and the line tilts up towards the example."
+              },
+              {
+                "do": "morph",
+                "thing": "gap",
+                "into": "gap2",
+                "with": true
+              },
+              {
+                "do": "morph",
+                "thing": "g1",
+                "into": "g2",
+                "with": true
+              },
+              {
+                "do": "flash",
+                "thing": "g2",
+                "say": "Now it is 40 short. Keep raising a and the gap closes."
+              }
+            ]
           }
         },
         {
@@ -2102,17 +3040,213 @@
           "unit": "guesses",
           "why": "7. Each guess halves what is left: 100, 50, 25, 13, 7, 4, 2, 1. Seven higher-or-lower answers can tell apart 2 × 2 × 2 × 2 × 2 × 2 × 2 = 128 things, and 128 is more than 100.",
           "reveal": {
-            "kind": "curve",
-            "plot": "100*0.5^x",
-            "x": [
-              0,
-              7
+            "kind": "scene",
+            "caption": "What is still possible after each guess",
+            "things": [
+              {
+                "id": "last",
+                "shape": "box",
+                "at": [
+                  0.55,
+                  3.2
+                ],
+                "w": 0.1,
+                "h": 0.9,
+                "color": "yellow",
+                "fill": true
+              },
+              {
+                "id": "p7",
+                "shape": "box",
+                "at": [
+                  0.65,
+                  3.2
+                ],
+                "w": 0.1,
+                "h": 0.9,
+                "color": "blue",
+                "fill": true
+              },
+              {
+                "id": "p6",
+                "shape": "box",
+                "at": [
+                  0.78,
+                  3.2
+                ],
+                "w": 0.16,
+                "h": 0.9,
+                "color": "blue",
+                "fill": true
+              },
+              {
+                "id": "p5",
+                "shape": "box",
+                "at": [
+                  0.995,
+                  3.2
+                ],
+                "w": 0.27,
+                "h": 0.9,
+                "color": "blue",
+                "fill": true
+              },
+              {
+                "id": "p4",
+                "shape": "box",
+                "at": [
+                  1.4,
+                  3.2
+                ],
+                "w": 0.54,
+                "h": 0.9,
+                "color": "blue",
+                "fill": true
+              },
+              {
+                "id": "p3",
+                "shape": "box",
+                "at": [
+                  2.21,
+                  3.2
+                ],
+                "w": 1.08,
+                "h": 0.9,
+                "color": "blue",
+                "fill": true
+              },
+              {
+                "id": "p2",
+                "shape": "box",
+                "at": [
+                  3.875,
+                  3.2
+                ],
+                "w": 2.25,
+                "h": 0.9,
+                "color": "blue",
+                "fill": true
+              },
+              {
+                "id": "p1",
+                "shape": "box",
+                "at": [
+                  7.25,
+                  3.2
+                ],
+                "w": 4.5,
+                "h": 0.9,
+                "color": "blue",
+                "fill": true
+              },
+              {
+                "id": "title",
+                "shape": "text",
+                "at": [
+                  5,
+                  4.6
+                ],
+                "text": "The numbers 1 to 100"
+              },
+              {
+                "id": "end",
+                "shape": "text",
+                "at": [
+                  5,
+                  1.6
+                ],
+                "text": "7 guesses, 1 number left",
+                "color": "yellow"
+              }
             ],
-            "mark": {
-              "x": 7,
-              "label": "7 guesses: 1 left"
-            },
-            "caption": "Numbers still possible after each guess"
+            "moves": [
+              {
+                "do": "draw",
+                "thing": "p1",
+                "say": "Every number from 1 to 100, in a row."
+              },
+              {
+                "do": "draw",
+                "thing": "p2",
+                "with": true
+              },
+              {
+                "do": "draw",
+                "thing": "p3",
+                "with": true
+              },
+              {
+                "do": "draw",
+                "thing": "p4",
+                "with": true
+              },
+              {
+                "do": "draw",
+                "thing": "p5",
+                "with": true
+              },
+              {
+                "do": "draw",
+                "thing": "p6",
+                "with": true
+              },
+              {
+                "do": "draw",
+                "thing": "p7",
+                "with": true
+              },
+              {
+                "do": "draw",
+                "thing": "last",
+                "with": true
+              },
+              {
+                "do": "draw",
+                "thing": "title",
+                "with": true
+              },
+              {
+                "do": "hide",
+                "thing": "p1",
+                "say": "Guess the middle. Too high? Half the row is gone: 50 left."
+              },
+              {
+                "do": "hide",
+                "thing": "p2",
+                "say": "Guess the middle of what is left: 25."
+              },
+              {
+                "do": "hide",
+                "thing": "p3",
+                "say": "Again: 13."
+              },
+              {
+                "do": "hide",
+                "thing": "p4",
+                "say": "Then 7, then 4, then 2…"
+              },
+              {
+                "do": "hide",
+                "thing": "p5"
+              },
+              {
+                "do": "hide",
+                "thing": "p6"
+              },
+              {
+                "do": "hide",
+                "thing": "p7"
+              },
+              {
+                "do": "draw",
+                "thing": "end",
+                "say": "Seven guesses, and one number is left."
+              },
+              {
+                "do": "flash",
+                "thing": "last"
+              }
+            ]
           }
         },
         {
@@ -2352,7 +3486,195 @@
             "By then there is nothing left to recall, so you are learning it again from the start.",
             "Timing is the whole trick: the same review does far more when it comes just as the memory starts to fade."
           ],
-          "why": "Reviewing at once is easy and adds little. Waiting until it's gone means learning it again from scratch. A little struggle to recall is the sign that a review is strengthening the memory."
+          "why": "Reviewing at once is easy and adds little. Waiting until it's gone means learning it again from scratch. A little struggle to recall is the sign that a review is strengthening the memory.",
+          "reveal": {
+            "kind": "scene",
+            "caption": "A model of memory, with two well-timed reviews",
+            "things": [
+              {
+                "id": "xaxis",
+                "shape": "arrow",
+                "from": [
+                  1,
+                  0.8
+                ],
+                "to": [
+                  9.8,
+                  0.8
+                ],
+                "color": "grey"
+              },
+              {
+                "id": "yaxis",
+                "shape": "arrow",
+                "from": [
+                  1,
+                  0.8
+                ],
+                "to": [
+                  1,
+                  5.3
+                ],
+                "color": "grey"
+              },
+              {
+                "id": "lx",
+                "shape": "text",
+                "at": [
+                  9.1,
+                  0.35
+                ],
+                "text": "days",
+                "color": "grey"
+              },
+              {
+                "id": "ly",
+                "shape": "text",
+                "at": [
+                  2.2,
+                  5.65
+                ],
+                "text": "remembered",
+                "color": "grey"
+              },
+              {
+                "id": "gone",
+                "shape": "curve",
+                "plot": "0.8+4*exp(-(x-1)/1.5)",
+                "x": [
+                  2.2,
+                  9.5
+                ],
+                "color": "grey"
+              },
+              {
+                "id": "c1",
+                "shape": "curve",
+                "plot": "0.8+4*exp(-(x-1)/1.5)",
+                "x": [
+                  1,
+                  2.2
+                ],
+                "color": "blue"
+              },
+              {
+                "id": "r1",
+                "shape": "arrow",
+                "from": [
+                  2.2,
+                  2.6
+                ],
+                "to": [
+                  2.2,
+                  4.8
+                ],
+                "color": "yellow"
+              },
+              {
+                "id": "c2",
+                "shape": "curve",
+                "plot": "0.8+4*exp(-(x-2.2)/3.5)",
+                "x": [
+                  2.2,
+                  5
+                ],
+                "color": "blue"
+              },
+              {
+                "id": "r2",
+                "shape": "arrow",
+                "from": [
+                  5,
+                  2.6
+                ],
+                "to": [
+                  5,
+                  4.8
+                ],
+                "color": "yellow"
+              },
+              {
+                "id": "c3",
+                "shape": "curve",
+                "plot": "0.8+4*exp(-(x-5)/9)",
+                "x": [
+                  5,
+                  9.5
+                ],
+                "color": "blue"
+              },
+              {
+                "id": "end",
+                "shape": "text",
+                "at": [
+                  6.5,
+                  5.65
+                ],
+                "text": "Each review slows the fall",
+                "color": "yellow"
+              }
+            ],
+            "moves": [
+              {
+                "do": "draw",
+                "thing": "xaxis",
+                "say": "How much you remember, as the days pass."
+              },
+              {
+                "do": "draw",
+                "thing": "yaxis",
+                "with": true
+              },
+              {
+                "do": "draw",
+                "thing": "lx",
+                "with": true
+              },
+              {
+                "do": "draw",
+                "thing": "ly",
+                "with": true
+              },
+              {
+                "do": "draw",
+                "thing": "c1",
+                "say": "Something just learned fades fast."
+              },
+              {
+                "do": "draw",
+                "thing": "gone",
+                "say": "Left alone, nearly all of it is gone within days."
+              },
+              {
+                "do": "draw",
+                "thing": "r1",
+                "say": "Review it once it has begun to fade, while you can still just recall it."
+              },
+              {
+                "do": "draw",
+                "thing": "c2",
+                "say": "It comes back whole, and this time it fades more slowly."
+              },
+              {
+                "do": "draw",
+                "thing": "r2",
+                "say": "Review at the same point again: the wait was more than twice as long."
+              },
+              {
+                "do": "draw",
+                "thing": "c3",
+                "say": "And the next fall is slower still."
+              },
+              {
+                "do": "draw",
+                "thing": "end"
+              },
+              {
+                "do": "flash",
+                "thing": "end"
+              }
+            ]
+          }
         },
         {
           "kind": "order",
@@ -2456,23 +3778,200 @@
           "unit": "million",
           "why": "2 million better off. From here, finishing costs 1 and brings in 3. Counting the 9 gives 3 − 10 = −7, which looks like a reason to stop. But stopping doesn't return the 9: it leaves the firm at −9 instead of −7.",
           "reveal": {
-            "kind": "line",
-            "range": [
-              -10,
-              0
-            ],
-            "points": [
+            "kind": "scene",
+            "caption": "Where the firm ends up, in millions",
+            "things": [
               {
-                "at": -9,
-                "label": "Stop: −9"
+                "id": "ft",
+                "shape": "line",
+                "from": [
+                  1,
+                  3.6
+                ],
+                "to": [
+                  9,
+                  3.6
+                ],
+                "color": "grey"
               },
               {
-                "at": -7,
-                "label": "Finish: −7"
+                "id": "st",
+                "shape": "line",
+                "from": [
+                  1,
+                  1.5
+                ],
+                "to": [
+                  9,
+                  1.5
+                ],
+                "color": "grey"
+              },
+              {
+                "id": "lo",
+                "shape": "text",
+                "at": [
+                  1,
+                  0.8
+                ],
+                "text": "−10",
+                "color": "grey"
+              },
+              {
+                "id": "hi",
+                "shape": "text",
+                "at": [
+                  9,
+                  0.8
+                ],
+                "text": "0",
+                "color": "grey"
+              },
+              {
+                "id": "fl",
+                "shape": "text",
+                "at": [
+                  6.5,
+                  4.3
+                ],
+                "text": "If it finishes"
+              },
+              {
+                "id": "sl",
+                "shape": "text",
+                "at": [
+                  6.5,
+                  2.2
+                ],
+                "text": "If it stops"
+              },
+              {
+                "id": "title",
+                "shape": "text",
+                "at": [
+                  5,
+                  5.5
+                ],
+                "text": "9 million already spent"
+              },
+              {
+                "id": "fv",
+                "shape": "text",
+                "at": [
+                  3.4,
+                  4.3
+                ],
+                "text": "−7",
+                "color": "yellow"
+              },
+              {
+                "id": "sv",
+                "shape": "text",
+                "at": [
+                  1.8,
+                  2.2
+                ],
+                "text": "−9",
+                "color": "red"
+              },
+              {
+                "id": "fd",
+                "shape": "dot",
+                "at": [
+                  1.8,
+                  3.6
+                ],
+                "color": "green"
+              },
+              {
+                "id": "sd",
+                "shape": "dot",
+                "at": [
+                  1.8,
+                  1.5
+                ],
+                "color": "red"
               }
             ],
-            "highlight": 1,
-            "caption": "Where the firm ends up, in millions"
+            "moves": [
+              {
+                "do": "draw",
+                "thing": "title",
+                "say": "9 million is spent, whatever happens next."
+              },
+              {
+                "do": "draw",
+                "thing": "ft",
+                "say": "Two futures, each on a scale from −10 million to 0."
+              },
+              {
+                "do": "draw",
+                "thing": "st",
+                "with": true
+              },
+              {
+                "do": "draw",
+                "thing": "lo",
+                "with": true
+              },
+              {
+                "do": "draw",
+                "thing": "hi",
+                "with": true
+              },
+              {
+                "do": "draw",
+                "thing": "fd",
+                "say": "Both start at −9."
+              },
+              {
+                "do": "draw",
+                "thing": "sd",
+                "with": true
+              },
+              {
+                "do": "draw",
+                "thing": "fl",
+                "with": true
+              },
+              {
+                "do": "draw",
+                "thing": "sl",
+                "with": true
+              },
+              {
+                "do": "draw",
+                "thing": "sv",
+                "say": "Stop, and the firm stays at −9."
+              },
+              {
+                "do": "move",
+                "thing": "fd",
+                "by": [
+                  -0.8,
+                  0
+                ],
+                "say": "Finish: pay 1 more, down to −10…"
+              },
+              {
+                "do": "move",
+                "thing": "fd",
+                "by": [
+                  2.4,
+                  0
+                ],
+                "say": "…then earn 3, up to −7."
+              },
+              {
+                "do": "draw",
+                "thing": "fv",
+                "say": "−7 beats −9: finishing leaves the firm 2 million better off."
+              },
+              {
+                "do": "flash",
+                "thing": "fd"
+              }
+            ]
           }
         },
         {

@@ -57,6 +57,15 @@ class PromptTest {
         assertTrue("whose \"lesson\" is the lesson's id" in ask)
         assertTrue("- The rule of 72\n" in ask)
         assertTrue("{\"reels\": [ ... ], \"lessons\": [ ... ]}" in ask)
+        // Every lesson is asked to show its idea happening.
+        assertTrue("Give each lesson one \"scene\"" in ask)
+    }
+
+    @Test
+    fun `a few of the reels may show a photograph`() {
+        val ask = Prompt.reels("2026-11-28", reader, emptyList(), emptyList())
+        assertTrue("Up to 5 of the reels may show a photograph" in ask)
+        assertTrue("an \"image\" visual" in ask)
     }
 
     @Test

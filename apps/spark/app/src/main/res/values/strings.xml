@@ -43,7 +43,8 @@
         <item quantity="other">%1$d more reels complete today\'s goal.</item>
     </plurals>
     <string name="end_title">That\'s everything for now</string>
-    <string name="end_body">A new batch is prepared every morning. Tell Spark what you want to learn, and it will be in a coming one.</string>
+    <string name="end_body">Spark can write new reels itself, with a free key from Google. Set it up on the screen behind the streak, where you can also say what you want to learn.</string>
+    <string name="end_body_key">More reels are written tomorrow. Tell Spark what you want to learn, and it will be in them.</string>
     <string name="end_wishes">What I want to learn</string>
 
     <!-- A lesson -->
@@ -62,6 +63,8 @@
     <string name="lesson_done_title">Lesson finished</string>
     <string name="lesson_done_score">%1$d of %2$d right first time</string>
     <string name="lesson_done_back">Back to the feed</string>
+    <string name="scene_again">Play again</string>
+    <string name="photo_credit">Picture: Wikipedia</string>
 
     <!-- The screen about you -->
     <string name="you_streak">Streak</string>
@@ -79,7 +82,7 @@
     <string name="goal_about">Reels a day, with one lesson. After that the feed tells you you\'re done.</string>
     <string name="goal_reels">%1$d reels</string>
     <string name="sounds_title">Sounds and vibration</string>
-    <string name="sounds_about">A little chime and a tap of vibration when you answer, finish a lesson or reach your goal. The chimes keep quiet while the phone is on silent.</string>
+    <string name="sounds_about">Little sounds as a reel\'s lines arrive and a lesson\'s pictures move, and a chime with a tap of vibration when you answer, finish a lesson or reach your goal. They keep quiet while the phone is on silent.</string>
     <string name="wishes_title">What I want to learn</string>
     <string name="wishes_about">Reels that match come first in your feed. To have new reels and lessons made for the list, send it.</string>
     <string name="wishes_about_writer">Reels that match come first in your feed, and the next reels written on this phone are made for the list.</string>
@@ -101,17 +104,24 @@
     <string name="writer_written">Today\'s reels are written. More can be written tomorrow.</string>
     <string name="writer_checking">Asking Google about the key…</string>
     <string name="writer_works">The key works.</string>
-    <string name="writer_working">Writing, step %1$d of %2$d: %3$s. This takes a few minutes.</string>
-    <string name="writer_step_news">the news</string>
-    <string name="writer_step_reels">the reels</string>
-    <string name="writer_step_lessons">the lessons</string>
+    <string name="writer_working">This takes a few minutes. You can leave this screen: the writing carries on.</string>
+    <string name="writer_stage_news">Reading the news</string>
+    <string name="writer_stage_reels">Writing the reels</string>
+    <string name="writer_stage_reels_again">Correcting the reels</string>
+    <string name="writer_stage_lessons">Writing the lessons</string>
+    <string name="writer_stage_lessons_again">Correcting the lessons</string>
+    <string name="writer_stage_pictures">Finding the pictures</string>
+    <string name="writer_progress">%1$d%%, %2$s</string>
+    <string name="writer_feed">Writing new reels</string>
+    <string name="writer_end_title">New reels are being written</string>
+    <string name="writer_end_body">They join the feed as soon as they are ready.</string>
     <string name="writer_done">%1$d new reels and %2$d lessons are in your feed.</string>
     <string name="writer_failed_offline">Couldn\'t reach Google. Is the phone online?</string>
     <string name="writer_failed_key">Google didn\'t accept this key. Check it was copied whole, or make a new one.</string>
     <string name="writer_failed_quota">The key\'s free allowance is used up for now. It starts again tomorrow.</string>
     <string name="writer_failed_empty">What came back broke too many rules to use. Try again.</string>
     <string name="writer_failed_other">Google answered with an error:</string>
-    <string name="writer_privacy">The key stays on this phone and goes only to Google. Each request tells Google what you want to learn and which subjects have held you. On the free plan, Google may use what is sent to improve its products.</string>
+    <string name="writer_privacy">The key stays on this phone and goes only to Google. Each request tells Google what you want to learn and which subjects have held you. On the free plan, Google may use what is sent to improve its products. Photographs are fetched from Wikipedia, which is told only which article each belongs to.</string>
     <string name="taste_title">What Spark has learned</string>
     <string name="taste_about">How much each subject has held your attention so far. This is what orders your feed.</string>
     <string name="taste_empty">Watch a few reels first.</string>

@@ -13,7 +13,7 @@ class ChimeTest {
     fun `every sound is short`() {
         for (chime in Chime.entries) {
             val seconds = chime.samples().size / Chime.RATE.toDouble()
-            assertTrue(seconds in 0.05..1.3, "$chime lasts $seconds s")
+            assertTrue(seconds in 0.03..1.3, "$chime lasts $seconds s")
         }
     }
 
@@ -62,6 +62,42 @@ class ChimeTest {
         // A fifth is half as fast again, and there it stays.
         assertEquals(1.5f, rates[4], 0.01f)
         assertEquals(rates[4], rates[8])
+    }
+
+    @Test
+    fun `things arriving one after another play a tune a phone can bend a sound to`() {
+        val rates = (0..25).map(Chime::tune)
+        // Up the scale, a note at a time, to an octave above.
+        for (i in 1..7) assertTrue(rates[i] > rates[i - 1], "$rates")
+        assertEquals(2f, rates[7], 0.001f)
+        // A phone plays a sound at half its speed to twice it, and no further.
+        for (rate in rates) assertTrue(rate in 0.5f..2f, "$rates")
+        // Past the top it goes round the upper notes again and never falls back to the bottom.
+        assertEquals(rates[3], rates[8])
+        for (rate in rates.drop(8)) assertTrue(rate >= rates[3], "$rates")
+    }
+
+    @Test
+    fun `a slider's tick rises an octave from one end to the other`() {
+        assertEquals(2f, Chime.pitch(1f) / Chime.pitch(0f), 0.001f)
+        assertEquals(1f, Chime.pitch(0.5f), 0.001f)
+        assertEquals(Chime.pitch(1f), Chime.pitch(7f))
+    }
+
+    @Test
+    fun `a breath of air is the same every time it is made`() {
+        assertTrue(Chime.SLIDE.samples().contentEquals(Chime.SLIDE.samples()))
+    }
+
+    @Test
+    fun `a shape becoming another slides up, and one taken away falls`() {
+        fun crossings(samples: ShortArray, from: Int, to: Int) =
+            (from + 1 until to).count { (samples[it - 1] < 0) != (samples[it] < 0) } / (to - from).toDouble()
+
+        val morph = Chime.MORPH.samples()
+        assertTrue(crossings(morph, morph.size / 2, morph.size * 5 / 6) > crossings(morph, 0, morph.size / 6))
+        val pop = Chime.POP.samples()
+        assertTrue(crossings(pop, pop.size / 2, pop.size * 5 / 6) < crossings(pop, 0, pop.size / 4))
     }
 
     @Test

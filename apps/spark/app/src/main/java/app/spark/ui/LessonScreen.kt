@@ -146,9 +146,10 @@ private fun StepPage(lesson: Lesson, index: Int, last: Boolean, run: Int, next: 
                         feel(Chime.TAP)
                     }, { answer = it }) { check = it }
 
-                    is Step.Order -> OrderStep(step, random, mark != null, {
-                        ready = it
-                        feel(Chime.TAP)
+                    is Step.Order -> OrderStep(step, random, mark != null, { all, place ->
+                        ready = all
+                        // Each thing picked sounds a note above the last; one taken back falls.
+                        if (place >= 0) feel(Chime.TAP, Chime.tune(place + 2)) else feel(Chime.POP)
                     }, { answer = it }) { check = it }
 
                     is Step.Estimate -> EstimateStep(step, mark != null, { answer = it }) { check = it }
@@ -206,7 +207,11 @@ private fun StepPage(lesson: Lesson, index: Int, last: Boolean, run: Int, next: 
                     Button(onClick = { mark = check() }, enabled = ready) { Text(stringResource(R.string.lesson_check)) }
 
                 // An explore step is answered on the picture: the way on opens when the curve is through the dot.
-                else -> Button(onClick = { next(mark) }, enabled = !marked || mark != null) {
+                else -> Button(onClick = {
+                    // The page turns with a breath of air; the last one ends on the lesson's own chime.
+                    if (!last) feel.hear(Chime.SLIDE)
+                    next(mark)
+                }, enabled = !marked || mark != null) {
                     Text(stringResource(if (last) R.string.lesson_finish else R.string.lesson_continue))
                 }
             }
@@ -244,7 +249,7 @@ private fun ReadStep(step: Step.Read) {
 }
 
 /**
- * Which notch of a slider [raw] rests in; crossing into another is felt as a tick. A slider
+ * Which notch of a slider [raw] rests in; crossing into another is felt and heard as a tick. A slider
  * of many stops has a notch for every few of them.
  */
 private fun notch(raw: Float, min: Double, step: Double, stops: Int): Long {
@@ -346,7 +351,7 @@ private fun OrderStep(
     step: Step.Order,
     random: Random,
     marked: Boolean,
-    onReady: (Boolean) -> Unit,
+    onPicked: (all: Boolean, place: Int) -> Unit,
     answer: (String) -> Unit,
     judge: (() -> Boolean) -> Unit,
 ) {
@@ -383,7 +388,7 @@ private fun OrderStep(
                 // A second tap takes it back out.
                 if (place >= 0) picked.remove(item) else picked += item
                 val order = picked.toList()
-                onReady(order.size == shown.size)
+                onPicked(order.size == shown.size, order.indexOf(item))
                 answer(right + " " + step.items.joinToString(" → "))
                 judge { order == step.items }
             }
@@ -417,7 +422,7 @@ private fun EstimateStep(step: Step.Estimate, marked: Boolean, answer: (String) 
     } else {
         val stops = ((step.max - step.min) / step.step).toInt()
         Slider(value, {
-            if (notch(it, step.min, step.step, stops) != notch(value, step.min, step.step, stops)) feel.tick()
+            if (notch(it, step.min, step.step, stops) != notch(value, step.min, step.step, stops)) feel.tick(((it - step.min) / (step.max - step.min)).toFloat())
             value = it
         }, valueRange = step.min.toFloat()..step.max.toFloat())
     }
@@ -530,7 +535,9 @@ private fun ExploreStep(step: Step.Explore, marked: Boolean, onHit: (Boolean) ->
     Row(verticalAlignment = Alignment.CenterVertically) {
         Text("a = " + plain(a), Modifier.padding(end = 12.dp), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
         Slider(raw, {
-            if (notch(it, step.param.min, step.param.step, stops) != notch(raw, step.param.min, step.param.step, stops)) feel.tick()
+            if (notch(it, step.param.min, step.param.step, stops) != notch(raw, step.param.min, step.param.step, stops)) {
+                feel.tick(((it - step.param.min) / (step.param.max - step.param.min)).toFloat())
+            }
             raw = it
         }, Modifier.weight(1f), enabled = !marked || step.target == null, valueRange = step.param.min.toFloat()..step.param.max.toFloat())
     }

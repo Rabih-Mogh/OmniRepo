@@ -1,12 +1,16 @@
 package app.spark.ui
 
 import android.net.Uri
+import android.text.format.DateUtils
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Button
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -16,6 +20,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -24,13 +29,17 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.spark.R
+import app.spark.core.Pace
 import app.spark.data.Writer
+import kotlinx.coroutines.delay
 
 /** Where a free key is made. */
 private const val KEYS = "https://aistudio.google.com/api-keys"
@@ -81,16 +90,14 @@ fun WriterSection() {
             Button(onClick = { Writer.start(context, quiet = false) }, enabled = state !is Writer.State.Working && !written) {
                 Text(stringResource(R.string.writer_now))
             }
+            // While it works, a bar says how far along it is; while Google is asked about a key, that something is happening.
+            (state as? Writer.State.Working)?.let { WriterProgress(it) }
+            if (state == Writer.State.Checking) LinearProgressIndicator(Modifier.fillMaxWidth())
             val says = when (val now = state) {
                 Writer.State.Idle -> stringResource(if (written) R.string.writer_written else R.string.writer_waiting)
                 Writer.State.Checking -> stringResource(R.string.writer_checking)
                 Writer.State.Works -> stringResource(R.string.writer_works)
-                is Writer.State.Working -> stringResource(
-                    R.string.writer_working,
-                    now.step,
-                    Writer.STEPS,
-                    stringResource(listOf(R.string.writer_step_news, R.string.writer_step_reels, R.string.writer_step_lessons)[(now.step - 1).coerceIn(0, 2)]),
-                )
+                is Writer.State.Working -> stringResource(R.string.writer_working)
                 is Writer.State.Done -> stringResource(R.string.writer_done, now.reels, now.lessons)
                 is Writer.State.Failed -> stringResource(
                     when (now.why) {
@@ -111,5 +118,46 @@ fun WriterSection() {
             }
         }
         Text(stringResource(R.string.writer_privacy), style = note, color = faint)
+    }
+}
+
+/** How far along the writing of a pack is: a bar, what is being done, and how long it has taken. It keeps itself up to date. */
+@Composable
+fun WriterProgress(working: Writer.State.Working, modifier: Modifier = Modifier, title: String? = null) {
+    val now by produceState(Writer.clock(), working) {
+        while (true) {
+            value = Writer.clock()
+            delay(250)
+        }
+    }
+    WriterBar(working.stage, now - working.since, now - working.began, modifier, title)
+}
+
+/**
+ * The bar for a [stage] that has been going for [waited] milliseconds, [whole] since the
+ * pack was begun. With a [title] it is the short form for the feed: the title in place of
+ * the stage's name.
+ */
+@Composable
+fun WriterBar(stage: Pace.Stage, waited: Long, whole: Long, modifier: Modifier = Modifier, title: String? = null) {
+    val share by animateFloatAsState(Pace.share(stage, waited).toFloat(), tween(400), label = "writer")
+    val doing = title ?: stringResource(
+        when (stage) {
+            Pace.Stage.NEWS -> R.string.writer_stage_news
+            Pace.Stage.REELS -> R.string.writer_stage_reels
+            Pace.Stage.REELS_AGAIN -> R.string.writer_stage_reels_again
+            Pace.Stage.LESSONS -> R.string.writer_stage_lessons
+            Pace.Stage.LESSONS_AGAIN -> R.string.writer_stage_lessons_again
+            Pace.Stage.PICTURES -> R.string.writer_stage_pictures
+        },
+    )
+    val percent = (Pace.share(stage, waited) * 100).toInt()
+    val far = stringResource(R.string.writer_progress, percent, DateUtils.formatElapsedTime(whole / 1000))
+    Column(modifier.semantics(mergeDescendants = true) {}, Arrangement.spacedBy(6.dp)) {
+        LinearProgressIndicator(progress = { share }, Modifier.fillMaxWidth())
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(doing, Modifier.weight(1f), style = MaterialTheme.typography.labelLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(far, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
     }
 }

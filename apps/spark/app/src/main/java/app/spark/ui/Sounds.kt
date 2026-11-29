@@ -23,6 +23,7 @@ import kotlin.concurrent.thread
  */
 object Sounds {
     private const val VOLUME = 0.7f
+    private const val SOFT = 0.3f
 
     private var opened = false
     internal var pool: SoundPool? = null
@@ -49,7 +50,7 @@ object Sounds {
             .setUsage(AudioAttributes.USAGE_GAME)
             .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
             .build()
-        val made = SoundPool.Builder().setMaxStreams(3).setAudioAttributes(attributes).build()
+        val made = SoundPool.Builder().setMaxStreams(4).setAudioAttributes(attributes).build()
         made.setOnLoadCompleteListener { _, id, status -> if (status == 0) loaded += id }
         pool = made
         try {
@@ -68,19 +69,23 @@ object Sounds {
 
     /**
      * Plays [chime], unless sounds are off, the phone is on silent or vibrate, or it isn't
-     * ready yet. A [rate] above 1 plays it faster, and so higher.
+     * ready yet. A [rate] above 1 plays it faster, and so higher: a phone goes from half
+     * speed to double. A [soft] one is played at under half the loudness, for what happens
+     * by itself and often.
      */
-    fun play(chime: Chime, rate: Float = 1f) {
+    fun play(chime: Chime, rate: Float = 1f, soft: Boolean = false) {
         if (!Store.kept.value.sounds) return
         if (audio?.ringerMode != AudioManager.RINGER_MODE_NORMAL) return
         val id = ids[chime]?.takeIf(loaded::contains) ?: return
-        pool?.play(id, VOLUME, VOLUME, 1, 0, rate)
+        val volume = if (soft) SOFT else VOLUME
+        pool?.play(id, volume, volume, if (soft) 0 else 1, 0, rate.coerceIn(0.5f, 2f))
     }
 }
 
 /**
  * A way to mark a moment: its sound and a touch from the vibration motor. The touch
  * follows the phone's own setting for touch feedback; both stop when sounds are turned off.
+ * What the user does is marked with both; what the page does by itself is only heard, softly.
  */
 class Feel(private val view: View) {
     operator fun invoke(chime: Chime, rate: Float = 1f) {
@@ -88,10 +93,17 @@ class Feel(private val view: View) {
         if (Store.kept.value.sounds) view.performHapticFeedback(touch(chime))
     }
 
-    /** The touch alone, for something that happens many times over: a slider crossing a notch. */
-    fun tick() {
+    /**
+     * A slider crossing a notch, [along] its line from 0 to 1: the lightest touch, and a
+     * tick that rises as the slider goes up.
+     */
+    fun tick(along: Float) {
+        Sounds.play(Chime.TICK, Chime.pitch(along), soft = true)
         if (Store.kept.value.sounds) view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
     }
+
+    /** The sound alone, softly, for what the page does by itself: a line arriving, a shape drawn. */
+    fun hear(chime: Chime, rate: Float = 1f) = Sounds.play(chime, rate, soft = true)
 }
 
 @Composable
@@ -101,7 +113,7 @@ fun rememberFeel(): Feel {
 }
 
 private fun touch(chime: Chime): Int = when (chime) {
-    Chime.TAP, Chime.REVEAL -> HapticFeedbackConstants.CLOCK_TICK
+    Chime.TAP, Chime.REVEAL, Chime.TICK, Chime.NOTE, Chime.SLIDE, Chime.MORPH, Chime.POP -> HapticFeedbackConstants.CLOCK_TICK
     Chime.WRONG -> if (Build.VERSION.SDK_INT >= 30) HapticFeedbackConstants.REJECT else HapticFeedbackConstants.LONG_PRESS
-    Chime.RIGHT, Chime.FINISH, Chime.GOAL -> if (Build.VERSION.SDK_INT >= 30) HapticFeedbackConstants.CONFIRM else HapticFeedbackConstants.VIRTUAL_KEY
+    Chime.RIGHT, Chime.FINISH, Chime.GOAL, Chime.ARRIVE -> if (Build.VERSION.SDK_INT >= 30) HapticFeedbackConstants.CONFIRM else HapticFeedbackConstants.VIRTUAL_KEY
 }

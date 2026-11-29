@@ -23,6 +23,10 @@ after another: the hook, then each beat, then the takeaway.
   point: the number that surprises, the bar that towers over the others, the curve that
   bends. On a puzzle the visual is shown with the question, so it must not give the
   answer away.
+- **A photograph**, on a reel about something that can be photographed: a person, a
+  place, an animal, a machine, a thing in the sky. It takes the place of the drawn
+  visual (an `image`, see [Visuals](#visuals)). A few in a pack is plenty, and an idea
+  that is about a number or a shape is better drawn.
 - **One screen.** A reel never scrolls. Three beats is plenty; the hook, beats and
   takeaway together may come to at most 520 characters, and most good reels use far fewer.
 - **True, and checkable.** No invented statistics, studies or quotes. If a claim is
@@ -59,6 +63,13 @@ A lesson teaches one thing by having the reader do it, in five to eight steps.
     and the common guess on one line, the curve with the answer marked on it.
   - `visual`, shown with the question. It sets the question up and must not give the
     answer away: the numbers the question is about, never the result.
+- **Let it happen.** Give each lesson one `scene`: a short film on a dark board in which
+  the central idea is seen to happen. The bar that halves and halves again, the patch of
+  light that spreads over four, the line that tilts until it meets its point. It is
+  built from a few shapes and the moves made on them (see [Scenes](#scenes)), with a
+  line of words under each move. A scene works best as a `reveal`, where it is the
+  explanation. Something has to move, grow or turn into something else: a scene in which
+  things only appear is a diagram, and a `bars` or a `line` says it in less time.
 - **A picture carries the idea or it is left out.** Draw the thing the explanation is
   about, with the lesson's own numbers, worked out and checked like any other fact. A
   picture that only decorates takes attention from the point: no picture is better.
@@ -149,9 +160,93 @@ have one with its question and one with its explanation (see [Steps](#steps)).
 | `line` | `range`, the two ends of the line; `points`, 1 to 5, each `{"at": 9, "label": "Real: 9%"}` with `at` inside the range and a label of at most 18 characters; optional `highlight`, the position of one point counted from 0 | Things placed along a line with its ends numbered: a guess against the truth, outcomes that can be negative, dates. Labels take turns above and below the line, so keep points that are neighbours on the same side from sitting on top of each other. |
 | `share` | `labels` and `values`, 2 to 5 of each, values not negative and at least one above zero; optional `highlight`, the position of the part picked out (the first if left out). Labels at most 14 characters. | A ring split into parts, with each part's percent beside its name and the picked-out part's percent in the middle. The app works the percents out; give the counts. |
 | `grid` | `rows` and `columns`, 1 to 10 each; optional `lit`, how many squares are lit, counted along the rows (all of them if left out) | Squares in rows and columns: an area, "1 of these 9" |
+| `image` | `wiki`, the title of an English Wikipedia article exactly as it is written at the top of its page (at most 80 characters); `alt`, what the picture shows (at most 100 characters) | A photograph: the picture at the head of that article, which the app looks up itself: `{"kind": "image", "wiki": "Sydney Opera House", "alt": "The Sydney Opera House from the harbour"}`. Never write an address, and name only an article you are sure exists and is about the thing itself. If the article turns out to have no picture, the reel or step is shown without one, so the words must stand on their own. |
+| `scene` | `things` and `moves`: see [Scenes](#scenes) | A short film of shapes that are drawn, moved and turned into one another. In a lesson's step only, never on a reel. |
 
 In a lesson, any visual may also have a `caption` (at most 60 characters), shown under
 it. A reel's visual has none: the reel's own words are its caption.
+
+### Scenes
+
+A scene is a film a few seconds long, played on a dark board as the step comes up, with a
+soft sound for each move. A tap plays it again. It has two lists: the `things` on the
+board, and the `moves` made on them, in order.
+
+```json
+{"kind": "scene", "caption": "One bulb's light at 1 m and at 2 m",
+ "things": [
+   {"id": "bulb", "shape": "dot", "at": [1.2, 2.7], "color": "yellow"},
+   {"id": "r1", "shape": "line", "from": [1.2, 2.7], "to": [8.6, 4.154], "color": "grey"},
+   {"id": "r2", "shape": "line", "from": [1.2, 2.7], "to": [8.6, 1.246], "color": "grey"},
+   {"id": "near", "shape": "box", "at": [4, 2.7], "w": 1.1, "h": 1.1},
+   {"id": "far", "shape": "box", "at": [6.8, 2.7], "w": 2.2, "h": 2.2},
+   {"id": "light", "shape": "box", "at": [4, 2.7], "w": 1.1, "h": 1.1, "color": "yellow", "fill": true},
+   {"id": "end", "shape": "text", "at": [5, 5.3], "text": "Same light, 4 times the area", "color": "yellow"}],
+ "moves": [
+   {"do": "draw", "thing": "bulb", "say": "A bare bulb."},
+   {"do": "draw", "thing": "r1", "say": "Its light spreads out as it travels."},
+   {"do": "draw", "thing": "r2", "with": true},
+   {"do": "draw", "thing": "near", "say": "At 1 metre, this much of it lands on one patch."},
+   {"do": "fade", "thing": "light", "with": true},
+   {"do": "draw", "thing": "far", "say": "At 2 metres the beam is twice as wide and twice as tall."},
+   {"do": "move", "thing": "light", "to": [6.8, 2.7], "say": "The same light now has to cover four patches."},
+   {"do": "grow", "thing": "light", "by": 2, "with": true},
+   {"do": "draw", "thing": "end", "say": "So each patch gets a quarter of it."},
+   {"do": "flash", "thing": "end"}]}
+```
+
+**The board** is 10 across and 6 up. A place is `[across, up]`, counted from the bottom
+left corner, so `[5, 3]` is the middle and up is up. Decimals are fine. Everything must
+stay on the board, all of it, after every move: the checker works out where each thing
+ends up and refuses the scene if any part is off the edge. Leave a margin of half a unit.
+
+**Things** (1 to 12). Each has an `id` (a short lowercase name, letters then digits, at
+most 12 characters, used once) and a `shape`. Optional `color`: `white` (the default),
+`grey`, `blue`, `teal`, `green`, `yellow`, `gold`, `red` or `purple`. Nothing is on the
+board until a move puts it there.
+
+| Shape | Fields | |
+|---|---|---|
+| `dot` | `at` | A point. |
+| `circle` | `at`, its centre; `r`, its radius (0.1 to 3). Optional `fill`: `true` | |
+| `box` | `at`, its centre; `w` and `h`, its width and height. Optional `fill` | A square or a rectangle. |
+| `polygon` | `points`, 3 to 8 corners in order: `[[1, 1], [5, 1], [1, 4]]`. Optional `fill` | A triangle, or any straight-sided shape. |
+| `line` | `from` and `to` | |
+| `arrow` | `from` and `to` | A line with a head at `to`. |
+| `curve` | `plot`, a formula in `x`; `x`, the range to draw | The curve y = plot, **in the board's own units**: `x` runs across the board and the value is the height on it, so scale the formula to fit: `"1 + 4 * 0.5^((x - 1.5) / 2.2)"` falls from 5 to 1 across the board. It must have a value everywhere in its range and stay between 0 and 6. |
+| `text` | `at`, its centre; `text`, at most 28 characters on one line. Optional `size`, 0.6 to 2 (1 if left out) | Words or numbers. At size 1 a line is half a unit tall and each character about a quarter of a unit wide: 20 characters are 5 units across. Leave room for it, and don't write over a shape. |
+
+**Moves** (1 to 20). Each has `do` and `thing`, the id of the thing it is done to. They
+play one after another, about a second each. A move with `"with": true` plays at the
+same moment as the move before it, so several things can happen at once.
+
+| `do` | Also | What happens |
+|---|---|---|
+| `draw` | | The thing appears by being drawn: a line from its start, a shape round its edge, words a letter at a time, a dot with a bounce. |
+| `fade` | | It appears all at once, fading in. |
+| `move` | `to`, the place its centre goes, or `by`, how far it shifts: `[2, 0]` is two to the right. One of the two. | It slides there. A line's centre is its middle; a polygon's is the average of its corners. |
+| `grow` | `by`, how many times bigger (0.2 to 5; below 1 shrinks it) | It grows about its centre. |
+| `turn` | `by`, degrees anticlockwise (negative for clockwise) | It turns about its centre. |
+| `color` | `to`, a colour | It changes colour. |
+| `flash` | | It swells and lights up for a moment: "look here". |
+| `morph` | `into`, the id of another thing, one that is not on the board yet | It bends into the other thing's shape, place and colour, and is the other thing from then on. Its own id is off the board. A square into a circle, a low bar into a tall one, a flat line into a steep one, one line of words into another. |
+| `hide` | | It fades away. It may be drawn again later. |
+
+- A thing must be put on the board (`draw`, `fade`, or by being the `into` of a `morph`)
+  before any other move is made on it, and can't be put there twice without a `hide`
+  between. Every thing must be used, and the scene can't end on an empty board.
+- **`say`** (optional, at most 90 characters) is the line shown under the board from
+  that move until the next move that has one. This is where the explaining is done: a
+  short sentence for each step of the idea, said as it happens. The film waits long
+  enough for each to be read. Most scenes want four to seven of them.
+- To leave a thing where it is and also send a copy of it somewhere, make the copy a
+  second thing in the same place: `fade` it in, then `move` or `morph` the copy.
+- Dots are drawn over lines, and words over everything, whatever their order in `things`.
+- Every number in a scene is the lesson's own, worked out like any other fact, and sizes
+  are in proportion: if one bar stands for 800 and another for 400, one is twice the
+  other's height. Where something can't be drawn to scale, a `say` line admits it.
+- Six to twelve moves is a good length. Use colour to tell things apart and to pick out
+  the one that matters, and `flash` once, at the point of the whole thing.
 
 **Formulas** know `x`, the parameter `a` (in `explore` steps), numbers, `pi` and `e`, the
 operators `+ - * / ^`, brackets, and `sin cos tan sqrt abs exp ln log min max` (`log` is
@@ -173,7 +268,9 @@ must have a value everywhere in its range.
 
 `title` is at most 60 characters, `summary` at most 140. A lesson has 3 to 10 steps (five
 to eight is the length to aim for). The first is a `choice`, an `estimate` or an `order`.
-At least two steps carry a picture: a `visual`, a `reveal`, or being an `explore`.
+At least two steps carry a picture: a `visual`, a `reveal`, or being an `explore`. A
+photograph (`image`) doesn't count towards the two: it shows what a thing looks like, not
+how the idea works.
 
 ### Steps
 

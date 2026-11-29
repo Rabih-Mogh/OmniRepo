@@ -5,6 +5,8 @@ import android.os.Looper
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Surface
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
@@ -16,6 +18,7 @@ import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.unit.dp
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import app.spark.core.Pace
 import app.spark.data.Gemini
 import app.spark.data.Library
 import app.spark.data.Store
@@ -26,6 +29,7 @@ import com.github.takahirom.roborazzi.captureRoboImage
 import okhttp3.mockwebserver.MockResponse
 import okhttp3.mockwebserver.MockWebServer
 import org.junit.After
+import org.junit.Assert.assertEquals
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -62,7 +66,10 @@ class WriterScreenTest {
     }
 
     @After
-    fun stop() = server.shutdown()
+    fun stop() {
+        Writer.clock = android.os.SystemClock::elapsedRealtime
+        server.shutdown()
+    }
 
     /** Waits until Google has been asked about the key and the answer has reached the screen. */
     private fun settle() {
@@ -96,6 +103,38 @@ class WriterScreenTest {
 
         compose.onNodeWithText("Remove").performClick()
         compose.onNodeWithText("Paste the key").assertIsDisplayed()
+    }
+
+    @Test
+    @Config(qualifiers = "en-rUS-w411dp-h891dp-420dpi")
+    fun `while reels are written a bar shows how far along it is`() {
+        server.enqueue(MockResponse().setBody("""{"models": [{"name": "models/gemini-3.8-flash"}]}"""))
+        compose.onNodeWithText("Paste the key").performTextInput("AIza-test-key-9f3d")
+        compose.onNodeWithText("Save").performClick()
+        settle()
+        // The reels have been waited on for 45 seconds, a minute and five into the whole pack.
+        Writer.clock = { 65_000 }
+        Writer.show(Writer.State.Working(Pace.Stage.REELS, since = 20_000, began = 0))
+        compose.waitForIdle()
+        compose.onNodeWithText("Writing the reels").assertIsDisplayed()
+        compose.onNodeWithText("30%, 01:05").assertIsDisplayed()
+        val bar = compose.onNode(SemanticsMatcher.keyIsDefined(SemanticsProperties.ProgressBarRangeInfo)).fetchSemanticsNode()
+            .config[SemanticsProperties.ProgressBarRangeInfo]
+        assertEquals(Pace.share(Pace.Stage.REELS, 45_000).toFloat(), bar.current, 0.01f)
+        compose.onNodeWithText("Write new reels now").assertIsNotEnabled()
+        compose.onNodeWithText("This takes a few minutes. You can leave this screen: the writing carries on.").assertIsDisplayed()
+        picture("en-writer-working")
+
+        // Sent back to be corrected, the bar moves on to the next stretch and says so.
+        Writer.show(Writer.State.Working(Pace.Stage.REELS_AGAIN, since = 65_000, began = 0))
+        compose.waitForIdle()
+        compose.onNodeWithText("Correcting the reels").assertIsDisplayed()
+        compose.onNodeWithText("44%, 01:05").assertIsDisplayed()
+
+        Writer.show(Writer.State.Done(13, 2))
+        compose.waitForIdle()
+        compose.onNodeWithText("13 new reels and 2 lessons are in your feed.").assertIsDisplayed()
+        compose.onNodeWithText("Writing the reels").assertDoesNotExist()
     }
 
     @Test

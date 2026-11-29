@@ -38,10 +38,12 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.spark.R
 import app.spark.core.Lesson
 import app.spark.data.Library
 import app.spark.data.Store
+import app.spark.data.Writer
 import kotlinx.coroutines.launch
 
 /** Opens [url] in whatever the phone uses for web pages. False when nothing does. */
@@ -105,6 +107,10 @@ fun FeedScreen(
             }
         }
 
+        // New reels being written, however that was started, are seen from the feed they are for.
+        val writing = Writer.state.collectAsStateWithLifecycle().value as? Writer.State.Working
+        writing?.let { WriterProgress(it, Modifier.padding(start = 12.dp, end = 12.dp, bottom = 8.dp), title = stringResource(R.string.writer_feed)) }
+
         VerticalPager(pager, Modifier.weight(1f).fillMaxWidth().padding(bottom = 8.dp), pageSpacing = 10.dp) { index ->
             when (val page = feed.pages.getOrNull(index)) {
                 is FeedState.Page.Show -> {
@@ -131,7 +137,7 @@ fun FeedScreen(
                 }
 
                 FeedState.Page.Done -> DonePage(kept, onLesson)
-                FeedState.Page.End -> EndPage(onYou)
+                FeedState.Page.End -> EndPage(writing != null, onYou)
                 null -> Unit
             }
         }
@@ -173,10 +179,12 @@ private fun DonePage(kept: Store.Kept, onLesson: (Lesson) -> Unit) {
 }
 
 @Composable
-private fun EndPage(onYou: () -> Unit) {
+private fun EndPage(writing: Boolean, onYou: () -> Unit) {
     Card {
-        Title(stringResource(R.string.end_title))
-        Body(stringResource(R.string.end_body))
+        // With the feed run out and more on its way, say so: the bar above shows how far along it is.
+        Title(stringResource(if (writing) R.string.writer_end_title else R.string.end_title))
+        val keyed = Writer.key.collectAsStateWithLifecycle().value != null
+        Body(stringResource(if (writing) R.string.writer_end_body else if (keyed) R.string.end_body_key else R.string.end_body))
         OutlinedButton(onClick = onYou) { Text(stringResource(R.string.end_wishes)) }
     }
 }

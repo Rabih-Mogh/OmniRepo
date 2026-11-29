@@ -49,6 +49,14 @@ sealed interface Visual {
 
     /** [rows] by [columns] squares, the first [lit] of them lit. */
     data class Grid(val rows: Int, val columns: Int, val lit: Int) : Visual
+
+    /**
+     * A photograph, the one thing here the app can't draw: the picture at the head of the
+     * English Wikipedia article called [article]. [alt] says what it shows.
+     */
+    data class Image(val article: String, val alt: String) : Visual
+
+    // And [Scene], a short film of shapes that move, in a file of its own.
 }
 
 /** A place picked out on a [Visual.Curve] or a [Visual.Line], and what is written beside it. */
@@ -250,6 +258,9 @@ object Packs {
         val takeaway = f.text("takeaway", 170)
         val length = hook.length + beats.sumOf { it.length } + takeaway.length
         if (length > SCREENFUL) f.wrong("its hook, beats and takeaway come to $length characters; a reel is one screen, which holds $SCREENFUL")
+        val visual = f.child("visual")?.let(::visual)
+        // A reel is read in a few seconds and has its own words to bring up; a film needs a page that waits for it.
+        if (visual is Scene) f.wrong("a scene plays in a lesson's step, not on a reel")
         val reel = Reel(
             id = id,
             day = day.toEpochDay(),
@@ -259,7 +270,7 @@ object Packs {
             hook = hook,
             beats = beats,
             takeaway = takeaway,
-            visual = f.child("visual")?.let(::visual),
+            visual = visual,
             source = source,
             lesson = lesson,
         )
@@ -275,7 +286,8 @@ object Packs {
             f.wrong("a lesson opens with a guess: its first step must be a choice, an estimate or an order")
         }
         // Something to look at: a lesson that is all words is a lesson half taught.
-        if (steps.count { it.picture != null || it.reveal != null || it is Step.Explore } < SHOWN) {
+        // A photograph shows what a thing looks like, not how an idea works, so it doesn't count here.
+        if (steps.count { explains(it.picture) || explains(it.reveal) || it is Step.Explore } < SHOWN) {
             f.wrong("a lesson shows as well as tells: at least $SHOWN of its steps need a \"visual\", a \"reveal\" or to be an explore")
         }
         val lesson = Lesson(
@@ -289,6 +301,8 @@ object Packs {
         )
         return lesson.takeIf { f.ok }
     }
+
+    private fun explains(picture: Picture?) = picture != null && picture.visual !is Visual.Image
 
     // An id starts with its pack's day, so no two packs can ever use the same one.
     private fun id(f: Fields, day: LocalDate, ids: MutableSet<String>): String {
@@ -372,10 +386,117 @@ object Packs {
             }
             Visual.Grid(rows, columns, lit)
         }
+        "scene" -> scene(f)
+        "image" -> {
+            val article = f.text("wiki", 80)
+            // The app looks the picture up itself. An address written here would be one nobody checked.
+            if ("://" in article || article.startsWith("www.") || article.any { it in "#|<>[]{}" }) {
+                f.wrong("\"wiki\" is the title of an English Wikipedia article, as written at the top of its page, not an address")
+            }
+            Visual.Image(article, f.text("alt", 100))
+        }
         else -> {
-            if (kind.isNotEmpty()) f.wrong("\"kind\" is \"$kind\"; a visual is a number, bars, dots, curve, chain, line, share or grid")
+            if (kind.isNotEmpty()) f.wrong("\"kind\" is \"$kind\"; a visual is a number, bars, dots, curve, chain, line, share, grid, scene or image")
             null
         }
+    }
+
+    private val THING = Regex("[a-z][a-z0-9]{0,11}")
+
+    private fun tint(f: Fields, name: String): Tint? {
+        val text = f.textOrNull(name, 10) ?: return null
+        return Tint.entries.firstOrNull { it.name.lowercase() == text } ?: if (text == "gray") Tint.GREY else {
+            f.wrong("\"$name\" is \"$text\"; a colour is ${Tint.entries.joinToString(", ") { it.name.lowercase() }}")
+            null
+        }
+    }
+
+    private fun scene(f: Fields): Visual? {
+        val ids = HashSet<String>()
+        val things = f.children("things", 1..12).mapNotNull { t ->
+            val id = t.text("id", 12)
+            if (id.isNotEmpty() && !THING.matches(id)) t.wrong("\"id\" must be a short lowercase name, letters then digits")
+            if (!ids.add(id)) t.wrong("the id is used twice")
+            val tint = tint(t, "color") ?: Tint.WHITE
+            val filled = t.flag("fill")
+            when (val shape = t.text("shape", 10)) {
+                "dot" -> Thing.dot(id, t.point("at"), tint)
+                "text" -> {
+                    val size = if (t.has("size")) t.number("size") else 1.0
+                    if (size !in 0.6..2.0) t.wrong("\"size\" must be 0.6 to 2")
+                    Thing.text(id, t.point("at"), t.text("text", 28), size, tint)
+                }
+                "circle" -> {
+                    val r = t.number("r")
+                    if (r !in 0.1..3.0) t.wrong("\"r\" must be 0.1 to 3")
+                    Thing.circle(id, t.point("at"), r, tint, filled)
+                }
+                "box" -> {
+                    val (w, h) = t.number("w") to t.number("h")
+                    if (w !in 0.1..Scene.WIDE || h !in 0.1..Scene.TALL) t.wrong("\"w\" and \"h\" must be at least 0.1 and no more than the stage")
+                    Thing.box(id, t.point("at"), w, h, tint, filled)
+                }
+                "line", "arrow" -> {
+                    val (from, to) = t.point("from") to t.point("to")
+                    if (t.ok && from == to) t.wrong("\"from\" and \"to\" are the same place")
+                    Thing.line(id, from, to, tint, arrow = shape == "arrow")
+                }
+                "polygon" -> {
+                    val corners = t.points("points", 3..8)
+                    if (corners.distinct().size != corners.size) t.wrong("two corners are the same place")
+                    if (corners.size >= 3) Thing.polygon(id, corners, tint, filled) else null
+                }
+                "curve" -> {
+                    val plot = t.formula("plot")
+                    val (from, to) = t.range("x")
+                    if (plot != null && samples(from, to).any { !plot.at(it).isFinite() }) {
+                        t.wrong("the curve has no value somewhere between $from and $to")
+                        null
+                    } else {
+                        plot?.let { Thing.curve(id, it, from, to, tint) }
+                    }
+                }
+                else -> {
+                    if (shape.isNotEmpty()) t.wrong("\"shape\" is \"$shape\"; a thing is a dot, circle, box, line, arrow, polygon, curve or text")
+                    null
+                }
+            }
+        }
+        val moves = f.children("moves", 1..20).mapNotNull { m ->
+            val thing = m.text("thing", 12)
+            val say = m.textOrNull("say", 90)
+            val together = m.flag("with")
+            when (val act = m.text("do", 10)) {
+                "draw" -> Move(Act.DRAW, thing, together = together, say = say)
+                "fade" -> Move(Act.FADE, thing, together = together, say = say)
+                "hide" -> Move(Act.HIDE, thing, together = together, say = say)
+                "flash" -> Move(Act.FLASH, thing, together = together, say = say)
+                "move" -> {
+                    if (m.has("to") == m.has("by")) m.wrong("a move needs \"to\", where the thing's centre goes, or \"by\", how far it shifts: one of them")
+                    Move(Act.MOVE, thing, to = if (m.has("to")) m.point("to") else null, by = if (m.has("by")) m.point("by") else null, together = together, say = say)
+                }
+                "grow" -> {
+                    val by = m.number("by")
+                    if (by !in 0.2..5.0) m.wrong("\"by\" is how many times bigger: 0.2 to 5")
+                    Move(Act.GROW, thing, amount = by, together = together, say = say)
+                }
+                "turn" -> {
+                    val by = m.number("by")
+                    if (by !in -360.0..360.0 || by == 0.0) m.wrong("\"by\" is degrees anticlockwise: up to 360 either way")
+                    Move(Act.TURN, thing, amount = by, together = together, say = say)
+                }
+                "color" -> Move(Act.COLOR, thing, tint = tint(m, "to") ?: Tint.WHITE.also { if (!m.has("to")) m.wrong("\"to\" is missing") }, together = together, say = say)
+                "morph" -> Move(Act.MORPH, thing, into = m.text("into", 12), together = together, say = say)
+                else -> {
+                    if (act.isNotEmpty()) m.wrong("\"do\" is \"$act\"; a move is draw, fade, move, grow, turn, color, flash, morph or hide")
+                    null
+                }
+            }
+        }
+        if (!f.ok) return null
+        val scene = Scene(things, moves)
+        scene.faults().forEach(f::wrong)
+        return scene
     }
 
     /** The picture called [name] in a step, with its caption. */
@@ -491,6 +612,30 @@ object Packs {
         }
 
         fun has(name: String): Boolean = map[name] != null
+
+        /** True or false; false when it is left out. */
+        fun flag(name: String): Boolean {
+            val value = map[name] ?: return false
+            if (value !is Boolean) wrong("\"$name\" must be true or false")
+            return value == true
+        }
+
+        /** A place: two numbers, across then up. */
+        fun point(name: String): Point {
+            val pair = numbers(name, 2..2)
+            return if (pair.size == 2) Point(pair[0], pair[1]) else Point(0.0, 0.0)
+        }
+
+        /** Places, each two numbers. */
+        fun points(name: String, count: IntRange): List<Point> = list(name, count).mapNotNull { item ->
+            val pair = (item as? List<*>)?.map { (it as? Double)?.takeIf(Double::isFinite) }
+            if (pair == null || pair.size != 2 || pair.any { it == null }) {
+                wrong("each of \"$name\" must be two numbers, across then up")
+                null
+            } else {
+                Point(pair[0]!!, pair[1]!!)
+            }
+        }
 
         fun textOrNull(name: String, max: Int, lines: Boolean = false): String? {
             val value = map[name] ?: return null

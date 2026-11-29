@@ -152,6 +152,152 @@ class PacksTest {
     }
 
     @Test
+    fun `a scene is read as things and the moves made on them`() {
+        val scene = assertIs<Scene>(Packs.read(text).pack!!.lessons.single().steps[3].picture?.visual)
+        assertEquals("Every pair among four people", Packs.read(text).pack!!.lessons.single().steps[3].picture?.caption)
+        assertEquals(11, scene.things.size)
+        assertEquals(Thing.dot("a", Point(3.0, 4.2), Tint.BLUE), scene.things[0])
+        assertEquals(Shape.LINE, scene.things[4].shape)
+        assertEquals(Point(5.0, 4.2), scene.things[4].centre)
+        assertEquals(Tint.YELLOW, scene.things[8].tint)
+        assertEquals("4 people, 6 pairs", scene.things[10].text)
+        assertEquals(12, scene.moves.size)
+        // The four people come on together, then the lines between them a few at a time.
+        assertEquals(listOf(4, 4, 2, 1, 1), scene.beats.map { it.moves.size })
+        assertEquals("Four people.", scene.beats[0].say)
+        assertEquals(Act.FLASH, scene.moves.last().act)
+    }
+
+    @Test
+    fun `every shape and move of a scene can be written`() {
+        val bars = "{\"kind\": \"bars\", \"labels\": [\"2 people\", \"3 people\", \"4 people\"], \"values\": [1, 3, 6], \"highlight\": 2, \"caption\": \"Pairs among them\"}"
+        val reading = with(
+            bars,
+            """{"kind": "scene", "caption": "A square becomes a circle",
+                "things": [
+                  {"id": "sq", "shape": "box", "at": [3, 3], "w": 2, "h": 2, "color": "blue", "fill": true},
+                  {"id": "ring", "shape": "circle", "at": [7, 3], "r": 1, "color": "teal"},
+                  {"id": "tri", "shape": "polygon", "points": [[1, 1], [2, 1], [1, 2]], "color": "gray"},
+                  {"id": "v", "shape": "arrow", "from": [4.2, 3], "to": [5.8, 3]},
+                  {"id": "f", "shape": "curve", "plot": "x^2/6", "x": [0, 5], "color": "gold"},
+                  {"id": "t", "shape": "text", "at": [5, 5.3], "text": "Same area?", "size": 1.2, "color": "red"}],
+                "moves": [
+                  {"do": "draw", "thing": "sq", "say": "A square."},
+                  {"do": "fade", "thing": "tri", "with": true},
+                  {"do": "move", "thing": "sq", "by": [0.5, 0]},
+                  {"do": "move", "thing": "sq", "to": [3, 3], "with": true},
+                  {"do": "grow", "thing": "sq", "by": 1.2},
+                  {"do": "turn", "thing": "sq", "by": 45},
+                  {"do": "color", "thing": "sq", "to": "purple"},
+                  {"do": "draw", "thing": "v"},
+                  {"do": "draw", "thing": "f", "with": true},
+                  {"do": "morph", "thing": "sq", "into": "ring"},
+                  {"do": "draw", "thing": "t"},
+                  {"do": "flash", "thing": "ring"},
+                  {"do": "hide", "thing": "tri"}]}""",
+        )
+        assertEquals(emptyList(), reading.problems)
+        val scene = assertIs<Scene>(reading.pack!!.lessons.single().steps[0].reveal?.visual)
+        assertEquals(listOf(Shape.BOX, Shape.CIRCLE, Shape.POLYGON, Shape.ARROW, Shape.CURVE, Shape.TEXT), scene.things.map { it.shape })
+        assertTrue(scene.things[0].filled)
+        assertEquals(Tint.GREY, scene.things[2].tint)
+        assertEquals(1.2, scene.things[5].scale)
+        assertEquals(Act.entries.toSet(), scene.moves.map { it.act }.toSet())
+        assertEquals(Move(Act.MOVE, "sq", by = Point(0.5, 0.0)), scene.moves[2])
+        assertEquals(Move(Act.MOVE, "sq", to = Point(3.0, 3.0), together = true), scene.moves[3])
+        assertEquals(Move(Act.MORPH, "sq", into = "ring"), scene.moves[9])
+    }
+
+    @Test
+    fun `a scene that can't play is refused with its lesson`() {
+        val dots = "{\"id\": \"a\", \"shape\": \"dot\", \"at\": [3, 4.2], \"color\": \"blue\"}"
+        val first = "{\"do\": \"draw\", \"thing\": \"a\", \"say\": \"Four people.\"}"
+        val last = "{\"do\": \"flash\", \"thing\": \"n\"}"
+        val scene = "2026-11-26-pairs, steps 4, visual"
+
+        assertProblem(with(dots, "{\"id\": \"a\", \"shape\": \"dot\", \"at\": [3, 6.2]}"), "$scene: \"a\" is partly off the stage after move 1")
+        assertProblem(with(dots, "{\"id\": \"a\", \"shape\": \"blob\", \"at\": [3, 4.2]}"), "$scene, things 1: \"shape\" is \"blob\"")
+        assertProblem(with(dots, "{\"id\": \"b\", \"shape\": \"dot\", \"at\": [3, 4.2]}"), "the id is used twice")
+        assertProblem(with(dots, "{\"id\": \"A1\", \"shape\": \"dot\", \"at\": [3, 4.2]}"), "a short lowercase name")
+        assertProblem(with(dots, "{\"id\": \"a\", \"shape\": \"dot\", \"at\": [3, 4.2], \"color\": \"pink\"}"), "a colour is white, grey, blue")
+        assertProblem(with(dots, "{\"id\": \"a\", \"shape\": \"circle\", \"at\": [3, 4.2], \"r\": 4}"), "\"r\" must be 0.1 to 3")
+        assertProblem(with(dots, "{\"id\": \"a\", \"shape\": \"polygon\", \"points\": [[1, 1], [2, 1], [2]]}"), "two numbers, across then up")
+        assertProblem(with(dots, "{\"id\": \"a\", \"shape\": \"curve\", \"plot\": \"1/(x-3)\", \"x\": [0, 6]}"), "no value somewhere")
+        assertProblem(with(dots, "{\"id\": \"a\", \"shape\": \"text\", \"at\": [9, 3], \"text\": \"Far too long for here\"}"), "\"a\" is partly off the stage")
+        assertProblem(with(dots, "{\"id\": \"a\", \"shape\": \"dot\", \"at\": [3, 4.2], \"fill\": \"yes\"}"), "\"fill\" must be true or false")
+
+        assertProblem(with(first, "{\"do\": \"move\", \"thing\": \"a\", \"to\": [1, 1]}"), "$scene: move 1: \"a\" isn't on the stage; draw it first")
+        assertProblem(with(first, "{\"do\": \"draw\", \"thing\": \"z\"}"), "move 1: there is no thing \"z\"")
+        assertProblem(with(first, "{\"do\": \"draw\", \"thing\": \"b\"}"), "move 2: \"b\" is already on the stage")
+        assertProblem(with(first, "{\"do\": \"draw\", \"thing\": \"b\"}"), "\"a\" is never drawn")
+        assertProblem(with(first, "{\"do\": \"wave\", \"thing\": \"a\"}"), "\"do\" is \"wave\"")
+        assertProblem(with(last, "{\"do\": \"move\", \"thing\": \"n\", \"by\": [4, 0]}"), "\"n\" is partly off the stage after move 12")
+        assertProblem(with(last, "{\"do\": \"move\", \"thing\": \"n\"}"), "a move needs \"to\"")
+        assertProblem(with(last, "{\"do\": \"move\", \"thing\": \"n\", \"to\": [5, 5], \"by\": [0, 1]}"), "a move needs \"to\"")
+        assertProblem(with(last, "{\"do\": \"grow\", \"thing\": \"n\", \"by\": 9}"), "how many times bigger")
+        assertProblem(with(last, "{\"do\": \"turn\", \"thing\": \"n\", \"by\": 0}"), "degrees anticlockwise")
+        assertProblem(with(last, "{\"do\": \"color\", \"thing\": \"n\"}"), "\"to\" is missing")
+        assertProblem(with(last, "{\"do\": \"morph\", \"thing\": \"n\", \"into\": \"a\"}"), "a morph ends in a thing not yet drawn")
+        assertProblem(with(last, "{\"do\": \"morph\", \"thing\": \"n\", \"into\": \"zz\"}"), "no thing \"zz\" to turn into")
+        assertProblem(with(last, "{\"do\": \"flash\", \"thing\": \"n\", \"say\": \"${"x".repeat(91)}\"}"), "\"say\" is 91 characters")
+        // It takes its lesson with it, as any picture that can't be drawn does.
+        assertTrue(with(last, "{\"do\": \"hide\", \"thing\": \"zz\"}").pack!!.lessons.isEmpty())
+    }
+
+    @Test
+    fun `a photograph is named by its Wikipedia article and says what it shows`() {
+        val dots = "{\"kind\": \"dots\", \"total\": 3, \"lit\": 2}"
+        fun image(rest: String) = with(dots, "{\"kind\": \"image\", $rest}")
+        val reading = image("\"wiki\": \"Monty Hall problem\", \"alt\": \"Three doors, one of them open\"")
+        assertEquals(emptyList(), reading.problems)
+        assertEquals(Visual.Image("Monty Hall problem", "Three doors, one of them open"), reading.pack!!.reels[2].visual)
+        assertProblem(image("\"wiki\": \"Monty Hall problem\""), "\"alt\" is missing")
+        assertProblem(image("\"alt\": \"Three doors\""), "\"wiki\" is missing")
+        // The app finds the picture. An address is something nobody has checked.
+        assertProblem(image("\"wiki\": \"https://example.com/doors.jpg\", \"alt\": \"Three doors\""), "not an address")
+        assertProblem(image("\"wiki\": \"Doors#History\", \"alt\": \"Three doors\""), "not an address")
+        assertProblem(image("\"wiki\": \"${"x".repeat(81)}\", \"alt\": \"Three doors\""), "\"wiki\" is 81 characters")
+    }
+
+    @Test
+    fun `a photograph doesn't count as showing how an idea works`() {
+        val ask = """{"kind": "order", "text": "Smallest first.", "items": ["1", "2", "3"], "why": "Counting."}"""
+        val drawn = """{"kind": "order", "text": "Smallest first.", "items": ["1", "2", "3"], "why": "Counting.", "reveal": {"kind": "dots", "total": 3, "lit": 1}}"""
+        val photo = """{"kind": "read", "text": "Look.", "visual": {"kind": "image", "wiki": "Abacus", "alt": "An abacus", "caption": "An abacus"}}"""
+        fun reading(steps: String) = Packs.read(
+            """{"format": 1, "day": "2026-11-26", "reels": [], "lessons": [{"id": "2026-11-26-words", "topic": "maths", "tags": ["x1"], "title": "Words", "summary": "All words.", "steps": [$steps]}]}""",
+        )
+        assertProblem(reading("$drawn, $ask, $photo"), "a lesson shows as well as tells")
+        val kept = reading("$drawn, $drawn, $photo").pack!!.lessons.single()
+        assertEquals(Picture(Visual.Image("Abacus", "An abacus"), "An abacus"), kept.steps[2].picture)
+    }
+
+    @Test
+    fun `the scene the writer's brief shows as its example is one that plays`() {
+        val brief = java.io.File("../content/GENERATE.md").readText()
+        val example = brief.substringAfter("### Scenes").substringAfter("```json\n").substringBefore("\n```")
+        val bars = "{\"kind\": \"bars\", \"labels\": [\"2 people\", \"3 people\", \"4 people\"], \"values\": [1, 3, 6], \"highlight\": 2, \"caption\": \"Pairs among them\"}"
+        val reading = with(bars, example)
+        assertEquals(emptyList(), reading.problems)
+        val scene = assertIs<Scene>(reading.pack!!.lessons.single().steps[0].reveal?.visual)
+        assertEquals(7, scene.things.size)
+        assertTrue(scene.moves.any { it.act == Act.MOVE } && scene.moves.any { it.act == Act.GROW })
+        // And the photograph it shows is written as the rules say.
+        val photo = brief.substringAfter("A photograph: the picture at the head of that article, which the app looks up itself: `").substringBefore("`")
+        assertEquals(Visual.Image("Sydney Opera House", "The Sydney Opera House from the harbour"), with("{\"kind\": \"dots\", \"total\": 3, \"lit\": 2}", photo).pack!!.reels[2].visual)
+    }
+
+    @Test
+    fun `a scene has no place on a reel`() {
+        val reading = with(
+            "{\"kind\": \"dots\", \"total\": 3, \"lit\": 2}",
+            "{\"kind\": \"scene\", \"things\": [{\"id\": \"a\", \"shape\": \"dot\", \"at\": [5, 3]}], \"moves\": [{\"do\": \"draw\", \"thing\": \"a\"}]}",
+        )
+        assertProblem(reading, "2026-11-26-doors: a scene plays in a lesson's step, not on a reel")
+        assertEquals(2, reading.pack!!.reels.size)
+    }
+
+    @Test
     fun `a lesson has to show something`() {
         val ask = """{"kind": "order", "text": "Smallest first.", "items": ["1", "2", "3"], "why": "Counting."}"""
         val shown = """{"kind": "order", "text": "Smallest first.", "items": ["1", "2", "3"], "why": "Counting.", "reveal": {"kind": "dots", "total": 3, "lit": 1}}"""
