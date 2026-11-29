@@ -20,14 +20,18 @@ object Images {
     /** A picture on the phone: its [file], and the [page] it heads. */
     class Found(val file: File, val page: String)
 
-    /** Where Wikipedia answers questions about its pages. Tests put a server of their own here. */
-    internal var api = "https://en.wikipedia.org/w/api.php"
+    /** Where Wikipedia answers questions about its pages. Tests put a server of their own here, or null to look nothing up. */
+    internal var api: String? = "https://en.wikipedia.org/w/api.php"
+
+    /** The article's own page, for a line that says where a picture is from. */
+    fun page(article: String): String = "https://en.wikipedia.org/wiki/" + URLEncoder.encode(article.trim().replace(' ', '_'), "UTF-8")
 
     /** Whether a picture's address is one of Wikimedia's own. Nothing is fetched from anywhere else. */
     internal var ours: (URL) -> Boolean = { it.protocol == "https" && (it.host == "wikimedia.org" || it.host.endsWith(".wikimedia.org")) }
 
-    // How wide a picture is asked for, in pixels: one of the widths Wikimedia keeps ready.
-    private const val WIDE = 500
+    /** How wide a picture is asked for, in pixels: widths Wikimedia keeps ready. One for a picture on the page, one to lie behind a whole reel. */
+    const val WIDE = 500
+    const val BACKDROP = 960
     private const val LIMIT = 2_000_000
 
     // The most pictures kept on the phone.
@@ -45,20 +49,21 @@ object Images {
      * offline. Waits for the network: not for the main thread.
      */
     @Synchronized
-    fun find(context: Context, article: String): Found? {
-        val name = name(article)
+    fun find(context: Context, article: String, wide: Int = WIDE): Found? {
+        val address = api ?: return null
+        val name = name(article) + if (wide == WIDE) "" else "-$wide"
         val dir = File(context.cacheDir, "images")
         val picture = File(dir, "$name.img")
         val page = File(dir, "$name.txt")
         if (picture.length() > 0 && page.exists()) return Found(picture, page.readText())
         if (name in bare) return null
         return try {
-            val asked = "$api?action=query&format=json&formatversion=2&redirects=1&prop=pageimages%7Cinfo&piprop=thumbnail" +
-                "&pithumbsize=$WIDE&pilicense=free&inprop=url&titles=" + URLEncoder.encode(article, "UTF-8")
+            val asked = "$address?action=query&format=json&formatversion=2&redirects=1&prop=pageimages%7Cinfo&piprop=thumbnail" +
+                "&pithumbsize=$wide&pilicense=free&inprop=url&titles=" + URLEncoder.encode(article, "UTF-8")
             val found = JSONObject(Net.get(asked, LIMIT, AGENT)).optJSONObject("query")?.optJSONArray("pages")?.optJSONObject(0)
             val source = found?.optJSONObject("thumbnail")?.optString("source").orEmpty()
-            val address = found?.optString("fullurl").orEmpty()
-            if (source.isEmpty() || !address.startsWith("https://") || !ours(URL(source))) {
+            val article = found?.optString("fullurl").orEmpty()
+            if (source.isEmpty() || !article.startsWith("https://") || !ours(URL(source))) {
                 bare += name
                 return null
             }
@@ -66,9 +71,9 @@ object Images {
             dir.mkdirs()
             // The oldest make room for the newest; one wanted again is simply fetched again.
             dir.listFiles().orEmpty().sortedByDescending { it.lastModified() }.drop(KEPT * 2).forEach { it.delete() }
-            page.writeText(address)
+            page.writeText(article)
             picture.writeBytes(bytes)
-            Found(picture, address)
+            Found(picture, article)
         } catch (_: IOException) {
             null
         } catch (_: Exception) {

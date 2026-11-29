@@ -11,11 +11,17 @@ import java.util.Locale
 object Letter {
     const val TITLE = "Spark wishes"
 
-    fun write(wishes: List<String>, taste: Taste): String =
-        "Sent from the Spark app. The next scheduled run reads the newest issue with this title.\n\n" + reader(wishes, taste)
+    /** The most reels asked for more of, or fewer of, that are listed; the newest are kept. */
+    const val LISTED = 8
 
-    /** Who the reader is, for whoever writes for them: their wishes, then their taste. */
-    fun reader(wishes: List<String>, taste: Taste): String = buildString {
+    fun write(wishes: List<String>, taste: Taste, more: List<Reel> = emptyList(), fewer: List<Reel> = emptyList()): String =
+        "Sent from the Spark app. The next scheduled run reads the newest issue with this title.\n\n" + reader(wishes, taste, more, fewer)
+
+    /**
+     * Who the reader is, for whoever writes for them: their wishes, their taste, and the
+     * reels they asked to have [more] like and [fewer] like.
+     */
+    fun reader(wishes: List<String>, taste: Taste, more: List<Reel> = emptyList(), fewer: List<Reel> = emptyList()): String = buildString {
         append("## Wishes\n")
         if (wishes.isEmpty()) append("(none)\n")
         // One line each, so a wish can't pass for a heading or a second wish.
@@ -30,7 +36,19 @@ object Letter {
         val skipped = tags.filter { it.value.value < -0.15 }.takeLast(8)
         if (liked.isNotEmpty()) append("\nMore of: ").append(liked.joinToString { it.key }).append('\n')
         if (skipped.isNotEmpty()) append("Less of: ").append(skipped.joinToString { it.key }).append('\n')
+        if (more.isNotEmpty()) {
+            append("\n## More like these\nI asked for more reels like these. Write a few on ideas next to theirs, not the same ideas again.\n")
+            for (reel in more.takeLast(LISTED)) append(named(reel))
+        }
+        if (fewer.isNotEmpty()) {
+            append("\n## Fewer like these\nI asked for fewer reels like these. Keep away from their kind of idea.\n")
+            for (reel in fewer.takeLast(LISTED)) append(named(reel))
+        }
     }
+
+    // A reel by its hook and what it is about, on one line.
+    private fun named(reel: Reel): String =
+        "- " + reel.hook.replace(Regex("\\s+"), " ").trim() + " [" + (listOf(reel.topic) + reel.tags).joinToString() + "]\n"
 
     private fun number(value: Double): String = String.format(Locale.ROOT, "%.2f", value)
 }

@@ -71,6 +71,21 @@ class LibraryTest {
         assertEquals(8, shelf.lessons.size)
         // Every lesson can be reached from a reel.
         assertEquals(shelf.lessons.keys, shelf.reels.values.mapNotNull { it.lesson }.toSet())
+        // Each reel is known to have come with the app, and most have a picture to lie behind them.
+        assertEquals(setOf(Library.Origin(Library.Where.STARTER, null)), shelf.origins.values.toSet())
+        assertEquals(shelf.reels.keys, shelf.origins.keys)
+        assertEquals(30, shelf.reels.values.count { it.backdrop != null })
+    }
+
+    @Test
+    fun `a pack written on the phone is kept apart, and remembers who wrote it`() {
+        val pack = javaClass.getResource("/pack.json")!!.readText().replace("\"format\": 1,", "\"format\": 1, \"by\": \"gemini-3.8-flash\",")
+        Library.keep(context, "2026-11-26", pack, oldest = "2026-10-12")
+        val shelf = Library.shelf.value
+        assertEquals(43, shelf.reels.size)
+        assertEquals(Library.Origin(Library.Where.MADE, "gemini-3.8-flash"), shelf.origins["2026-11-26-doors"])
+        assertEquals(Library.Where.STARTER, shelf.origins.getValue(shelf.reels.keys.first()).where)
+        assertTrue(Library.made(context, "2026-11-26"))
     }
 
     @Test

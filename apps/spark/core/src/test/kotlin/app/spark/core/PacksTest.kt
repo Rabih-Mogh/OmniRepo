@@ -260,6 +260,18 @@ class PacksTest {
     }
 
     @Test
+    fun `a reel can name the picture that lies behind it, and a pack who wrote it`() {
+        val plain = Packs.read(text).pack!!
+        assertNull(plain.by)
+        assertNull(plain.reels[0].backdrop)
+        val reading = with("\"kind\": \"puzzle\",", "\"kind\": \"puzzle\", \"background\": \"Monty Hall problem\",")
+        assertEquals(emptyList(), reading.problems)
+        assertEquals("Monty Hall problem", reading.pack!!.reels[2].backdrop)
+        assertProblem(with("\"kind\": \"puzzle\",", "\"kind\": \"puzzle\", \"background\": \"https://example.com/doors.jpg\","), "\"background\" is the title of an English Wikipedia article")
+        assertEquals("gemini-3.8-flash", with("\"format\": 1,", "\"format\": 1, \"by\": \"gemini-3.8-flash\",").pack!!.by)
+    }
+
+    @Test
     fun `a photograph doesn't count as showing how an idea works`() {
         val ask = """{"kind": "order", "text": "Smallest first.", "items": ["1", "2", "3"], "why": "Counting."}"""
         val drawn = """{"kind": "order", "text": "Smallest first.", "items": ["1", "2", "3"], "why": "Counting.", "reveal": {"kind": "dots", "total": 3, "lit": 1}}"""

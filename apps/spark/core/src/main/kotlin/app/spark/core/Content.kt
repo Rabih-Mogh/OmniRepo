@@ -65,7 +65,10 @@ data class Mark(val at: Double, val label: String)
 /** A picture on a lesson's page, with the line under it that says what it shows. */
 data class Picture(val visual: Visual, val caption: String?)
 
-/** One screen of the feed. [day] is the day its pack was made, counted from 1970. */
+/**
+ * One screen of the feed. [day] is the day its pack was made, counted from 1970. [backdrop]
+ * is the English Wikipedia article whose picture lies behind the reel, when it has one.
+ */
 data class Reel(
     val id: String,
     val day: Long,
@@ -78,6 +81,7 @@ data class Reel(
     val visual: Visual?,
     val source: Source?,
     val lesson: String?,
+    val backdrop: String? = null,
 )
 
 data class Lesson(
@@ -174,7 +178,8 @@ data class Point(val x: Double, val y: Double)
 /** A number shown beside an [Step.Explore], worked out from `a` as it is dragged. */
 data class Show(val label: String, val value: Expr)
 
-data class Pack(val day: Long, val reels: List<Reel>, val lessons: List<Lesson>)
+/** A day's reels and lessons. [by] names whoever wrote them, when the pack says. */
+data class Pack(val day: Long, val reels: List<Reel>, val lessons: List<Lesson>, val by: String? = null)
 
 /**
  * Reads a pack: the JSON file of reels and lessons made on one day. `apps/spark/content/GENERATE.md`
@@ -220,7 +225,7 @@ object Packs {
         val reels = top.children("reels", 0..60).mapNotNull { reel(it, day, ids, known) }
         // A lesson is kept even so: the app lists every lesson. But the feed has no way into this one.
         for (lesson in lessons) if (reels.none { it.lesson == lesson.id }) problems += "${lesson.id}: no reel leads to this lesson"
-        return Reading(Pack(day.toEpochDay(), reels, lessons), problems)
+        return Reading(Pack(day.toEpochDay(), reels, lessons, top.textOrNull("by", 60)), problems)
     }
 
     /** The names of the packs on offer, from the text of the branch's `index.json`. Null when the text isn't one. */
@@ -273,6 +278,7 @@ object Packs {
             visual = visual,
             source = source,
             lesson = lesson,
+            backdrop = if (f.has("background")) article(f, "background") else null,
         )
         return reel.takeIf { f.ok }
     }
@@ -387,18 +393,21 @@ object Packs {
             Visual.Grid(rows, columns, lit)
         }
         "scene" -> scene(f)
-        "image" -> {
-            val article = f.text("wiki", 80)
-            // The app looks the picture up itself. An address written here would be one nobody checked.
-            if ("://" in article || article.startsWith("www.") || article.any { it in "#|<>[]{}" }) {
-                f.wrong("\"wiki\" is the title of an English Wikipedia article, as written at the top of its page, not an address")
-            }
-            Visual.Image(article, f.text("alt", 100))
-        }
+        "image" -> Visual.Image(article(f, "wiki"), f.text("alt", 100))
         else -> {
             if (kind.isNotEmpty()) f.wrong("\"kind\" is \"$kind\"; a visual is a number, bars, dots, curve, chain, line, share, grid, scene or image")
             null
         }
+    }
+
+    /** The name of the Wikipedia article a picture is to come from. */
+    private fun article(f: Fields, name: String): String {
+        val article = f.text(name, 80)
+        // The app looks the picture up itself. An address written here would be one nobody checked.
+        if ("://" in article || article.startsWith("www.") || article.any { it in "#|<>[]{}" }) {
+            f.wrong("\"$name\" is the title of an English Wikipedia article, as written at the top of its page, not an address")
+        }
+        return article
     }
 
     private val THING = Regex("[a-z][a-z0-9]{0,11}")

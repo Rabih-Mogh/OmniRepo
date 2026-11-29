@@ -101,6 +101,7 @@ class SoundsTest {
         fun tap(text: String) = compose.onNodeWithText(text).performClick()
         fun rates() = pool.getPathPlaybacks(path(Chime.RIGHT)).map { it.rate }
 
+        // The opening guess, right: heard, but not the start of a run.
         tap("6")
         tap("Check")
         compose.waitForIdle()
@@ -109,14 +110,32 @@ class SoundsTest {
         for (item in listOf("5 people", "10 people", "23 people")) tap(item)
         tap("Check")
         compose.waitForIdle()
-        assertEquals(listOf(1f, Chime.climb(1)), rates())
-        assertTrue(Chime.climb(1) > 1f)
-
-        // A wrong answer, and the next right one starts from the bottom again.
+        assertEquals(listOf(1f, 1f), rates())
         tap("Continue")
+        compose.onNode(androidx.compose.ui.test.SemanticsMatcher.keyIsDefined(androidx.compose.ui.semantics.SemanticsActions.SetProgress))
+            .performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.SetProgress) { it(23f) }
         tap("Check")
         compose.waitForIdle()
+        assertEquals(listOf(1f, 1f, Chime.climb(1)), rates())
+        assertTrue(Chime.climb(1) > 1f)
+
+        // A wrong answer is heard as one.
+        tap("Continue")
+        tap("Skip")
+        compose.waitForIdle()
         assertEquals(1, played(Chime.WRONG))
+    }
+
+    @Test
+    fun `an opening guess that misses is shown the answer on a plain note, not the sound of a mistake`() {
+        val lesson = Packs.read(javaClass.getResource("/pack.json")!!.readText()).pack!!.lessons.single()
+        compose.setContent { SparkTheme { LessonScreen(lesson) {} } }
+        compose.onNodeWithText("8").performClick()
+        compose.onNodeWithText("Check").performClick()
+        compose.waitForIdle()
+        assertEquals(1, played(Chime.REVEAL))
+        assertEquals(0, played(Chime.WRONG))
+        assertEquals(0, played(Chime.RIGHT))
     }
 
     @Test

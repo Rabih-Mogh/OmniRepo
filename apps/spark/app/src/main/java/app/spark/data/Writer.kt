@@ -168,7 +168,8 @@ object Writer {
             _state.value = State.Working(Pace.Stage.NEWS, began, began)
             _state.value = try {
                 withContext(Dispatchers.IO) {
-                    Draft(app, key, date, Letter.reader(kept.wishes, kept.taste), shelf).write { _state.value = State.Working(it, clock(), began) }
+                    val reader = Letter.reader(kept.wishes, kept.taste, shelf.reels.values.filter { it.id in kept.more }, shelf.reels.values.filter { it.id in kept.fewer })
+                    Draft(app, key, date, reader, shelf).write { _state.value = State.Working(it, clock(), began) }
                 }
             } catch (e: Gemini.Refused) {
                 when (e.why) {
@@ -275,6 +276,9 @@ object Writer {
                     val visual = holder.optJSONObject(place) ?: continue
                     if (visual.optString("kind") == "image" && Images.find(app, visual.optString("wiki")) == null) holder.remove(place)
                 }
+                // The picture behind a reel, the same way.
+                val behind = holder.opt("background") ?: continue
+                if (behind !is String || Images.find(app, behind, Images.BACKDROP) == null) holder.remove("background")
             }
         }
 
@@ -321,7 +325,7 @@ object Writer {
         }
 
         private fun pack(reels: List<JSONObject>, lessons: List<JSONObject>): String =
-            JSONObject().put("format", Packs.FORMAT).put("day", day).put("reels", JSONArray(reels)).put("lessons", JSONArray(lessons)).toString()
+            JSONObject().put("format", Packs.FORMAT).put("day", day).put("by", models.firstOrNull()).put("reels", JSONArray(reels)).put("lessons", JSONArray(lessons)).toString()
 
         private fun list(json: JSONObject, name: String): List<JSONObject> {
             val array = json.optJSONArray(name) ?: return emptyList()

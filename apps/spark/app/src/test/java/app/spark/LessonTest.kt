@@ -58,17 +58,21 @@ class LessonTest {
     fun `every step answered right`() {
         open()
         // The lesson opens by asking, with a picture beside the question and another kept for the answer.
+        // Nothing has been taught yet, so it is a guess and says so.
+        compose.onNodeWithText("A first guess. It isn't marked.").assertIsDisplayed()
         compose.onNodeWithText("Check").assertIsNotEnabled()
         compose.onNodeWithText("Four people").assertIsDisplayed()
         compose.onNodeWithText("Pairs among them").assertDoesNotExist()
         picture("choice-asked")
         tap("6")
         tap("Check")
-        compose.onNodeWithText("Right").assertIsDisplayed()
+        compose.onNodeWithText("Good guess").assertIsDisplayed()
+        compose.onNodeWithText("Right").assertDoesNotExist()
         compose.onNodeWithText("3 + 2 + 1 = 6.").assertIsDisplayed()
         compose.onNodeWithText("Pairs among them").assertIsDisplayed()
         picture("choice")
         tap("Continue")
+        compose.onNodeWithText("A first guess. It isn't marked.").assertDoesNotExist()
 
         compose.onNodeWithText("Pairs grow fast").assertIsDisplayed()
         compose.onNodeWithText("253 pairs").assertIsDisplayed()
@@ -111,20 +115,23 @@ class LessonTest {
         tap("Finish")
 
         compose.onNodeWithText("Lesson finished").assertIsDisplayed()
-        compose.onNodeWithText("4 of 4 right first time").assertIsDisplayed()
+        // The opening guess doesn't count: three steps were marked.
+        compose.onNodeWithText("3 of 3 right first time").assertIsDisplayed()
         picture("finished")
         tap("Back to the feed")
-        assertEquals(Store.Score(4, 4), score)
+        assertEquals(Store.Score(3, 3), score)
     }
 
     @Test
     fun `every step answered wrong`() {
         open()
         // A wrong pick is told what was wrong with it, then why the right one is right.
+        // A guess that misses isn't called wrong: it is shown the answer.
         tap("4")
         tap("8")
         tap("Check")
-        compose.onNodeWithText("Not quite").assertIsDisplayed()
+        compose.onNodeWithText("Here is the answer").assertIsDisplayed()
+        compose.onNodeWithText("Not quite").assertDoesNotExist()
         compose.onNodeWithText("That counts every person twice.").assertIsDisplayed()
         compose.onNodeWithText("That counts the people, not the pairs.").assertDoesNotExist()
         compose.onNodeWithText("3 + 2 + 1 = 6.").assertIsDisplayed()
@@ -155,9 +162,9 @@ class LessonTest {
         tap("Skip")
         compose.onNodeWithText("Not quite").assertIsDisplayed()
         tap("Finish")
-        compose.onNodeWithText("0 of 4 right first time").assertIsDisplayed()
+        compose.onNodeWithText("0 of 3 right first time").assertIsDisplayed()
         tap("Back to the feed")
-        assertEquals(Store.Score(0, 4), score)
+        assertEquals(Store.Score(0, 3), score)
     }
 
     @Test

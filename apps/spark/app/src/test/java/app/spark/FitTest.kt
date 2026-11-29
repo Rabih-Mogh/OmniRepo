@@ -18,6 +18,7 @@ import androidx.compose.ui.unit.dp
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import app.spark.core.Reel
+import app.spark.data.Images
 import app.spark.data.Library
 import app.spark.ui.ReelPage
 import app.spark.ui.SparkTheme
@@ -47,6 +48,8 @@ class FitTest {
     fun setUp() {
         Library.base = null
         Library.load(context)
+        // No picture is looked up: a reel's room is the same with its background or without.
+        Images.api = null
     }
 
     @Test
@@ -55,8 +58,8 @@ class FitTest {
         var reel by mutableStateOf(reels.first())
         compose.setContent {
             SparkTheme {
-                // The room the feed leaves a reel: the strip above it and the gap below.
-                Box(Modifier.fillMaxSize().padding(start = 8.dp, end = 8.dp, top = 52.dp, bottom = 8.dp)) {
+                // The room the feed leaves a reel: the gaps above and below it, and the tabs along the foot.
+                Box(Modifier.fillMaxSize().padding(start = 8.dp, end = 8.dp, top = 8.dp, bottom = 60.dp)) {
                     key(reel.id) { ReelPage(reel, active = true, played = true, liked = false, lessonDone = reel.lesson?.let { false }, {}, {}, {}, {}, {}) }
                 }
             }
