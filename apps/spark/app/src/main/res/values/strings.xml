@@ -20,17 +20,25 @@
     <string name="topic_ideas">Ideas</string>
     <string name="kind_news">News</string>
     <string name="kind_puzzle">Puzzle</string>
+    <string name="kind_idea">Idea</string>
+
+    <!-- The tabs along the foot -->
+    <string name="tab_feed">Feed</string>
+    <string name="tab_library">Library</string>
+    <string name="tab_you">You</string>
+    <string name="tab_options">Options</string>
 
     <!-- The feed -->
     <string name="reel_reveal">Show the answer</string>
     <string name="reel_like">Like</string>
     <string name="reel_liked">Liked</string>
     <string name="reel_less">Not for me</string>
+    <string name="reel_more">About this reel</string>
     <string name="reel_lesson">Take the lesson</string>
     <string name="reel_lesson_done">Lesson finished</string>
     <string name="reel_source">Source: %1$s</string>
     <string name="feed_progress">%1$d/%2$d</string>
-    <string name="feed_you">Your progress and settings</string>
+    <string name="feed_you">You: your streak and progress</string>
     <string name="done_title">Done for today</string>
     <string name="done_body">%1$d reels and a lesson: that\'s today\'s goal. Come back tomorrow, or swipe up if you want more.</string>
     <string name="done_body_no_lesson">%1$d reels: that\'s today\'s goal. Come back tomorrow, or swipe up if you want more.</string>
@@ -60,6 +68,9 @@
     <string name="lesson_order_hint">Tap them in order.</string>
     <string name="lesson_order_right">The right order:</string>
     <string name="lesson_hit">That\'s it</string>
+    <string name="lesson_guess">A first guess. It isn\'t marked.</string>
+    <string name="lesson_guess_right">Good guess</string>
+    <string name="lesson_guess_wrong">Here is the answer</string>
     <string name="lesson_done_title">Lesson finished</string>
     <string name="lesson_done_score">%1$d of %2$d right first time</string>
     <string name="lesson_done_back">Back to the feed</string>
@@ -125,7 +136,46 @@
     <string name="taste_title">What Spark has learned</string>
     <string name="taste_about">How much each subject has held your attention so far. This is what orders your feed.</string>
     <string name="taste_empty">Watch a few reels first.</string>
-    <string name="lessons_title">Lessons</string>
+    <string name="lessons_todo">Lessons to take</string>
+    <string name="lessons_todo_none">You have taken every lesson there is. New ones come with new reels.</string>
+    <string name="lessons_done">Lessons finished</string>
+    <string name="liked_title">Reels you liked</string>
+    <string name="liked_none">Tap the heart on a reel and it is kept here to go back to.</string>
+    <string name="you_seen">reels seen</string>
+    <string name="you_learned">lessons finished</string>
+    <string name="you_liked">reels liked</string>
+
+    <!-- About one reel -->
+    <string name="about_title">About this reel</string>
+    <string name="lean_more">More like this</string>
+    <string name="lean_fewer">Fewer like this</string>
+    <string name="lean_about">Say which way to take your feed from here.</string>
+    <string name="lean_more_said">Reels on this subject now come sooner in your feed.</string>
+    <string name="lean_more_said_key">Reels on this subject now come sooner in your feed, and the next reels written on this phone will include more like it.</string>
+    <string name="lean_fewer_said">Reels on this subject now come later in your feed.</string>
+    <string name="lean_fewer_said_key">Reels on this subject now come later in your feed, and the next reels written on this phone will keep away from its kind.</string>
+    <string name="about_made">Made</string>
+    <string name="about_made_starter">Came with the app, written by an AI model.</string>
+    <string name="about_made_here">Written on this phone by %1$s.</string>
+    <string name="about_made_fetched">From the published packs, written by an AI model.</string>
+    <string name="about_made_fetched_by">From the published packs, written by %1$s.</string>
+    <string name="about_subject">Subject</string>
+    <string name="about_sources">Sources</string>
+    <string name="about_source_story">The story: %1$s</string>
+    <string name="about_source_picture">The picture: Wikipedia, %1$s</string>
+    <string name="about_source_backdrop">The background: Wikipedia, %1$s</string>
+    <string name="about_source_none">No source was given for what this reel says. A model wrote it, and a program checked its form, not its facts.</string>
+    <string name="about_lesson">Its lesson</string>
+    <string name="about_lesson_again">Take it again</string>
+    <string name="ask_title">Ask about this reel</string>
+    <string name="ask_about">Your question goes to Gemini with the reel, using your key. The answers are kept here.</string>
+    <string name="ask_about_no_key">With a Gemini key (see Options) a question is answered here. Without one, it can go on your list, so a coming reel answers it.</string>
+    <string name="ask_hint">What would you like to know?</string>
+    <string name="ask_send">Ask</string>
+    <string name="ask_wish">Add to what I want to learn</string>
+    <string name="ask_waiting">Asking…</string>
+    <string name="ask_wished">Added to what you want to learn.</string>
+    <string name="ask_caution">A model writes the answers. They can be wrong.</string>
     <string name="lessons_score">%1$d/%2$d</string>
     <string name="library_title">Library</string>
     <string name="library_count">%1$d reels and %2$d lessons, %3$d reels not seen yet.</string>

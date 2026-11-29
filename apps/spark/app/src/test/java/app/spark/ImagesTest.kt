@@ -19,8 +19,10 @@ import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.unit.dp
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import app.spark.core.Packs
 import app.spark.core.Visual
 import app.spark.data.Images
+import app.spark.ui.ReelPage
 import app.spark.ui.SparkTheme
 import app.spark.ui.VisualView
 import com.github.takahirom.roborazzi.captureRoboImage
@@ -74,12 +76,15 @@ class ImagesTest {
                 return when {
                     url.encodedPath == "/portrait.png" -> MockResponse().setBody(picture(200, 270, Color.rgb(70, 110, 160)))
                     url.encodedPath == "/diagram.png" -> MockResponse().setBody(picture(400, 120, Color.rgb(190, 90, 60)))
+                    // The hardest thing to read words over: something pale.
+                    url.encodedPath == "/bright.png" -> MockResponse().setBody(picture(300, 200, Color.rgb(240, 232, 205)))
                     url.encodedPath != "/w/api.php" -> MockResponse().setResponseCode(404)
                     else -> {
                         val title = url.queryParameter("titles")
                         val picture = when (title) {
                             "Marie Curie" -> """, "thumbnail": {"source": "${server.url("/portrait.png")}", "width": 200, "height": 270}"""
                             "Binary search" -> """, "thumbnail": {"source": "${server.url("/diagram.png")}", "width": 400, "height": 120}"""
+                            "Bright sky" -> """, "thumbnail": {"source": "${server.url("/bright.png")}", "width": 300, "height": 200}"""
                             "Elsewhere" -> """, "thumbnail": {"source": "https://example.com/elsewhere.png"}"""
                             else -> ""
                         }
@@ -135,6 +140,24 @@ class ImagesTest {
     fun `with the phone offline there is no picture, and it is tried again later`() {
         server.shutdown()
         assertNull(Images.find(context, "Marie Curie"))
+    }
+
+    @Test
+    fun `a reel lies over its background, asked for larger than a picture on the page`() {
+        val reel = Packs.read(javaClass.getResource("/pack.json")!!.readText()).pack!!.reels.first().copy(backdrop = "Bright sky")
+        compose.setContent { SparkTheme { Surface { ReelPage(reel, active = true, played = true, liked = false, lessonDone = false, {}, {}, {}, {}, {}) } } }
+        compose.waitUntil(10_000) { asked.any { it.requestUrl!!.encodedPath == "/bright.png" } }
+        compose.waitForIdle()
+        Thread.sleep(300)
+        compose.waitForIdle()
+        assertEquals("960", asked.first().requestUrl!!.queryParameter("pithumbsize"))
+        // The words are all still there, over the picture.
+        compose.onNodeWithText(reel.hook).assertIsDisplayed()
+        compose.onNodeWithText(reel.takeaway).assertIsDisplayed()
+        compose.onRoot().captureRoboImage("build/screens/reel-backdrop.png")
+        // The same article at the size for the page is a picture of its own.
+        Images.find(context, "Bright sky")
+        assertEquals(2, asked.count { it.requestUrl!!.encodedPath == "/w/api.php" })
     }
 
     @Test

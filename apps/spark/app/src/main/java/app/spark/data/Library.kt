@@ -23,8 +23,14 @@ import java.io.IOException
  */
 object Library {
 
-    /** The reels and lessons by id, oldest pack first. */
-    data class Shelf(val reels: Map<String, Reel> = emptyMap(), val lessons: Map<String, Lesson> = emptyMap())
+    /** Where a pack came from. */
+    enum class Where { STARTER, FETCHED, MADE }
+
+    /** Where a reel came from, and who its pack says wrote it. */
+    data class Origin(val where: Where, val by: String?)
+
+    /** The reels and lessons by id, oldest pack first, and where each reel came from. */
+    data class Shelf(val reels: Map<String, Reel> = emptyMap(), val lessons: Map<String, Lesson> = emptyMap(), val origins: Map<String, Origin> = emptyMap())
 
     sealed interface State {
         data object Idle : State
@@ -69,19 +75,21 @@ object Library {
     }
 
     private fun read(app: Context) {
-        val texts = ArrayList<String>()
-        texts += app.assets.open(STARTER).bufferedReader().use { it.readText() }
-        for (file in (folder(app).listFiles().orEmpty().toList() + made(app).listFiles().orEmpty()).sortedBy { it.name }) {
-            if (file.extension == "json") texts += file.readText()
+        val texts = ArrayList<Pair<Where, String>>()
+        texts += Where.STARTER to app.assets.open(STARTER).bufferedReader().use { it.readText() }
+        val files = folder(app).listFiles().orEmpty().map { Where.FETCHED to it } + made(app).listFiles().orEmpty().map { Where.MADE to it }
+        for ((where, file) in files.sortedBy { it.second.name }) {
+            if (file.extension == "json") texts += where to file.readText()
         }
         val reels = LinkedHashMap<String, Reel>()
         val lessons = LinkedHashMap<String, Lesson>()
-        for (text in texts) {
+        val origins = HashMap<String, Origin>()
+        for ((where, text) in texts) {
             val pack = Packs.read(text).pack ?: continue
             pack.lessons.forEach { lessons.putIfAbsent(it.id, it) }
-            pack.reels.forEach { reels.putIfAbsent(it.id, it) }
+            pack.reels.forEach { if (reels.putIfAbsent(it.id, it) == null) origins[it.id] = Origin(where, pack.by) }
         }
-        _shelf.value = Shelf(reels, lessons)
+        _shelf.value = Shelf(reels, lessons, origins)
     }
 
     /**

@@ -17,14 +17,17 @@ import java.time.LocalDate
 
 /**
  * What the app remembers about its user: what they want to learn, what has held their
- * attention, which reels they have seen and liked, the lessons they finished, the day's
- * goal and streak, and whether they want sounds. Kept in the app's own preferences file. Used from the main
+ * attention, which reels they have seen and liked, what they asked about them, the lessons
+ * they finished, the day's goal and streak, and whether they want sounds. Kept in the app's own preferences file. Used from the main
  * thread only.
  */
 object Store {
 
     /** How a finished lesson went: [right] of the [of] steps that are marked. */
     data class Score(val right: Int, val of: Int)
+
+    /** A question the user asked about a reel, what was answered, and the day it was asked. */
+    data class Asked(val question: String, val answer: String, val day: Long)
 
     data class Kept(
         val welcomed: Boolean = false,
@@ -36,9 +39,15 @@ object Store {
         val liked: Set<String> = emptySet(),
         val lessons: Map<String, Score> = emptyMap(),
         val days: Days = Days(),
+        val asked: Map<String, List<Asked>> = emptyMap(),
+        val more: Set<String> = emptySet(),
+        val fewer: Set<String> = emptySet(),
     )
 
     val GOALS = listOf(5, 10, 15, 20)
+
+    /** The most questions kept for one reel; the oldest give way. */
+    const val ASKED = 6
 
     /** Today, as a day counted from 1970. Tests set their own. */
     internal var today: () -> Long = { LocalDate.now().toEpochDay() }
@@ -101,11 +110,40 @@ object Store {
         )
     }
 
+    /**
+     * The user asks for more reels like [reel] (true), fewer (false), or takes back what
+     * they asked (null). Asking moves the taste as far as one reel can, and whoever writes
+     * the next reels is told.
+     */
+    fun lean(reel: Reel, more: Boolean?) = change {
+        val was = if (reel.id in it.more) true else if (reel.id in it.fewer) false else null
+        it.copy(
+            more = if (more == true) it.more + reel.id else it.more - reel.id,
+            fewer = if (more == false) it.fewer + reel.id else it.fewer - reel.id,
+            taste = if (more != null && more != was) it.taste.after(reel, if (more) 1.0 else -1.0) else it.taste,
+        )
+    }
+
+    /** Keeps a [question] asked about [reel] with its [answer]. */
+    fun asked(reel: Reel, question: String, answer: String) = change {
+        val all = it.asked[reel.id].orEmpty() + Asked(question.trim().take(300), answer.trim().take(1500), today())
+        it.copy(asked = it.asked + (reel.id to all.takeLast(ASKED)))
+    }
+
     /** Forgets reels and lessons the library no longer has, so what is kept doesn't grow for ever. */
     fun keepOnly(reels: Set<String>, lessons: Set<String>) {
         val now = _kept.value
-        if (now.seen.all(reels::contains) && now.liked.all(reels::contains) && now.lessons.keys.all(lessons::contains)) return
-        change { it.copy(seen = it.seen intersect reels, liked = it.liked intersect reels, lessons = it.lessons.filterKeys(lessons::contains)) }
+        if ((now.seen + now.liked + now.asked.keys + now.more + now.fewer).all(reels::contains) && now.lessons.keys.all(lessons::contains)) return
+        change {
+            it.copy(
+                seen = it.seen intersect reels,
+                liked = it.liked intersect reels,
+                asked = it.asked.filterKeys(reels::contains),
+                more = it.more intersect reels,
+                fewer = it.fewer intersect reels,
+                lessons = it.lessons.filterKeys(lessons::contains),
+            )
+        }
     }
 
     private fun change(how: (Kept) -> Kept) {
@@ -132,6 +170,11 @@ object Store {
         .put("met", kept.days.met)
         .put("kept", kept.days.kept)
         .put("rested", kept.days.rested)
+        .put("more", JSONArray(kept.more))
+        .put("fewer", JSONArray(kept.fewer))
+        .put("asked", JSONObject().also { json ->
+            kept.asked.forEach { (id, all) -> json.put(id, JSONArray(all.map { JSONArray(listOf(it.question, it.answer, it.day)) })) }
+        })
 
     private fun read(json: JSONObject): Kept {
         val lessons = json.getJSONObject("lessons")
@@ -155,6 +198,14 @@ object Store {
                 kept = json.optLong("kept", json.getLong("met")),
                 rested = json.optLong("rested", Days.NEVER),
             ),
+            // None of these is in what earlier versions kept.
+            more = json.optJSONArray("more")?.let(::strings).orEmpty().toSet(),
+            fewer = json.optJSONArray("fewer")?.let(::strings).orEmpty().toSet(),
+            asked = json.optJSONObject("asked")?.let { asked ->
+                asked.keys().asSequence().associateWith { id ->
+                    asked.getJSONArray(id).let { all -> (0 until all.length()).map { all.getJSONArray(it).let { one -> Asked(one.getString(0), one.getString(1), one.getLong(2)) } } }
+                }
+            }.orEmpty(),
         )
     }
 

@@ -41,6 +41,7 @@ import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.spark.R
 import app.spark.core.Lesson
+import app.spark.core.Reel
 import app.spark.data.Library
 import app.spark.data.Store
 import app.spark.data.Writer
@@ -55,8 +56,8 @@ fun openPage(context: Context, url: Uri): Boolean = try {
 }
 
 /**
- * The feed: one reel to a page, swiped upwards, under a strip with the streak and how far
- * along today's goal is.
+ * The feed: one reel to a page, swiped upwards. While new reels are being written, a bar
+ * above it says how far along they are.
  */
 @Composable
 fun FeedScreen(
@@ -66,12 +67,10 @@ fun FeedScreen(
     kept: Store.Kept,
     onLesson: (Lesson) -> Unit,
     onYou: () -> Unit,
+    onAbout: (Reel) -> Unit,
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    val today = Store.today()
-    val days = kept.days.on(today)
-
     LaunchedEffect(pager.settledPage) { feed.arrive(pager.settledPage) }
     // New packs may have come in while the feed had run out.
     LaunchedEffect(shelf) { feed.extend() }
@@ -80,33 +79,8 @@ fun FeedScreen(
     LifecycleEventEffect(Lifecycle.Event.ON_START) { feed.resume() }
     LifecycleEventEffect(Lifecycle.Event.ON_STOP) { feed.pause() }
 
-    Column(Modifier.fillMaxSize().padding(horizontal = 8.dp)) {
-        Row(Modifier.fillMaxWidth().padding(start = 12.dp, end = 4.dp, top = 6.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text(stringResource(R.string.app_name), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-            Spacer(Modifier.weight(1f))
-            val label = stringResource(R.string.feed_you)
-            Row(
-                Modifier
-                    .clip(RoundedCornerShape(50))
-                    .background(MaterialTheme.colorScheme.surfaceContainerHigh)
-                    .clickable(onClick = onYou)
-                    .semantics { contentDescription = label }
-                    .padding(horizontal = 14.dp, vertical = 8.dp),
-                Arrangement.spacedBy(6.dp),
-                Alignment.CenterVertically,
-            ) {
-                Icon(AppIcons.Flame, null, Modifier.size(18.dp), tint = MaterialTheme.colorScheme.primary)
-                Text(String.format("%d", kept.days.streakOn(today)), style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
-                Text(
-                    stringResource(R.string.feed_progress, minOf(days.reels, kept.goal), kept.goal),
-                    Modifier.padding(start = 6.dp),
-                    style = MaterialTheme.typography.labelLarge,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-                if (kept.days.metOn(today)) Icon(AppIcons.Check, null, Modifier.size(16.dp), tint = Right.ink)
-            }
-        }
-
+    // The whole page is the reel's: the streak and the day's count are on the tabs along the foot.
+    Column(Modifier.fillMaxSize().padding(start = 8.dp, end = 8.dp, top = 8.dp)) {
         // New reels being written, however that was started, are seen from the feed they are for.
         val writing = Writer.state.collectAsStateWithLifecycle().value as? Writer.State.Working
         writing?.let { WriterProgress(it, Modifier.padding(start = 12.dp, end = 12.dp, bottom = 8.dp), title = stringResource(R.string.writer_feed)) }
@@ -133,6 +107,10 @@ fun FeedScreen(
                             lesson?.let(onLesson)
                         },
                         onSource = { reel.source?.let { openPage(context, Uri.parse(it.url)) } },
+                        onMore = {
+                            feed.pause()
+                            onAbout(reel)
+                        },
                     )
                 }
 
@@ -152,7 +130,7 @@ private fun DonePage(kept: Store.Kept, onLesson: (Lesson) -> Unit) {
     val left = kept.goal - days.reels
     val lesson = if (days.lesson) null else FeedState.suggested()
     Card {
-        Icon(AppIcons.Flame, null, Modifier.size(56.dp), tint = MaterialTheme.colorScheme.primary)
+        Icon(AppIcons.Bolt, null, Modifier.size(56.dp), tint = Amber.ink)
         when {
             kept.days.metOn(today) -> {
                 Title(stringResource(R.string.done_title))

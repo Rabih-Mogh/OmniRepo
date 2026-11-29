@@ -123,6 +123,53 @@ class StoreTest {
     }
 
     @Test
+    fun `questions asked about a reel are kept with their answers, the newest few`() {
+        Store.asked(reel("a"), "  Why? ", " Because. ")
+        for (i in 1..7) Store.asked(reel("b"), "Question $i", "Answer $i")
+        val before = Store.kept.value
+        assertEquals(listOf(Store.Asked("Why?", "Because.", today)), before.asked["a"])
+        assertEquals(Store.ASKED, before.asked.getValue("b").size)
+        assertEquals("Question 2", before.asked.getValue("b").first().question)
+        assertEquals("Answer 7", before.asked.getValue("b").last().answer)
+        Store.load(context)
+        assertEquals(before, Store.kept.value)
+        // They go when their reel does.
+        Store.keepOnly(reels = setOf("a"), lessons = emptySet())
+        assertEquals(setOf("a"), Store.kept.value.asked.keys)
+    }
+
+    @Test
+    fun `asking for more like a reel, or fewer, moves the taste once and is remembered`() {
+        val a = reel("a")
+        fun leaning() = Store.kept.value.taste.topics[a.topic]?.value ?: 0.0
+        Store.lean(a, true)
+        val up = leaning()
+        assertTrue(up > 0)
+        assertEquals(setOf("a"), Store.kept.value.more)
+        // Said twice, it is still said once.
+        Store.lean(a, true)
+        assertEquals(up, leaning(), 0.0)
+
+        // Changing one's mind moves it the other way, and one reel is never on both lists.
+        Store.lean(a, false)
+        assertTrue(leaning() < up)
+        assertEquals(setOf("a"), Store.kept.value.fewer)
+        assertTrue(Store.kept.value.more.isEmpty())
+        val before = Store.kept.value
+        Store.load(context)
+        assertEquals(before, Store.kept.value)
+
+        // Taken back, the lists forget it; the taste stays where it was.
+        val down = leaning()
+        Store.lean(a, null)
+        assertTrue(Store.kept.value.fewer.isEmpty())
+        assertEquals(down, leaning(), 0.0)
+        Store.lean(a, true)
+        Store.keepOnly(reels = setOf("b"), lessons = emptySet())
+        assertTrue(Store.kept.value.more.isEmpty())
+    }
+
+    @Test
     fun `what the library no longer has is forgotten`() {
         Store.watched(reel("a"), Watch(1.0), lessonsLeft = true)
         Store.watched(reel("b"), Watch(1.0), lessonsLeft = true)

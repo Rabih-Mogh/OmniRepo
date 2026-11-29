@@ -24,6 +24,7 @@ import org.json.JSONObject
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -250,6 +251,34 @@ class WriterTest {
         assertEquals("not really a picture", kept.file.readText())
         assertEquals("https://en.wikipedia.org/wiki/Monty_Hall_problem", kept.page)
         assertEquals(2, looked.size)
+    }
+
+    @Test
+    fun `a pack says which model wrote it, and a reel keeps the picture behind it only if there is one`() {
+        val scenic = reel("doors").put("background", "Monty Hall problem")
+        val bare = reel("chip").put("background", "A chip nobody photographed")
+        reelsAnswer = { reels(bare, scenic).toString() }
+        key("k")
+        write()
+        assertEquals(Writer.State.Done(reels = 3, lessons = 1), Writer.state.value)
+        assertEquals("Monty Hall problem", shelf.reels.getValue("$day-doors").backdrop)
+        assertNull(shelf.reels.getValue("$day-chip").backdrop)
+        // A background is asked for larger than a picture on the page, and is on the phone before the reel is shown.
+        assertNotNull(Images.find(context, "Monty Hall problem", Images.BACKDROP))
+        assertEquals(2, looked.size)
+        assertEquals(Library.Origin(Library.Where.MADE, "gemini-3.8-flash"), shelf.origins["$day-doors"])
+    }
+
+    @Test
+    fun `the model is told which reels the reader asked for more of and fewer of`() {
+        val (liked, disliked) = shelf.reels.values.take(2)
+        Store.lean(liked, true)
+        Store.lean(disliked, false)
+        key("k")
+        write()
+        val ask = JSONObject(written[0]).getString("input")
+        assertTrue("## More like these" in ask && "- ${liked.hook} [" in ask)
+        assertTrue(ask.indexOf(disliked.hook) > ask.indexOf("## Fewer like these"))
     }
 
     @Test

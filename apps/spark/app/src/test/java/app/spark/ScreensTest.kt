@@ -19,6 +19,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import app.spark.core.Pace
 import app.spark.core.Reel
 import app.spark.core.Watch
+import app.spark.data.Images
 import app.spark.data.Library
 import app.spark.data.Store
 import app.spark.data.Writer
@@ -53,6 +54,7 @@ class ScreensTest {
     fun setUp() {
         Library.base = null
         Library.load(context)
+        Images.api = null
         Store.today = { today }
         Store.load(context)
         FeedState.clock = { now }
@@ -129,7 +131,9 @@ class ScreensTest {
     fun feedInEnglish() {
         Store.welcomed()
         open("en-feed") {
-            compose.onNodeWithText("Spark").assertIsDisplayed()
+            // The four tabs along the foot, the feed's picked out, with the day's count on the one about you.
+            for (tab in listOf("Feed", "Library", "Options")) compose.onNodeWithText(tab).assertIsDisplayed()
+            compose.onNodeWithText("0/10").assertIsDisplayed()
             val first = onScreen()
             compose.onNode(hasContentDescription("Like")).performClick()
             compose.onNode(hasContentDescription("Liked")).assertIsDisplayed()
@@ -194,24 +198,94 @@ class ScreensTest {
         Store.wish("game theory")
         Library.shelf.value.reels.values.take(6).forEachIndexed { i, reel -> Store.watched(reel, Watch(if (i % 3 == 0) 0.05 else 1.0, liked = i % 2 == 1), lessonsLeft = true) }
         Store.finished(Library.shelf.value.lessons.values.first(), Store.Score(3, 4), lessonsLeft = true)
-        open("en-you") {
-            compose.onNode(hasContentDescription("Your progress and settings")).performClick()
+        val liked = Library.shelf.value.reels.values.take(6).filterIndexed { i, _ -> i % 2 == 1 }
+        liked.forEach { Store.like(it, true) }
+        open("en-library") {
+            // The tab about you: the streak and the day, what you have done, your list and your taste.
+            compose.onNode(hasContentDescription("You: your streak and progress")).performClick()
             compose.waitForIdle()
             compose.onNodeWithText("Streak").assertIsDisplayed()
             compose.onNodeWithText("5 of 10 reels").assertIsDisplayed()
             compose.onNodeWithText("Lesson done").assertIsDisplayed()
-            compose.onNodeWithText("Daily goal").assertIsDisplayed()
+            compose.onNodeWithText("reels seen").assertIsDisplayed()
+            compose.onNodeWithText("lessons finished").assertIsDisplayed()
             compose.onNodeWithText("game theory").assertIsDisplayed()
             compose.onNodeWithText("Send the list").assertIsDisplayed()
             compose.onNodeWithText("What Spark has learned").assertIsDisplayed()
-            compose.onNodeWithText("Lessons").assertIsDisplayed()
-            compose.onNodeWithText("3/4").assertIsDisplayed()
+            compose.onNodeWithText("Daily goal").assertDoesNotExist()
+            assertTrue("the title starts from the left", !startsFromTheRight("Streak"))
+            captureScreenRoboImage("build/screens/en-you.png")
+
+            // Options: the goal, sounds, the writer, the published packs and the version.
+            compose.onNode(hasContentDescription("Options")).performClick()
+            compose.waitForIdle()
+            compose.onNodeWithText("Daily goal").assertIsDisplayed()
+            compose.onNodeWithText("Sounds and vibration").assertIsDisplayed()
+            compose.onNodeWithText("Reels written on this phone").assertIsDisplayed()
             compose.onNodeWithText("40 reels and 8 lessons, 34 reels not seen yet.").assertIsDisplayed()
             compose.onNodeWithText("Check for updates").assertIsDisplayed()
-            assertTrue("the title starts from the left", !startsFromTheRight("Daily goal"))
-
+            compose.onNodeWithText("Streak").assertDoesNotExist()
             compose.onNodeWithText("5 reels").performClick()
             assertEquals(5, Store.kept.value.goal)
+            captureScreenRoboImage("build/screens/en-options.png")
+
+            // The library: lessons still to take, those finished with their scores, and the reels liked.
+            compose.onNode(hasContentDescription("Library")).performClick()
+            compose.waitForIdle()
+            compose.onNodeWithText("Lessons to take").assertIsDisplayed()
+            compose.onNodeWithText("Lessons finished").assertIsDisplayed()
+            compose.onNodeWithText("3/4").assertIsDisplayed()
+            compose.onNodeWithText("Reels you liked").assertIsDisplayed()
+            for (reel in liked) compose.onNodeWithText(reel.hook).assertIsDisplayed()
+        }
+    }
+
+    @Test
+    @Config(qualifiers = "en-rUS-w411dp-h891dp-420dpi")
+    fun aLikedReelIsGoneBackToFromTheLibrary() {
+        Store.welcomed()
+        val reel = Library.shelf.value.reels.values.first { it.lesson == null }
+        Store.like(reel, true)
+        open("en-liked-reel") {
+            compose.onNode(hasContentDescription("Library")).performClick()
+            compose.waitForIdle()
+            compose.onNodeWithText(reel.hook).performClick()
+            compose.waitForIdle()
+            // The reel on a page of its own, played through, with the way back above it.
+            compose.onNodeWithText(reel.hook).assertIsDisplayed()
+            compose.onNode(hasContentDescription("Liked")).assertIsDisplayed()
+            compose.onNodeWithText("Lessons to take").assertDoesNotExist()
+            compose.onNode(hasContentDescription("Back")).performClick()
+            compose.waitForIdle()
+            compose.onNodeWithText("Lessons to take").assertIsDisplayed()
+        }
+    }
+
+    @Test
+    @Config(qualifiers = "en-rUS-w411dp-h1400dp-420dpi")
+    fun aReelSaysWhereItCameFrom() {
+        Store.welcomed()
+        open("en-about") {
+            val reel = onScreen()
+            compose.onNode(hasContentDescription("About this reel")).performClick()
+            compose.waitForIdle()
+            compose.onNodeWithText("About this reel").assertIsDisplayed()
+            compose.onNodeWithText(reel.takeaway).assertIsDisplayed()
+            compose.onNodeWithText("November 25, 2026").assertIsDisplayed()
+            compose.onNodeWithText("Came with the app, written by an AI model.").assertIsDisplayed()
+            compose.onNodeWithText("More like this").assertIsDisplayed()
+            compose.onNodeWithText("Ask about this reel").assertIsDisplayed()
+            // With no key, a question goes on the list of things to learn.
+            compose.onNodeWithText("Add to what I want to learn").assertIsDisplayed()
+
+            compose.onNodeWithText("More like this").performClick()
+            assertEquals(setOf(reel.id), Store.kept.value.more)
+            compose.onNodeWithText("Reels on this subject now come sooner in your feed.").assertIsDisplayed()
+
+            // Back to the feed, where the reel still is.
+            compose.onNode(hasContentDescription("Back")).performClick()
+            compose.waitForIdle()
+            compose.onNodeWithText(reel.hook).assertIsDisplayed()
         }
     }
 
@@ -230,8 +304,9 @@ class ScreensTest {
     fun feedInArabic() {
         Store.welcomed()
         open("ar-feed") {
-            compose.onNodeWithText("شرارة").assertIsDisplayed()
-            assertTrue("the app's name starts from the right", startsFromTheRight("شرارة"))
+            compose.onNodeWithText("المقاطع").assertIsDisplayed()
+            assertTrue("the first tab is on the right", startsFromTheRight("المقاطع"))
+            assertTrue("the last tab is on the left", !startsFromTheRight("الخيارات"))
             // The reel itself is in English, and reads from the left.
             assertTrue("the hook starts from the left", !startsFromTheRight(onScreen().hook))
             compose.onNode(hasContentDescription("أعجبني")).assertIsDisplayed()
@@ -244,14 +319,19 @@ class ScreensTest {
         Store.welcomed()
         Store.wish("نظرية الألعاب")
         Library.shelf.value.reels.values.take(3).forEach { Store.watched(it, Watch(1.0), lessonsLeft = true) }
-        open("ar-you") {
-            compose.onNode(hasContentDescription("تقدّمك والإعدادات")).performClick()
+        open("ar-options") {
+            compose.onNode(hasContentDescription("أنت: سلسلة أيامك وتقدّمك")).performClick()
             compose.waitForIdle()
-            compose.onNodeWithText("الهدف اليومي").assertIsDisplayed()
             // Whatever digits the phone writes Arabic numbers with.
             compose.onNodeWithText(context.getString(R.string.you_today_reels, 3, 10)).assertIsDisplayed()
             compose.onNodeWithText("نظرية الألعاب").assertIsDisplayed()
             compose.onNodeWithText("أرسل القائمة").assertIsDisplayed()
+            assertTrue("the title starts from the right", startsFromTheRight("ما أريد أن أتعلّمه"))
+            captureScreenRoboImage("build/screens/ar-you.png")
+
+            compose.onNode(hasContentDescription("الخيارات")).performClick()
+            compose.waitForIdle()
+            compose.onNodeWithText("الهدف اليومي").assertIsDisplayed()
             compose.onNodeWithText("البحث عن تحديثات").assertIsDisplayed()
             assertTrue("the title starts from the right", startsFromTheRight("الهدف اليومي"))
         }

@@ -3,6 +3,7 @@ package app.spark.ui
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -32,6 +33,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
@@ -40,8 +42,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.SubcomposeLayout
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -53,7 +59,10 @@ import app.spark.R
 import app.spark.core.Chime
 import app.spark.core.Kind
 import app.spark.core.Reel
+import app.spark.data.Images
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 private val Ink = Color(0xFFFFFFFF)
 private val Night = Color(0xFF0F0F14)
@@ -63,7 +72,9 @@ private val Night = Color(0xFF0F0F14)
  * another while it is [active]; a tap brings the next one at once. A puzzle keeps its
  * answer back until it is asked for.
  *
- * [lessonDone] is null when no lesson hangs off the reel.
+ * [lessonDone] is null when no lesson hangs off the reel. A reel with a backdrop lies over
+ * its picture, darkened so the words stay easy to read, and the picture drifts closer as
+ * the reel plays.
  */
 @Composable
 fun ReelPage(
@@ -77,6 +88,7 @@ fun ReelPage(
     onLess: () -> Unit,
     onLesson: () -> Unit,
     onSource: () -> Unit,
+    onMore: () -> Unit = {},
 ) {
     val look = look(reel.topic)
     val scope = rememberCoroutineScope()
@@ -120,13 +132,31 @@ fun ReelPage(
         }
     }
 
+    val behind = reel.backdrop?.let { backdrop(it) }
+    val arrived = remember(reel) { Animatable(0f) }
+    LaunchedEffect(behind) { if (behind != null) arrived.animateTo(1f, tween(600)) }
+
     // The reels are in English whatever the phone's language, so they always read from the left.
     CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+        Box(Modifier.fillMaxSize().clip(RoundedCornerShape(28.dp)).background(Brush.verticalGradient(listOf(look.deep, Night)))) {
+        if (behind != null) {
+            Image(
+                behind,
+                null,
+                Modifier.fillMaxSize().graphicsLayer {
+                    alpha = arrived.value
+                    // A slow drift towards the picture, for as long as the reel takes.
+                    scaleX = 1.04f + 0.08f * progress.value
+                    scaleY = scaleX
+                },
+                contentScale = ContentScale.Crop,
+            )
+            // The subject's colour over the top of the picture and night over its foot, where most of the words are.
+            Box(Modifier.fillMaxSize().graphicsLayer { alpha = arrived.value }.background(Brush.verticalGradient(listOf(look.deep.copy(alpha = 0.66f), Night.copy(alpha = 0.88f)))))
+        }
         Column(
             Modifier
                 .fillMaxSize()
-                .clip(RoundedCornerShape(28.dp))
-                .background(Brush.verticalGradient(listOf(look.deep, Night)))
                 .clickable(remember { MutableInteractionSource() }, indication = null) {
                     // A tap is "go on": the next part comes without waiting for its turn.
                     val next = starts.firstOrNull { it > p + 0.001f } ?: 1f
@@ -135,7 +165,7 @@ fun ReelPage(
                         if (active) run()
                     }
                 }
-                .padding(horizontal = 22.dp, vertical = 18.dp),
+                .padding(horizontal = 22.dp, vertical = 14.dp),
         ) {
             Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(4.dp)) {
                 starts.forEachIndexed { i, start ->
@@ -247,6 +277,7 @@ fun ReelPage(
                     feel(Chime.POP)
                     onLess()
                 }) { Icon(AppIcons.Less, stringResource(R.string.reel_less), tint = Ink.copy(alpha = 0.8f)) }
+                IconButton(onClick = onMore) { Icon(AppIcons.More, stringResource(R.string.reel_more), tint = Ink.copy(alpha = 0.8f)) }
                 Spacer(Modifier.weight(1f))
                 if (lessonDone != null) {
                     Button(onClick = {
@@ -261,5 +292,21 @@ fun ReelPage(
                 }
             }
         }
+        }
     }
+}
+
+/**
+ * The picture that lies behind a reel: the one at the head of [article] on Wikipedia,
+ * fetched if it isn't on the phone yet. Null until it is here, and for good if there is none.
+ */
+@Composable
+private fun backdrop(article: String): ImageBitmap? {
+    val context = LocalContext.current
+    val picture by produceState<ImageBitmap?>(null, article) {
+        value = withContext(Dispatchers.IO) {
+            Images.find(context.applicationContext, article, Images.BACKDROP)?.let { android.graphics.BitmapFactory.decodeFile(it.file.path) }?.asImageBitmap()
+        }
+    }
+    return picture
 }

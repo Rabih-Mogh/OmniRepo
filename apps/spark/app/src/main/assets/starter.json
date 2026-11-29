@@ -24,7 +24,8 @@
           0,
           60
         ]
-      }
+      },
+      "background": "Birthday cake"
     },
     {
       "id": "2026-11-25-seventy-two",
@@ -50,7 +51,8 @@
           40
         ]
       },
-      "lesson": "2026-11-25-doubling"
+      "lesson": "2026-11-25-doubling",
+      "background": "Coin"
     },
     {
       "id": "2026-11-25-false-alarm",
@@ -140,7 +142,8 @@
         "kind": "number",
         "value": 100000,
         "suffix": " hairs"
-      }
+      },
+      "background": "Crowd"
     },
     {
       "id": "2026-11-25-fair-price",
@@ -163,7 +166,8 @@
         "value": 3.5,
         "decimals": 1,
         "suffix": " coins"
-      }
+      },
+      "background": "Dice"
     },
     {
       "id": "2026-11-25-first-digit",
@@ -200,7 +204,8 @@
           4.6
         ],
         "highlight": 0
-      }
+      },
+      "background": "River"
     },
     {
       "id": "2026-11-25-both-groups",
@@ -237,7 +242,8 @@
           83
         ],
         "highlight": 5
-      }
+      },
+      "background": "Hospital"
     },
     {
       "id": "2026-11-25-shuffle",
@@ -259,7 +265,8 @@
         "kind": "number",
         "value": 68,
         "suffix": " digits"
-      }
+      },
+      "background": "Playing card"
     },
     {
       "id": "2026-11-25-carbon-clock",
@@ -373,7 +380,8 @@
           0,
           20
         ]
-      }
+      },
+      "background": "Parachuting"
     },
     {
       "id": "2026-11-25-immune-memory",
@@ -399,7 +407,8 @@
           "Memory cells kept",
           "Fast defence later"
         ]
-      }
+      },
+      "background": "Vaccine"
     },
     {
       "id": "2026-11-25-messy",
@@ -424,7 +433,8 @@
           0,
           100
         ]
-      }
+      },
+      "background": "Coin flipping"
     },
     {
       "id": "2026-11-25-football-sun",
@@ -448,7 +458,8 @@
           "Earth: how big?",
           "Distance: how far?"
         ]
-      }
+      },
+      "background": "Solar System"
     },
     {
       "id": "2026-11-25-ice-floats",
@@ -470,7 +481,8 @@
         "kind": "dots",
         "total": 10,
         "lit": 9
-      }
+      },
+      "background": "Iceberg"
     },
     {
       "id": "2026-11-25-rock-boat",
@@ -486,7 +498,8 @@
         "In the boat, the rock pushes aside its own weight of water.",
         "On the bottom, it pushes aside only its own volume of water."
       ],
-      "takeaway": "It falls, slightly. Rock is denser than water, so its weight in water takes up more room than the rock itself. Sunk, it displaces less."
+      "takeaway": "It falls, slightly. Rock is denser than water, so its weight in water takes up more room than the rock itself. Sunk, it displaces less.",
+      "background": "Rowing"
     },
     {
       "id": "2026-11-25-old-sunlight",
@@ -509,7 +522,8 @@
         "value": 8.3,
         "decimals": 1,
         "suffix": " minutes"
-      }
+      },
+      "background": "Sun"
     },
     {
       "id": "2026-11-25-twenty-looks",
@@ -535,7 +549,8 @@
           1000000
         ]
       },
-      "lesson": "2026-11-25-halving"
+      "lesson": "2026-11-25-halving",
+      "background": "Library"
     },
     {
       "id": "2026-11-25-billions-of-dials",
@@ -588,7 +603,8 @@
           "Pick one, add it",
           "Go again"
         ]
-      }
+      },
+      "background": "Typewriter"
     },
     {
       "id": "2026-11-25-point-three",
@@ -613,7 +629,8 @@
           "rounded in binary",
           "0.30000000000000004"
         ]
-      }
+      },
+      "background": "Calculator"
     },
     {
       "id": "2026-11-25-fingerprint",
@@ -660,7 +677,8 @@
           "Anyone locks a message",
           "Only your key opens it"
         ]
-      }
+      },
+      "background": "Padlock"
     },
     {
       "id": "2026-11-25-growth-rates",
@@ -716,7 +734,8 @@
         "kind": "number",
         "value": 1000000,
         "suffix": "× faster"
-      }
+      },
+      "background": "Data center"
     },
     {
       "id": "2026-11-25-ten-fingers",
@@ -737,7 +756,8 @@
         "kind": "dots",
         "total": 10,
         "lit": 10
-      }
+      },
+      "background": "Hand"
     },
     {
       "id": "2026-11-25-four-words",
@@ -753,7 +773,8 @@
         "8 lowercase letters: 26 choices, 8 times over. About 209 billion possibilities.",
         "4 words picked at random from a list of 2,000: 2,000 choices, 4 times over."
       ],
-      "takeaway": "The four words: 16 trillion possibilities, about 77 times more, and easier to remember. Length beats strangeness, if the words are truly random."
+      "takeaway": "The four words: 16 trillion possibilities, about 77 times more, and easier to remember. Length beats strangeness, if the words are truly random.",
+      "background": "Dictionary"
     },
     {
       "id": "2026-11-25-fading",
@@ -779,7 +800,8 @@
           14
         ]
       },
-      "lesson": "2026-11-25-forgetting"
+      "lesson": "2026-11-25-forgetting",
+      "background": "Notebook"
     },
     {
       "id": "2026-11-25-bad-film",
@@ -806,7 +828,8 @@
           "Pick the better hour"
         ]
       },
-      "lesson": "2026-11-25-sunk-cost"
+      "lesson": "2026-11-25-sunk-cost",
+      "background": "Movie theater"
     },
     {
       "id": "2026-11-25-opera-house",
@@ -835,7 +858,8 @@
           102
         ],
         "highlight": 1
-      }
+      },
+      "background": "Sydney Opera House"
     },
     {
       "id": "2026-11-25-habit-loop",
@@ -861,7 +885,8 @@
           "Reward",
           "Repeat"
         ]
-      }
+      },
+      "background": "Smartphone"
     },
     {
       "id": "2026-11-25-fill-the-time",
@@ -887,7 +912,8 @@
           "A day allowed",
           "A day used"
         ]
-      }
+      },
+      "background": "Clock"
     },
     {
       "id": "2026-11-25-vital-few",
@@ -909,7 +935,8 @@
         "kind": "dots",
         "total": 10,
         "lit": 2
-      }
+      },
+      "background": "Orchard"
     },
     {
       "id": "2026-11-25-coin-flip-offer",
@@ -967,7 +994,8 @@
           45
         ],
         "highlight": 1
-      }
+      },
+      "background": "Roulette"
     },
     {
       "id": "2026-11-25-free-ticket",
@@ -983,7 +1011,8 @@
         "Another show you like is on the same night. Its ticket costs 40, and to you it's worth 50.",
         "You can go to only one, and the free ticket can't be sold."
       ],
-      "takeaway": "10. Going means giving up a show worth 50 to you at a price of 40: a gain of 10 you don't get. That is the opportunity cost."
+      "takeaway": "10. Going means giving up a show worth 50 to you at a price of 40: a gain of 10 you don't get. That is the opportunity cost.",
+      "background": "Concert"
     },
     {
       "id": "2026-11-25-bat-and-ball",
@@ -1007,7 +1036,8 @@
           "Bat = ball + 1.00",
           "Ball = ?"
         ]
-      }
+      },
+      "background": "Baseball bat"
     }
   ],
   "lessons": [
