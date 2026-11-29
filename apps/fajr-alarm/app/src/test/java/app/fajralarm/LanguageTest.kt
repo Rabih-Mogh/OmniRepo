@@ -180,6 +180,16 @@ class LanguageTest {
     }
 
     @Test
+    @Config(qualifiers = "en-rUS-w411dp-h1500dp-night-420dpi")
+    fun mainScreenOnADarkPhone() {
+        // The app follows the phone: the same page, in its dark colours.
+        open<MainActivity>("en-main-dark") {
+            compose.onNodeWithText("Prayer Times").assertIsDisplayed()
+            compose.onNodeWithText("MOON").assertIsDisplayed()
+        }
+    }
+
+    @Test
     @Config(qualifiers = "ar-rLB-w411dp-h891dp-420dpi")
     fun methodListInArabic() {
         open<MainActivity>("ar-methods") {

@@ -280,11 +280,11 @@ private fun SettingsScreen() {
 
                     PrayerTimesCard(
                         settings, resumeTick,
-                        onKeepChange = { update(settings.copy(alertKeepMinutes = it)) },
-                        onScreenChange = { update(settings.copy(alertScreenSeconds = it)) },
-                    ) { prayer, alert ->
-                        if (alert != null) askForNotifications()
-                        update(settings.copy(alerts = if (alert != null) settings.alerts + (prayer to alert) else settings.alerts - prayer))
+                        onChange = { update(it) },
+                    ) { alerts ->
+                        // Something was set or changed, not just taken off: it will need to be allowed to notify.
+                        if (alerts.any { (time, alert) -> settings.alerts[time] != alert }) askForNotifications()
+                        update(settings.copy(alerts = alerts))
                     }
                 }
 
@@ -746,13 +746,14 @@ private fun SummaryCard(context: Context, settings: AlarmSettings, tick: Int, on
         DateTimeFormatter.ofPattern("EEEE d MMM", locale).withDecimalStyle(DecimalStyle.of(locale))
     }
     val today = now.toLocalDate()
-    val onHero = Silhouette
+    // The one filled card in the app: the accent, with the text that goes on it.
+    val onHero = MaterialTheme.colorScheme.onPrimary
 
     Box(
         Modifier
             .fillMaxWidth()
             .clip(MaterialTheme.shapes.large)
-            .background(GoldenMorning),
+            .background(MaterialTheme.colorScheme.primary),
     ) {
         Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -766,9 +767,13 @@ private fun SummaryCard(context: Context, settings: AlarmSettings, tick: Int, on
                     checked = settings.enabled,
                     onCheckedChange = onEnabledChange,
                     colors = SwitchDefaults.colors(
-                        checkedTrackColor = Silhouette,
-                        checkedThumbColor = Color(0xFFFFE59A),
-                        checkedIconColor = Silhouette,
+                        checkedTrackColor = onHero,
+                        checkedThumbColor = MaterialTheme.colorScheme.primary,
+                        checkedIconColor = onHero,
+                        checkedBorderColor = onHero,
+                        uncheckedTrackColor = Color.Transparent,
+                        uncheckedThumbColor = onHero,
+                        uncheckedBorderColor = onHero,
                     ),
                 )
             }
@@ -879,11 +884,11 @@ private fun TimePill(label: String, value: String, modifier: Modifier = Modifier
     Column(
         modifier
             .clip(MaterialTheme.shapes.medium)
-            .background(Color.White.copy(alpha = 0.38f))
+            .background(MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.14f))
             .padding(horizontal = 14.dp, vertical = 10.dp),
     ) {
-        Text(label, style = MaterialTheme.typography.labelMedium, color = Silhouette.copy(alpha = 0.75f))
-        Text(value, style = MaterialTheme.typography.titleLarge, color = Silhouette)
+        Text(label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.8f))
+        Text(value, style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.onPrimary)
     }
 }
 

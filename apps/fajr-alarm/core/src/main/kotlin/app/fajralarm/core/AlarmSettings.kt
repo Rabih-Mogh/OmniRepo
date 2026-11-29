@@ -25,12 +25,28 @@ enum class LockScreenCountdown {
     }
 }
 
-/** What the phone does when a time arrives. */
+/** What the phone does about a time of the day, and when. */
 data class PrayerAlert(
-    /** Shown over the whole screen, lock screen included, rather than as a plain notification. */
+    /** When the time arrives: shown over the whole screen, lock screen included, rather than as a plain notification. */
     val fullScreen: Boolean = false,
     val sound: AlertSound = AlertSound.SOUND,
-)
+    /** A notification when the time arrives. Never for Fajr, which has the alarm. */
+    val atStart: Boolean = true,
+    /** A reminder [AlarmSettings.alertBeforeMinutes] before it arrives. */
+    val before: Boolean = false,
+    /** A reminder [AlarmSettings.alertEndingMinutes] before its time runs out, for the times that have an end. */
+    val ending: Boolean = false,
+) {
+    /** Itself while it still asks for something, otherwise null: nothing. */
+    fun orNothing(): PrayerAlert? = takeIf { atStart || before || ending }
+
+    /** As it applies to [prayer]: Fajr's start is the alarm's, and a time with no end has no reminder of one. */
+    fun forTime(prayer: PrayerTime): PrayerAlert? = copy(
+        atStart = atStart && prayer != PrayerTime.FAJR,
+        fullScreen = fullScreen && prayer != PrayerTime.FAJR,
+        ending = ending && prayer.hasEnd,
+    ).orNothing()
+}
 
 /** How a prayer time's notification makes itself heard. */
 enum class AlertSound {
@@ -120,6 +136,10 @@ data class AlarmSettings(
     val alertKeepMinutes: Int = DEFAULT_ALERT_KEEP_MINUTES,
     /** How long a time's full-screen notice stays up before it closes by itself, in seconds. */
     val alertScreenSeconds: Int = DEFAULT_ALERT_SCREEN_SECONDS,
+    /** How long before a time arrives its reminder comes, for the times that asked for one. */
+    val alertBeforeMinutes: Int = DEFAULT_ALERT_BEFORE_MINUTES,
+    /** How long before a prayer's time runs out its reminder comes. */
+    val alertEndingMinutes: Int = DEFAULT_ALERT_ENDING_MINUTES,
     /** Keep the current prayer and the time it has left in a silent notification, for the lock screen. */
     val lockScreenCountdown: LockScreenCountdown = LockScreenCountdown.OFF,
     val widgetTheme: WidgetTheme = WidgetTheme.FROST,
@@ -168,6 +188,8 @@ data class AlarmSettings(
     companion object {
         const val DEFAULT_ALERT_KEEP_MINUTES = 30
         const val DEFAULT_ALERT_SCREEN_SECONDS = 60
+        const val DEFAULT_ALERT_BEFORE_MINUTES = 10
+        const val DEFAULT_ALERT_ENDING_MINUTES = 15
 
         /** Time kept free before sunrise to wash and pray. */
         const val PRAYER_MINUTES = 15L

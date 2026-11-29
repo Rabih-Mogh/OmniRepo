@@ -1,7 +1,9 @@
 <resources>
-    <style name="Theme.FajrAlarm" parent="android:Theme.Material.NoActionBar">
-        <item name="android:windowBackground">@color/night</item>
-        <item name="android:statusBarColor">@color/night</item>
-        <item name="android:navigationBarColor">@color/night</item>
+    <!-- What shows before the first screen is drawn; the app's colours themselves are in Theme.kt. -->
+    <style name="Theme.FajrAlarm" parent="android:Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">@color/app_background</item>
+        <item name="android:statusBarColor">@color/app_background</item>
+        <item name="android:navigationBarColor">@color/app_background</item>
+        <item name="android:windowLightStatusBar">true</item>
     </style>
 </resources>

@@ -14,19 +14,31 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.graphics.ColorMatrix
+import androidx.compose.ui.graphics.FilterQuality
+import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipPath
+import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.drawscope.scale
+import androidx.compose.ui.res.imageResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import app.fajralarm.R
 import app.fajralarm.core.Moon
@@ -38,6 +50,7 @@ import java.time.format.DecimalStyle
 import java.util.Locale
 import kotlin.math.PI
 import kotlin.math.cos
+import kotlin.math.roundToInt
 import kotlin.math.sin
 
 /** A cycle of the moon, to the nearest day: the ring is full after this many. */
@@ -101,7 +114,7 @@ internal fun MoonCard(latitude: Double?, tick: Int) {
 /**
  * The moon inside a ring that fills through its cycle: empty at the new moon, half
  * round at the full moon, closed again at the next new one. Four notches mark the new
- * moon, the quarters and the full moon. The moon has its seas where it is big enough to show them.
+ * moon, the quarters and the full moon.
  */
 @Composable
 private fun MoonDial(phase: MoonPhase, southern: Boolean, size: Dp, description: String) {
@@ -109,6 +122,7 @@ private fun MoonDial(phase: MoonPhase, southern: Boolean, size: Dp, description:
     val progress = MaterialTheme.colorScheme.primary
     val notch = MaterialTheme.colorScheme.surfaceContainer
     val colors = moonColors()
+    val face = ImageBitmap.imageResource(R.drawable.moon_near_side)
     Canvas(Modifier.size(size).semantics { contentDescription = description }) {
         val width = 5.dp.toPx()
         val ringRadius = (this.size.minDimension - width) / 2
@@ -133,7 +147,7 @@ private fun MoonDial(phase: MoonPhase, southern: Boolean, size: Dp, description:
                 center = Offset(center.x + ringRadius * cos(angle).toFloat(), center.y + ringRadius * sin(angle).toFloat()),
             )
         }
-        drawMoon(ringRadius - width / 2 - 5.dp.toPx(), phase.elongation, southern, colors, seas = true)
+        drawMoon(ringRadius - width / 2 - 5.dp.toPx(), phase.elongation, southern, face, colors)
     }
 }
 
@@ -144,63 +158,109 @@ private fun MoonDial(phase: MoonPhase, southern: Boolean, size: Dp, description:
 @Composable
 private fun MoonDisc(elongation: Double, southern: Boolean, size: Dp) {
     val colors = moonColors()
+    val face = ImageBitmap.imageResource(R.drawable.moon_near_side)
     Canvas(Modifier.size(size)) {
-        drawMoon(this.size.minDimension / 2, elongation, southern, colors, seas = false)
+        drawMoon(this.size.minDimension / 2, elongation, southern, face, colors)
     }
 }
 
-private class MoonColors(val dark: Color, val lit: Color, val sea: Color, val rim: Color)
-
-@Composable
-private fun moonColors() = MoonColors(
-    dark = MaterialTheme.colorScheme.surfaceContainerHighest,
-    lit = Color(0xFFF4EFD8),
-    sea = Color(0xFFD9D2B4),
-    rim = MaterialTheme.colorScheme.outline,
-)
-
-/** Draws the moon in the middle of the canvas. */
-private fun DrawScope.drawMoon(radius: Float, elongation: Double, southern: Boolean, colors: MoonColors, seas: Boolean) {
+/**
+ * Draws the moon in the middle of the canvas: [face], a picture of the side that is turned
+ * to the Earth, in the app's [colors], with a limb that falls away a little and the night
+ * side quiet and soft at its edge.
+ */
+private fun DrawScope.drawMoon(radius: Float, elongation: Double, southern: Boolean, face: ImageBitmap, colors: MoonColors) {
     val waxing = elongation < 180.0
     // How far the edge of the shadow sits from the middle: at the lit limb when new,
     // through the middle at the quarters, at the dark limb when full.
     val edge = cos(elongation * PI / 180).toFloat()
-    drawCircle(colors.dark, radius)
-    // Drawn for a waxing moon in the north, lit from the right, and mirrored for the other cases.
-    scale(scaleX = if (waxing != southern) 1f else -1f, scaleY = 1f) {
-        val lit = Path().apply {
-            moveTo(center.x, center.y - radius)
-            // Down the right-hand limb.
-            for (step in 0..36) {
-                val angle = -PI / 2 + PI * step / 36
-                lineTo(center.x + radius * cos(angle).toFloat(), center.y + radius * sin(angle).toFloat())
-            }
-            // Back up along the edge of the shadow.
-            for (step in 0..36) {
-                val angle = PI / 2 - PI * step / 36
-                lineTo(center.x + radius * edge * cos(angle).toFloat(), center.y + radius * sin(angle).toFloat())
-            }
-            close()
-        }
-        drawPath(lit, colors.lit)
-        if (seas) {
-            // A few of the dark seas, only where the moon is lit.
-            clipPath(lit) {
-                for ((x, y, r) in SEAS) {
-                    drawCircle(colors.sea, radius * r, Offset(center.x + radius * x, center.y + radius * y))
-                }
+    val disc = Path().apply { addOval(Rect(center, radius)) }
+    // South of the equator the whole moon is seen the other way up.
+    rotate(if (southern) 180f else 0f) {
+        clipPath(disc) {
+            val side = (radius * 2).roundToInt()
+            drawImage(
+                face,
+                dstOffset = IntOffset((center.x - radius).roundToInt(), (center.y - radius).roundToInt()),
+                dstSize = IntSize(side, side),
+                // Redrawn in two of the app's own tones, so that it sits in the page like the rest of it.
+                colorFilter = colors.tones,
+                filterQuality = FilterQuality.High,
+            )
+            // The limb falls away from us, so it is a little deeper than the middle.
+            drawCircle(
+                Brush.radialGradient(0.62f to Color.Transparent, 1f to colors.sea.copy(alpha = 0.4f), center = center, radius = radius),
+                radius,
+            )
+            // The night side: lit from the right while waxing, from the left while waning.
+            scale(scaleX = if (waxing) 1f else -1f, scaleY = 1f) {
+                for ((reach, alpha) in SHADOW_EDGE) drawPath(nightSide(radius, (edge + reach).coerceAtMost(1f)), colors.night.copy(alpha = alpha))
             }
         }
     }
     drawCircle(colors.rim, radius, style = Stroke(1.dp.toPx()))
 }
 
-/** Where the seas are, as parts of the moon's radius: across, down, and how big. */
-private val SEAS = listOf(
-    Triple(-0.35f, -0.38f, 0.26f),
-    Triple(0.18f, -0.42f, 0.20f),
-    Triple(0.42f, -0.05f, 0.24f),
-    Triple(-0.12f, 0.12f, 0.17f),
-    Triple(-0.48f, 0.32f, 0.15f),
-    Triple(0.22f, 0.45f, 0.12f),
-)
+/**
+ * The moon's colours, taken from the theme: the picture's greys become a run from [sea]
+ * in the dark seas to a pale highland, the night side is one quiet tone the seas still
+ * show through faintly, and a thin [rim] holds the disc together.
+ */
+private class MoonColors(val sea: Color, highland: Color, val night: Color, val rim: Color) {
+    val tones: ColorFilter = run {
+        // The picture's greys run from about a fifth to nine tenths of white: stretch that to the whole run.
+        val gain = 1f / 0.7f
+        val lift = -0.2f / 0.7f
+        fun row(from: Float, to: Float): FloatArray {
+            val span = (to - from) * gain
+            return floatArrayOf(0.299f * span, 0.587f * span, 0.114f * span, 0f, (from + (to - from) * lift) * 255f)
+        }
+        ColorFilter.colorMatrix(
+            ColorMatrix(
+                row(sea.red, highland.red) + row(sea.green, highland.green) + row(sea.blue, highland.blue) +
+                    floatArrayOf(0f, 0f, 0f, 1f, 0f),
+            ),
+        )
+    }
+}
+
+@Composable
+private fun moonColors(): MoonColors {
+    val scheme = MaterialTheme.colorScheme
+    return remember(scheme) {
+        if (scheme.background.luminance() > 0.5f) {
+            // On a light page: a pale moon with soft seas, and a night side a clear step darker than it.
+            MoonColors(
+                sea = lerp(lerp(scheme.onSurfaceVariant, scheme.primary, 0.12f), Color.White, 0.38f),
+                highland = Color.White,
+                night = lerp(scheme.onSurfaceVariant, scheme.surfaceContainer, 0.22f),
+                rim = scheme.outline,
+            )
+        } else {
+            // On a dark page: the moon is the bright thing, and its night side sinks into the card.
+            MoonColors(
+                sea = lerp(scheme.onSurfaceVariant, scheme.background, 0.45f),
+                highland = lerp(scheme.onSurface, Color.White, 0.5f),
+                night = scheme.surfaceContainerHighest,
+                rim = scheme.outline,
+            )
+        }
+    }
+}
+
+/** The dark part of a waxing moon: the left-hand limb, closed by the edge of the shadow. */
+private fun DrawScope.nightSide(radius: Float, edge: Float) = Path().apply {
+    moveTo(center.x, center.y - radius)
+    for (step in 0..36) {
+        val angle = -PI / 2 - PI * step / 36
+        lineTo(center.x + radius * 1.02f * cos(angle).toFloat(), center.y + radius * 1.02f * sin(angle).toFloat())
+    }
+    for (step in 0..36) {
+        val angle = PI / 2 - PI * step / 36
+        lineTo(center.x + radius * edge * cos(angle).toFloat(), center.y + radius * sin(angle).toFloat())
+    }
+    close()
+}
+
+/** The edge of the shadow is not a line: it is laid down in bands that reach a little further each time. */
+private val SHADOW_EDGE = listOf(0.10f to 0.22f, 0.065f to 0.28f, 0.03f to 0.4f, 0f to 0.9f)

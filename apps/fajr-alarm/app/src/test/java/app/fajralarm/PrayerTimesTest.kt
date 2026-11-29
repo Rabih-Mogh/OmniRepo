@@ -7,6 +7,7 @@ import android.app.NotificationManager
 import android.appwidget.AppWidgetManager
 import android.content.Context
 import android.os.Looper
+import androidx.test.espresso.Espresso
 import android.os.Bundle
 import android.util.SizeF
 import android.view.View
@@ -37,6 +38,8 @@ import app.fajralarm.core.AlarmSettings
 import app.fajralarm.core.AlertSound
 import app.fajralarm.core.AsrEnd
 import app.fajralarm.core.CalculationMethod
+import app.fajralarm.data.Awaited
+import app.fajralarm.core.NoticeKind
 import app.fajralarm.core.DismissMission
 import app.fajralarm.core.IshaEnd
 import app.fajralarm.core.LockScreenCountdown
@@ -198,7 +201,7 @@ class PrayerTimesTest {
     @Test
     fun `the phone is woken only for the time whose bell is on`() {
         // The third time from now: two others come before it and get no alarm at all.
-        val belled = now().upcoming[2]
+        val belled = now().upcoming.drop(2).first { it.prayer != PrayerTime.FAJR }
         store.save(beirut.copy(alerts = bells(belled.prayer)))
         PrayerTicker.refresh(app)
         assertEquals(belled.prayer to belled.millis(), store.awaitedPrayer)
@@ -209,7 +212,9 @@ class PrayerTimesTest {
     fun `a bell queues the next time of the day and it gets its notification when it comes`() {
         store.save(beirut.copy(alerts = bells(*PrayerTime.values())))
         PrayerTicker.refresh(app)
-        val next = now().nextEvent
+        // Fajr's start is the alarm's, so a bell on it queues nothing.
+        fun next() = now().upcoming.first { it.prayer != PrayerTime.FAJR }
+        val next = next()
         assertEquals(next.prayer to next.millis(), store.awaitedPrayer)
         assertEquals("an alarm that wakes the phone is set for it", listOf(next.millis() to true), queued())
         assertTrue(notifications.isEmpty())
@@ -222,7 +227,142 @@ class PrayerTimesTest {
         assertTrue(alert.extras.getString(Notification.EXTRA_TITLE)!!.startsWith("Asr · "))
         assertEquals("It's time to pray.", alert.extras.getString(Notification.EXTRA_TEXT))
         // And the one after it is queued.
-        assertEquals(now().nextEvent.prayer, store.awaitedPrayer?.first)
+        assertEquals(next().prayer, store.awaitedPrayer?.first)
+    }
+
+    @Test
+    fun `a time can be announced before it starts and before it ends`() {
+        // What the phone is next woken for, with the bells as they are.
+        fun awaited(settings: AlarmSettings): Awaited? {
+            store.save(settings)
+            store.awaited = null
+            PrayerTicker.refresh(app)
+            return store.awaited
+        }
+        val state = now()
+        val coming = state.upcoming.first { it.prayer.obligatory && it.prayer != PrayerTime.FAJR && it.at.isAfter(state.nextEvent.at.plusMinutes(30)) }
+        // A reminder twenty minutes before it starts is what the phone is woken for, ahead of the start itself.
+        val early = awaited(beirut.copy(alerts = mapOf(coming.prayer to PrayerAlert(before = true)), alertBeforeMinutes = 20))!!
+        assertEquals(NoticeKind.BEFORE, early.kind)
+        assertEquals(coming.millis() - 20 * 60_000, early.at)
+        assertEquals(coming.millis(), early.target)
+        assertEquals(listOf(early.at to true), queued())
+        // Without it, the start.
+        assertEquals(NoticeKind.START, awaited(beirut.copy(alerts = bells(coming.prayer)))!!.kind)
+
+        // The reminder comes: a plain notification that counts down to the start and is gone after it.
+        fun arrive(kind: NoticeKind, minutes: Long, alert: PrayerAlert): Notification {
+            val now = System.currentTimeMillis()
+            store.save(beirut.copy(alerts = mapOf(PrayerTime.ASR to alert)))
+            store.awaited = Awaited(PrayerTime.ASR, now - 1_000, kind, momentAt = now + 20 * 60_000, target = now + minutes * 60_000)
+            app.getSystemService(NotificationManager::class.java).cancelAll()
+            PrayerTicker.refresh(app)
+            return notifications.single()
+        }
+        arrive(NoticeKind.BEFORE, 10, PrayerAlert(before = true, sound = AlertSound.VIBRATE)).let {
+            assertEquals(FajrAlarmApp.CHANNEL_PRAYER_VIBRATE, it.channelId)
+            assertTrue(it.extras.getString(Notification.EXTRA_TITLE)!!.startsWith("Asr starts at "))
+            assertEquals("In 10 minutes", it.extras.getString(Notification.EXTRA_TEXT))
+            assertTrue(it.extras.getBoolean(Notification.EXTRA_CHRONOMETER_COUNT_DOWN))
+            assertNull("never over the whole screen", it.fullScreenIntent)
+            assertTrue("gone once the time has come", abs(it.timeoutAfter - 10 * 60_000) < 5_000)
+        }
+        arrive(NoticeKind.ENDING, 15, PrayerAlert(fullScreen = true, ending = true)).let {
+            assertEquals(FajrAlarmApp.CHANNEL_PRAYER, it.channelId)
+            assertTrue(it.extras.getString(Notification.EXTRA_TITLE)!!.startsWith("Asr ends at "))
+            assertEquals("In 15 minutes", it.extras.getString(Notification.EXTRA_TEXT))
+            assertNull(it.fullScreenIntent)
+        }
+        // Turned off in the meantime, it says nothing.
+        store.save(beirut.copy(alerts = bells(PrayerTime.ASR)))
+        store.awaited = Awaited(PrayerTime.ASR, System.currentTimeMillis() - 1_000, NoticeKind.ENDING)
+        app.getSystemService(NotificationManager::class.java).cancelAll()
+        PrayerTicker.refresh(app)
+        assertTrue(notifications.isEmpty())
+
+        // The choices and the lead times are kept.
+        val kept = beirut.copy(
+            alerts = mapOf(
+                PrayerTime.FAJR to PrayerAlert(atStart = false, ending = true),
+                PrayerTime.ISHA to PrayerAlert(fullScreen = true, sound = AlertSound.SILENT, before = true, ending = true),
+            ),
+            alertBeforeMinutes = 20, alertEndingMinutes = 45,
+        )
+        store.save(kept)
+        assertEquals(kept.alerts, store.load().alerts)
+        assertEquals(20 to 45, store.load().let { it.alertBeforeMinutes to it.alertEndingMinutes })
+        assertEquals("ten and fifteen minutes unless changed", 10 to 15, AlarmSettings().let { it.alertBeforeMinutes to it.alertEndingMinutes })
+    }
+
+    @Test
+    fun `the menu behind a bell has the reminders, and one bell sets every time`() {
+        store.save(beirut)
+        ActivityScenario.launch(MainActivity::class.java).use {
+            compose.waitForIdle()
+            fun choose(what: String) {
+                compose.onNodeWithText(what).performClick()
+                compose.waitForIdle()
+            }
+            fun close() {
+                Espresso.pressBack()
+                compose.waitForIdle()
+            }
+            // Asr: a reminder before it ends, with nothing at its start.
+            compose.onNodeWithContentDescription("Notify at Asr").performScrollTo().performClick()
+            compose.waitForIdle()
+            listOf("When it starts", "10 minutes before it starts", "15 minutes before it ends").forEach {
+                compose.onNodeWithText(it).assertIsDisplayed()
+            }
+            choose("15 minutes before it ends")
+            assertEquals(mapOf(PrayerTime.ASR to PrayerAlert(atStart = false, ending = true)), store.load().alerts)
+            choose("When it starts")
+            choose("10 minutes before it starts")
+            assertEquals(mapOf(PrayerTime.ASR to PrayerAlert(before = true, ending = true)), store.load().alerts)
+            compose.onNodeWithContentDescription("Notify at Asr").assert(
+                SemanticsMatcher.expectValue(
+                    SemanticsProperties.StateDescription,
+                    "Notification only, 10 minutes before it starts, 15 minutes before it ends, Sound",
+                ),
+            )
+            // Taking the last of them off leaves nothing.
+            choose("When it starts")
+            choose("10 minutes before it starts")
+            choose("15 minutes before it ends")
+            assertTrue(store.load().alerts.isEmpty())
+            close()
+
+            // A moment has no end to be reminded of.
+            compose.onNodeWithContentDescription("Notify at Midnight").performScrollTo().performClick()
+            compose.waitForIdle()
+            compose.onNodeWithText("10 minutes before it starts").assertIsDisplayed()
+            compose.onNodeWithText("15 minutes before it ends").assertDoesNotExist()
+            close()
+
+            // Fajr's start is the alarm's: its menu has the two reminders and no more.
+            compose.onNodeWithContentDescription("Reminders for Fajr").performScrollTo().performClick()
+            compose.waitForIdle()
+            compose.onNodeWithText("When it starts").assertDoesNotExist()
+            compose.onNodeWithText("Notification + full-screen notice").assertDoesNotExist()
+            choose("15 minutes before it ends")
+            assertEquals(mapOf(PrayerTime.FAJR to PrayerAlert(atStart = false, ending = true)), store.load().alerts)
+            close()
+
+            // The bell above the list says the times differ, and sets them all alike.
+            compose.onNodeWithText("Set one by one").assertIsDisplayed()
+            compose.onNodeWithContentDescription("Notify at all times").performScrollTo().performClick()
+            compose.waitForIdle()
+            choose("Notification only")
+            choose("15 minutes before it ends")
+            val all = PrayerAlert(ending = true)
+            assertEquals(PrayerTime.values().toSet(), store.load().alerts.keys)
+            assertEquals(all, store.load().alerts[PrayerTime.MAGHRIB])
+            assertEquals("no end to Imsak", PrayerAlert(), store.load().alerts[PrayerTime.IMSAK])
+            assertEquals("Fajr keeps the alarm for its start", PrayerAlert(atStart = false, ending = true), store.load().alerts[PrayerTime.FAJR])
+            compose.onNodeWithText("Set one by one").assertDoesNotExist()
+            captureScreenRoboImage("build/screens/en-alert-all.png")
+            choose("Nothing")
+            assertTrue(store.load().alerts.isEmpty())
+        }
     }
 
     @Test

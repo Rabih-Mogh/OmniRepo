@@ -29,11 +29,16 @@ data class PrayerNow(
     val upcoming: List<PrayerMoment>,
     /** The calendar day whose Hijri date is in force: the Islamic day starts at Maghrib, so from then on it is tomorrow's. */
     val hijriDay: LocalDate,
+    /** Every time from yesterday's to those two days ahead, in order, each with when it runs out if it does. */
+    val spans: List<PrayerSpan> = emptyList(),
 ) {
     /** When what is shown next goes out of date: at [nextEvent], or sooner if the countdown runs out first. */
     val nextChange: ZonedDateTime
         get() = currentEnds?.takeIf { it.isBefore(nextEvent.at) } ?: nextEvent.at
 }
+
+/** A time of the day and, for a prayer, when its time runs out as the settings have it. */
+data class PrayerSpan(val moment: PrayerMoment, val ends: ZonedDateTime?)
 
 object PrayerClock {
 
@@ -101,6 +106,7 @@ object PrayerClock {
         val upcoming = timeline.map { it.first }.filter { it.at.isAfter(now) }
         val maghribToday = timeline.firstOrNull { (m, itsDay) -> itsDay.date == today && m.prayer == PrayerTime.MAGHRIB }?.first?.at
         val hijriDay = if (maghribToday != null && !now.isBefore(maghribToday)) today.plusDays(1) else today
-        return PrayerNow(current, currentEnds, next, nextEvent, day, dayEnds, upcoming, hijriDay)
+        val spans = timeline.map { (m, itsDay) -> PrayerSpan(m, shownEndOf(m, itsDay)) }
+        return PrayerNow(current, currentEnds, next, nextEvent, day, dayEnds, upcoming, hijriDay, spans)
     }
 }

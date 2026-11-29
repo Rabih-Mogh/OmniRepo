@@ -1,10 +1,13 @@
 package app.fajralarm.ui
 
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Shapes
 import androidx.compose.material3.Typography
 import androidx.compose.material3.darkColorScheme
+import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -12,46 +15,66 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
-// Every role is set: anything left out falls back to Material's purple baseline,
-// which is what made chips, switches and dialogs look off-palette.
-private val NightColors = darkColorScheme(
-    primary = Color(0xFFFFD27A),            // golden horizon, as in the icon
-    onPrimary = Color(0xFF1A2D52),
-    primaryContainer = Color(0xFF4D3B1C),
-    onPrimaryContainer = Color(0xFFFFE59A),
-    inversePrimary = Color(0xFF7A5A12),
-    secondary = Color(0xFFC9BCEB),          // violet top of the sky
-    onSecondary = Color(0xFF2A2150),
-    secondaryContainer = Color(0xFF3A3262),
-    onSecondaryContainer = Color(0xFFE6DEFF),
-    tertiary = Color(0xFFE6B3C9),           // the pink band before sunrise
-    onTertiary = Color(0xFF3A1F2C),
-    tertiaryContainer = Color(0xFF55354A),
-    onTertiaryContainer = Color(0xFFFFD8E8),
-    background = Color(0xFF0E1830),
-    onBackground = Color(0xFFE6EBF4),
-    surface = Color(0xFF0E1830),
-    onSurface = Color(0xFFE6EBF4),
-    surfaceVariant = Color(0xFF242C4C),
-    onSurfaceVariant = Color(0xFFBCB8D4),
-    surfaceTint = Color(0xFFFFD27A),
-    inverseSurface = Color(0xFFE6EBF4),
-    inverseOnSurface = Color(0xFF1B2638),
-    error = Color(0xFFFFB4AB),
-    onError = Color(0xFF690005),
-    errorContainer = Color(0xFF5C1A17),
-    onErrorContainer = Color(0xFFFFDAD6),
-    outline = Color(0xFF5E5F84),
-    outlineVariant = Color(0xFF2E3558),
-    scrim = Color(0xFF000000),
-    surfaceBright = Color(0xFF2E3558),
-    surfaceDim = Color(0xFF0E1830),
-    surfaceContainerLowest = Color(0xFF080F20),
-    surfaceContainerLow = Color(0xFF131D38),
-    surfaceContainer = Color(0xFF17223F),
-    surfaceContainerHigh = Color(0xFF1E2948),
-    surfaceContainerHighest = Color(0xFF263152),
-)
+/**
+ * A look in a dozen colours: neutral surfaces, one accent, and a rose for the voluntary
+ * prayers. [scheme] spreads them over every Material role, so nothing falls back to
+ * Material's purple baseline.
+ */
+private class Look(
+    val dark: Boolean,
+    val accent: Color,
+    val onAccent: Color,
+    val soft: Color,
+    val onSoft: Color,
+    val rose: Color,
+    val background: Color,
+    val low: Color,
+    val card: Color,
+    val high: Color,
+    val highest: Color,
+    val text: Color,
+    val muted: Color,
+    val line: Color,
+    val faintLine: Color,
+    val error: Color,
+    val onError: Color,
+    val errorSoft: Color,
+    val onErrorSoft: Color,
+) {
+    fun scheme(): ColorScheme = (if (dark) darkColorScheme() else lightColorScheme()).copy(
+        primary = accent, onPrimary = onAccent, primaryContainer = soft, onPrimaryContainer = onSoft,
+        inversePrimary = if (dark) onSoft else soft,
+        secondary = muted, onSecondary = background, secondaryContainer = highest, onSecondaryContainer = text,
+        tertiary = rose, onTertiary = background, tertiaryContainer = highest, onTertiaryContainer = text,
+        background = background, onBackground = text, surface = background, onSurface = text,
+        surfaceVariant = high, onSurfaceVariant = muted, surfaceTint = accent,
+        inverseSurface = text, inverseOnSurface = background,
+        error = error, onError = onError, errorContainer = errorSoft, onErrorContainer = onErrorSoft,
+        outline = line, outlineVariant = faintLine, scrim = Color.Black,
+        surfaceBright = highest, surfaceDim = background,
+        surfaceContainerLowest = low, surfaceContainerLow = low, surfaceContainer = card,
+        surfaceContainerHigh = high, surfaceContainerHighest = highest,
+    )
+}
+
+private fun c(hex: Long) = Color(0xFF000000 or hex)
+
+// Emerald: grey surfaces with the faintest green in them, and one green accent.
+private val EmeraldLight = Look(
+    dark = false,
+    accent = c(0x0F7B5F), onAccent = Color.White, soft = c(0xD5F0E6), onSoft = c(0x053D2E), rose = c(0xB0456E),
+    background = c(0xF4F6F4), low = c(0xFAFBFA), card = c(0xFFFFFF), high = c(0xECEFEC), highest = c(0xE4E8E5),
+    text = c(0x111814), muted = c(0x5B6660), line = c(0xC5CEC9), faintLine = c(0xE0E5E2),
+    error = c(0xB3261E), onError = Color.White, errorSoft = c(0xFBE4E1), onErrorSoft = c(0x5A1410),
+).scheme()
+
+private val EmeraldDark = Look(
+    dark = true,
+    accent = c(0x4FD1A5), onAccent = c(0x00382A), soft = c(0x0F4A3A), onSoft = c(0xB7F2DC), rose = c(0xF0A3C0),
+    background = c(0x0C0F0E), low = c(0x111413), card = c(0x161A18), high = c(0x1D2220), highest = c(0x252B28),
+    text = c(0xE9EEEB), muted = c(0x9AA6A0), line = c(0x3A4440), faintLine = c(0x232926),
+    error = c(0xFFB4AB), onError = c(0x690005), errorSoft = c(0x4A1F1B), onErrorSoft = c(0xFFDAD6),
+).scheme()
 
 private val base = Typography()
 
@@ -76,31 +99,18 @@ private val FajrShapes = Shapes(
     extraLarge = RoundedCornerShape(32.dp),
 )
 
-/** Night sky fading to dawn, behind the ringing screen. Dark enough for light text. */
+/** Behind the ringing screen, which is always dark: night with the first green of dawn at its foot. */
 val DawnGradient = Brush.verticalGradient(
-    0f to Color(0xFF1A2D52),
-    0.55f to Color(0xFF4A3E6E),
-    1f to Color(0xFF9A6478),
+    0f to Color(0xFF0C0F0E),
+    0.6f to Color(0xFF0E1A16),
+    1f to Color(0xFF0F3D30),
 )
 
-/**
- * The launcher icon's sky behind the next-alarm card, without the icon's violet top
- * so [Silhouette] text stays readable from the first line down.
- */
-val GoldenMorning = Brush.verticalGradient(
-    0f to Color(0xFFE6B3C9),
-    0.55f to Color(0xFFFFC98A),
-    1f to Color(0xFFFFE59A),
-)
-
-/** The icon's mosque-and-minarets navy, used for text on [GoldenMorning]. */
-val Silhouette = Color(0xFF1A2D52)
-
-/** A single dark, night-sky theme: the app is mostly used in the dark. */
+/** Light or dark with the phone, unless a screen says which: the ringing screen is always [dark]. */
 @Composable
-fun FajrTheme(content: @Composable () -> Unit) {
+fun FajrTheme(dark: Boolean = isSystemInDarkTheme(), content: @Composable () -> Unit) {
     MaterialTheme(
-        colorScheme = NightColors,
+        colorScheme = if (dark) EmeraldDark else EmeraldLight,
         typography = FajrTypography,
         shapes = FajrShapes,
         content = content,
