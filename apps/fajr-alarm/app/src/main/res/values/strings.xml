@@ -275,6 +275,8 @@
     <!-- Main screen: Times of the day. %1$s a time of the day, %2$s a clock time or a length of time -->
     <string name="section_prayers">Times of the day</string>
     <string name="times_about">About these times</string>
+    <string name="verse_prayer_meaning">And establish prayer for My remembrance.</string>
+    <string name="verse_prayer_source">Qur\'an · Ta-Ha 14</string>
     <string name="prayer_alert_dismiss">OK</string>
     <string name="alert_sound_sound">Sound</string>
     <string name="alert_sound_vibrate">Vibration only</string>
