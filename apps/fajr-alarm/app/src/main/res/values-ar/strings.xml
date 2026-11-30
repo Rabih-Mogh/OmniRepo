@@ -291,6 +291,8 @@
     <!-- Main screen: Times of the day. %1$s a time of the day, %2$s a clock time or a length of time -->
     <string name="section_prayers">أوقات اليوم</string>
     <string name="times_about">عن هذه الأوقات</string>
+    <string name="verse_prayer_meaning"></string>
+    <string name="verse_prayer_source">سورة طه · الآية ١٤</string>
     <string name="prayer_alert_dismiss">حسناً</string>
     <string name="alert_sound_sound">صوت</string>
     <string name="alert_sound_vibrate">اهتزاز فقط</string>
