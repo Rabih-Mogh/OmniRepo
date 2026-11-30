@@ -1,6 +1,7 @@
 package app.recitation
 
 import android.content.Intent
+import android.content.res.Configuration
 import android.graphics.Color
 import android.os.Bundle
 import androidx.activity.ComponentActivity
@@ -16,6 +17,9 @@ import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsControllerCompat
 import app.recitation.data.Appearance
 import app.recitation.player.PlaybackService
 import app.recitation.prepare.PrepareWorker
@@ -57,6 +61,12 @@ class MainActivity : ComponentActivity() {
                 enableEdgeToEdge(statusBarStyle = onBar, navigationBarStyle = if (barBelow) onBar else onPage)
                 onDispose {}
             }
+            // On its side the phone has little height to give, so its own bars go.
+            val onItsSide = LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
+            DisposableEffect(onItsSide) {
+                wholeScreen(onItsSide)
+                onDispose {}
+            }
             RecitationTheme(dark) {
                 Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
                     ClearOfTheSides { App(model, choices) }
@@ -75,6 +85,23 @@ class MainActivity : ComponentActivity() {
         super.onStop()
         // Turned on its side, the app is back at once.
         if (!isChangingConfigurations) PrepareWorker.seen(false)
+    }
+
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        // Some phones bring their bars back after a dialog or the keyboard.
+        if (hasFocus) wholeScreen(resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE)
+    }
+
+    /**
+     * With the phone held on its side ([whole]), the app has the whole screen: the status
+     * bar and the navigation buttons are put away, and a swipe in from an edge shows them
+     * for a moment. Upright, they are back.
+     */
+    private fun wholeScreen(whole: Boolean) {
+        val bars = WindowCompat.getInsetsController(window, window.decorView)
+        bars.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+        if (whole) bars.hide(WindowInsetsCompat.Type.systemBars()) else bars.show(WindowInsetsCompat.Type.systemBars())
     }
 
     override fun onNewIntent(intent: Intent) {

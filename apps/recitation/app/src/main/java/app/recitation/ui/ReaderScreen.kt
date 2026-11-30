@@ -87,6 +87,7 @@ import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Slider
@@ -141,6 +142,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.foundation.Canvas
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.Placeable
@@ -1195,6 +1197,9 @@ private enum class WordState { RESTING, RECITED, CURRENT }
 /** How long the light takes to pass from one letter to the next, in ms. */
 private const val GLIDE_MS = 130f
 
+/** How far the glow of a word that has been recited spreads from its letters, at the usual size of text. */
+private val GLOW = 9.dp
+
 /** How eagerly the page follows the word: higher is quicker. At 8 it settles in about two thirds of a second. */
 private const val STIFFNESS = 8f
 
@@ -1295,14 +1300,11 @@ private fun WordTile(
     val written = word.shownIn(hand.script)
     val isCurrent = state == WordState.CURRENT
     // Nothing switches on or off: the block's fill and the light fade from one word to the
-    // next, and a word dims gently once it has been recited.
+    // next, and a word keeps a glow round it once it has been recited.
     val lit by animateFloatAsState(if (isCurrent) 1f else 0f, tween(if (isCurrent) 220 else 420), label = "lit")
     // Its verse is being recited but its words aren't placed yet: every block of the verse is lit, more softly than a word is.
     val soft by animateFloatAsState(if (whole) 1f else 0f, tween(420), label = "soft")
-    val ink by animateColorAsState(
-        // Solid, not see-through: see-through ink shows dark patches where the letters join.
-        if (state == WordState.RECITED) colors.onSurface.faded(0.45f, colors.background) else colors.onSurface, tween(420), label = "ink",
-    )
+    val glowing by animateFloatAsState(if (state == WordState.RECITED) 1f else 0f, tween(420), label = "glowing")
     Column(
         // The word's block is as large as the verse gives it (see WordBlocks). The block of the
         // word being recited is filled, its meaning included, with no frame round it, and
@@ -1371,6 +1373,10 @@ private fun WordTile(
         var layout by remember { mutableStateOf<TextLayoutResult?>(null) }
         val amber = LocalHighlight.current
         val tajweed = LocalTajweed.current
+        // The glow of a word that has been recited: a light spread out behind its letters,
+        // which keep their ink, and the rules their colours.
+        val aura = LocalGlow.current
+        val halo = with(LocalDensity.current) { GLOW.toPx() } * textScale
         val context = LocalContext.current
         val letterSize = with(LocalDensity.current) { (hand.size * textScale).toPx() }
         val spelling = remember(word, hand.script) { Spelling(word.arabic, written) }
@@ -1380,10 +1386,9 @@ private fun WordTile(
             if (spelling.exact) Typefaces.of(context, hand.script)?.let { Repaint(written, it, letterSize) } else null
         }
         val coloured = if (repaint != null) rules else emptyList()
-        // A word that has been recited dims, and its colours with it.
-        val strength by animateFloatAsState(if (state == WordState.RECITED) 0.45f else 1f, tween(420), label = "colours")
         Text(
-            written, fontFamily = hand.font, fontSize = hand.size * textScale, lineHeight = hand.line * textScale, color = ink,
+            written, fontFamily = hand.font, fontSize = hand.size * textScale, lineHeight = hand.line * textScale, color = colors.onSurface,
+            style = if (glowing > 0f) LocalTextStyle.current.copy(shadow = Shadow(aura.copy(alpha = glowing), Offset.Zero, halo)) else LocalTextStyle.current,
             onTextLayout = { layout = it },
             modifier = if (coloured.isEmpty() && pointed.isEmpty() && (lit == 0f || timing == null)) Modifier else Modifier.drawWithContent {
                 val placed = layout
@@ -1421,7 +1426,7 @@ private fun WordTile(
                     drawContent()
                     drawIntoCanvas { canvas ->
                         for (rule in coloured) {
-                            repaint?.draw(canvas.nativeCanvas, shown(rule.from), shown(rule.to), edge, baseline, box, tajweed.ink(rule.rule.family).faded(strength, colors.background))
+                            repaint?.draw(canvas.nativeCanvas, shown(rule.from), shown(rule.to), edge, baseline, box, tajweed.ink(rule.rule.family))
                         }
                     }
                     // The letters of a rule the reader is to go over: a line under them in the rule's colour.
@@ -1463,7 +1468,7 @@ private fun WordTile(
                 drawIntoCanvas { canvas ->
                     val native = canvas.nativeCanvas
                     for (rule in coloured) {
-                        repaint?.draw(native, shown(rule.from), shown(rule.to), edge, baseline, box, tajweed.ink(rule.rule.family).faded(strength, colors.background))
+                        repaint?.draw(native, shown(rule.from), shown(rule.to), edge, baseline, box, tajweed.ink(rule.rule.family))
                     }
                     // The letter is painted once more in the light's colour, exactly over itself: it
                     // isn't laid out again and gets no bloom, so it neither moves nor looks any bigger.
@@ -1495,8 +1500,7 @@ private fun WordTile(
         if (showMeaning) {
             val meaningInk by animateColorAsState(
                 when (state) {
-                    WordState.RESTING -> colors.onSurfaceVariant
-                    WordState.RECITED -> colors.onSurfaceVariant.faded(0.6f, colors.background)
+                    WordState.RESTING, WordState.RECITED -> colors.onSurfaceVariant
                     WordState.CURRENT -> colors.primary
                 },
                 tween(320), label = "meaning",

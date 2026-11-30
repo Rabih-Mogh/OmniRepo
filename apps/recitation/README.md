@@ -15,6 +15,12 @@ surah named in a line of text is "الفاتحة · Al-Fatihah"; in Arabic the A
 alone or first. In the reader, in English, the Latin spelling under the Arabic name has
 the surah's number before it ("1 · Al-Fatihah").
 
+The app's icon is a closed mushaf standing on a crossed wooden stand under a pointed
+arch, on a floor of one colour: teal on near-black, with the cover's star and frame in
+amber. All of it is turned 20 degrees and seen from 45 degrees above, and drawn large, so
+the arch and the floor run out past the icon's edge. Android's themed icons get the same
+drawing in one colour.
+
 The look is plain, made to be read at a glance. In light mode it is black on white with
 one colour, a deep teal; in dark mode, white on black with a pale mint. It follows the
 phone's dark mode unless light or dark is chosen in its menu. Headings are bold, corners
@@ -35,7 +41,9 @@ star. A verse's words are laid out as blocks that share the verse's whole width 
 them, touching one another and stopping a small margin short of the screen's edges; the
 block of the word being recited, its meaning included, is filled in the app's colour,
 with no line round it; on a verse's first and last rows the fill reaches the rules above
-and below the verse.
+and below the verse. The words of the verse recited before it keep a soft glow round
+their letters until the verse is over, teal on the white page and amber on the black;
+they are not made paler, and the colours of the rules on them stay as they are.
 
 ## How it works
 
@@ -253,6 +261,9 @@ phone and nowhere else.
    - Turning the phone on its side, or setting it in a car's cradle, keeps everything as
      it was: the place in the page, the verses chosen, a recitation waiting for a verse
      to be heard.
+   - On its side the app has the whole screen: the phone's status bar and its navigation
+     buttons are put away, and a swipe in from an edge shows them for a moment. Held
+     upright again, they are back.
    - Tap a word to jump to it. The previous-verse and next-verse buttons are either side
      of the play button. The player is one slim row: the three buttons, then a thin time
      line with the time gone and the whole time under it, and between those two, in
@@ -827,7 +838,7 @@ A row for each says what is chosen now; a tap opens the list.
   first in line) the page shows what it has, and changes by itself when it comes: the
   meanings and the translation that come with the surah's words, and for a script the
   Madinah mushaf's, so no word is ever shown in a font that isn't for its spelling.
-- **A verse's exegesis** opens from the page-of-writing button beside the verse's number:
+- **A verse's exegesis** opens from the open-book button beside the verse's number (the star that marks a verse on one page, writing on the other):
   the chosen exegesis of that verse, in headings and paragraphs, read from the side its
   language is written from. A verse explained together with the ones before it shows
   theirs, and says so. Its name stands over it, and a tap there chooses another. If the
