@@ -174,6 +174,12 @@ private val NightHighlight = Color(0xFFFFB627)
 val LocalHighlight = staticCompositionLocalOf { DayHighlight }
 
 /**
+ * The colour of the glow round a word that has been recited: the app's own teal on the
+ * white page, and the amber of a lit letter on the black, where it shows as a light.
+ */
+val LocalGlow = staticCompositionLocalOf { Day.primary }
+
+/**
  * The colours of the rules of recitation: one to a family of rules. [ink] is the colour a
  * letter under a rule is written in; [light] the colour it turns while it is being uttered.
  * They follow the usual colours of a tajweed mushaf (green for sound held through the
@@ -235,6 +241,7 @@ fun RecitationTheme(dark: Boolean = isSystemInDarkTheme(), content: @Composable 
     CompositionLocalProvider(
         LocalBanner provides if (dark) NightBanner else DayBanner,
         LocalHighlight provides if (dark) NightHighlight else DayHighlight,
+        LocalGlow provides if (dark) NightHighlight else Day.primary,
         LocalTajweed provides if (dark) NightTajweed else DayTajweed,
     ) {
         MaterialTheme(colorScheme = if (dark) Night else Day, typography = Lettering, shapes = Corners, content = content)
