@@ -28,7 +28,9 @@
             android:orientation="horizontal"
             android:paddingHorizontal="4dp">
 
-            <!-- The Hijri date; the day's date after it gets what is left of the line. -->
+            <include layout="@layout/widget_moon" />
+
+            <!-- The Hijri date, after tonight's moon; the day's date after it gets what is left of the line. -->
             <TextView
                 android:id="@+id/widget_headline"
                 android:layout_width="0dp"

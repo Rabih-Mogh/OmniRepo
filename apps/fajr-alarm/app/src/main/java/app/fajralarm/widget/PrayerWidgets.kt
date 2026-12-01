@@ -17,6 +17,8 @@ import android.widget.RemoteViews
 import app.fajralarm.R
 import app.fajralarm.core.AlarmPlanner
 import app.fajralarm.core.AlarmSettings
+import app.fajralarm.core.Moon
+import app.fajralarm.core.PrayerMoment
 import app.fajralarm.core.PrayerNow
 import app.fajralarm.prayer.CurrentPrayerText
 import app.fajralarm.prayer.PrayerTicker
@@ -182,13 +184,15 @@ object PrayerWidgets {
             val nextLine = state?.currentEnds != null && state.currentEnds != state.next.at && size.height >= NEXT_LINE_HEIGHT
             show(R.id.widget_next_line, nextLine)
             show(R.id.widget_footer, state != null && footer)
+            show(R.id.widget_moon, state != null)
             if (state == null) {
                 setTextViewText(R.id.widget_headline, context.getString(R.string.widget_set_location))
                 setTextViewText(R.id.widget_date, "")
                 clearTable()
                 return@apply
             }
-            // The top line is the two dates. The time left is in the gold row, so it isn't repeated here.
+            // The top line is tonight's moon and the two dates. The time left is in the table, so it isn't repeated here.
+            moon(context, state, settings, palette.accent)
             setTextViewText(
                 R.id.widget_headline,
                 hijriDate(context, state.hijriDay, settings.hijriAdjustDays, withYear = size.width >= YEAR_WIDTH),
@@ -210,8 +214,10 @@ object PrayerWidgets {
                 iconDp = iconSize(
                     size, oneColumn,
                     rows = state.day.moments().count { it.prayer in settings.widgetTimes },
-                    // The edges and the top line, then the lines that only some sizes have.
-                    taken = 32f + (if (nextLine) 16f else 0f) + (if (footer) 18f else 0f),
+                    // The edges and the top line, then the lines that only some sizes have, and the
+                    // band between two rows while no listed prayer's time is on.
+                    taken = 32f + (if (nextLine) 16f else 0f) + (if (footer) 18f else 0f) +
+                        (if (marked(state, settings) == null) WAIT_BAND else 0f),
                 ),
                 // Two columns stay at the smaller size, or the framed time left would crowd the prayer's name.
                 textSp = when {
@@ -219,6 +225,7 @@ object PrayerWidgets {
                     oneColumn -> 13f
                     else -> 12f
                 },
+                narrow = !oneColumn && size.width < YEAR_WIDTH,
             )
         }
 
@@ -235,6 +242,7 @@ object PrayerWidgets {
             paint(context, R.id.widget_countdown, TEXT, palette.text)
             paint(context, R.id.widget_next, TEXT, palette.muted)
             paint(context, R.id.widget_date, TEXT, palette.muted)
+            paint(context, R.id.widget_hijri, TEXT, palette.muted)
             // One cell has no room to spare at its edges.
             val edge = context.resources.displayMetrics.density.let { ((if (sentence) 10 else 3) * it).toInt() to (6 * it).toInt() }
             setViewPadding(R.id.widget_content, edge.first, edge.second, edge.first, edge.second)
@@ -245,6 +253,7 @@ object PrayerWidgets {
                 state != null && sentence && size.height >= CURRENT_NEXT_HEIGHT && (state.current != null || !table),
             )
             show(R.id.widget_date, state != null && sentence && size.height >= CURRENT_DATE_HEIGHT)
+            show(R.id.widget_hijri_line, state != null && sentence && size.height >= CURRENT_DATE_HEIGHT)
             show(R.id.widget_table, state != null && table)
             setTextViewTextSize(R.id.widget_headline, TypedValue.COMPLEX_UNIT_SP, if (sentence) 12f else 11f)
             if (state == null) {
@@ -269,11 +278,13 @@ object PrayerWidgets {
                 },
             )
             setTextViewText(R.id.widget_next, text.next)
+            setTextViewText(R.id.widget_date, state.day.date.format(dayFormat()))
+            // The Hijri date under it, after tonight's moon.
             setTextViewText(
-                R.id.widget_date,
-                state.day.date.format(dayFormat()) + "\n" +
-                    hijriDate(context, state.hijriDay, settings.hijriAdjustDays, withYear = size.width >= CURRENT_TABLE_WIDTH),
+                R.id.widget_hijri,
+                hijriDate(context, state.hijriDay, settings.hijriAdjustDays, withYear = size.width >= CURRENT_TABLE_WIDTH),
             )
+            moon(context, state, settings, palette.muted)
             if (table) {
                 fillTable(
                     context, state, settings, palette, oneColumn,
@@ -318,6 +329,21 @@ object PrayerWidgets {
         setInt(R.id.widget_background, "setImageAlpha", palette.backgroundAlpha)
     }
 
+    /**
+     * Tonight's moon before the Hijri date: its lit part in [tone] over the whole disc, which is
+     * the same colour faded. It is the moon of the time the table is drawn for.
+     */
+    private fun RemoteViews.moon(context: Context, state: PrayerNow, settings: AlarmSettings, tone: Tone) {
+        val phase = Moon.phaseAt(state.nextEvent.at.toInstant())
+        setImageViewBitmap(R.id.widget_moon_lit, MoonMark.lit(phase.elongation, southern = (settings.latitude ?: 0.0) < 0))
+        paint(context, R.id.widget_moon_lit, TINT, tone)
+        paint(context, R.id.widget_moon_disc, TINT, tone)
+        setInt(R.id.widget_moon_disc, "setImageAlpha", MOON_DISC_ALPHA)
+    }
+
+    /** How faint the unlit part of the moon is, out of 255. */
+    private const val MOON_DISC_ALPHA = 60
+
     private fun RemoteViews.show(viewId: Int, shown: Boolean, otherwise: Int = View.GONE) =
         setViewVisibility(viewId, if (shown) View.VISIBLE else otherwise)
 
@@ -345,11 +371,16 @@ object PrayerWidgets {
      * Fills the table with the times of the listed day, in the order they come. In two
      * columns they read down the first and then down the second. In one column there is
      * room for when each prayer ends.
-     * Each time has its icon before its name, pink for a voluntary prayer. With
-     * [countdown] the gold row counts down at its right: the time the current prayer has
-     * left, to the end chosen for it, on a filled pill behind an hourglass; or, with no
-     * prayer current, the wait for the next one on an outlined pill behind a clock.
-     * Unless the row is [roomy] that takes the place of its clock time.
+     * Each time has its icon before its name, pink for a voluntary prayer. The prayer
+     * whose time it is has the gold row, and with [countdown] the time it has left, to the
+     * end chosen for it, at the row's right on a pill behind an hourglass; unless the row
+     * is [roomy] that takes the place of its clock time.
+     * While no listed prayer's time is on no row is gold. The day has then got to a point
+     * between two rows, and that is where the wait for the next prayer goes: with
+     * [countdown] on a slim band in the highlight colour, in the same frame and the same
+     * column as the gold row's countdown, but with the frame only an outline and behind a
+     * clock; without, the band is only a line, since the countdown is over the table.
+     * [narrow] is for columns with hardly room for a name beside the countdown.
      */
     private fun RemoteViews.fillTable(
         context: Context,
@@ -362,6 +393,7 @@ object PrayerWidgets {
         roomy: Boolean,
         iconDp: Int,
         textSp: Float,
+        narrow: Boolean = false,
     ) {
         clearTable()
         show(R.id.table_end, !oneColumn)
@@ -376,30 +408,84 @@ object PrayerWidgets {
                 }
             }
 
-        // Only the times chosen for the widgets. The gold row is the prayer whose time it
-        // is. With none, when it isn't listed, or late at night when it is still last
-        // evening's Isha, it is the next prayer; if that isn't listed either there is no gold row.
-        val moments = state.day.moments().filter { it.prayer in settings.widgetTimes }
-        val marked = state.current?.takeIf { it in moments } ?: state.next.takeIf { it in moments }
+        // Only the times chosen for the widgets. The gold row is the prayer whose time it is.
+        // With none, when it isn't listed, or late at night when it is still last evening's
+        // Isha, no row is gold: the wait for the next prayer goes between the rows instead,
+        // before the first time that is still to come.
+        val moments = listed(state, settings)
+        val marked = marked(state, settings)
         val firstColumn = if (oneColumn) moments.size else (moments.size + 1) / 2
+        val waitBefore = if (marked == null) {
+            moments.indexOfFirst { !it.at.isBefore(state.nextEvent.at) }.takeIf { it >= 0 } ?: moments.size
+        } else {
+            -1
+        }
+        fun timeOf(moment: PrayerMoment) = when (times) {
+            Times.START_SHORT -> moment.at.shortClockTime(context)
+            Times.RANGE -> listOfNotNull(moment.at, state.dayEnds[moment.prayer]).joinToString(" – ") { it.shortClockTime(context) }
+            Times.RANGE_FULL -> listOfNotNull(moment.at, state.dayEnds[moment.prayer]).joinToString(" – ") { it.clockTime(context) }
+            Times.START -> moment.at.clockTime(context)
+        }
+        /** The room an icon of the rows takes, on the band. */
+        val gap = when (iconDp) {
+            LARGE_ICON -> R.id.wait_gap_large
+            MEDIUM_ICON -> R.id.wait_gap_medium
+            else -> R.id.wait_gap
+        }
+        /**
+         * The band with the wait on it, set out as the gold row is: the name where the rows' names
+         * start and the countdown in its frame in the rows' column, before the room of a clock time.
+         * [blank] takes its room and shows nothing, to keep the other column level.
+         */
+        fun wait(blank: Boolean) = RemoteViews(context.packageName, R.layout.widget_times_wait).apply {
+            show(R.id.wait_band, countdown, otherwise = View.GONE)
+            show(R.id.wait_line, !countdown)
+            // In the narrowest columns the name needs all the room there is: it starts at the edge and stands alone.
+            if (!narrow) setViewVisibility(gap, View.INVISIBLE)
+            val name = context.getString(state.next.shortLabel)
+            setTextViewText(R.id.wait_name, if (narrow) name else context.getString(R.string.widget_wait, name))
+            // What the row under the band would have after its countdown if it were gold.
+            setTextViewText(R.id.wait_time, if (roomy) timeOf(moments.getOrNull(waitBefore) ?: moments.last()) else "")
+            for (id in listOf(R.id.wait_name, R.id.wait_time, R.id.row_countdown)) {
+                setTextViewTextSize(id, TypedValue.COMPLEX_UNIT_SP, textSp)
+            }
+            paint(context, R.id.wait_name, TEXT, palette.onGold)
+            paint(context, R.id.wait_fill, TINT, palette.highlight)
+            paint(context, R.id.wait_line, TINT, palette.highlight)
+            // A wait, not time left: the frame is only an outline, behind a clock.
+            setViewVisibility(R.id.row_left, View.VISIBLE)
+            setCountdown(R.id.row_countdown, state.next.at)
+            paint(context, R.id.row_left_frame, TINT, palette.onGold)
+            setViewVisibility(R.id.row_left_fill, View.VISIBLE)
+            paint(context, R.id.row_left_fill, TINT, palette.highlight)
+            setViewVisibility(R.id.row_left_icon, if (roomy || oneColumn) View.VISIBLE else View.GONE)
+            setImageViewResource(R.id.row_left_icon, R.drawable.ic_clock)
+            paint(context, R.id.row_left_icon, TINT, palette.onGold)
+            paint(context, R.id.row_countdown, TEXT, palette.onGold)
+            if (blank) setViewVisibility(R.id.wait, View.INVISIBLE)
+        }
+        // In two columns the other column is given the band's room at the same height, over the row
+        // that is level with the one under the band, so the rows of the two stay level.
+        val roomBefore = when {
+            oneColumn || waitBefore < 0 || waitBefore == moments.size -> -1
+            waitBefore < firstColumn -> waitBefore + firstColumn
+            else -> waitBefore - firstColumn
+        }
+        fun column(index: Int) = if (index < firstColumn) R.id.table_start else R.id.table_end
         moments.forEachIndexed { index, moment ->
+            if (index == waitBefore) addView(column(index), wait(blank = false))
+            if (index == roomBefore) addView(column(index), wait(blank = true))
             val isMarked = moment == marked
             // Everything before the next time of the day has been and gone.
             val passed = !isMarked && moment.at.isBefore(state.nextEvent.at)
             val faded = palette.passed.takeIf { passed }
             val onGold = palette.onGold.takeIf { isMarked }
-            val end = state.dayEnds[moment.prayer]
-            // To the end of its time while it is the current prayer, to its start while it is the next one.
-            val until = if (moment == state.current) state.currentEnds else moment.at
+            // The gold row counts down to the end of its prayer's time.
+            val until = state.currentEnds
             val counting = isMarked && countdown && until != null
             val cell = row(
                 name = context.getString(moment.shortLabel),
-                time = if (counting && !roomy) "" else when (times) {
-                    Times.START_SHORT -> moment.at.shortClockTime(context)
-                    Times.RANGE -> listOfNotNull(moment.at, end).joinToString(" – ") { it.shortClockTime(context) }
-                    Times.RANGE_FULL -> listOfNotNull(moment.at, end).joinToString(" – ") { it.clockTime(context) }
-                    Times.START -> moment.at.clockTime(context)
-                },
+                time = if (counting && !roomy) "" else timeOf(moment),
                 size = textSp,
                 nameTone = onGold ?: faded ?: if (moment.prayer.obligatory) palette.text else palette.muted,
                 timeTone = onGold ?: faded ?: palette.text,
@@ -429,30 +515,42 @@ object PrayerWidgets {
                     setCountdown(R.id.row_countdown, until)
                     // As big as the clock times it sits among.
                     setTextViewTextSize(R.id.row_countdown, TypedValue.COMPLEX_UNIT_SP, textSp)
-                    // Time left in the current prayer: an hourglass, on a pill filled with the colour of the
-                    // row's text. No prayer current, so a wait for this one to start: a clock, and the pill
-                    // is only an outline.
-                    val waiting = moment != state.current
+                    // Time left, not a wait: behind an hourglass, on a pill filled with the colour of the row's text.
                     paint(context, R.id.row_left_frame, TINT, palette.onGold)
-                    show(R.id.row_left_fill, waiting)
-                    if (waiting) paint(context, R.id.row_left_fill, TINT, palette.highlight)
-                    val ink = if (waiting) palette.onGold else palette.highlight
+                    setImageViewResource(R.id.row_left_icon, R.drawable.ic_hourglass)
                     // In a tight row of two columns the pill alone marks it: the icon would cost the name its room.
                     setViewVisibility(R.id.row_left_icon, if (roomy || oneColumn) View.VISIBLE else View.GONE)
-                    setImageViewResource(R.id.row_left_icon, if (waiting) R.drawable.ic_clock else R.drawable.ic_hourglass)
-                    paint(context, R.id.row_left_icon, TINT, ink)
-                    paint(context, R.id.row_countdown, TEXT, ink)
+                    paint(context, R.id.row_left_icon, TINT, palette.highlight)
+                    paint(context, R.id.row_countdown, TEXT, palette.highlight)
                 }
             }
-            addView(if (index < firstColumn) R.id.table_start else R.id.table_end, cell)
+            addView(column(index), cell)
         }
+        // The row level with the one under the band is the empty one that fills the shorter column.
+        if (roomBefore == moments.size) addView(R.id.table_end, wait(blank = true))
         // An empty row under the shorter column keeps the two columns' rows level.
         if (!oneColumn) {
             repeat(2 * firstColumn - moments.size) {
                 addView(R.id.table_end, RemoteViews(context.packageName, layout))
             }
         }
+        // Every listed time has been: the day has got to the foot of the table.
+        if (waitBefore == moments.size) {
+            addView(if (oneColumn) R.id.table_start else R.id.table_end, wait(blank = false))
+            if (!oneColumn) addView(R.id.table_start, wait(blank = true))
+        }
     }
+
+    /** The times of the listed day that are chosen for the widgets. */
+    private fun listed(state: PrayerNow, settings: AlarmSettings) =
+        state.day.moments().filter { it.prayer in settings.widgetTimes }
+
+    /** The row that is gold: the prayer whose time it is, where it is listed. */
+    private fun marked(state: PrayerNow, settings: AlarmSettings) =
+        state.current?.takeIf { it in listed(state, settings) }
+
+    /** The height, in dp, the band with the wait takes from the rows. */
+    private const val WAIT_BAND = 18f
 
     private const val SMALL_ICON = 16
     private const val MEDIUM_ICON = 20

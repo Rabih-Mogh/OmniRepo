@@ -1,0 +1,98 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Between two rows of the table while no listed prayer's time is on: where the day has got to, and
+     the wait for the next prayer. In the tables that count down it is a slim band set out as a row
+     is, with the countdown in the rows' own frame and in the column the rows have it in; in the
+     others, which have the countdown over the table, it is only a line. -->
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/wait"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content">
+
+    <!-- The band, in the theme's highlight colour. It takes its height from what is on it. -->
+    <RelativeLayout
+        android:id="@+id/wait_band"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content">
+
+        <ImageView
+            android:id="@+id/wait_fill"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_alignBottom="@+id/wait_content"
+            android:layout_alignTop="@+id/wait_content"
+            android:importantForAccessibility="no"
+            android:scaleType="fitXY"
+            android:src="@drawable/widget_chip" />
+
+        <LinearLayout
+            android:id="@+id/wait_content"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:gravity="center_vertical"
+            android:orientation="horizontal"
+            android:paddingHorizontal="4dp"
+            android:paddingVertical="0.5dp">
+
+            <!-- The room the rows' icons take, in their three sizes, so the name starts where the rows' names do.
+                 Empty images, since a widget may not hold a plain view. -->
+            <ImageView
+                android:id="@+id/wait_gap"
+                android:layout_width="21dp"
+                android:layout_height="1dp"
+                android:importantForAccessibility="no"
+                android:visibility="gone" />
+
+            <ImageView
+                android:id="@+id/wait_gap_medium"
+                android:layout_width="25dp"
+                android:layout_height="1dp"
+                android:importantForAccessibility="no"
+                android:visibility="gone" />
+
+            <ImageView
+                android:id="@+id/wait_gap_large"
+                android:layout_width="30dp"
+                android:layout_height="1dp"
+                android:importantForAccessibility="no"
+                android:visibility="gone" />
+
+            <TextView
+                android:id="@+id/wait_name"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:ellipsize="end"
+                android:includeFontPadding="false"
+                android:maxLines="1"
+                android:textAlignment="viewStart"
+                android:textColor="@color/widget_on_gold"
+                android:textSize="12sp" />
+
+            <include layout="@layout/widget_times_pill" />
+
+            <!-- Not shown: the clock time a row has after its countdown, here to keep the countdown in the rows' column. -->
+            <TextView
+                android:id="@+id/wait_time"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="6dp"
+                android:includeFontPadding="false"
+                android:maxLines="1"
+                android:textSize="12sp"
+                android:textStyle="bold"
+                android:visibility="invisible" />
+        </LinearLayout>
+    </RelativeLayout>
+
+    <!-- The line, where the wait is not written here. -->
+    <ImageView
+        android:id="@+id/wait_line"
+        android:layout_width="match_parent"
+        android:layout_height="3dp"
+        android:layout_marginHorizontal="4dp"
+        android:layout_marginVertical="2dp"
+        android:importantForAccessibility="no"
+        android:scaleType="fitXY"
+        android:src="@drawable/widget_chip"
+        android:visibility="gone" />
+</FrameLayout>
