@@ -76,14 +76,37 @@ How it works and its limits:
 
 A prayer's time is taken to end when the next prayer starts. Fajr ends at sunrise, and Isha is counted until the next Fajr. Between sunrise and Dhuhr no prayer is current, and the app counts down to Dhuhr instead. Midnight and the last third usually fall after 12 at night, so they are listed with the day whose night they belong to; the list moves on to the next day once the last third has begun.
 
-**Where a school puts the end.** Asr's time lasts until Maghrib and Isha's until Fajr, but the schools set a point inside each after which delaying the prayer is disliked or is only for someone with an excuse. **Location & calculation → Asr ends** and **Isha ends** choose which one the list and the widgets show as the end:
+**Where a school puts the end.** In the four schools Asr's time lasts until Maghrib and Isha's until Fajr, and each school sets a point inside it. **Location & calculation → Asr ends** and **Isha ends** choose which point the list, the widgets, the countdown and the reminders take as the end. Each choice says what that point is and whose view it is, and two choices can share a moment and differ only in what they call it:
 
-| Setting | Choices |
-|---|---|
-| Asr ends | At Maghrib (the default). When a shadow is twice its object's height longer than at noon: the end of the preferred time, labelled Shafi'i and Hanbali. 20 minutes before sunset, as the sun yellows: labelled Hanafi and Maliki |
-| Isha ends | At Fajr (the default). At midnight, halfway from sunset to Fajr: labelled Hanafi. After the first third of the night: the end of the preferred time, labelled Shafi'i, Maliki and Hanbali |
+| Setting | Choice | What it is | Labelled |
+|---|---|---|---|
+| Asr ends | At Maghrib (the default) | The end of its time | |
+| | When a shadow is twice its object's height longer than at noon | The end of the preferred time | Shafi'i, Hanbali |
+| | 20 minutes before sunset, as the sun yellows | The end of the preferred time | Maliki, and a Hanbali view |
+| | 20 minutes before sunset, as the sun yellows | Disliked after it | Hanafi, Shafi'i |
+| Isha ends | At Fajr (the default) | The end of its time | |
+| | After the first third of the night | The end of the preferred time | Shafi'i, Maliki, Hanbali |
+| | After the first third of the night | The end of the recommended time | Hanafi |
+| | At midnight, halfway from sunset to Fajr | The end of the preferred time | A view in the Shafi'i, Maliki and Hanbali schools |
+| | At midnight | Disliked after it | Hanafi |
+| | At midnight | The end of its time | Ibn Hazm, Ibn Uthaymin |
 
-The countdown runs to the chosen end. From then until the next prayer starts no prayer is current, as between sunrise and Dhuhr, and the countdown is to the next one. With Hanafi Asr, which starts when the shadow is twice as long, that choice for the end falls back to Maghrib. The 20 minutes for the yellowing sun is an approximation of mine, and so is which school each choice is labelled with: check them with a scholar you trust. When Asr starts is the separate **Asr** setting.
+After the end of the preferred time (waqt al-ikhtiyar) the Maliki and Hanbali schools have a time of necessity, and hold delaying into it without an excuse to be a sin; the Shafi'i school allows it. The Hanafi school recommends Isha up to the first third of the night, allows it up to midnight and dislikes delaying it past that.
+
+The countdown runs to the chosen point. From then until the next prayer starts no prayer is shown as current, as between sunrise and Dhuhr, and the countdown is to the next one; in the four schools the prayer is still on time until then. With Hanafi Asr, which starts when the shadow is twice as long, that choice for the end falls back to Maghrib. The 20 minutes for the yellowing sun is an approximation of mine, and which school each choice is labelled with is my reading of the schools' books: check them with a scholar you trust. When Asr starts is the separate **Asr** setting.
+
+**What such an end is called.** A point chosen inside a prayer's time is not the end of that time, and the app words it as what the choice says it is, wherever it puts the end into words:
+
+| | The end of its time | The end of the preferred time | The end of the recommended time | Disliked after it |
+|---|---|---|---|---|
+| Lock screen notification, Current prayer widget | Asr ends in | Asr's preferred time ends in | Isha's recommended time ends in | Asr's disliked time starts in |
+| A Current prayer widget under 88 dp tall | Asr ends in | Asr · preferred | Isha · recommended | Asr · disliked in |
+| The reminder | Asr ends at 4:09 PM | Asr's preferred time ends at 4:09 PM | Isha's recommended time ends at 8:35 PM | Asr's disliked time starts at 4:09 PM |
+| The list, under the prayer | until 4:09 PM | preferred until 4:09 PM | recommended until 8:35 PM | disliked from 4:09 PM |
+| The list, over it while the prayer is current | 1 h 10 min left | 1 h 10 min left of its preferred time | 1 h 10 min left of its recommended time | 1 h 10 min until its disliked time |
+| The bell's menu | 15 minutes before it ends | 15 minutes before its preferred time ends | 15 minutes before its recommended time ends | 15 minutes before its disliked time starts |
+
+Asr left to end at Maghrib, Isha at Fajr, and Isha with midnight taken as the end of its time are worded as every other prayer is. Where a chosen end falls back to the end of the time, as with Hanafi Asr above, it is worded as that too. A widget too low for the longer sentence has the short form on one line.
 
 **What the phone does at each time.** Beside every time is an icon that shows what the phone will do about it, and opens the choice when tapped:
 

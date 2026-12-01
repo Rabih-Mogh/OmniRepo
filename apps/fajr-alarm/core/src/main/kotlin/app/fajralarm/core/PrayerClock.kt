@@ -35,10 +35,22 @@ data class PrayerNow(
     /** When what is shown next goes out of date: at [nextEvent], or sooner if the countdown runs out first. */
     val nextChange: ZonedDateTime
         get() = currentEnds?.takeIf { it.isBefore(nextEvent.at) } ?: nextEvent.at
+
+    /**
+     * What the end shown for [moment] is: the end of its time, or, for a point chosen in
+     * the settings inside Asr's or Isha's time, what that choice says it is. What is said
+     * about the end goes by this, so that the end of a preferred time isn't called the
+     * prayer's end.
+     */
+    fun endKind(moment: PrayerMoment?): EndKind =
+        spans.firstOrNull { it.moment == moment }?.kind ?: EndKind.TIME
 }
 
-/** A time of the day and, for a prayer, when its time runs out as the settings have it. */
-data class PrayerSpan(val moment: PrayerMoment, val ends: ZonedDateTime?)
+/**
+ * A time of the day and, for a prayer, when its time runs out as the settings have it,
+ * with what [kind] of end that is.
+ */
+data class PrayerSpan(val moment: PrayerMoment, val ends: ZonedDateTime?, val kind: EndKind = EndKind.TIME)
 
 object PrayerClock {
 
@@ -79,24 +91,29 @@ object PrayerClock {
             else -> firstAfter(started) { it.obligatory }
         }
 
-        /** When its time runs out here: the end chosen in the settings where that falls inside the prayer's time. */
-        fun shownEndOf(started: PrayerMoment, itsDay: DailyTimes): ZonedDateTime? {
+        /** The end chosen in the settings for Asr or Isha, where that falls inside the prayer's time, and what kind of end the choice says it is. */
+        fun chosenEndOf(started: PrayerMoment, itsDay: DailyTimes): Pair<ZonedDateTime, EndKind>? {
             val end = endOf(started) ?: return null
-            val chosen = when (started.prayer) {
+            val (chosen, kind) = when (started.prayer) {
                 PrayerTime.ASR -> when (params.asrEnd) {
                     AsrEnd.MAGHRIB -> null
                     AsrEnd.SHADOW_TWICE -> itsDay.asrShadowTwice
-                    AsrEnd.SUN_YELLOWS -> itsDay.sunset?.minusMinutes(ASR_YELLOW_BEFORE_SUNSET_MINUTES)
-                }
+                    AsrEnd.SUN_YELLOWS, AsrEnd.SUN_YELLOWS_PREFERRED ->
+                        itsDay.sunset?.minusMinutes(ASR_YELLOW_BEFORE_SUNSET_MINUTES)
+                } to params.asrEnd.kind
                 PrayerTime.ISHA -> when (params.ishaEnd) {
                     IshaEnd.FAJR -> null
-                    IshaEnd.MIDNIGHT -> itsDay.midnight
-                    IshaEnd.FIRST_THIRD -> itsDay.firstThird
-                }
-                else -> null
+                    IshaEnd.MIDNIGHT, IshaEnd.MIDNIGHT_PREFERRED, IshaEnd.MIDNIGHT_END -> itsDay.midnight
+                    IshaEnd.FIRST_THIRD, IshaEnd.FIRST_THIRD_RECOMMENDED -> itsDay.firstThird
+                } to params.ishaEnd.kind
+                else -> return null
             }
-            return chosen?.takeIf { it.isAfter(started.at) && it.isBefore(end) } ?: end
+            return chosen?.takeIf { it.isAfter(started.at) && it.isBefore(end) }?.let { it to kind }
         }
+
+        /** When its time runs out here: at the end chosen in the settings where there is one, else when the time itself is over. */
+        fun shownEndOf(started: PrayerMoment, itsDay: DailyTimes): ZonedDateTime? =
+            chosenEndOf(started, itsDay)?.first ?: endOf(started)
 
         val started = timeline.lastOrNull { it.first.prayer.obligatory && !it.first.at.isAfter(now) }
         val ends = started?.let { shownEndOf(it.first, it.second) }
@@ -106,7 +123,9 @@ object PrayerClock {
         val upcoming = timeline.map { it.first }.filter { it.at.isAfter(now) }
         val maghribToday = timeline.firstOrNull { (m, itsDay) -> itsDay.date == today && m.prayer == PrayerTime.MAGHRIB }?.first?.at
         val hijriDay = if (maghribToday != null && !now.isBefore(maghribToday)) today.plusDays(1) else today
-        val spans = timeline.map { (m, itsDay) -> PrayerSpan(m, shownEndOf(m, itsDay)) }
+        val spans = timeline.map { (m, itsDay) ->
+            PrayerSpan(m, shownEndOf(m, itsDay), chosenEndOf(m, itsDay)?.second ?: EndKind.TIME)
+        }
         return PrayerNow(current, currentEnds, next, nextEvent, day, dayEnds, upcoming, hijriDay, spans)
     }
 }

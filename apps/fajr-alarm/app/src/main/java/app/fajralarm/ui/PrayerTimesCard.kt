@@ -46,6 +46,7 @@ import androidx.compose.ui.unit.dp
 import app.fajralarm.R
 import app.fajralarm.core.AlarmSettings
 import app.fajralarm.core.AlertSound
+import app.fajralarm.core.EndKind
 import app.fajralarm.core.PrayerClock
 import app.fajralarm.core.PrayerTime
 import java.time.Duration
@@ -94,7 +95,7 @@ internal fun PrayerTimesCard(
                 )
                 Text(
                     if (current != null && ends != null) {
-                        stringResource(R.string.time_left, Duration.between(now, ends).describe(context))
+                        stringResource(state.endKind(current).timeLeft, Duration.between(now, ends).describe(context))
                     } else {
                         stringResource(R.string.starts_in, Duration.between(now, state.next.at).describe(context))
                     },
@@ -180,7 +181,7 @@ internal fun PrayerTimesCard(
                         )
                         state.dayEnds[moment.prayer]?.let { end ->
                             Text(
-                                stringResource(R.string.until_time, end.clockTime(context)),
+                                stringResource(state.endKind(moment).untilTime, end.clockTime(context)),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = if (isCurrent) color else MaterialTheme.colorScheme.onSurfaceVariant,
                             )
@@ -221,6 +222,7 @@ internal fun PrayerTimesCard(
                             description = stringResource(R.string.alert_at, stringResource(moment.prayer.label)),
                             settings = settings,
                             hasEnd = moment.prayer.hasEnd,
+                            end = state.endKind(moment),
                         ) { set(moment.prayer, it) }
                     }
                 }
@@ -303,7 +305,8 @@ private fun PrayerMark(prayer: PrayerTime, color: Color, modifier: Modifier = Mo
  * bell, a shaking phone or a bell in outline for sound, vibration or silence.
  *
  * Fajr's arrival is the alarm's, so its menu has no [hasStart] and its alarm icons come
- * as [trailing]; a time that is only a moment has no [hasEnd]. With [mixed] the button
+ * as [trailing]; a time that is only a moment has no [hasEnd], and what kind of [end] one
+ * has is how the reminder before it is worded. With [mixed] the button
  * stands for several times that are not set alike.
  */
 @Composable
@@ -313,6 +316,7 @@ private fun AlertButton(
     settings: AlarmSettings,
     hasStart: Boolean = true,
     hasEnd: Boolean = true,
+    end: EndKind = EndKind.TIME,
     mixed: Boolean = false,
     bellWhenOff: Boolean = true,
     trailing: (@Composable () -> Unit)? = null,
@@ -324,7 +328,7 @@ private fun AlertButton(
         pluralStringResource(R.plurals.minutes, settings.alertBeforeMinutes, settings.alertBeforeMinutes),
     )
     val endingLabel = stringResource(
-        R.string.alert_when_ending,
+        end.whenEnding,
         pluralStringResource(R.plurals.minutes, settings.alertEndingMinutes, settings.alertEndingMinutes),
     )
     val state = when {

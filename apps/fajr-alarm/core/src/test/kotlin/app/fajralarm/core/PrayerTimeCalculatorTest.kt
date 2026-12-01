@@ -347,6 +347,24 @@ class PrayerClockTest {
             ),
         )
         assertEquals(hanafi.maghrib, both.dayEnds[PrayerTime.ASR])
+
+        // A chosen end isn't the end of Asr's time, and is known as what the choice says it is:
+        // the end of the preferred time, or where delaying becomes disliked.
+        fun PrayerNow.asr() = day.moments().first { it.prayer == PrayerTime.ASR }
+        assertEquals(EndKind.PREFERRED, early.endKind(early.current))
+        assertEquals(EndKind.PREFERRED, late.endKind(late.asr()), "and still once it has passed")
+        // The yellowing sun is one moment under two choices: the Malikis' end of the preferred time, and the Hanafis' start of the disliked one.
+        val yellows = clock(15, 0, AsrEnd.SUN_YELLOWS)
+        val maliki = clock(15, 0, AsrEnd.SUN_YELLOWS_PREFERRED)
+        assertEquals(yellows.currentEnds, maliki.currentEnds)
+        assertEquals(EndKind.DISLIKED, yellows.endKind(yellows.current))
+        assertEquals(EndKind.PREFERRED, maliki.endKind(maliki.current))
+        assertNull(clock(16, 30, AsrEnd.SUN_YELLOWS_PREFERRED).current, "past it no prayer is current, as with any chosen end")
+        // An end at Maghrib is the end of the time, and so is a chosen one that fell back to it.
+        assertEquals(EndKind.TIME, clock(16, 0, AsrEnd.MAGHRIB).let { it.endKind(it.current) })
+        assertEquals(EndKind.TIME, both.endKind(both.asr()))
+        assertEquals(EndKind.TIME, early.endKind(early.day.moments().first { it.prayer == PrayerTime.DHUHR }), "no other prayer has a chosen end")
+        assertEquals(EndKind.TIME, early.endKind(null))
     }
 
     @Test
@@ -373,6 +391,32 @@ class PrayerClockTest {
         // Before it Isha is current and runs out at the first third, not at Fajr.
         assertEquals(third, clock(IshaEnd.FIRST_THIRD).currentEnds)
         assertEquals(PrayerTime.ISHA, clock(IshaEnd.FIRST_THIRD).current?.prayer)
+        // Each choice says what its end is. The first third is the end of the preferred time, or of the
+        // recommended one; midnight is where delaying becomes disliked, the end of the preferred time, or
+        // the end of Isha's time itself; Fajr is the end of its time.
+        val kinds = IshaEnd.values().associateWith { end -> clock(end).let { it.endKind(it.current) } }
+        assertEquals(
+            mapOf(
+                IshaEnd.FAJR to EndKind.TIME,
+                IshaEnd.FIRST_THIRD to EndKind.PREFERRED,
+                IshaEnd.FIRST_THIRD_RECOMMENDED to EndKind.RECOMMENDED,
+                IshaEnd.MIDNIGHT_PREFERRED to EndKind.PREFERRED,
+                IshaEnd.MIDNIGHT to EndKind.DISLIKED,
+                IshaEnd.MIDNIGHT_END to EndKind.TIME,
+            ),
+            kinds,
+        )
+        // The choices that share a moment end at it alike.
+        assertEquals(third, clock(IshaEnd.FIRST_THIRD_RECOMMENDED).currentEnds)
+        for (end in listOf(IshaEnd.MIDNIGHT, IshaEnd.MIDNIGHT_PREFERRED, IshaEnd.MIDNIGHT_END)) {
+            assertEquals(today.midnight, clock(end).currentEnds, "$end")
+        }
+        // Taken as the end of Isha's time, midnight leaves no prayer current after it either.
+        assertNull(
+            assertNotNull(
+                PrayerClock.at(ZonedDateTime.of(date, LocalTime.of(23, 30), zone), params.copy(ishaEnd = IshaEnd.MIDNIGHT_END)),
+            ).current,
+        )
     }
 
     @Test

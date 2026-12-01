@@ -18,6 +18,7 @@ import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import app.fajralarm.core.AlarmSettings
 import app.fajralarm.core.DismissMission
+import app.fajralarm.core.IshaEnd
 import app.fajralarm.core.WidgetTheme
 import app.fajralarm.data.SettingsStore
 import app.fajralarm.data.StopReason
@@ -141,6 +142,37 @@ class LanguageTest {
             compose.onNodeWithText("Fajr +2").assertIsDisplayed()
             compose.onNodeWithText("Minute adjustments").performClick()
             compose.onNodeWithText("+2 min").assertIsDisplayed()
+        }
+        open<MainActivity>("en-asr-ends") {
+            // Where Asr's and Isha's time is shown as ending: each choice says what that moment is and whose view it is.
+            goTo("Location & calculation")
+            compose.onNodeWithText("Asr ends").performScrollTo().performClick()
+            compose.waitForIdle()
+            listOf(
+                "When a shadow is twice its object: the end of the preferred time (Shafi'i, Hanbali)",
+                "20 minutes before sunset, as the sun yellows: the end of the preferred time (Maliki, and a Hanbali view)",
+                "20 minutes before sunset, as the sun yellows: disliked after it (Hanafi, Shafi'i)",
+            ).forEach { compose.onNodeWithText(it).assertIsDisplayed() }
+            compose.onAllNodesWithText("At Maghrib: the end of its time").assertCountEquals(2)
+        }
+        open<MainActivity>("en-isha-ends") {
+            goTo("Location & calculation")
+            compose.onNodeWithText("Isha ends").performScrollTo().performClick()
+            compose.waitForIdle()
+            listOf(
+                "After the first third of the night: the end of the preferred time (Shafi'i, Maliki, Hanbali)",
+                "After the first third of the night: the end of the recommended time (Hanafi)",
+                "At midnight: the end of the preferred time (a view in the Shafi'i, Maliki and Hanbali schools)",
+                "At midnight: disliked after it (Hanafi)",
+            ).forEach { compose.onNodeWithText(it).assertIsDisplayed() }
+            compose.onAllNodesWithText("At Fajr: the end of its time").assertCountEquals(2)
+            // Choosing one saves it and closes the list.
+            compose.onNodeWithText("At midnight: the end of its time (Ibn Hazm, Ibn Uthaymin)").performClick()
+            compose.waitForIdle()
+            assertEquals(IshaEnd.MIDNIGHT_END, SettingsStore(context).load().ishaEnd)
+            compose.onNodeWithText("At midnight: disliked after it (Hanafi)").assertDoesNotExist()
+            compose.onNodeWithText("Isha ends").performScrollTo().performClick()
+            compose.waitForIdle()
         }
         open<MainActivity>("en-widgets") {
             goTo("Lock screen & widgets")

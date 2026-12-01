@@ -300,6 +300,9 @@
     <string name="moon_day">Day %1$d of %2$d</string>
     <string name="moon_picture">The moon: %1$s</string>
     <string name="time_left">%1$s left</string>
+    <string name="time_left_preferred">%1$s left of its preferred time</string>
+    <string name="time_left_recommended">%1$s left of its recommended time</string>
+    <string name="time_left_disliked">%1$s until its disliked time</string>
     <string name="starts_in">in %1$s</string>
     <string name="next_prayer">Next: %1$s %2$s</string>
     <!-- A countdown follows it -->
@@ -314,6 +317,9 @@
     <string name="alert_when_start">When it starts</string>
     <string name="alert_when_before">%1$s before it starts</string>
     <string name="alert_when_ending">%1$s before it ends</string>
+    <string name="alert_when_preferred_ending">%1$s before its preferred time ends</string>
+    <string name="alert_when_recommended_ending">%1$s before its recommended time ends</string>
+    <string name="alert_when_disliked">%1$s before its disliked time starts</string>
     <!-- The bell above the list that sets every time at once -->
     <string name="alert_all">All times</string>
     <string name="alert_all_description">Notify at all times</string>
@@ -325,6 +331,9 @@
     <!-- The reminders' notifications. %1$s the time's name, %2$s a clock time -->
     <string name="remind_before_title">%1$s starts at %2$s</string>
     <string name="remind_ending_title">%1$s ends at %2$s</string>
+    <string name="remind_preferred_ending_title">%1$s\'s preferred time ends at %2$s</string>
+    <string name="remind_recommended_ending_title">%1$s\'s recommended time ends at %2$s</string>
+    <string name="remind_disliked_title">%1$s\'s disliked time starts at %2$s</string>
     <plurals name="remind_in">
         <item quantity="one">In %d minute</item>
         <item quantity="other">In %d minutes</item>
@@ -346,6 +355,9 @@
     <string name="nafl_hint">Each time has its icon. A pink one is a voluntary prayer (nafl): Duha, until 10 minutes before Dhuhr, and Qiyam, the night prayer, from the last third of the night until Fajr. Imsak, Shuruq and midnight are not prayers: their icons are quieter.</string>
     <!-- Under a prayer's start in the list: when its time runs out. %1$s a clock time -->
     <string name="until_time">until %1$s</string>
+    <string name="until_time_preferred">preferred until %1$s</string>
+    <string name="until_time_recommended">recommended until %1$s</string>
+    <string name="until_time_disliked">disliked from %1$s</string>
 
     <!-- A notification when a time arrives. %1$s the time of the day, %2$s the clock time -->
     <string name="prayer_alert_title">%1$s · %2$s</string>
@@ -356,7 +368,8 @@
     <string name="alert_midnight">Half the night has passed.</string>
     <string name="alert_last_third">The last third of the night has begun: the time for Qiyam.</string>
 
-    <!-- Lock screen notification and widgets. %1$s a prayer, %2$s a clock time; a countdown follows "ends in" and "starts in" -->
+    <!-- Lock screen notification and widgets. %1$s a prayer, %2$s a clock time; a countdown follows "ends in" and "starts in".
+         The "preferred" ones are for Asr or Isha counted down to an end chosen inside its time. -->
     <string name="section_lock_widgets">Lock screen &amp; widgets</string>
     <string name="lock_screen_countdown">Current prayer on the lock screen</string>
     <string name="lock_screen_countdown_hint">A silent notification with the current prayer and a live countdown of the time it has left. It stays on the lock screen and in the notification bar, all the time or only for the last 15 minutes before the prayer\'s time runs out.</string>
@@ -364,8 +377,17 @@
     <string name="lock_notice_always">Always</string>
     <string name="lock_notice_ending">Only the last 15 minutes before the next prayer</string>
     <string name="now_ends_in">%1$s ends in</string>
+    <string name="now_preferred_ends_in">%1$s\'s preferred time ends in</string>
+    <string name="now_preferred_short">%1$s · preferred</string>
+    <string name="now_recommended_ends_in">%1$s\'s recommended time ends in</string>
+    <string name="now_recommended_short">%1$s · recommended</string>
+    <string name="now_disliked_starts_in">%1$s\'s disliked time starts in</string>
+    <string name="now_disliked_short">%1$s · disliked in</string>
     <string name="now_starts_in">%1$s starts in</string>
     <string name="now_until">%1$s until %2$s</string>
+    <string name="now_preferred_until">%1$s\'s preferred time until %2$s</string>
+    <string name="now_recommended_until">%1$s\'s recommended time until %2$s</string>
+    <string name="now_disliked_from">%1$s\'s disliked time from %2$s</string>
     <string name="now_at">%1$s at %2$s</string>
     <string name="widgets_intro">Two widgets for the home screen: every time of the day as a table, and the current prayer with its countdown. Make a widget bigger and it shows more: the next prayer, when each prayer ends, the times that notify you, and the next alarm.</string>
     <string name="widget_times_name">All times</string>
@@ -406,10 +428,14 @@
     <string name="asr_end">Asr ends</string>
     <string name="asr_end_maghrib">At Maghrib: the end of its time</string>
     <string name="asr_end_shadow_twice">When a shadow is twice its object: the end of the preferred time (Shafi\'i, Hanbali)</string>
-    <string name="asr_end_sun_yellows">20 minutes before sunset, as the sun yellows: disliked after it (Hanafi, Maliki)</string>
+    <string name="asr_end_sun_yellows_preferred">20 minutes before sunset, as the sun yellows: the end of the preferred time (Maliki, and a Hanbali view)</string>
+    <string name="asr_end_sun_yellows">20 minutes before sunset, as the sun yellows: disliked after it (Hanafi, Shafi\'i)</string>
     <string name="isha_end">Isha ends</string>
     <string name="isha_end_fajr">At Fajr: the end of its time</string>
     <string name="isha_end_midnight">At midnight: disliked after it (Hanafi)</string>
+    <string name="isha_end_midnight_end">At midnight: the end of its time (Ibn Hazm, Ibn Uthaymin)</string>
     <string name="isha_end_first_third">After the first third of the night: the end of the preferred time (Shafi\'i, Maliki, Hanbali)</string>
-    <string name="ends_hint">Asr\'s time lasts until Maghrib and Isha\'s until Fajr. The schools differ on the point inside it after which delaying the prayer is disliked, or is only for someone with an excuse. Choose the one you follow: the list, the widgets and the countdown take it as the end. From then until the next prayer starts none is current, and the countdown is to that next one. Check the choice with a scholar you trust.</string>
+    <string name="isha_end_first_third_recommended">After the first third of the night: the end of the recommended time (Hanafi)</string>
+    <string name="isha_end_midnight_preferred">At midnight: the end of the preferred time (a view in the Shafi\'i, Maliki and Hanbali schools)</string>
+    <string name="ends_hint">In the four schools Asr\'s time lasts until Maghrib and Isha\'s until Fajr, and each school sets a point inside it. For some it is the end of the preferred time: the Maliki and Hanbali schools hold delaying past it without an excuse to be a sin, the Shafi\'i school allows it. For others it is the end of the recommended time, or where delaying becomes disliked. Some scholars hold that Isha\'s time itself ends at midnight. Choose the one you follow: the list, the widgets, the countdown and the reminders take it as the end and word it as what it is. From then until the next prayer starts none is shown as current, and the countdown is to that next one. The schools named are my reading of their books: check the choice with a scholar you trust.</string>
 </resources>

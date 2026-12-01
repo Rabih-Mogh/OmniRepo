@@ -19,6 +19,9 @@ import app.fajralarm.ui.MainActivity
 import app.fajralarm.ui.PrayerAlertActivity
 import app.fajralarm.ui.alertText
 import app.fajralarm.ui.clockTime
+import app.fajralarm.ui.countdown
+import app.fajralarm.ui.plain
+import app.fajralarm.ui.reminder
 import app.fajralarm.ui.label
 import java.time.ZonedDateTime
 
@@ -97,7 +100,7 @@ object PrayerNotifications {
             .setSmallIcon(R.drawable.ic_notification)
             .setContentTitle(
                 context.getString(
-                    if (ending) R.string.remind_ending_title else R.string.remind_before_title,
+                    if (ending) notice.ends.reminder else R.string.remind_before_title,
                     context.getString(notice.moment.label), notice.target.clockTime(context),
                 ),
             )
@@ -171,7 +174,11 @@ object PrayerNotifications {
 
 /** The words for "which prayer is it and how long is left", shared by the notification and the widgets. */
 class CurrentPrayerText(
-    /** "Asr ends in" or "Dhuhr starts in": a countdown to [countsDownTo] goes after it. */
+    /**
+     * "Asr ends in" or "Dhuhr starts in": a countdown to [countsDownTo] goes after it. Where
+     * Asr or Isha is counted down to an end chosen inside its time, what that end is: "Asr's
+     * preferred time ends in", "Isha's disliked time starts in".
+     */
     val headline: String,
     /** The same without a countdown: "Asr until 4:31 PM" or "Dhuhr at 11:25 AM". */
     val plain: String,
@@ -188,9 +195,10 @@ class CurrentPrayerText(
             val ends = state.currentEnds
             return if (current != null && ends != null) {
                 val name = context.getString(current.label)
+                val kind = state.endKind(current)
                 CurrentPrayerText(
-                    headline = context.getString(R.string.now_ends_in, name),
-                    plain = context.getString(R.string.now_until, name, ends.clockTime(context)),
+                    headline = context.getString(kind.countdown, name),
+                    plain = context.getString(kind.plain, name, ends.clockTime(context)),
                     next = next,
                     countsDownTo = ends,
                 )
