@@ -1003,6 +1003,20 @@ class ScreensTest {
 
     @Test
     @Config(qualifiers = "en-rUS-w411dp-h891dp-420dpi")
+    fun aVerseRecitedFastSaysItsLengthsWereNotChecked() {
+        // Recited too fast for the model to hear lengths in: the long vowels and doubled letters weren't judged, and that is said.
+        var fast by mutableStateOf(true)
+        show("en-day-recite-fast") { Recite(Reciting.Heard(recitedWithMistakes, fast = fast)) }
+        compose.onNodeWithTag("recite-fast").assertIsDisplayed()
+        compose.onNodeWithText("You recited fast", substring = true).assertIsDisplayed()
+        // At a pace it can follow, nothing of the kind.
+        fast = false
+        compose.waitForIdle()
+        compose.onNodeWithTag("recite-fast").assertDoesNotExist()
+    }
+
+    @Test
+    @Config(qualifiers = "en-rUS-w411dp-h891dp-420dpi")
     fun recitingAVerseMarksWhatToGoOverAndTeachesIt() {
         show("en-day-recite-heard") { Recite(Reciting.Heard(recitedWithMistakes)) }
         compose.onNodeWithText("2 of 4 words sound").assertIsDisplayed()

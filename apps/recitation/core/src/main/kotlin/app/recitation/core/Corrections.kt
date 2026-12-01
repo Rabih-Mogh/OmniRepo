@@ -174,14 +174,35 @@ object Corrections {
      * more sureness too ([several]). And a letter heard where a vowel or a sign of length
      * stands, or the other way about, is not a letter said for another at all unless
      * [signs] says to tell it as one.
+     *
+     * A vowel said for another needs the sureness of a far letter as well ([vowel]): on
+     * expert reciters the model never once wrote another vowel, and on learners it wrote
+     * one after ع and before ي again and again where neither their teachers nor a second,
+     * larger model heard it.
+     *
+     * And it [allows] for what the model hears badly, where to say nothing is right far more
+     * often than to correct: on learners nine in ten of these were its own mishearing.
+     *  - A long vowel it wrote short is not "not lengthened" if by the clock it was held
+     *    longer than the reciter's short vowels, or was written as its letter (a و, a ي).
+     *  - Recited fast, a long vowel and a doubled letter are not judged at all (see [fast]).
+     *  - A doubled letter written once is not judged where the sounds beside it were heard
+     *    differently too.
+     *  - An opening heard as something else altogether is not judged, as far as that goes;
+     *    nor is a last vowel the recording was cut on.
+     *  - A hamza alone left out is not told: between two words the model loses it.
+     *  - A letter of qalqalah a breath ends on, heard as another letter with no echo, is an
+     *    echo left off and not a letter left out as well.
      */
-    class Care(val far: Float = 0.95f, val several: Float = 0.8f, val rival: Float = 0.05f, val signs: Boolean = false) {
+    class Care(
+        val far: Float = 0.95f, val several: Float = 0.8f, val rival: Float = 0.05f, val signs: Boolean = false,
+        val vowel: Float = 0.95f, val allows: Boolean = true,
+    ) {
         companion object {
             /** As careful as it is by itself. */
             val USUAL = Care()
 
             /** As the rule engine the corrections were written after: every difference told at the same sureness. */
-            val ENGINE = Care(far = 0f, several = 0f, rival = 2f, signs = true)
+            val ENGINE = Care(far = 0f, several = 0f, rival = 2f, signs = true, vowel = 0f, allows = false)
         }
     }
 
@@ -214,6 +235,36 @@ object Corrections {
 
     /** How many sounds either side of where a word wasn't said aren't judged sound by sound: how a word ends and begins goes by its neighbour. */
     private const val GAP = 2
+
+    /**
+     * Sounds a second from which a recitation is too fast for the model to hear lengths in.
+     * Of five expert reciters, the fastest reach it in one verse in a hundred. Of the long
+     * vowels the model called missing in the learners' clips at that pace (one clip in
+     * eight), four in five had been held, by their teachers' ear. It takes [FAST_SECONDS]
+     * and [FAST_SOUNDS] of recitation to tell the pace.
+     */
+    private const val FAST = 10f
+    private const val FAST_SECONDS = 2f
+    private const val FAST_SOUNDS = 20
+
+    /** A vowel written short was held all the same if it lasted this many times the reciter's short vowels, of which it takes [SHORTS] to know their length. */
+    private const val HELD = 1.25f
+    private const val SHORTS = 3
+
+    /** The last sound heard was cut off by the recording's end if it lasted less than this share of a short vowel. */
+    private const val CUT = 0.5f
+
+    /**
+     * Whether [heard] was recited too fast for its lengths to be judged: its long vowels
+     * and doubled letters are then passed over (see [Care]), and the reciter should be told
+     * so, to recite it slower if they want them checked.
+     */
+    fun fast(heard: HeardScript): Boolean {
+        val sounds = heard.symbols.length
+        if (heard.times.size != sounds + 1 || sounds < FAST_SOUNDS) return false
+        val seconds = heard.times.last() - heard.times.first()
+        return seconds >= FAST_SECONDS && sounds >= FAST * seconds
+    }
 
     /**
      * [tempo] is kept by the caller through a session: the natural madds heard so far, in
@@ -321,6 +372,15 @@ object Corrections {
             slice(hs - 2, he).count { it == 'ن' } > ref.substring(max(0, u.from - 2), u.until).count { it == 'ن' }
 
         val unit = pace(expected, heard, at, tempo)
+        val allows = care.allows
+        val fast = allows && fast(heard)
+        val short = if (allows) shortVowel(got, heard.times) else null
+        // The opening heard as something else altogether (two sounds or more of it changed at once): how far that goes.
+        var garbled = -1
+        if (allows && changes.any { it.kind != Edits.Kind.SAME && it.from < ONSET && max(withoutLength(ref.substring(it.from, it.until)).length, withoutLength(got.substring(it.toFrom, it.toUntil)).length) >= 2 }) {
+            for (c in changes) if (c.kind != Edits.Kind.SAME && (c.from < ONSET || c.from <= garbled + 1)) garbled = max(garbled, c.until)
+        }
+        val breathEnds = expected.ends.map { expected.spans[2 * it + 1] }.toSet() + ref.length
         val seen = LinkedHashMap<Madd, ArrayList<Pair<Int, Int>>>() // by kind of madd: the word and the symbols written
         for (u in expected.awaited) {
             for (x in u.from until u.until) covered[x] = true
@@ -338,6 +398,8 @@ object Corrections {
                     val rule = u.madd!!
                     val run = run(got, max(0, hs - 1), min(got.length, he + 1), u.symbol)
                     var n = run[0]
+                    // Written as its letter, a و after a damma or a ي after a kasra: held all the same, for two counts.
+                    if (allows && n == 0 && rule != Madd.LIN && asLetter(got, hs, he, u.symbol)) n = 2
                     if (rule == Madd.LIN && n > 0) n++
                     val symbols = n
                     var shown = if (n == 0) 0 else if (n <= 3) 2 else if (n <= 5) 4 else 6
@@ -351,7 +413,9 @@ object Corrections {
                     due = near
                     seen.getOrPut(rule) { ArrayList() } += u.word to symbols
                     if (shown != 0 && rule != Madd.NATURAL) madds[u.word] += MaddHeard(rule, shown)
-                    if (n == 0 && rule != Madd.LIN) {
+                    if (n == 0 && rule != Madd.LIN && (fast || u.from <= garbled + 1 || heldOrCut(got, heard.times, hs, he, u.symbol, short))) {
+                        // Not judged: see Care.
+                    } else if (n == 0 && rule != Madd.LIN) {
                         due = u.counts
                         add(Correction(Fault.MADD_MISSING, clear = true, madd = rule, wantedCounts = u.counts))
                     } else if (abs(n - near) > 1 && !unsure(hs, he)) {
@@ -365,7 +429,8 @@ object Corrections {
                 Listened.IKHFA -> {
                     val n = run(got, hs, max(he, hs + 1), 'ں')[0]
                     held = n
-                    if (n == 0 && 'ن' in slice(hs, he + 1)) add(Correction(Fault.IKHFA_CLEAR, clear = false))
+                    // A clear nun with no more than a touch of the hidden one beside it was said clearly.
+                    if ((n == 0 || (allows && n == 1)) && 'ن' in slice(hs, he + 1)) add(Correction(Fault.IKHFA_CLEAR, clear = false))
                     else if (n != 0 && n < u.counts - 1) add(Correction(Fault.IKHFA_SHORT, clear = false))
                 }
                 Listened.IQLAB -> if ('۾' !in slice(hs - 1, he + 1)) add(Correction(Fault.IQLAB_MISSED, clear = false))
@@ -381,7 +446,9 @@ object Corrections {
                 Listened.SHADDA, Listened.IDGHAM -> {
                     val n = run(got, max(0, hs - 1), min(got.length, he + 1), u.symbol)[0]
                     if (u.kind == Listened.IDGHAM && moreNun(u, hs, he)) add(Correction(Fault.IDGHAM_MISSED, clear = false, wanted = u.symbol.toString()))
-                    else if (n == 1) add(Correction(Fault.SHADDA_MISSING, clear = true, wanted = u.symbol.toString()))
+                    else if (n == 1 && (fast || u.from <= garbled + 1 || (allows && besideChanged(changes, ref, u)))) {
+                        // Not judged: see Care.
+                    } else if (n == 1) add(Correction(Fault.SHADDA_MISSING, clear = true, wanted = u.symbol.toString()))
                 }
             }
             val fault = notes[u.word].getOrNull(before)?.fault
@@ -399,7 +466,15 @@ object Corrections {
             if (c.kind == Edits.Kind.ADDED && expected.awaited.any { it.kind == Listened.MADD && it.from <= c.from && c.from <= it.until && was.all { ch -> ch == it.symbol } }) continue
             var w = words - 1
             for (k in 0 until words) if (expected.spans[2 * k] <= c.from && c.from < expected.spans[2 * k + 1]) { w = k; break }
-            if (c.from < ONSET) continue
+            if (c.from < ONSET || c.from <= garbled + 1) continue
+            // A breath ends on a letter of qalqalah and another letter was heard in its place, with no echo: the echo left off says it all.
+            if (allows && 'ڇ' !in was) {
+                val echo = expected.awaited.firstOrNull { it.kind == Listened.QALQALAH && it.until in breathEnds && it.from > 0 && (c.until == it.until || c.until == it.from) }
+                val last = echo?.let { got.getOrNull(at[it.until] - 1) }
+                // Another letter, and not just the one before it with the letter itself left out.
+                if (echo != null && last != null && last in CONSONANTS && last != ref[echo.from - 1] && last != ref.getOrNull(echo.from - 2) &&
+                    exp.filter { it !in LONG && it != 'ڇ' }.let { it.isEmpty() || it == ref[echo.from - 1].toString() }) continue
+            }
             if (expected.gaps.any { c.from <= it + GAP && c.until >= it - GAP }) continue
             val wantedCore = withoutLength(exp)
             val heardCore = withoutLength(was)
@@ -423,12 +498,14 @@ object Corrections {
             when (c.kind) {
                 Edits.Kind.REPLACED ->
                     if (wantedCore.length == 1 && heardCore.length == 1 && wantedCore[0] in VOWELS && heardCore[0] in VOWELS) {
+                        if (unsure(c.toFrom, c.toUntil, care.vowel)) continue
                         notes[w] += Correction(Fault.VOWEL, clear = true, wanted = wantedCore, heard = heardCore)
                     } else if (!unsure(c.toFrom, c.toUntil)) {
                         notes[w] += Correction(Fault.LETTER, clear = true, wanted = exp, heard = was)
                     }
                 Edits.Kind.LEFT_OUT -> {
                     if (exp.length == 1 && (exp[0] in LONG || exp[0] in VOWELS)) continue // one vowel sign: within the model's noise
+                    if (allows && c.from > 0 && 'ء' in exp && exp.all { it == 'ء' || it in VOWELS }) continue // a hamza alone: the model loses it between two words
                     if (!unsure(c.toFrom, c.toUntil)) notes[w] += Correction(Fault.DROPPED, clear = true, wanted = exp)
                 }
                 Edits.Kind.ADDED -> {
@@ -473,6 +550,48 @@ object Corrections {
             val z = expected.spans[2 * k + 1]
             WordRecited(expected.index[k], k in stops, notes[k], madds[k], ref.substring(a, z), listened[k], measures[k], if (passed[k]) -1f else time(a), if (passed[k]) -1f else time(z))
         }
+    }
+
+    /**
+     * How long this reciter's short vowels last, in seconds: the middle one of those heard,
+     * each timed from when it began until the next sound did. Null where the sounds weren't
+     * timed or there are too few to say.
+     */
+    private fun shortVowel(got: String, times: FloatArray): Float? {
+        if (times.size != got.length + 1) return null
+        val lasted = ArrayList<Float>()
+        for (i in got.indices) if (got[i] in VOWELS && (i + 1 >= got.length || got[i + 1] !in LONG)) lasted += times[i + 1] - times[i]
+        if (lasted.size < SHORTS) return null
+        lasted.sort()
+        return lasted[lasted.size / 2]
+    }
+
+    /** Whether the long vowel [symbol], awaited where [hs] and [he] are in what was heard, was written there as its letter instead: a و after a damma, a ي after a kasra. */
+    private fun asLetter(got: String, hs: Int, he: Int, symbol: Char): Boolean {
+        val letter = when (symbol) { 'ۥ' -> 'و'; 'ۦ' -> 'ي'; else -> return false }
+        val vowel = if (symbol == 'ۥ') 'ُ' else 'ِ'
+        for (x in max(1, hs - 1) until min(got.length, he + 1)) if (got[x] == letter && got[x - 1] == vowel) return true
+        return false
+    }
+
+    /**
+     * Whether a long vowel written short, awaited where [hs] and [he] are in what was heard,
+     * is not to be called missing: by the clock its vowel lasted [HELD] times the reciter's
+     * [short] vowels or more, or it is the last sound there is and the recording was cut on it.
+     */
+    private fun heldOrCut(got: String, times: FloatArray, hs: Int, he: Int, symbol: Char, short: Float?): Boolean {
+        if (short == null) return false
+        val vowel = when (symbol) { 'ا' -> 'َ'; 'ۥ' -> 'ُ'; else -> 'ِ' }
+        // The vowel right before where the length should be; failing that, the nearest one either side.
+        val i = listOf(hs - 1, hs, hs - 2, he, hs + 1).firstOrNull { it in got.indices && got[it] == vowel } ?: return false
+        val lasted = times[i + 1] - times[i]
+        return lasted >= HELD * short || (i == got.length - 1 && lasted < CUT * short)
+    }
+
+    /** Whether the sounds beside the doubled letter [u] were heard differently too, other than the letter itself being written once. */
+    private fun besideChanged(changes: List<Edits.Change>, ref: String, u: Awaited): Boolean = changes.any { c ->
+        c.kind != Edits.Kind.SAME && c.from < u.until + 1 && c.until > u.from - 1 &&
+            !(c.kind == Edits.Kind.LEFT_OUT && ref.substring(c.from, c.until) == u.symbol.toString())
     }
 
     /** For each place in the expected script, the place in the heard one that answers to it. */
@@ -536,6 +655,41 @@ object Corrections {
         val out = StringBuilder()
         for (c in s) if (out.isEmpty() || out.last() != c) out.append(c)
         return out.filter { it !in LONG && it !in LENGTH_SIGNS }.toString()
+    }
+
+    /**
+     * The faults in the wording itself, which no rule of tajweed covers and which the model
+     * hears least steadily: these are told only if a second hearing makes them too.
+     */
+    val WORDING: Set<Fault> = setOf(Fault.MADD_MISSING, Fault.MADD_ADDED, Fault.SHADDA_MISSING, Fault.LETTER, Fault.VOWEL, Fault.DROPPED, Fault.ADDED, Fault.WORD_MISSING)
+
+    /** Whether [words] have anything about the wording to stand on a second hearing. */
+    fun wording(words: List<WordRecited>): Boolean = words.any { w -> w.corrections.any { it.fault in WORDING } }
+
+    /**
+     * [first], a recitation as it was judged, with only those of its remarks about the
+     * wording (see [WORDING]) that [second], the same recitation judged from a second
+     * hearing (see [SecondHearing]), makes of the same word too. What is told of a rule of
+     * tajweed stays as the first hearing had it, lengths and all: the second is played
+     * faster and is no judge of those. A word the first hearing took for not said and the
+     * second heard is told as said, with nothing judged in it.
+     */
+    fun confirmed(first: List<WordRecited>, second: List<WordRecited>): List<WordRecited> {
+        val again = second.associateBy { it.index }
+        return first.map { word ->
+            val other = again[word.index]
+            fun stands(fault: Fault) = fault !in WORDING || other?.corrections?.any { it.fault == fault } == true
+            if (word.corrections.all { stands(it.fault) }) return@map word
+            if (word.unsaid) {
+                if (other == null) return@map word
+                return@map WordRecited(word.index, other.stopped, emptyList(), emptyList(), other.wanted, other.listened, other.measures.map { Measure(it.awaited, it.wanted, it.wanted, null) })
+            }
+            WordRecited(
+                word.index, word.stopped, word.corrections.filter { stands(it.fault) }, word.madds, word.wanted, word.listened,
+                word.measures.map { m -> if (m.fault == null || stands(m.fault)) m else Measure(m.awaited, m.wanted, m.wanted, null) },
+                word.heardFrom, word.heardUntil,
+            )
+        }
     }
 
     /** How sound a recitation was, 0..100: the share of its words with nothing to correct. */

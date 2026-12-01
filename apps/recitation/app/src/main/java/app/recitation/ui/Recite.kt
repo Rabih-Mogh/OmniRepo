@@ -81,8 +81,8 @@ sealed interface Reciting {
     /** The model is listening to what was recited. */
     data object Checking : Reciting
 
-    /** The verse as it was recited, a word at a time. */
-    class Heard(val words: List<WordRecited>) : Reciting
+    /** The verse as it was recited, a word at a time. [fast] if it was recited too fast for its lengths to be judged (see [app.recitation.core.Corrections.fast]). */
+    class Heard(val words: List<WordRecited>, val fast: Boolean = false) : Reciting
 
     /** It couldn't be done: [message] says why. */
     class Failed(val message: String) : Reciting
@@ -244,6 +244,8 @@ fun ReciteContent(
                             )
                         }
                     }
+                    // Recited fast, its long vowels and doubled letters weren't judged: said, so that none of them is taken as passed.
+                    if (state.fast) Text(stringResource(R.string.recite_fast), Modifier.testTag("recite-fast"), style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant)
                     val picked = byWord[chosen]?.takeIf { !it.sound }
                     if (picked != null && card) CorrectionsCard(picked, onPlayBack = onPlayBack?.takeIf { picked.heardFrom >= 0f }?.let { play -> { play(picked) } }) else if (sound != byWord.size && card) {
                         Text(stringResource(R.string.recite_tap), style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant)

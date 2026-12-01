@@ -28,10 +28,12 @@ import app.recitation.core.Ending
 import app.recitation.core.Expected
 import app.recitation.core.Follower
 import app.recitation.core.Mel
+import app.recitation.core.SecondHearing
 import app.recitation.core.Silences
 import app.recitation.core.TajweedReference
 import app.recitation.core.HeardScript
 import app.recitation.core.Trail
+import app.recitation.core.WordForms
 import app.recitation.core.WordRecited
 import app.recitation.data.Mistakes
 import app.recitation.speech.EngineStore
@@ -120,6 +122,20 @@ class Reciter(private val context: Context, private val scope: CoroutineScope, p
 
     // The reciter's pace, kept from verse to verse: a short verse may have no natural madd to count by.
     private val tempo = ArrayList<Float>()
+
+    /**
+     * [words], what was made of [sound], with its remarks about the wording stood on a second
+     * hearing of it (see [SecondHearing]): the model is given the sound again, played a
+     * little faster, and a remark it doesn't make that time too is left out. Only a
+     * recitation with such a remark in it is heard twice.
+     */
+    private fun confirmed(words: List<WordRecited>, sound: FloatArray, forms: List<WordForms>): List<WordRecited> {
+        val again = SecondHearing.sound(sound)
+        val script = Ears.get(context).hear(again)
+        if (script.symbols.length < 2) return words
+        // The pace is the first hearing's to set: this one is played faster.
+        return Corrections.confirmed(words, Corrections.of(Expected.recited(forms, script.symbols, silences = Silences.among(script, again)), script, tempo = ArrayList(tempo)))
+    }
 
     /**
      * The microphone button of [verse] of [surah]: opens the microphone on it, or, with the
@@ -291,7 +307,10 @@ class Reciter(private val context: Context, private val scope: CoroutineScope, p
                         val script = ahead?.second ?: Ears.get(context).hear(sound)
                         if (script.symbols.length < 2) Reciting.Failed(says.nothing)
                         // Where the reciter fell silent, a word may have been stopped on: not a mistake.
-                        else Reciting.Heard(Corrections.of(Expected.recited(forms, script.symbols, silences = Silences.among(script, sound)), script, tempo = tempo))
+                        else {
+                            val words = Corrections.of(Expected.recited(forms, script.symbols, silences = Silences.among(script, sound)), script, tempo = tempo)
+                            Reciting.Heard(if (Corrections.wording(words)) confirmed(words, sound, forms) else words, Corrections.fast(script))
+                        }
                     }
                 }
             } catch (e: CancellationException) {

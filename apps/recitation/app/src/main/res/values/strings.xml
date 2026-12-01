@@ -323,6 +323,7 @@
     <string name="recite_sound_words">%1$d of %2$d words sound</string>
     <string name="recite_all_sound">Nothing to correct was heard.</string>
     <string name="recite_tap">Tap a marked word to see what to go over.</string>
+    <string name="recite_fast">You recited fast, so the long vowels and doubled letters weren\'t checked. Recite it slower to have them checked too.</string>
     <string name="recite_clear">Clear mistake</string>
     <string name="recite_fine">Fine point</string>
     <string name="recite_caution">This can be wrong. It is an aid for going over your recitation, not a teacher: take what it marks to someone who can listen to you.</string>
