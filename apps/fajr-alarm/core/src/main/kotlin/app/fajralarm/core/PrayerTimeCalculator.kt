@@ -63,29 +63,67 @@ enum class AsrRule(val shadow: Int) {
 }
 
 /**
- * When Asr's time is shown as ending. Its time runs to Maghrib in every school; the
- * others are earlier points that schools set within it.
+ * What the moment a prayer is counted down to is, and so how it is put into words: an
+ * end chosen inside Asr's or Isha's time is not the end of the prayer's time.
  */
-enum class AsrEnd {
-    /** Maghrib: the end of its time. */
-    MAGHRIB,
+enum class EndKind {
+    /** The prayer's time is over. */
+    TIME,
 
-    /** When a shadow is twice its object's height, plus its length at noon: the end of the preferred time. */
-    SHADOW_TWICE,
+    /** The end of its preferred time (waqt al-ikhtiyar); the time goes on, for the Maliki and Hanbali schools as a time of necessity. */
+    PREFERRED,
 
-    /** [PrayerClock.ASR_YELLOW_BEFORE_SUNSET_MINUTES] before sunset, about when the sun turns yellow: delaying past it is disliked. */
-    SUN_YELLOWS,
+    /** The end of the time it is recommended in (mustahabb); praying it later is still allowed. */
+    RECOMMENDED,
+
+    /** Where the time it is disliked to delay it into begins (waqt al-karaha). */
+    DISLIKED,
 }
 
-/** When Isha's time is shown as ending. Its time runs to Fajr; the others are earlier points within it. */
-enum class IshaEnd {
-    FAJR,
+/**
+ * When Asr's time is shown as ending, and what [kind] of end that is. Its time runs to
+ * Maghrib in every school; the others are earlier points that schools set within it.
+ * The names are what the settings are saved under.
+ */
+enum class AsrEnd(val kind: EndKind) {
+    /** Maghrib: the end of its time. */
+    MAGHRIB(EndKind.TIME),
 
-    /** Halfway from sunset to Fajr. */
-    MIDNIGHT,
+    /** When a shadow is twice its object's height, plus its length at noon: the end of the preferred time (Shafi'i, Hanbali). */
+    SHADOW_TWICE(EndKind.PREFERRED),
 
-    /** A third of the way from sunset to Fajr. */
-    FIRST_THIRD,
+    /**
+     * [PrayerClock.ASR_YELLOW_BEFORE_SUNSET_MINUTES] before sunset, about when the sun turns yellow,
+     * as the end of the preferred time (Maliki, and a view in the Hanbali school).
+     */
+    SUN_YELLOWS_PREFERRED(EndKind.PREFERRED),
+
+    /** The same moment as where delaying becomes disliked (Hanafi, Shafi'i). */
+    SUN_YELLOWS(EndKind.DISLIKED),
+}
+
+/**
+ * When Isha's time is shown as ending, and what [kind] of end that is. Its time runs to
+ * Fajr in the four schools; the others are earlier points within it. The names are what
+ * the settings are saved under.
+ */
+enum class IshaEnd(val kind: EndKind) {
+    FAJR(EndKind.TIME),
+
+    /** A third of the way from sunset to Fajr: the end of the preferred time (Shafi'i, Maliki, Hanbali). */
+    FIRST_THIRD(EndKind.PREFERRED),
+
+    /** The same moment as the end of the time Isha is recommended in (Hanafi). */
+    FIRST_THIRD_RECOMMENDED(EndKind.RECOMMENDED),
+
+    /** Halfway from sunset to Fajr, as the end of the preferred time (a view in the Shafi'i, Maliki and Hanbali schools). */
+    MIDNIGHT_PREFERRED(EndKind.PREFERRED),
+
+    /** The same moment as where delaying becomes disliked (Hanafi). */
+    MIDNIGHT(EndKind.DISLIKED),
+
+    /** The same moment as the end of Isha's time itself (Ibn Hazm, Ibn Uthaymin). */
+    MIDNIGHT_END(EndKind.TIME),
 }
 
 /** The times the app shows for a day, in the order they come. */

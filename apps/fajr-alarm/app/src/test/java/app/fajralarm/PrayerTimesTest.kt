@@ -37,6 +37,9 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import app.fajralarm.core.AlarmSettings
 import app.fajralarm.core.AlertSound
 import app.fajralarm.core.AsrEnd
+import app.fajralarm.core.EndKind
+import app.fajralarm.core.PrayerNotices
+import app.fajralarm.prayer.CurrentPrayerText
 import app.fajralarm.core.CalculationMethod
 import app.fajralarm.data.Awaited
 import app.fajralarm.core.NoticeKind
@@ -970,6 +973,187 @@ class PrayerTimesTest {
     }
 
     @Test
+    fun `an end chosen inside Asr's or Isha's time is worded as what it is`() {
+        val school = beirut.copy(asrEnd = AsrEnd.SUN_YELLOWS_PREFERRED, ishaEnd = IshaEnd.FIRST_THIRD)
+        fun current(state: PrayerNow, settings: AlarmSettings, width: Int = 156, height: Int = 84) =
+            PrayerWidgets.currentViews(app, state, settings, size(width, height)).apply(app, FrameLayout(app))
+        fun said(hour: Int, settings: AlarmSettings) = CurrentPrayerText.of(app, at(hour, 0, settings))
+        fun View.headline() = text(R.id.widget_headline)
+        fun View.headlineLines() = findViewById<TextView>(R.id.widget_headline).maxLines
+
+        // The lock screen notification and the Current prayer widget: Asr's time doesn't end there, its preferred time does.
+        val asr = at(15, 0, school)
+        said(15, school).let {
+            assertEquals("Asr's preferred time ends in", it.headline)
+            assertTrue(it.plain, it.plain.startsWith("Asr's preferred time until "))
+            assertEquals(asr.currentEnds, it.countsDownTo)
+        }
+        // In the widget the sentence may take a second line, and its last word is never left alone on it.
+        assertEquals("Asr's preferred time ends\u00A0in", current(asr, school, 156, 90).headline())
+        assertEquals("Asr's preferred time ends\u00A0in", current(asr, school, 330, 200).headline())
+        assertEquals(2, current(asr, school, 156, 90).headlineLines())
+        // Too low for a second line, it is the name and the word on one line; in one cell the name alone, as before.
+        for ((width, height) in listOf(156 to 84, 156 to 50, 110 to 40)) {
+            val low = current(asr, school, width, height)
+            assertEquals("$width x $height", "Asr · preferred", low.headline())
+            assertEquals("$width x $height", 1, low.headlineLines())
+        }
+        assertEquals("Asr", current(asr, school, 60, 60).headline())
+        assertTrue("a size of its own from where the sentence fits", PrayerWidgets.CURRENT_SIZES.contains(size(110, 88)))
+        val isha = at(19, 0, school)
+        assertEquals("Isha's preferred time ends in", said(19, school).headline)
+        assertEquals("Isha's preferred time ends\u00A0in", current(isha, school, 156, 90).headline())
+        assertEquals("Isha · preferred", current(isha, school).headline())
+
+        // The same two moments under the choices that take them as where delaying becomes disliked.
+        val disliked = beirut.copy(asrEnd = AsrEnd.SUN_YELLOWS, ishaEnd = IshaEnd.MIDNIGHT)
+        said(15, disliked).let {
+            assertEquals("Asr's disliked time starts in", it.headline)
+            assertTrue(it.plain, it.plain.startsWith("Asr's disliked time from "))
+            assertEquals("the sun yellows when it does, whatever it is called", asr.currentEnds, it.countsDownTo)
+        }
+        assertEquals("Isha's disliked time starts in", said(19, disliked).headline)
+        assertEquals("Asr's disliked time starts\u00A0in", current(at(15, 0, disliked), disliked, 156, 90).headline())
+        assertEquals("Asr · disliked in", current(at(15, 0, disliked), disliked).headline())
+        // The first third as the end of the time Isha is recommended in.
+        val recommended = beirut.copy(ishaEnd = IshaEnd.FIRST_THIRD_RECOMMENDED)
+        said(19, recommended).let {
+            assertEquals("Isha's recommended time ends in", it.headline)
+            assertTrue(it.plain, it.plain.startsWith("Isha's recommended time until "))
+            assertEquals(isha.currentEnds, it.countsDownTo)
+        }
+        assertEquals("Isha · recommended", current(at(19, 0, recommended), recommended).headline())
+        // Midnight as the end of the preferred time, and as the end of Isha's time itself: that one is worded as any end is.
+        assertEquals("Isha's preferred time ends in", said(19, beirut.copy(ishaEnd = IshaEnd.MIDNIGHT_PREFERRED)).headline)
+        said(19, beirut.copy(ishaEnd = IshaEnd.MIDNIGHT_END)).let {
+            assertEquals("Isha ends in", it.headline)
+            assertEquals(said(19, disliked).countsDownTo, it.countsDownTo)
+        }
+        // Left to end at Maghrib and at Fajr they end as any prayer does, and so does every other prayer either way.
+        assertEquals("Asr ends in", said(15, beirut).headline)
+        assertEquals("Isha ends in", said(19, beirut).headline)
+        assertEquals("Asr ends in", current(at(15, 0), beirut).headline())
+        assertEquals(2, current(at(15, 0), beirut).headlineLines())
+        assertEquals("Dhuhr ends in", said(12, school).headline)
+        assertEquals("Maghrib ends in", said(17, disliked).headline)
+        // Past the chosen end nothing ends: the wait is for the next prayer.
+        assertEquals("Maghrib starts in", CurrentPrayerText.of(app, at(16, 20, school)).headline)
+
+        // The reminder before the end says the same.
+        fun reminder(prayer: PrayerTime, settings: AlarmSettings): String {
+            val belled = settings.copy(alerts = mapOf(prayer to PrayerAlert(atStart = false, ending = true)))
+            store.save(belled)
+            val state = PrayerClock.at(ZonedDateTime.now(), belled.calcParams()!!)!!
+            val due = PrayerNotices.all(state, belled)
+                .first { it.kind == NoticeKind.ENDING && it.at.isAfter(ZonedDateTime.now()) }
+            store.awaited = Awaited(prayer, due.at.toInstant().toEpochMilli(), NoticeKind.ENDING, due.moment.millis(), due.target.toInstant().toEpochMilli())
+            app.getSystemService(NotificationManager::class.java).cancelAll()
+            PrayerTicker.refresh(app, due.at.toInstant().toEpochMilli() + 1_000)
+            return notifications.single().extras.getString(Notification.EXTRA_TITLE)!!
+        }
+        for ((prayer, settings, title) in listOf(
+            Triple(PrayerTime.ASR, school, "Asr's preferred time ends at "),
+            Triple(PrayerTime.ASR, disliked, "Asr's disliked time starts at "),
+            Triple(PrayerTime.ASR, beirut, "Asr ends at "),
+            Triple(PrayerTime.ISHA, recommended, "Isha's recommended time ends at "),
+            Triple(PrayerTime.ISHA, disliked, "Isha's disliked time starts at "),
+            Triple(PrayerTime.ISHA, beirut.copy(ishaEnd = IshaEnd.MIDNIGHT_END), "Isha ends at "),
+        )) {
+            reminder(prayer, settings).let { assertTrue("$title: $it", it.startsWith(title)) }
+        }
+
+        // The list on the main screen: the two rows say which end theirs is, and their bells' menus too.
+        fun starting(with: String) = SemanticsMatcher("starts with \"$with\"") { node ->
+            node.config.getOrNull(SemanticsProperties.Text)?.any { it.text.startsWith(with) } == true
+        }
+        fun ending(with: String) = SemanticsMatcher("ends with \"$with\"") { node ->
+            node.config.getOrNull(SemanticsProperties.Text)?.any { it.text.endsWith(with) } == true
+        }
+        fun menuOf(prayer: String, has: String) {
+            compose.onNodeWithContentDescription("Notify at $prayer").performScrollTo().performClick()
+            compose.waitForIdle()
+            compose.onNodeWithText(has).assertIsDisplayed()
+            if (has != "15 minutes before it ends") compose.onNodeWithText("15 minutes before it ends").assertDoesNotExist()
+        }
+        fun close() {
+            Espresso.pressBack()
+            compose.waitForIdle()
+        }
+        store.save(school)
+        ActivityScenario.launch(MainActivity::class.java).use {
+            compose.waitForIdle()
+            compose.onAllNodes(starting("preferred until ")).assertCountEquals(2)
+            compose.onAllNodes(starting("until ")).assertCountEquals(5)
+            // Over the list, the time left is of the preferred time while one of the two is current.
+            val now = PrayerClock.at(ZonedDateTime.now(), school.calcParams()!!)!!
+            compose.onAllNodes(ending(" left of its preferred time"))
+                .assertCountEquals(if (now.endKind(now.current) == EndKind.PREFERRED) 1 else 0)
+            menuOf("Asr", "15 minutes before its preferred time ends")
+            captureScreenRoboImage("build/screens/en-preferred-menu.png")
+            close()
+            menuOf("Dhuhr", "15 minutes before it ends")
+            close()
+            captureScreenRoboImage("build/screens/en-preferred-list.png")
+        }
+        val mixed = beirut.copy(asrEnd = AsrEnd.SUN_YELLOWS, ishaEnd = IshaEnd.FIRST_THIRD_RECOMMENDED)
+        store.save(mixed)
+        ActivityScenario.launch(MainActivity::class.java).use {
+            compose.waitForIdle()
+            compose.onAllNodes(starting("disliked from ")).assertCountEquals(1)
+            compose.onAllNodes(starting("recommended until ")).assertCountEquals(1)
+            compose.onAllNodes(starting("until ")).assertCountEquals(5)
+            val now = PrayerClock.at(ZonedDateTime.now(), mixed.calcParams()!!)!!
+            compose.onAllNodes(ending(" until its disliked time"))
+                .assertCountEquals(if (now.endKind(now.current) == EndKind.DISLIKED) 1 else 0)
+            compose.onAllNodes(ending(" left of its recommended time"))
+                .assertCountEquals(if (now.endKind(now.current) == EndKind.RECOMMENDED) 1 else 0)
+            menuOf("Asr", "15 minutes before its disliked time starts")
+            close()
+            menuOf("Isha", "15 minutes before its recommended time ends")
+            captureScreenRoboImage("build/screens/en-kinds-menu.png")
+            close()
+            captureScreenRoboImage("build/screens/en-kinds-list.png")
+        }
+        // Midnight as the end of Isha's time is listed as any end is.
+        store.save(beirut.copy(ishaEnd = IshaEnd.MIDNIGHT_END))
+        ActivityScenario.launch(MainActivity::class.java).use {
+            compose.waitForIdle()
+            compose.onAllNodes(starting("until ")).assertCountEquals(7)
+        }
+
+        // Pictures of the afternoon and the evening, in every size the sentence is in.
+        val then = ZonedDateTime.of(LocalDate.of(2026, 11, 25), LocalTime.of(15, 0), ZoneId.of("Asia/Beirut"))
+        for ((name, width, height) in listOf(
+            Triple("narrow", 110, 50), Triple("strip", 156, 50), Triple("low", 156, 72), Triple("small", 156, 90),
+            Triple("narrow-two", 112, 90), Triple("long", 250, 90), Triple("dates", 156, 130), Triple("square", 156, 180),
+            Triple("wide", 330, 200), Triple("tall", 200, 320),
+        )) {
+            picture("widget-current-preferred-$name", current(asr, school, width, height), width, height, asOf = then)
+        }
+        picture("widget-current-preferred-isha", current(isha, school, 156, 90), 156, 90, asOf = then.withHour(19))
+        picture("widget-current-ends-asr", current(at(15, 0), beirut, 156, 90), 156, 90, asOf = then)
+        for ((name, height) in listOf("small" to 90, "low" to 72)) {
+            picture("widget-current-disliked-$name", current(at(15, 0, disliked), disliked, 156, height), 156, height, asOf = then)
+            picture("widget-current-disliked-isha-$name", current(at(19, 0, disliked), disliked, 156, height), 156, height, asOf = then.withHour(19))
+            picture("widget-current-recommended-$name", current(at(19, 0, recommended), recommended, 156, height), 156, height, asOf = then.withHour(19))
+        }
+        beirut.copy(ishaEnd = IshaEnd.MIDNIGHT_END).let {
+            picture("widget-current-ends-isha-midnight", current(at(19, 0, it), it, 156, 90), 156, 90, asOf = then.withHour(19))
+        }
+        fun notice(name: String, text: CurrentPrayerText) = picture(
+            name,
+            android.widget.RemoteViews(app.packageName, R.layout.notification_current_prayer).apply {
+                setTextViewText(R.id.current_headline, text.headline)
+                setTextViewText(R.id.current_next, text.next)
+            }.apply(app, FrameLayout(app)),
+            328, 64,
+        )
+        notice("notification-current-preferred", said(15, school))
+        notice("notification-current-disliked", said(15, disliked))
+        notice("notification-current-recommended", said(19, recommended))
+    }
+
+    @Test
     @Config(qualifiers = "en-rUS-w411dp-h891dp-420dpi")
     fun `the current prayer widget grows into the date and then the table`() {
         val state = at(15, 0)
@@ -1108,6 +1292,30 @@ class PrayerTimesTest {
         picture("ar-widget-times-waiting", times(friday, 300, 150), 300, 150, asOf = friday.next.at.withHour(9).withMinute(0))
         val emptyTimes = times(null, 330, 350)
         assertEquals(listOf("افتح مواقيت الصلاة لتحديد موقعك"), texts(emptyTimes).filter { it.isNotEmpty() })
+        // An end chosen inside a prayer's time is worded as what it is here too.
+        val school = beirut.copy(asrEnd = AsrEnd.SHADOW_TWICE)
+        assertEquals("ينتهي وقت العصر بعد", CurrentPrayerText.of(app, at(15, 0)).headline)
+        CurrentPrayerText.of(app, at(14, 30, school)).let {
+            assertEquals("ينتهي وقت اختيار العصر بعد", it.headline)
+            assertTrue(it.plain, it.plain.startsWith("العصر: وقت الاختيار حتى "))
+        }
+        val hanafi = beirut.copy(asrEnd = AsrEnd.SUN_YELLOWS, ishaEnd = IshaEnd.FIRST_THIRD_RECOMMENDED)
+        assertEquals("يدخل وقت كراهة العصر بعد", CurrentPrayerText.of(app, at(15, 0, hanafi)).headline)
+        assertEquals("ينتهي وقت استحباب العشاء بعد", CurrentPrayerText.of(app, at(19, 0, hanafi)).headline)
+        assertEquals(
+            "العصر · قبل الكراهة",
+            PrayerWidgets.currentViews(app, at(15, 0, hanafi), hanafi, size(156, 72)).apply(app, FrameLayout(app)).text(R.id.widget_headline),
+        )
+        picture(
+            "ar-widget-current-disliked",
+            PrayerWidgets.currentViews(app, at(15, 0, hanafi), hanafi, size(156, 90)).apply(app, FrameLayout(app)), 156, 90,
+            asOf = ZonedDateTime.of(LocalDate.of(2026, 11, 25), LocalTime.of(15, 0), ZoneId.of("Asia/Beirut")),
+        )
+        picture(
+            "ar-widget-current-preferred",
+            PrayerWidgets.currentViews(app, at(14, 30, school), school, size(156, 90)).apply(app, FrameLayout(app)), 156, 90,
+            asOf = ZonedDateTime.of(LocalDate.of(2026, 11, 25), LocalTime.of(14, 30), ZoneId.of("Asia/Beirut")),
+        )
         assertTrue(rows(emptyTimes).isEmpty())
     }
 

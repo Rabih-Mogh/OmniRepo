@@ -10,6 +10,7 @@ import app.fajralarm.core.AlarmAnchor
 import app.fajralarm.core.AlarmSettings
 import app.fajralarm.core.AlertSound
 import app.fajralarm.core.AsrEnd
+import app.fajralarm.core.EndKind
 import app.fajralarm.core.AsrRule
 import app.fajralarm.core.CalculationMethod
 import app.fajralarm.core.DismissMission
@@ -147,6 +148,7 @@ val AsrEnd.label: Int
     get() = when (this) {
         AsrEnd.MAGHRIB -> R.string.asr_end_maghrib
         AsrEnd.SHADOW_TWICE -> R.string.asr_end_shadow_twice
+        AsrEnd.SUN_YELLOWS_PREFERRED -> R.string.asr_end_sun_yellows_preferred
         AsrEnd.SUN_YELLOWS -> R.string.asr_end_sun_yellows
     }
 
@@ -154,8 +156,84 @@ val AsrEnd.label: Int
 val IshaEnd.label: Int
     get() = when (this) {
         IshaEnd.FAJR -> R.string.isha_end_fajr
-        IshaEnd.MIDNIGHT -> R.string.isha_end_midnight
         IshaEnd.FIRST_THIRD -> R.string.isha_end_first_third
+        IshaEnd.FIRST_THIRD_RECOMMENDED -> R.string.isha_end_first_third_recommended
+        IshaEnd.MIDNIGHT_PREFERRED -> R.string.isha_end_midnight_preferred
+        IshaEnd.MIDNIGHT -> R.string.isha_end_midnight
+        IshaEnd.MIDNIGHT_END -> R.string.isha_end_midnight_end
+    }
+
+// How the moment a prayer is counted down to is put into words, by what kind of end it is:
+// the end of its time, of its preferred or recommended time, or the start of its disliked time.
+
+/** Before a countdown: "Asr ends in", "Asr's preferred time ends in". %1$s the prayer. */
+@get:StringRes
+val EndKind.countdown: Int
+    get() = when (this) {
+        EndKind.TIME -> R.string.now_ends_in
+        EndKind.PREFERRED -> R.string.now_preferred_ends_in
+        EndKind.RECOMMENDED -> R.string.now_recommended_ends_in
+        EndKind.DISLIKED -> R.string.now_disliked_starts_in
+    }
+
+/** The same in a widget too low for a second line; null where the sentence is short as it is. */
+@get:StringRes
+val EndKind.shortCountdown: Int?
+    get() = when (this) {
+        EndKind.TIME -> null
+        EndKind.PREFERRED -> R.string.now_preferred_short
+        EndKind.RECOMMENDED -> R.string.now_recommended_short
+        EndKind.DISLIKED -> R.string.now_disliked_short
+    }
+
+/** Without a countdown: "Asr until 4:31 PM". %1$s the prayer, %2$s the clock time. */
+@get:StringRes
+val EndKind.plain: Int
+    get() = when (this) {
+        EndKind.TIME -> R.string.now_until
+        EndKind.PREFERRED -> R.string.now_preferred_until
+        EndKind.RECOMMENDED -> R.string.now_recommended_until
+        EndKind.DISLIKED -> R.string.now_disliked_from
+    }
+
+/** The title of the reminder before it: "Asr ends at 4:31 PM". %1$s the prayer, %2$s the clock time. */
+@get:StringRes
+val EndKind.reminder: Int
+    get() = when (this) {
+        EndKind.TIME -> R.string.remind_ending_title
+        EndKind.PREFERRED -> R.string.remind_preferred_ending_title
+        EndKind.RECOMMENDED -> R.string.remind_recommended_ending_title
+        EndKind.DISLIKED -> R.string.remind_disliked_title
+    }
+
+/** Over the list, under the current prayer's name: "2 h left". %1$s how long. */
+@get:StringRes
+val EndKind.timeLeft: Int
+    get() = when (this) {
+        EndKind.TIME -> R.string.time_left
+        EndKind.PREFERRED -> R.string.time_left_preferred
+        EndKind.RECOMMENDED -> R.string.time_left_recommended
+        EndKind.DISLIKED -> R.string.time_left_disliked
+    }
+
+/** In the list, under a prayer's start: "until 4:31 PM". %1$s the clock time. */
+@get:StringRes
+val EndKind.untilTime: Int
+    get() = when (this) {
+        EndKind.TIME -> R.string.until_time
+        EndKind.PREFERRED -> R.string.until_time_preferred
+        EndKind.RECOMMENDED -> R.string.until_time_recommended
+        EndKind.DISLIKED -> R.string.until_time_disliked
+    }
+
+/** In a bell's menu: "15 minutes before it ends". %1$s how long. */
+@get:StringRes
+val EndKind.whenEnding: Int
+    get() = when (this) {
+        EndKind.TIME -> R.string.alert_when_ending
+        EndKind.PREFERRED -> R.string.alert_when_preferred_ending
+        EndKind.RECOMMENDED -> R.string.alert_when_recommended_ending
+        EndKind.DISLIKED -> R.string.alert_when_disliked
     }
 
 @get:StringRes

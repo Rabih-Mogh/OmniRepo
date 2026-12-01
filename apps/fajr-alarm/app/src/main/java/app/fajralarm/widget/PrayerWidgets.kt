@@ -28,6 +28,7 @@ import app.fajralarm.ui.clockTime
 import app.fajralarm.ui.hijriDate
 import app.fajralarm.ui.icon
 import app.fajralarm.ui.label
+import app.fajralarm.ui.shortCountdown
 import app.fajralarm.ui.shortLabel
 import java.time.ZonedDateTime
 import java.time.format.DateTimeFormatter
@@ -97,6 +98,10 @@ object PrayerWidgets {
     // 290dp tall. In one column it has the prayers' ends too where it is 220dp wide.
     private const val CURRENT_SENTENCE_WIDTH = 110f
     private const val CURRENT_NEXT_HEIGHT = 70f
+
+    // "Asr's preferred time ends in" is too long for one line of a widget two cells wide.
+    // From this height it has a second line; lower than that it is the name and a word or two.
+    private const val CURRENT_LONG_HEADLINE_HEIGHT = 88f
     private const val CURRENT_DATE_HEIGHT = 125f
     private const val CURRENT_TABLE_HEIGHT = 190f
     private const val CURRENT_TABLE_WIDTH = 220f
@@ -105,7 +110,7 @@ object PrayerWidgets {
     internal val CURRENT_SIZES = listOf(
         SizeF(40f, 40f),
         SizeF(CURRENT_SENTENCE_WIDTH, 40f), SizeF(CURRENT_SENTENCE_WIDTH, CURRENT_NEXT_HEIGHT),
-        SizeF(CURRENT_SENTENCE_WIDTH, CURRENT_DATE_HEIGHT),
+        SizeF(CURRENT_SENTENCE_WIDTH, CURRENT_LONG_HEADLINE_HEIGHT), SizeF(CURRENT_SENTENCE_WIDTH, CURRENT_DATE_HEIGHT),
         SizeF(CURRENT_TABLE_WIDTH, CURRENT_TABLE_HEIGHT),
         SizeF(CURRENT_ONE_COLUMN_WIDTH, CURRENT_ONE_COLUMN_HEIGHT), SizeF(CURRENT_TABLE_WIDTH, CURRENT_ONE_COLUMN_HEIGHT),
     )
@@ -229,6 +234,10 @@ object PrayerWidgets {
             )
         }
 
+    /** The same words with the last two held together, so that a sentence that wraps doesn't leave "in" alone on a line. */
+    private fun String.lastWordTied(): String =
+        lastIndexOf(' ').let { if (it < 0) this else replaceRange(it, it + 1, "\u00A0") }
+
     /** The "Current prayer" widget as it is drawn at [size], in dp. */
     internal fun currentViews(context: Context, state: PrayerNow?, settings: AlarmSettings, size: SizeF): RemoteViews =
         RemoteViews(context.packageName, R.layout.widget_current).apply {
@@ -263,9 +272,21 @@ object PrayerWidgets {
             }
             val text = CurrentPrayerText.of(context, state)
             // In one cell just the prayer's name: the countdown under it is to its end, or to its start.
+            // Where Asr or Isha is counted down to an end chosen inside its time the sentence says what
+            // that end is, on two lines if it has to with its last word kept off a line of its own; a
+            // widget too low for a second line has the name and a word or two, on one line whatever happens.
+            val name = context.getString((state.current ?: state.next).shortLabel)
+            val short = state.endKind(state.current).shortCountdown
+            val low = sentence && short != null && size.height < CURRENT_LONG_HEADLINE_HEIGHT
+            setInt(R.id.widget_headline, "setMaxLines", if (low) 1 else 2)
             setTextViewText(
                 R.id.widget_headline,
-                if (sentence) text.headline else context.getString((state.current ?: state.next).shortLabel),
+                when {
+                    !sentence -> name
+                    short == null -> text.headline
+                    low -> context.getString(short, name)
+                    else -> text.headline.lastWordTied()
+                },
             )
             setCountdown(R.id.widget_countdown, text.countsDownTo)
             // One cell tall there is little room over and under the countdown, one cell wide beside it.

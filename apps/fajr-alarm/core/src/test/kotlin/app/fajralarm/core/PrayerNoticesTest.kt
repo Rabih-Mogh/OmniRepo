@@ -48,6 +48,7 @@ class PrayerNoticesTest {
         // Asr's time runs to Maghrib; the reminder counts down to that.
         assertEquals(today.maghrib, ending.target)
         assertEquals(Duration.ofMinutes(15), Duration.between(ending.at, ending.target))
+        assertEquals(EndKind.TIME, ending.ends, "the end of Asr's time itself")
 
         // The lead times are the settings', not fixed.
         val longer = rest(12, 0, settings.copy(alertBeforeMinutes = 30, alertEndingMinutes = 45))
@@ -58,6 +59,11 @@ class PrayerNoticesTest {
         val yellows = rest(12, 0, settings.copy(asrEnd = AsrEnd.SUN_YELLOWS)).last()
         assertEquals(NoticeKind.ENDING, yellows.kind)
         assertEquals(today.sunset!!.minusMinutes(PrayerClock.ASR_YELLOW_BEFORE_SUNSET_MINUTES), yellows.target)
+        assertEquals(EndKind.DISLIKED, yellows.ends, "and it is where delaying becomes disliked, not the end of Asr")
+        assertEquals(
+            EndKind.PREFERRED, rest(12, 0, settings.copy(asrEnd = AsrEnd.SUN_YELLOWS_PREFERRED)).last().ends,
+            "or the end of the preferred time, for the choice that says so",
+        )
 
         // Any of the three can be had alone.
         assertEquals(

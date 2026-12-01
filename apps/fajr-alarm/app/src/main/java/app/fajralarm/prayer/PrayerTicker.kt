@@ -7,6 +7,7 @@ import android.content.Context
 import android.content.Intent
 import app.fajralarm.alarm.AlarmScheduler
 import app.fajralarm.core.AlarmSettings
+import app.fajralarm.core.EndKind
 import app.fajralarm.core.LockScreenCountdown
 import app.fajralarm.core.NoticeKind
 import app.fajralarm.core.PrayerClock
@@ -59,7 +60,14 @@ object PrayerTicker {
             if (due.at <= nowMillis) {
                 store.awaited = null
                 if (nowMillis - due.at < ALERT_GRACE_MS) {
-                    give(context, settings, PrayerNotice(PrayerMoment(due.prayer, at(due.momentAt)), due.kind, at(due.at), at(due.target)))
+                    // What kind of end a reminder is of isn't kept with what is awaited: the day's own notices know.
+                    val ends = notices.firstOrNull {
+                        it.moment.prayer == due.prayer && it.kind == due.kind && it.target.millis() == due.target
+                    }?.ends ?: EndKind.TIME
+                    give(
+                        context, settings,
+                        PrayerNotice(PrayerMoment(due.prayer, at(due.momentAt)), due.kind, at(due.at), at(due.target), ends),
+                    )
                     // And anything else that falls due at that same minute, such as one prayer's end and the next one's start.
                     notices
                         .filter { it.at.millis() == due.at && !(it.moment.prayer == due.prayer && it.kind == due.kind) }

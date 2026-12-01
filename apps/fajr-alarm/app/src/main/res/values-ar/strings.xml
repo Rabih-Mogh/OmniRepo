@@ -316,6 +316,9 @@
     <string name="moon_day">اليوم %1$d من %2$d</string>
     <string name="moon_picture">القمر: %1$s</string>
     <string name="time_left">بقي %1$s</string>
+    <string name="time_left_preferred">بقي %1$s من وقت الاختيار</string>
+    <string name="time_left_recommended">بقي %1$s من الوقت المستحبّ</string>
+    <string name="time_left_disliked">بقي %1$s لوقت الكراهة</string>
     <string name="starts_in">بعد %1$s</string>
     <string name="next_prayer">التالية: %1$s %2$s</string>
     <!-- A countdown follows it -->
@@ -330,6 +333,9 @@
     <string name="alert_when_start">عند دخول الوقت</string>
     <string name="alert_when_before">قبل دخول الوقت بـ %1$s</string>
     <string name="alert_when_ending">قبل انتهاء الوقت بـ %1$s</string>
+    <string name="alert_when_preferred_ending">قبل انتهاء وقت الاختيار بـ %1$s</string>
+    <string name="alert_when_recommended_ending">قبل انتهاء الوقت المستحبّ بـ %1$s</string>
+    <string name="alert_when_disliked">قبل دخول وقت الكراهة بـ %1$s</string>
     <!-- The bell above the list that sets every time at once -->
     <string name="alert_all">كل الأوقات</string>
     <string name="alert_all_description">إشعار عند كل الأوقات</string>
@@ -341,6 +347,9 @@
     <!-- The reminders' notifications. %1$s the time's name, %2$s a clock time -->
     <string name="remind_before_title">يدخل وقت %1$s عند %2$s</string>
     <string name="remind_ending_title">ينتهي وقت %1$s عند %2$s</string>
+    <string name="remind_preferred_ending_title">ينتهي وقت اختيار %1$s عند %2$s</string>
+    <string name="remind_recommended_ending_title">ينتهي وقت استحباب %1$s عند %2$s</string>
+    <string name="remind_disliked_title">يدخل وقت كراهة %1$s عند %2$s</string>
     <plurals name="remind_in">
         <item quantity="zero">بعد %d دقيقة</item>
         <item quantity="one">بعد دقيقة واحدة</item>
@@ -370,6 +379,9 @@
     <string name="nafl_hint">لكل وقت أيقونته. الأيقونة الوردية صلاة تطوّع (نافلة): الضحى، حتى ما قبل الظهر بـ 10 دقائق، وقيام الليل، من الثلث الأخير من الليل حتى الفجر. الإمساك والشروق ومنتصف الليل ليست صلوات، وأيقوناتها أهدأ لوناً.</string>
     <!-- Under a prayer's start in the list: when its time runs out. %1$s a clock time -->
     <string name="until_time">حتى %1$s</string>
+    <string name="until_time_preferred">وقت الاختيار حتى %1$s</string>
+    <string name="until_time_recommended">الوقت المستحبّ حتى %1$s</string>
+    <string name="until_time_disliked">وقت الكراهة من %1$s</string>
 
     <!-- A notification when a time arrives. %1$s the time of the day, %2$s the clock time -->
     <string name="prayer_alert_title">%1$s · %2$s</string>
@@ -388,8 +400,17 @@
     <string name="lock_notice_always">دائماً</string>
     <string name="lock_notice_ending">آخر 15 دقيقة فقط قبل الصلاة التالية</string>
     <string name="now_ends_in">ينتهي وقت %1$s بعد</string>
+    <string name="now_preferred_ends_in">ينتهي وقت اختيار %1$s بعد</string>
+    <string name="now_preferred_short">%1$s · وقت الاختيار</string>
+    <string name="now_recommended_ends_in">ينتهي وقت استحباب %1$s بعد</string>
+    <string name="now_recommended_short">%1$s · الوقت المستحبّ</string>
+    <string name="now_disliked_starts_in">يدخل وقت كراهة %1$s بعد</string>
+    <string name="now_disliked_short">%1$s · قبل الكراهة</string>
     <string name="now_starts_in">يدخل وقت %1$s بعد</string>
     <string name="now_until">%1$s حتى %2$s</string>
+    <string name="now_preferred_until">%1$s: وقت الاختيار حتى %2$s</string>
+    <string name="now_recommended_until">%1$s: الوقت المستحبّ حتى %2$s</string>
+    <string name="now_disliked_from">%1$s: وقت الكراهة من %2$s</string>
     <string name="now_at">%1$s عند %2$s</string>
     <string name="widgets_intro">أداتان للشاشة الرئيسية: كل مواقيت اليوم في جدول، والصلاة الحالية مع العدّ التنازلي. كبّر الأداة لتُظهر أكثر: الصلاة التالية، ومتى ينتهي وقت كل صلاة، والأوقات التي يصلك إشعار عندها، والمنبّه القادم.</string>
     <string name="widget_times_name">كل المواقيت</string>
@@ -430,10 +451,14 @@
     <string name="asr_end">نهاية وقت العصر</string>
     <string name="asr_end_maghrib">عند المغرب: نهاية وقته</string>
     <string name="asr_end_shadow_twice">حين يصير ظلّ الشيء مثلَيه: نهاية وقت الاختيار (الشافعي، الحنبلي)</string>
-    <string name="asr_end_sun_yellows">قبل الغروب بـ 20 دقيقة، عند اصفرار الشمس: يُكره التأخير بعده (الحنفي، المالكي)</string>
+    <string name="asr_end_sun_yellows_preferred">قبل الغروب بـ 20 دقيقة، عند اصفرار الشمس: نهاية وقت الاختيار (المالكي، وقول عند الحنابلة)</string>
+    <string name="asr_end_sun_yellows">قبل الغروب بـ 20 دقيقة، عند اصفرار الشمس: يُكره التأخير بعده (الحنفي، الشافعي)</string>
     <string name="isha_end">نهاية وقت العشاء</string>
     <string name="isha_end_fajr">عند الفجر: نهاية وقته</string>
     <string name="isha_end_midnight">عند منتصف الليل: يُكره التأخير بعده (الحنفي)</string>
+    <string name="isha_end_midnight_end">عند منتصف الليل: نهاية وقته (ابن حزم، ابن عثيمين)</string>
     <string name="isha_end_first_third">بعد ثلث الليل الأول: نهاية وقت الاختيار (الشافعي، المالكي، الحنبلي)</string>
-    <string name="ends_hint">يمتدّ وقت العصر إلى المغرب ووقت العشاء إلى الفجر. وتختلف المذاهب في الحدّ الذي يُكره تأخير الصلاة بعده أو لا يجوز إلا لعذر. اختر ما تتبعه: تعتمده القائمة والأدوات والعدّ التنازلي نهايةً للوقت. ومن بعده حتى دخول الصلاة التالية لا تكون هناك صلاة حالية، ويكون العدّ التنازلي إلى الصلاة التالية. راجع اختيارك مع عالم تثق به.</string>
+    <string name="isha_end_first_third_recommended">بعد ثلث الليل الأول: نهاية الوقت المستحبّ (الحنفي)</string>
+    <string name="isha_end_midnight_preferred">عند منتصف الليل: نهاية وقت الاختيار (قول عند الشافعية والمالكية والحنابلة)</string>
+    <string name="ends_hint">يمتدّ وقت العصر إلى المغرب ووقت العشاء إلى الفجر في المذاهب الأربعة، ولكلّ مذهب حدّ داخل الوقت. فهو عند بعضهم نهاية وقت الاختيار: يأثم من أخّر الصلاة عنه بلا عذر عند المالكية والحنابلة، ويجوز التأخير عند الشافعية. وهو عند غيرهم نهاية الوقت المستحبّ، أو بداية وقت الكراهة. ويرى بعض أهل العلم أنّ وقت العشاء نفسه ينتهي بمنتصف الليل. اختر ما تتبعه: تعتمده القائمة والأدوات والعدّ التنازلي والتذكيرات نهايةً، وتسمّيه باسمه. ومن بعده حتى دخول الصلاة التالية لا تُعرض صلاة حالية، ويكون العدّ التنازلي إلى الصلاة التالية. نسبة الأقوال إلى المذاهب من قراءتي لكتبها: راجع اختيارك مع عالم تثق به.</string>
 </resources>
