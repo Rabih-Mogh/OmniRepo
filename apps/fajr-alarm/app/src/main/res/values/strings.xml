@@ -393,6 +393,7 @@
     <string name="widget_color_text">Text</string>
     <string name="widget_color_highlight">Highlight: the current prayer</string>
     <!-- The widgets' bottom line, where there is room for it. %1$s a day and a clock time -->
+    <string name="widget_wait">%1$s in</string>
     <string name="widget_alarm">Alarm: %1$s</string>
     <string name="widget_alarm_off">Alarm off</string>
 

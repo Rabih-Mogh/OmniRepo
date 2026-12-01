@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Tonight's moon before the Hijri date: its whole disc faintly, and over it the part that is lit. -->
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/widget_moon"
+    android:layout_width="13dp"
+    android:layout_height="13dp"
+    android:layout_marginEnd="5dp">
+
+    <ImageView
+        android:id="@+id/widget_moon_disc"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:importantForAccessibility="no"
+        android:src="@drawable/widget_moon_disc" />
+
+    <ImageView
+        android:id="@+id/widget_moon_lit"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:importantForAccessibility="no"
+        android:scaleType="fitXY" />
+</FrameLayout>

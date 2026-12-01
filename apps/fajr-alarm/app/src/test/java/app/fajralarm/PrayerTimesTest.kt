@@ -57,6 +57,8 @@ import app.fajralarm.ui.label
 import app.fajralarm.ui.PrayerAlertActivity
 import app.fajralarm.widget.CurrentPrayerWidget
 import app.fajralarm.widget.PrayerTimesWidget
+import app.fajralarm.widget.MoonMark
+import app.fajralarm.core.Moon
 import app.fajralarm.widget.PrayerWidgets
 import app.fajralarm.widget.WidgetPalette
 import com.github.takahirom.roborazzi.captureScreenRoboImage
@@ -612,38 +614,116 @@ class PrayerTimesTest {
         // Time left in the current prayer: an hourglass on the filled pill, in a row with room for the icon.
         fun View.pillIcon() = findViewById<ImageView>(R.id.row_left_icon)
             .let { app.resources.getResourceEntryName(shadowOf(it.drawable).createdFromResId) }
-        fun View.outlined() = findViewById<View>(R.id.row_left_fill).visibility == View.VISIBLE
         fun View.countsTo() = findViewById<Chronometer>(R.id.row_countdown).base
         fun goldOf(state: PrayerNow, settings: AlarmSettings = beirut) = rows(times(state, 300, 400, settings)).single { it.gold() }
         goldOf(afternoon).let {
             assertEquals("Asr", it.name())
             assertEquals("ic_hourglass", it.pillIcon())
-            assertFalse(it.outlined())
         }
+        assertNull("a row is gold, so nothing is between the rows", waitIn(times(afternoon, 300, 400)))
         // It runs to the end chosen in the settings: with Asr ending when the sun yellows, that much sooner.
         val yellows = beirut.copy(asrEnd = AsrEnd.SUN_YELLOWS)
         val sooner = Duration.between(at(15, 0, yellows).currentEnds, afternoon.currentEnds)
         assertTrue("the chosen end is before Maghrib: $sooner", sooner > Duration.ofMinutes(15))
         assertTrue(abs(goldOf(afternoon).countsTo() - goldOf(at(15, 0, yellows), yellows).countsTo() - sooner.toMillis()) < 2_000)
-        // Past that end no prayer is current: the next one is marked and what counts down is the wait for it,
-        // behind a clock on a pill that is only an outline.
+        // Past that end no prayer is current, and no row is gold: the next prayer is not marked as if its
+        // time had come. The wait for it is on a band between the rows, where the day has got to: under
+        // Asr, which has been, and over Maghrib, behind a clock.
         val waiting = at(16, 20, yellows)
         assertNull(waiting.current)
-        goldOf(waiting, yellows).let {
-            assertEquals("Maghrib", it.name())
+        for ((width, height) in listOf(300 to 400, 300 to 120)) {
+            val drawn = times(waiting, width, height, yellows)
+            assertTrue("no gold row at $width x $height", rows(drawn).none { it.gold() })
+            assertTrue("and no row counts down", rows(drawn).none { it.counts() })
+            val wait = waitIn(drawn)!!
+            assertEquals("Maghrib", wait.over)
+            assertEquals("Maghrib in", wait.band.text(R.id.wait_name))
+            // The countdown is in the frame the gold row has it in, but as a wait: behind a clock, the frame only an outline.
+            assertTrue(wait.band.counts())
+            assertEquals("ic_clock", wait.band.pillIcon())
+            assertEquals(View.VISIBLE, wait.band.findViewById<View>(R.id.row_left_fill).visibility)
+            assertTrue(abs(wait.band.countsTo() - goldOf(afternoon).countsTo()) < 2_000)
+            assertEquals(
+                "as big as the clock times",
+                rows(drawn).first().findViewById<TextView>(R.id.row_time).textSize, wait.band.findViewById<TextView>(R.id.row_countdown).textSize,
+            )
+            assertEquals(View.VISIBLE, wait.band.findViewById<View>(R.id.wait_band).visibility)
+            assertEquals("written, not just a line", View.GONE, wait.band.findViewById<View>(R.id.wait_line).visibility)
+            // Maghrib keeps its clock time, and is written like any time still to come.
+            rows(drawn).single { it.name() == "Maghrib" }.let {
+                assertTrue(it.text(R.id.row_time).isNotEmpty())
+                assertEquals(night.text.light, it.nameColor())
+            }
+        }
+        // In two columns the band is in one of them, and the other has its room at the same height, so the rows stay level.
+        times(waiting, 300, 120, yellows).let { drawn ->
+            val start = drawn.findViewById<ViewGroup>(R.id.table_start)
+            val end = drawn.findViewById<ViewGroup>(R.id.table_end)
+            assertEquals(start.childCount, end.childCount)
+            val at = (0 until end.childCount).single { end.getChildAt(it).id == R.id.wait }
+            assertEquals(View.VISIBLE, end.getChildAt(at).visibility)
+            assertEquals(R.id.wait, start.getChildAt(at).id)
+            assertEquals(View.INVISIBLE, start.getChildAt(at).visibility)
+        }
+        // In the narrowest columns the band has the name alone, from the edge, and the frame without its icon, as the gold row's is there.
+        waitIn(times(waiting, 220, 110, yellows))!!.band.let {
+            assertEquals("Maghrib", it.text(R.id.wait_name))
+            assertTrue(listOf(R.id.wait_gap, R.id.wait_gap_medium, R.id.wait_gap_large).all { gap -> it.findViewById<View>(gap).visibility == View.GONE })
+            assertEquals(View.GONE, it.findViewById<View>(R.id.row_left_icon).visibility)
             assertTrue(it.counts())
-            assertEquals("ic_clock", it.pillIcon())
-            assertTrue(it.outlined())
         }
         assertEquals("with the end left at Maghrib it is still Asr", "Asr", goldOf(at(16, 20)).name())
-        // The same in the morning, when no prayer's time has come.
-        goldOf(at(9, 0)).let {
-            assertEquals("Dhuhr", it.name())
-            assertEquals("ic_clock", it.pillIcon())
-            assertTrue(it.outlined())
+        // The same in the morning, when no prayer's time has come: the band is over Dhuhr.
+        times(at(9, 0), 300, 400).let { drawn ->
+            assertTrue(rows(drawn).none { it.gold() })
+            assertEquals("Dhuhr", waitIn(drawn)!!.over)
+            assertEquals("Dhuhr in", waitIn(drawn)!!.band.text(R.id.wait_name))
         }
-        picture("widget-times-waiting", times(waiting, 300, 400, yellows), 300, 400)
-        picture("widget-times-waiting-small", times(waiting, 300, 120, yellows), 300, 120)
+        // The countdown is in the same column whichever it is: drawn at the same size, the frame on the
+        // band ends where the frame on the gold row does, and the name starts where the rows' names do.
+        for ((width, height) in listOf(300 to 400, 370 to 180, 300 to 120, 350 to 350)) {
+            fun laid(view: View) = view.apply {
+                measure(View.MeasureSpec.makeMeasureSpec(width * 3, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(height * 3, View.MeasureSpec.EXACTLY))
+                layout(0, 0, width * 3, height * 3)
+            }
+            fun View.rightIn(root: View): Int { val at = IntArray(2); getLocationInWindow(at); val base = IntArray(2); root.getLocationInWindow(base); return at[0] - base[0] + this.width }
+            fun View.leftIn(root: View): Int { val at = IntArray(2); getLocationInWindow(at); val base = IntArray(2); root.getLocationInWindow(base); return at[0] - base[0] }
+            // The same row both times: Maghrib gold once its time is on, and under the band just before.
+            val before = laid(times(waiting, width, height, yellows))
+            val during = laid(times(at(16, 40, yellows), width, height, yellows))
+            val gold = rows(during).single { it.gold() }
+            assertEquals("Maghrib", gold.name())
+            val band = waitIn(before)!!.band
+            assertEquals(
+                "$width x $height: the frames end in the same place",
+                gold.findViewById<View>(R.id.row_left).rightIn(during), band.findViewById<View>(R.id.row_left).rightIn(before),
+            )
+            assertEquals(
+                "$width x $height: the names start in the same place",
+                rows(before).single { it.name() == "Maghrib" }.findViewById<View>(R.id.row_name).leftIn(before),
+                band.findViewById<View>(R.id.wait_name).leftIn(before),
+            )
+        }
+        val then = waiting.next.at.withHour(16).withMinute(20)
+        picture("widget-times-waiting-morning", times(at(9, 0), 300, 400), 300, 400, asOf = then.withHour(9).withMinute(0))
+        picture("widget-times-current", times(afternoon, 300, 400), 300, 400, asOf = then.withHour(15).withMinute(0))
+        picture("widget-times-waiting-narrow", times(waiting, 220, 110, yellows), 220, 110, asOf = then)
+        picture("widget-times-waiting-two", times(waiting, 370, 180, yellows), 370, 180, asOf = then)
+        picture("widget-times-waiting", times(waiting, 300, 400, yellows), 300, 400, asOf = then)
+        picture("widget-times-waiting-small", times(waiting, 300, 120, yellows), 300, 120, asOf = then)
+        // The other widget has its countdown over the table, so there the band is only a line.
+        PrayerWidgets.currentViews(app, waiting, yellows, size(300, 400)).apply(app, FrameLayout(app)).let { drawn ->
+            assertTrue(rows(drawn).none { it.gold() })
+            val wait = waitIn(drawn)!!
+            assertEquals("Maghrib", wait.over)
+            assertEquals(View.GONE, wait.band.findViewById<View>(R.id.wait_band).visibility)
+            assertEquals(View.VISIBLE, wait.band.findViewById<View>(R.id.wait_line).visibility)
+            picture("widget-current-waiting", drawn, 300, 400, asOf = then)
+        }
+        picture(
+            "widget-current-waiting-two",
+            PrayerWidgets.currentViews(app, waiting, yellows, size(300, 200)).apply(app, FrameLayout(app)), 300, 200, asOf = then,
+        )
         // Every time has its icon before its name, Imsak, Shuruq and midnight included.
         assertEquals(
             mapOf(
@@ -673,18 +753,19 @@ class PrayerTimesTest {
             assertTrue(it.counts())
             assertTrue(it.text(R.id.row_time).isNotEmpty())
         }
-        // With no prayer current the gold row is the next one, counting down to its start.
+        // With no prayer current no row is gold: the wait is on the band over the next prayer.
         val morning = times(at(9, 0), 300, 150)
-        rows(morning).single { it.gold() }.let {
-            assertEquals("Dhuhr", it.name())
-            assertTrue(it.counts())
-        }
-        // Every row is one line tall again, so the columns are level without any filling.
+        assertTrue(rows(morning).none { it.gold() })
+        assertEquals("Dhuhr", waitIn(morning)!!.over)
+        // The rows are as they were, five to a column.
         assertEquals(names.take(5), rows(morning, R.id.table_start).map { it.name() })
         assertEquals(names.drop(5), rows(morning, R.id.table_end).map { it.name() })
-        // Late at night the table is already the new day's: Fajr is gold and nothing has passed.
+        // Late at night the table is already the new day's and nothing has passed: it is still last
+        // evening's Isha, which isn't listed, so the wait for Fajr is at the head of the table.
         val late = times(at(3, 30), 300, 150)
-        assertEquals("Fajr", rows(late).single { it.gold() }.name())
+        assertTrue(rows(late).none { it.gold() })
+        assertEquals("Imsak", waitIn(late)!!.over)
+        assertEquals("Fajr in", waitIn(late)!!.band.text(R.id.wait_name))
         assertTrue(rows(late).none { it.nameColor() == night.passed.light })
 
         // A little taller: a second countdown, to the next prayer, where the current one ends before it.
@@ -756,8 +837,9 @@ class PrayerTimesTest {
         )!!
         val onFriday = times(friday, 300, 150)
         assertEquals(names.map { if (it == "Dhuhr") "Jumu'ah" else it }, rows(onFriday).map { it.name() })
-        assertEquals("Jumu'ah", rows(onFriday).single { it.gold() }.name())
-        assertEquals("ic_prayer_dhuhr", rows(onFriday).single { it.gold() }.icon())
+        assertEquals("Jumu'ah", waitIn(onFriday)!!.over)
+        assertEquals("Jumu'ah in", waitIn(onFriday)!!.band.text(R.id.wait_name))
+        assertEquals("ic_prayer_dhuhr", rows(onFriday).single { it.name() == "Jumu'ah" }.icon())
         assertEquals("Jumu'ah", PrayerWidgets.currentViews(app, friday, beirut, size(60, 60)).apply(app, FrameLayout(app)).text(R.id.widget_headline))
         assertEquals("Jumu'ah starts in", PrayerWidgets.currentViews(app, friday, beirut, size(156, 84)).apply(app, FrameLayout(app)).text(R.id.widget_headline))
         assertEquals(R.string.prayer_jumuah, friday.next.label)
@@ -770,13 +852,22 @@ class PrayerTimesTest {
         assertEquals(listOf("Maghrib", "Isha", ""), rows(fewer, R.id.table_end).map { it.name() })
         assertEquals("Asr", rows(fewer).single { it.gold() }.name())
         val noAsr = times(afternoon, 300, 150, five.copy(widgetTimes = five.widgetTimes - PrayerTime.ASR))
-        assertEquals("the current prayer isn't listed: the next one is gold", "Maghrib", rows(noAsr).single { it.gold() }.name())
-        // With Fajr current but not listed, the gold row is Dhuhr and counts down to Dhuhr, not to sunrise.
+        assertTrue("the current prayer isn't listed: no row is gold", rows(noAsr).none { it.gold() })
+        assertEquals("and the wait for the next one is over its row", "Maghrib", waitIn(noAsr)!!.over)
+        // With Fajr current but not listed, the band is over Dhuhr and counts down to Dhuhr, not to sunrise.
         val dawnNoFajr = times(at(5, 30), 300, 150, five.copy(widgetTimes = five.widgetTimes - PrayerTime.FAJR))
-        assertEquals("Dhuhr", rows(dawnNoFajr).single { it.gold() }.name())
-        assertTrue(rows(dawnNoFajr).single { it.gold() }.counts())
+        assertTrue(rows(dawnNoFajr).none { it.gold() })
+        waitIn(dawnNoFajr)!!.let {
+            assertEquals("Dhuhr", it.over)
+            assertEquals("Dhuhr in", it.band.text(R.id.wait_name))
+            val left = it.band.findViewById<Chronometer>(R.id.row_countdown).base - android.os.SystemClock.elapsedRealtime()
+            assertTrue(abs(left - (at(5, 30).next.at.toInstant().toEpochMilli() - System.currentTimeMillis())) < 2_000)
+        }
+        // Neither of the two is listed: the band names the next prayer all the same, where the day has got to.
         val obligatoryOff = times(afternoon, 300, 150, beirut.copy(widgetTimes = setOf(PrayerTime.SUNRISE, PrayerTime.MIDNIGHT)))
         assertTrue("neither is listed: no gold row", rows(obligatoryOff).none { it.gold() })
+        assertEquals("Midnight", waitIn(obligatoryOff)!!.over)
+        assertEquals("Maghrib in", waitIn(obligatoryOff)!!.band.text(R.id.wait_name))
         assertTrue(rows(times(afternoon, 300, 150, beirut.copy(widgetTimes = emptySet()))).isEmpty())
         store.save(five)
         assertEquals(five.widgetTimes, store.load().widgetTimes)
@@ -930,6 +1021,63 @@ class PrayerTimesTest {
     }
 
     @Test
+    fun `the widgets have tonight's moon before the Hijri date`() {
+        // The lit part alone is drawn: how much of the disc, and on which side.
+        fun lit(elongation: Double, southern: Boolean = false): Pair<Double, Double> {
+            val moon = MoonMark.lit(elongation, southern, px = 40)
+            var left = 0
+            var right = 0
+            for (x in 0 until 40) for (y in 0 until 40) {
+                if (android.graphics.Color.alpha(moon.getPixel(x, y)) > 127) if (x < 20) left++ else right++
+            }
+            val half = Math.PI * 20 * 20 / 2
+            return left / half to right / half
+        }
+        fun near(expected: Double, actual: Double) = abs(expected - actual) < 0.08
+        lit(0.0).let { (left, right) -> assertTrue("new: nothing lit", near(0.0, left) && near(0.0, right)) }
+        lit(90.0).let { (left, right) -> assertTrue("first quarter: the right half", near(0.0, left) && near(1.0, right)) }
+        lit(180.0).let { (left, right) -> assertTrue("full: all of it", near(1.0, left) && near(1.0, right)) }
+        lit(270.0).let { (left, right) -> assertTrue("last quarter: the left half", near(1.0, left) && near(0.0, right)) }
+        lit(45.0).let { (left, right) -> assertTrue("a waxing crescent is a sliver at the right: $left $right", near(0.0, left) && right in 0.15..0.45) }
+        lit(135.0).let { (left, right) -> assertTrue("waxing gibbous: the right half and more: $left $right", left in 0.55..0.85 && near(1.0, right)) }
+        lit(90.0, southern = true).let { (left, right) -> assertTrue("south of the equator it is the other way round", near(1.0, left) && near(0.0, right)) }
+
+        // It is before the Hijri date in both widgets, in the colour of that date, over its whole disc drawn faintly.
+        val state = at(15, 0)
+        val palette = WidgetPalette.of(beirut)
+        fun View.moonBefore(date: Int) {
+            val moon = findViewById<View>(R.id.widget_moon)
+            assertEquals(View.VISIBLE, moon.visibility)
+            val line = moon.parent as ViewGroup
+            assertEquals("right before the date", line.indexOfChild(moon) + 1, line.indexOfChild(findViewById(date)))
+            assertTrue(findViewById<ImageView>(R.id.widget_moon_lit).drawable is android.graphics.drawable.BitmapDrawable)
+            assertTrue(findViewById<ImageView>(R.id.widget_moon_disc).imageAlpha < 100)
+        }
+        times(state, 300, 200).let {
+            it.moonBefore(R.id.widget_headline)
+            assertEquals("15 Jumada al-Akhirah 1448", it.text(R.id.widget_headline))
+            assertEquals(palette.accent.light, (it.findViewById<ImageView>(R.id.widget_moon_lit).colorFilter as android.graphics.PorterDuffColorFilter).let { f -> shadowOf(f).color })
+        }
+        PrayerWidgets.currentViews(app, state, beirut, size(300, 400)).apply(app, FrameLayout(app)).let {
+            it.moonBefore(R.id.widget_hijri)
+            assertEquals("Wed 25 Nov", it.text(R.id.widget_date))
+            assertEquals("15 Jumada al-Akhirah 1448", it.text(R.id.widget_hijri))
+            assertEquals(View.VISIBLE, it.findViewById<View>(R.id.widget_hijri_line).visibility)
+        }
+        // Too small for the dates: no moon either. And none with no location to go by.
+        assertEquals(View.GONE, PrayerWidgets.currentViews(app, state, beirut, size(156, 84)).apply(app, FrameLayout(app)).findViewById<View>(R.id.widget_hijri_line).visibility)
+        assertEquals(View.GONE, times(null, 300, 200).findViewById<View>(R.id.widget_moon).visibility)
+        // The 15th of the month is a full moon, or all but.
+        assertTrue(Moon.phaseAt(state.nextEvent.at.toInstant()).illumination > 0.95)
+        // A week later it is waning, lit on the left.
+        val week = PrayerClock.at(ZonedDateTime.of(LocalDate.of(2026, 12, 2), LocalTime.of(15, 0), ZoneId.of("Asia/Beirut")), beirut.calcParams()!!)!!
+        assertFalse(Moon.phaseAt(week.nextEvent.at.toInstant()).waxing)
+        picture("widget-times-moon-waning", times(week, 300, 200), 300, 200, asOf = week.nextEvent.at.withHour(15).withMinute(0))
+        val crescent = PrayerClock.at(ZonedDateTime.of(LocalDate.of(2026, 12, 13), LocalTime.of(15, 0), ZoneId.of("Asia/Beirut")), beirut.calcParams()!!)!!
+        picture("widget-times-moon-crescent", times(crescent, 300, 200), 300, 200, asOf = crescent.nextEvent.at.withHour(15).withMinute(0))
+    }
+
+    @Test
     @Config(qualifiers = "ar-rLB-w411dp-h891dp-420dpi")
     fun `the widgets speak Arabic and say so when there is no location`() {
         val arabic = listOf("الإمساك", "الفجر", "الشروق", "الضحى", "الظهر", "العصر", "المغرب", "العشاء", "منتصف الليل", "قيام الليل")
@@ -952,7 +1100,12 @@ class PrayerTimesTest {
         val friday = PrayerClock.at(
             ZonedDateTime.of(LocalDate.of(2026, 11, 27), LocalTime.of(9, 0), ZoneId.of("Asia/Beirut")), beirut.calcParams()!!,
         )!!
-        assertEquals("الجمعة", rows(times(friday, 300, 150)).single { it.gold() }.name())
+        // On a Friday morning the wait is for the Friday prayer, on the band over its row.
+        waitIn(times(friday, 300, 150))!!.let {
+            assertEquals("الجمعة", it.over)
+            assertEquals("الجمعة بعد", it.band.text(R.id.wait_name))
+        }
+        picture("ar-widget-times-waiting", times(friday, 300, 150), 300, 150, asOf = friday.next.at.withHour(9).withMinute(0))
         val emptyTimes = times(null, 330, 350)
         assertEquals(listOf("افتح مواقيت الصلاة لتحديد موقعك"), texts(emptyTimes).filter { it.isNotEmpty() })
         assertTrue(rows(emptyTimes).isEmpty())
@@ -1012,6 +1165,19 @@ class PrayerTimesTest {
         (if (column != null) listOf(column) else listOf(R.id.table_start, R.id.table_end))
             .map { view.findViewById<ViewGroup>(it) }
             .flatMap { group -> (0 until group.childCount).map(group::getChildAt) }
+            // The band with the wait for the next prayer sits between rows and is not one.
+            .filter { it.id != R.id.wait }
+
+    /** The band between two rows with the wait for the next prayer, and the row it is [over]. */
+    private class Wait(val band: View, val over: String?)
+
+    /** The band of a table, where it has one that is shown. */
+    private fun waitIn(view: View): Wait? =
+        listOf(R.id.table_start, R.id.table_end).map { view.findViewById<ViewGroup>(it) }.firstNotNullOfOrNull { column ->
+            val children = (0 until column.childCount).map(column::getChildAt)
+            val at = children.indexOfFirst { it.id == R.id.wait && it.visibility == View.VISIBLE }
+            if (at < 0) null else Wait(children[at], children.drop(at + 1).firstOrNull { it.id != R.id.wait }?.name()?.takeIf { it.isNotEmpty() })
+        }
 
     private fun View.text(id: Int) = findViewById<TextView>(id).text.toString()
 
@@ -1031,7 +1197,19 @@ class PrayerTimesTest {
     private fun View.iconDp(): Int? = shownMark()?.let { Math.round(it.layoutParams.width / resources.displayMetrics.density) }
 
     /** Saves a picture of [view] at [widthDp] x [heightDp] to app/build/screens. */
-    private fun picture(name: String, view: View, widthDp: Int, heightDp: Int) {
+    /**
+     * A picture of a widget. One drawn for a moment other than now is given [asOf], that moment,
+     * so its countdowns read as they did then and not as a wait from today.
+     */
+    private fun picture(name: String, view: View, widthDp: Int, heightDp: Int, asOf: ZonedDateTime? = null) {
+        if (asOf != null) {
+            val ago = System.currentTimeMillis() - asOf.toInstant().toEpochMilli()
+            fun rebase(v: View) {
+                if (v is Chronometer) v.base += ago
+                if (v is ViewGroup) (0 until v.childCount).forEach { rebase(v.getChildAt(it)) }
+            }
+            rebase(view)
+        }
         val controller = Robolectric.buildActivity(ComponentActivity::class.java).setup()
         val activity = controller.get()
         val density = activity.resources.displayMetrics.density

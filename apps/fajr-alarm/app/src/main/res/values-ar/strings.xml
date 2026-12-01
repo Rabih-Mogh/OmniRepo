@@ -417,6 +417,7 @@
     <string name="widget_color_text">النص</string>
     <string name="widget_color_highlight">التمييز: الصلاة الحالية</string>
     <!-- The widgets' bottom line, where there is room for it. %1$s a day and a clock time -->
+    <string name="widget_wait">%1$s بعد</string>
     <string name="widget_alarm">المنبّه: %1$s</string>
     <string name="widget_alarm_off">المنبّه متوقف</string>
 
