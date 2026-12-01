@@ -585,17 +585,43 @@ On the hearing the app itself makes, the three rows are 88, 29 and 9 words (8.2%
 above was worked out on that one hearing, which is why it does better there than on the
 other three; the table is the fairer figure. Of second hearings tried (shifted, with
 more silence before it, a twelfth slower to a seventh faster), a tenth faster left the
-fewest false remarks. The experts' recordings were not to hand to hear twice; a second
-hearing can only take remarks away, so they are no worse off than above.
+fewest false remarks. On the experts' recordings, fetched again for it, the second
+hearing takes away 3 of the 18 words remarked on (15 of 2,175 left, 0.69%) and adds none.
 
-**What a second hearing does not mend.** The mistake the learners made most, a nun
-that should be hidden held clearly instead (94 of the 214), the model writes as a nun
-well hidden in 52 of the clips, and it is not in two minds about it: where it wrote the
-hidden nun and the teachers heard a clear one, the chance it gave a clear nun was
-nought, every time, and the nasal sound was as long as the experts'. Nothing in what
-this model gives tells the two apart. A ghunnah cut short it catches three times in
-four; measuring its length by the clock would catch more of the learners' and would
-call one in five of the experts' full ones short, so that was left out.
+**And a hidden nun said clearly is told by how near the model came to a clear one**
+(`HeardScript.clearNun`, `Corrections.CLEAR_NUN`). The mistake the learners made most, a
+nun that should be hidden held clearly instead (94 of the 214), the model writes as a
+nun well hidden three times in four. Where it does, the chance it gives a clear nun is
+next to nothing either way, but not equally so: averaged over the length of the nun, in
+logs, it sits about three higher when the teachers heard a clear one. So where the model
+wrote a hidden nun and that average is above a cut (-24), the nun is told as said
+clearly. It is one number the model already gives, with one cut; nothing was fitted to
+the verse.
+
+Measured on 1,152 recitations of «أَنتَ» by 138 learners that the model wrote as hidden
+(obadx/qdat, each marked by its teachers): above the cut lie 124 of the 350 marked clear
+and 12 of the 802 marked hidden. On the 159 clips with the app's own checker: 31 of the
+94 clear nuns told where 15 were, 117 of the 214 mistakes named where 101 were, and one
+word more remarked on of those the teachers passed (10 of 1,069). On the experts, 2 of
+140 hidden nuns before fourteen different letters are told as clear, both by the fastest
+reciter; the words remarked on stay 15 of 2,175.
+
+**What was tried and left out.**
+- *The model's ten other outputs* (heavy or light, echo, nasal and seven more qualities
+  of a letter, in its full weights only). They work, each disagreeing with the teachers'
+  table on 3 to 7 sounds in 100, but they read the same inner layer as the letters do
+  and repeat their mistakes: where the letters were wrong in a way that changes a
+  quality, the quality sided with the wrong letter 102 times and with the teachers 24.
+  And a clear nun and a hidden one have the same ten qualities.
+- *A formula fitted on the model's inner layer* for the clear nun: with whole reciters
+  held out it finds a little more (4 to 5 in 10) but knows only a nun before ت: on the
+  experts it called hidden nuns before ك ق د ش clear. The one number above does not.
+- *Three or four hearings a few milliseconds apart, averaged into one*: more remarks on
+  the experts (20 to 24 words), not fewer.
+- *The second hearing confirming remarks about a rule too*: 2 fewer words on the experts
+  and 7 real mistakes lost.
+- *A ghunnah's length by the clock*: it would catch more of the learners' short ones and
+  call one in five of the experts' full ones short.
 
 How it listens:
 
@@ -641,11 +667,21 @@ What to expect of it, and what not:
   verse's end, a few the model mishearing. On 159 clips of learners marked by human
   experts (obadx/qdat_bench, the end of 5:109: 1,272 words, 203 of them wrong) it marked
   65 in 100 of the wrong words and 10 in 100 of the words the experts marked right; with
-  the care and the second hearing described above it marks 56 in 100 of the wrong words
-  and about 1 in 100 of the right ones, and where it marks a word, what it says of it
-  is right three times in four, not twice in five. The wrong words it passes over are nearly all a nun that was
-  not hidden, which it seldom hears. It is an aid for going over a
-  recitation, not a teacher.
+  the care, the second hearing and the measure of a clear nun described above it marks
+  61 in 100 of the wrong words and about 1 in 100 of the right ones, and where it marks
+  a word, what it says of it is right five times in six, not twice in five. The wrong
+  words it passes over are still mostly a nun that was not hidden: it hears one in three
+  of those. It is an aid for going over a recitation, not a teacher.
+- All of that is one verse and its reciters. On other verses it is less sure. Tried on
+  clips of surahs 1 and 90 to 114 by other learners, each word marked or passed by one
+  reviewer (sobolev210/quran-recitation-errors; the 99 clips of it that are cut at the
+  verse, 412 words): it remarked on 8 of the 27 words the reviewer marked, 4 of the 19
+  marked for a letter, and on one in eight of the words the reviewer passed. The
+  reviewer seldom marked tajweed (the same short ghunnah recurs unmarked from reciter to
+  reciter) and many clips end clipped, so how many of those remarks are right is not
+  known. What it does show: a letter said badly it mostly misses. In about half of those
+  the model wrote the right letter (a ض or a ر said poorly is not another letter in its
+  script), and making it less careful brought none back.
 - A model forty times the size (Quran Muaalem, 876 MB) was measured beside it: it finds
   no more of the mistakes (63 in 100), and marks fewer right words wrong on the learners
   (4 in 100) but as many on the experts. It was left out.

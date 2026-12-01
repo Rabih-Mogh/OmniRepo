@@ -192,6 +192,8 @@ object Corrections {
      *  - A hamza alone left out is not told: between two words the model loses it.
      *  - A letter of qalqalah a breath ends on, heard as another letter with no echo, is an
      *    echo left off and not a letter left out as well.
+     *  - A nun it wrote as hidden was said clearly if it gave a clear nun more chance than
+     *    it does over a hidden one (see [CLEAR_NUN]).
      */
     class Care(
         val far: Float = 0.95f, val several: Float = 0.8f, val rival: Float = 0.05f, val signs: Boolean = false,
@@ -253,6 +255,20 @@ object Corrections {
 
     /** The last sound heard was cut off by the recording's end if it lasted less than this share of a short vowel. */
     private const val CUT = 0.5f
+
+    /**
+     * A nun the model wrote as hidden was said clearly all the same if, over its length,
+     * the chance the model gave a clear ن averaged above this (in logs: see
+     * [HeardScript.clearNun]). The model writes the hidden nun where one is due nearly
+     * whatever was said: of the nuns teachers marked as said clearly it wrote three in four
+     * as hidden. But it gives a clear ن a little more chance when that is what it heard.
+     *
+     * Measured on 1,152 recitations of «أَنتَ» by 138 learners which it wrote as hidden:
+     * above this lie 124 of the 350 their teachers marked clear and 12 of the 802 they
+     * marked hidden. On a second marking of 117 of them, 18 of 53 and none of 64. And of
+     * 140 hidden nuns of five expert reciters, before fourteen different letters, one.
+     */
+    private const val CLEAR_NUN = -24f
 
     /**
      * Whether [heard] was recited too fast for its lengths to be judged: its long vowels
@@ -427,10 +443,13 @@ object Corrections {
                     add(Correction(Fault.QALQALAH_MISSING, clear = false, wanted = if (u.from > 0) ref[u.from - 1].toString() else ""))
                 }
                 Listened.IKHFA -> {
-                    val n = run(got, hs, max(he, hs + 1), 'ں')[0]
+                    val hidden = run(got, hs, max(he, hs + 1), 'ں')
+                    val n = hidden[0]
                     held = n
                     // A clear nun with no more than a touch of the hidden one beside it was said clearly.
                     if ((n == 0 || (allows && n == 1)) && 'ن' in slice(hs, he + 1)) add(Correction(Fault.IKHFA_CLEAR, clear = false))
+                    // And so was one written as hidden to which the model gave a clear nun more chance than it gives a hidden one.
+                    else if (allows && n > 0 && heard.clearNun(hidden[1], hidden[2]) > CLEAR_NUN) add(Correction(Fault.IKHFA_CLEAR, clear = false))
                     else if (n != 0 && n < u.counts - 1) add(Correction(Fault.IKHFA_SHORT, clear = false))
                 }
                 Listened.IQLAB -> if ('۾' !in slice(hs - 1, he + 1)) add(Correction(Fault.IQLAB_MISSED, clear = false))
