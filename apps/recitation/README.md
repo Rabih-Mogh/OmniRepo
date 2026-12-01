@@ -515,6 +515,88 @@ there was nothing to measure the last rule on, and the model itself hears no bet
 it did. Making it hear better means training it, on recordings marked letter by letter,
 which this app has none of.
 
+**And it allows for what the model hears badly** (`Corrections.Care.allows`). Taken kind
+by kind on the learners' clips, the remarks about a rule of tajweed were nearly always
+right (a ghunnah cut short, an echo left off, a hidden nun said clearly: 92 right and 1
+wrong), and the remarks about the wording itself nearly always wrong (a long vowel "not
+lengthened", a letter "said once", a sound "left out", another vowel, another letter: 16
+right and 147 wrong), most of them in clips recited fast or heard badly at their two ends. A second,
+much larger model (Quran Muaalem) agreed with almost none of those: of 13 hamzas the
+small model had "left out", it heard 12. So, where the app used to correct:
+- **a long vowel the model wrote short** is not called "not lengthened" if by the clock
+  it lasted a quarter longer than the reciter's own short vowels (the middle one of the
+  recitation, of three or more), or was written as its letter (a و after a damma, a ي
+  after a kasra);
+- **recited fast**, at ten sounds a second or more over two seconds, long vowels and
+  doubled letters are not judged at all, and the result says so ("You recited fast, so
+  the long vowels and doubled letters weren't checked"), so that none is taken as
+  passed. Five expert reciters reach that pace in one verse in a hundred; of the long
+  vowels called missing in the learners' clips at that pace, four in five had been held;
+- **a doubled letter written once** is not judged where the sounds right beside it were
+  heard differently too;
+- **an opening heard as something else altogether** (two sounds or more changed at once)
+  is not judged as far as that goes, and **a last vowel the recording was cut on** is not
+  called short;
+- **a hamza alone left out** between two words is not told;
+- **another vowel** is told only if the model is as sure as for a letter nothing like it
+  (0.95): on the experts it never once wrote another vowel, on the learners 31 times,
+  after ع and before ي, where their teachers heard the right one;
+- **a letter of qalqalah a breath ends on**, heard as another letter with no echo, is
+  told as the echo left off and not as a sound left out as well; and a clear nun with
+  only a touch of the hidden one beside it is told as said clearly, not as cut short.
+
+Measured as before (322 expert verses, 2,175 words; 159 learner clips, 1,272 words, 203
+of them wrong; a long wait between two sounds standing in for the silences): words the
+learners' teachers passed that the app remarked on, 88 before and 29 now (8.2% to 2.7%);
+its remarks that were right, 39 in 100 before and 63 now; expert words remarked on, 21
+before and 18 now (0.97% to 0.83%). The cost: of the 214 mistakes in the teachers'
+transcripts it names 105 where it named 109, the four being long vowels left short in
+clips recited fast, which it now passes over with the note above. Of its 61 remarks that
+are still wrong, most are a letter the model is sure it heard (17) and a sound it is
+sure it didn't (17); no rule tells those from real ones.
+
+**So a remark about the wording has to be heard twice** (`core/…/SecondHearing.kt`,
+`Corrections.confirmed`). What the model writes is not steady. Given the same learner's
+clip shifted by a hundredth of a second, played a few parts in a hundred faster or
+slower, quieter, or with a breath of noise, it remarks on anything from 29 to 57 of the
+words their teachers passed, and it is the remarks about the wording that come and go:
+the ones about a rule of tajweed hardly move. So when a recitation has a remark about the wording in it (a sound left
+out or added, a letter or a vowel said for another, a long vowel not lengthened, a
+doubled letter said once, a word not said), the model is given the sound again, played
+a tenth faster, and the remark is told only if it makes it of the same word that time
+too. Remarks about a rule are the first hearing's alone, lengths and all, since the
+second is played faster; a word the first hearing took for not said and the second
+heard is told as said. A recitation with no such remark is heard once, as before; of
+the learners' clips one in three was heard twice.
+
+Measured on the learners' clips with the sound itself (159 clips, fetched again for
+this), over four first hearings that differ by no more than the model's own
+unsteadiness (as the app hears it; shifted by 5 ms; quieter; with faint noise), so that
+no figure rests on one lucky hearing:
+
+| | words the teachers passed, remarked on | of the 214 mistakes, named |
+|---|---|---|
+| before any of this | 98 of 1,069 (9.1%) | 110 |
+| with the care above | 41 (3.8%) | 106 |
+| and the second hearing | 13 (1.2%) | 102 |
+
+On the hearing the app itself makes, the three rows are 88, 29 and 9 words (8.2%, 2.7%,
+0.8%), and of the remarks it still makes, 79 in 100 are right where 39 were. The care
+above was worked out on that one hearing, which is why it does better there than on the
+other three; the table is the fairer figure. Of second hearings tried (shifted, with
+more silence before it, a twelfth slower to a seventh faster), a tenth faster left the
+fewest false remarks. The experts' recordings were not to hand to hear twice; a second
+hearing can only take remarks away, so they are no worse off than above.
+
+**What a second hearing does not mend.** The mistake the learners made most, a nun
+that should be hidden held clearly instead (94 of the 214), the model writes as a nun
+well hidden in 52 of the clips, and it is not in two minds about it: where it wrote the
+hidden nun and the teachers heard a clear one, the chance it gave a clear nun was
+nought, every time, and the nasal sound was as long as the experts'. Nothing in what
+this model gives tells the two apart. A ghunnah cut short it catches three times in
+four; measuring its length by the clock would catch more of the learners' and would
+call one in five of the experts' full ones short, so that was left out.
+
 How it listens:
 
 - **The model.** The model that follows a reciter's recording was trained on ordinary
@@ -557,10 +639,13 @@ What to expect of it, and what not:
   reciters (2,175 words, all correct): 41 words remarked on before stops were told by
   the silences, 29 with them (1.3%); most of the rest are the recording cut off at a
   verse's end, a few the model mishearing. On 159 clips of learners marked by human
-  experts (obadx/qdat_bench, the end of 5:109: 1,272 words, 203 of them wrong) it marks
-  65 in 100 of the wrong words, and 10 in 100 of the words the experts marked right. It
-  does not hear a nun held but not hidden. It is an aid for going over a recitation, not
-  a teacher.
+  experts (obadx/qdat_bench, the end of 5:109: 1,272 words, 203 of them wrong) it marked
+  65 in 100 of the wrong words and 10 in 100 of the words the experts marked right; with
+  the care and the second hearing described above it marks 56 in 100 of the wrong words
+  and about 1 in 100 of the right ones, and where it marks a word, what it says of it
+  is right three times in four, not twice in five. The wrong words it passes over are nearly all a nun that was
+  not hidden, which it seldom hears. It is an aid for going over a
+  recitation, not a teacher.
 - A model forty times the size (Quran Muaalem, 876 MB) was measured beside it: it finds
   no more of the mistakes (63 in 100), and marks fewer right words wrong on the learners
   (4 in 100) but as many on the experts. It was left out.

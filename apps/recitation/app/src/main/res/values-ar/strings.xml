@@ -331,6 +331,7 @@
     <string name="recite_sound_words">%1$d من %2$d كلمة سليمة</string>
     <string name="recite_all_sound">لم يُسمع ما يحتاج إلى تصحيح.</string>
     <string name="recite_tap">اضغط كلمة معلَّمة لترى ما تراجعه.</string>
+    <string name="recite_fast">قرأتَ بسرعة، فلم تُفحص المدود ولا الحروف المشدَّدة. اقرأها بتمهُّل لتُفحص أيضًا.</string>
     <string name="recite_clear">لحن جليّ</string>
     <string name="recite_fine">لحن خفيّ</string>
     <string name="recite_caution">قد يخطئ هذا. هو عون على مراجعة قراءتك وليس معلّمًا: اعرض ما يعلّمه على من يسمعك.</string>

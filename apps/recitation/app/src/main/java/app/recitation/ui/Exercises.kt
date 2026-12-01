@@ -327,7 +327,7 @@ fun DrillScreen(
         // Only what the exercise is about is left of what was heard.
         state = when {
             !ready && fetching != null && state == Reciting.Idle -> Reciting.Fetching(R.string.recite_getting_model, fetching)
-            state is Reciting.Heard -> Reciting.Heard(Drills.only(drill, state.words))
+            state is Reciting.Heard -> Reciting.Heard(Drills.only(drill, state.words), state.fast)
             else -> state
         },
         needsModel = !ready,

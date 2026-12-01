@@ -226,6 +226,157 @@ class CorrectionsTest {
         assertEquals(listOf("م>ج"), letters(Corrections.of(expected, misheard(script, 'م', 'ج', sure = 0.9f), care = Corrections.Care.ENGINE)))
     }
 
+    /** [said] as the model would give it, sure of every sound, each sound lasting [each] seconds but those in [lasting], which are given their own. */
+    private fun timed(said: String, each: Float, lasting: Map<Int, Float> = emptyMap()): HeardScript {
+        val times = FloatArray(said.length + 1)
+        for (i in said.indices) times[i + 1] = times[i] + (lasting[i] ?: each)
+        return HeardScript(said, FloatArray(said.length) { 1f }, times)
+    }
+
+    private fun verse(name: String) = TajweedReference.verse(cases().first { it.name.contains(" $name as recited") }.reference)
+
+    private fun faultsOf(words: List<WordRecited>) = words.flatMap { w -> w.corrections.map { "${w.index}:${it.fault}" } }
+
+    @Test
+    fun `a long vowel the model wrote short is not called missing if by the clock it was held`() {
+        val (expected, script) = second()
+        // «لِلَّهِ» with its alif not written: the fatha before it is the thirteenth sound.
+        val said = script.replaceFirst("لَاا", "لَ")
+        // It lasted no longer than the reciter's other short vowels: not lengthened.
+        assertEquals(listOf("1:MADD_MISSING"), faultsOf(Corrections.of(expected, timed(said, 0.2f))))
+        // It lasted half as long again: the model wrote it short, but it was held.
+        assertEquals(emptyList(), faultsOf(Corrections.of(expected, timed(said, 0.2f, mapOf(12 to 0.3f)))))
+        // The rule engine goes by what is written alone.
+        assertEquals(listOf("1:MADD_MISSING"), faultsOf(Corrections.of(expected, timed(said, 0.2f, mapOf(12 to 0.3f)), care = Corrections.Care.ENGINE)))
+        // Written as its letter, a ي after the kasra: held all the same.
+        assertEquals(emptyList(), faultsOf(Corrections.of(expected, timed(script.replaceFirst("ۦۦۦۦ", "يي"), 0.2f))))
+    }
+
+    @Test
+    fun `recited fast, long vowels and doubled letters are not judged, and that is told`() {
+        val (expected, script) = second()
+        // The alif of «لِلَّهِ» not written, and «رَبِّ» with one ب.
+        val said = script.replaceFirst("لَاا", "لَ").replaceFirst("بب", "ب")
+        val slow = timed(said, 0.2f)
+        assertEquals(listOf("1:MADD_MISSING", "2:SHADDA_MISSING"), faultsOf(Corrections.of(expected, slow)))
+        assertEquals(false, Corrections.fast(slow))
+        // Sixteen sounds a second, which no expert reciter comes near: the model doesn't hear lengths at that pace.
+        val fast = timed(said, 0.061f)
+        assertEquals(emptyList(), faultsOf(Corrections.of(expected, fast)))
+        assertEquals(true, Corrections.fast(fast))
+        // A word or two is too little to tell the pace by.
+        assertEquals(false, Corrections.fast(timed(said.take(8), 0.061f)))
+        // Sounds that weren't timed have no pace.
+        assertEquals(false, Corrections.fast(HeardScript(said, FloatArray(said.length) { 1f }, FloatArray(0))))
+    }
+
+    @Test
+    fun `a doubled letter written once is not judged where the sounds beside it were heard differently too`() {
+        val (expected, script) = second()
+        assertEquals(listOf("2:SHADDA_MISSING"), faultsOf(Corrections.of(expected, timed(script.replaceFirst("رَببِ", "رَبِ"), 0.2f))))
+        // The vowel before it wasn't heard either: that word wasn't heard well enough to say its ب was said once.
+        assertEquals(emptyList(), faultsOf(Corrections.of(expected, timed(script.replaceFirst("رَببِ", "ربِ"), 0.2f))))
+        assertEquals(listOf("2:SHADDA_MISSING"), faultsOf(Corrections.of(expected, timed(script.replaceFirst("رَببِ", "ربِ"), 0.2f), care = Corrections.Care.ENGINE)))
+    }
+
+    @Test
+    fun `a vowel said for another is told only when the model is very sure`() {
+        val (expected, script) = second()
+        // The damma of «ٱلْحَمْدُ» heard as a kasra.
+        assertEquals(emptyList(), faultsOf(Corrections.of(expected, misheard(script, 'ُ', 'ِ', sure = 0.9f))))
+        assertEquals(listOf("0:VOWEL"), faultsOf(Corrections.of(expected, misheard(script, 'ُ', 'ِ', sure = 0.99f))))
+        assertEquals(listOf("0:VOWEL"), faultsOf(Corrections.of(expected, misheard(script, 'ُ', 'ِ', sure = 0.9f), care = Corrections.Care.ENGINE)))
+    }
+
+    @Test
+    fun `a hamza alone left out between two words is not told`() {
+        // Al-Fatihah's fifth verse: «وَإِيَّاكَ» heard without its hamza and the hamza's vowel.
+        val words = verse("1:5")
+        val expected = Expected.breath(words, 0, words.size)
+        val said = expected.script.replaceFirst("وَءِ", "وَ")
+        assertEquals(emptyList(), faultsOf(Corrections.of(expected, timed(said, 0.2f))))
+        assertEquals(listOf("2:DROPPED"), faultsOf(Corrections.of(expected, timed(said, 0.2f), care = Corrections.Care.ENGINE)))
+    }
+
+    @Test
+    fun `a letter of qalqalah a breath ends on, heard as another letter, is an echo left off and nothing more`() {
+        // «ٱلْحَمْدُ» stopped on: its د is to be echoed. The model heard a ت, as it does of a د that isn't.
+        val words = verse("1:2")
+        val expected = Expected.breath(words, 0, 1)
+        assertEquals("ءَلحَمدڇ", expected.script)
+        assertEquals(listOf("0:QALQALAH_MISSING"), faultsOf(Corrections.of(expected, timed("ءَلحَمت", 0.2f))))
+        assertTrue(faultsOf(Corrections.of(expected, timed("ءَلحَمت", 0.2f), care = Corrections.Care.ENGINE)).size > 1)
+        // The letter not heard at all is a letter left out as well.
+        assertEquals(listOf("0:DROPPED", "0:QALQALAH_MISSING"), faultsOf(Corrections.of(expected, timed("ءَلحَم", 0.2f))).sorted())
+    }
+
+    @Test
+    fun `an opening heard as something else, and a last vowel the recording was cut on, are not judged`() {
+        // Ya-Sin's first verse with «يَا» heard as two other sounds: its alif is not called missing.
+        val words = verse("36:1")
+        val expected = Expected.breath(words, 0, words.size)
+        val said = "عع" + expected.script.drop(4)
+        assertEquals("يَاا", expected.script.take(4))
+        assertTrue(faultsOf(Corrections.of(expected, timed(said, 0.2f))).none { it.endsWith("MADD_MISSING") })
+        assertTrue(faultsOf(Corrections.of(expected, timed(said, 0.2f), care = Corrections.Care.ENGINE)).any { it.endsWith("MADD_MISSING") })
+        // An-Naba's sixth verse as a recording cut at its last sound gave it: «مِهَٰدًا» without the alif it is stopped on,
+        // and its last fatha over almost as soon as it began.
+        val heard = cases().first { it.name.contains("r3_s78 78:6 as recited") }.heard.symbols
+        val whole = verse("78:6")
+        val recited = Expected.recited(whole, heard)
+        val last = whole.size - 1
+        val cut = timed(heard, 0.2f, mapOf(heard.length - 1 to 0.02f))
+        assertEquals(listOf("$last:MADD_MISSING"), faultsOf(Corrections.of(recited, cut, care = Corrections.Care.ENGINE)))
+        assertEquals(emptyList(), faultsOf(Corrections.of(recited, cut)))
+        // Said to its end and no longer than any other short vowel, it was not lengthened.
+        assertEquals(listOf("$last:MADD_MISSING"), faultsOf(Corrections.of(recited, timed(heard, 0.2f))))
+    }
+
+    @Test
+    fun `a remark about the wording stands only if a second hearing makes it too`() {
+        val (expected, script) = second()
+        // The first hearing: «ٱلْحَمْدُ» with a ه for its ح, the alif of «لِلَّهِ» not written, and the last madd held far too long.
+        val first = Corrections.of(expected, timed(misheard(script, 'ح', 'ه').symbols.replaceFirst("لَاا", "لَ").replaceFirst("ۦۦۦۦ", "ۦۦۦۦۦۦۦۦ"), 0.2f))
+        assertEquals(listOf("0:LETTER", "1:MADD_MISSING", "3:MADD_LONG"), faultsOf(first))
+        assertTrue(Corrections.wording(first))
+        // A second hearing that makes the same of the first word and hears the alif: the letter stands, the alif is no longer missing.
+        val again = Corrections.of(expected, timed(misheard(script, 'ح', 'ه').symbols, 0.2f))
+        val stood = Corrections.confirmed(first, again)
+        // What is told of a rule (the madd held too long) is the first hearing's alone to tell.
+        assertEquals(listOf("0:LETTER", "3:MADD_LONG"), faultsOf(stood))
+        // The word let off is sound, and what was listened for in it is told as kept.
+        assertTrue(stood[1].sound && stood[1].measures.isNotEmpty() && stood[1].measures.all { it.fault == null && it.heard == it.wanted })
+        // A second hearing with nothing to say leaves only the rule.
+        assertEquals(listOf("3:MADD_LONG"), faultsOf(Corrections.confirmed(first, Corrections.of(expected, timed(script, 0.2f)))))
+        // Nothing about the wording in it: nothing to stand on a second hearing.
+        assertEquals(false, Corrections.wording(Corrections.confirmed(first, Corrections.of(expected, timed(script, 0.2f)))))
+    }
+
+    @Test
+    fun `a word the first hearing took for unsaid and the second heard is told as said`() {
+        val (expected, script) = second()
+        // «رَبِّ» not heard at all the first time, and heard the second.
+        val first = Corrections.of(expected, timed(script.replaceFirst("رَببِ", ""), 0.2f))
+        assertEquals(listOf("2:WORD_MISSING"), faultsOf(first))
+        val stood = Corrections.confirmed(first, Corrections.of(expected, timed(script, 0.2f)))
+        assertEquals(emptyList(), faultsOf(stood))
+        assertEquals(false, stood[2].unsaid)
+        // Not heard either time, it was not said.
+        assertEquals(listOf("2:WORD_MISSING"), faultsOf(Corrections.confirmed(first, first)))
+    }
+
+    @Test
+    fun `the second hearing is the same sound played a tenth faster`() {
+        val sound = FloatArray(16_000) { it.toFloat() }
+        val faster = SecondHearing.sound(sound)
+        assertEquals(14_545, faster.size)
+        // Each sample is taken from between the two it falls among: a steady climb stays one, a tenth steeper.
+        assertEquals(0f, faster[0])
+        assertEquals(1.1f, faster[1], 0.001f)
+        assertEquals(11_000f, faster[10_000], 0.01f)
+        assertEquals(0, SecondHearing.sound(FloatArray(0)).size)
+    }
+
     @Test
     fun `the place a reciter has reached is found from the last few seconds heard`() {
         // Every expert verse of three words or more, followed as it is recited: a look every 0.4 s at the last 3.5 s of sound.
