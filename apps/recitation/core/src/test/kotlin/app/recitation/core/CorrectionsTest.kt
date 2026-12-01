@@ -470,4 +470,27 @@ class CorrectionsTest {
         assertEquals(List(8) { emptyList<Fault>() } + List(4) { listOf(Fault.WORD_MISSING) }, words.map(::faults))
         assertEquals(listOf(7), words.filter { it.stopped }.map { it.index })
     }
+
+    @Test
+    fun `a nun written as hidden was said clearly if the model gave a clear nun more chance than it gives a hidden one`() {
+        // «تَنزِيلَ», as an expert recited it and the model wrote it: its nun hidden.
+        val case = cases().first { it.name.contains("r7_s36 36:5 as recited") }
+        val expected = Expected.recited(TajweedReference.verse(case.reference), case.heard.symbols)
+        // What the model gave a clear nun over each frame of the hidden one, in logs; two frames a sound.
+        fun heard(clear: Float?): HeardScript {
+            val h = case.heard
+            val times = h.times + floatArrayOf(h.times.last() + 0.1f)
+            if (clear == null) return HeardScript(h.symbols, h.sureness, times)
+            val nuns = FloatArray(h.symbols.length) { 2 * (if (h.symbols[it] == 'ں') clear else -40f) }
+            return HeardScript(h.symbols, h.sureness, times, FloatArray(0), nuns, IntArray(h.symbols.length) { 2 })
+        }
+        fun clearly(script: HeardScript, care: Corrections.Care = Corrections.Care.USUAL) = "0:IKHFA_CLEAR" in faultsOf(Corrections.of(expected, script, care = care))
+        // As little chance as it gives one over a nun that was hidden: nothing to say.
+        assertEquals(false, clearly(heard(-30f)))
+        // Markedly more: the nun was said clearly, though the model wrote it as hidden.
+        assertEquals(true, clearly(heard(-20f)))
+        // Not where that wasn't kept, nor for the rule engine the corrections were written after.
+        assertEquals(false, clearly(heard(null)))
+        assertEquals(false, clearly(heard(-20f), Corrections.Care.ENGINE))
+    }
 }

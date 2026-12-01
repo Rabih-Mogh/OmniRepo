@@ -32,4 +32,24 @@ class HeardScriptTest {
         assertEquals('ق', HeardScript.twinOf('ك'))
         assertEquals(null, HeardScript.twinOf('ب'))
     }
+
+    @Test
+    fun `how near the model came to a clear nun is kept over the length of each sound`() {
+        // Silence, a hidden nun held over three frames (the middle one quiet), a ت over two, silence.
+        val frames = listOf(
+            frame(null to 0.99f), frame('ں' to 0.99f, 'ن' to 1e-3f), frame(null to 0.9f, 'ن' to 1e-5f), frame('ں' to 0.99f, 'ن' to 1e-4f),
+            frame('ت' to 0.99f, 'ن' to 1e-2f), frame(null to 0.99f, 'ن' to 1e-2f),
+        )
+        val heard = HeardScript.read(frames.flatMap { it.toList() }.toFloatArray(), frames.size)
+        assertEquals("ںںت", heard.symbols)
+        // Over the hidden nun, from where it began to where the ت did: the three frames' logs, averaged.
+        assertEquals((ln(1e-3f) + ln(1e-5f) + ln(1e-4f)) / 3, heard.clearNun(0, 2), 0.001f)
+        // Over its first sound alone: the frame it began on and the quiet one after it.
+        assertEquals((ln(1e-3f) + ln(1e-5f)) / 2, heard.clearNun(0, 1), 0.001f)
+        assertEquals(ln(1e-2f), heard.clearNun(2, 3), 0.001f)
+        // Nothing to say outside the script, or of a script read without it.
+        assertEquals(true, heard.clearNun(2, 2).isNaN())
+        assertEquals(true, heard.clearNun(0, 4).isNaN())
+        assertEquals(true, HeardScript(heard.symbols, heard.sureness, heard.times).clearNun(0, 2).isNaN())
+    }
 }
