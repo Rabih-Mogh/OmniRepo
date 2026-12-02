@@ -37,8 +37,8 @@ object Phonemizer {
     /** Marks saying "this letter isn't pronounced". */
     private val SILENT = setOf('۟', '۠')
 
-    /** Signs where a reciter may stop inside a verse. */
-    internal val STOP_SIGNS = setOf('ۖ', 'ۗ', 'ۘ', 'ۙ', 'ۚ', 'ۛ')
+    /** Signs where a reciter may stop inside a verse; and the comma, which is where one may in a text that isn't the Quran (the adhkar). */
+    internal val STOP_SIGNS = setOf('ۖ', 'ۗ', 'ۘ', 'ۙ', 'ۚ', 'ۛ', '،')
 
     private val VOWELLING = setOf(FATHA, DAMMA, KASRA, FATHATAN, DAMMATAN, KASRATAN, SUKUN, SHADDA)
 

@@ -11,6 +11,8 @@ import androidx.work.WorkInfo
 import androidx.work.WorkManager
 import app.recitation.core.Mark
 import app.recitation.core.Pointer
+import app.recitation.core.inPassages
+import app.recitation.core.surahOf
 import app.recitation.core.SURAHS
 import app.recitation.core.Tajweed
 import app.recitation.core.SurahMatcher
@@ -106,7 +108,16 @@ sealed interface Screen {
  * recording goes with it. The timings are given as the alignment made them and kept here
  * made finer: a time for every letter and vowel sign (see [Pointer]).
  */
-class Reading(val surah: Int, val verses: List<Verse>, val track: Track? = null, timings: Timings? = null, val script: Script = Script.MADINAH) {
+class Reading(val surah: Int, whole: List<Verse>, val track: Track? = null, timings: Timings? = null, val script: Script = Script.MADINAH) {
+    /** Every verse of the text, as it was given: for making this again. The same as [verses] for a surah. */
+    internal val whole: List<Verse> = whole
+
+    /**
+     * The verses as they are read. For a recording of a text said passage by passage in an
+     * order of the reciter's own (the adhkar), those it says, in the order it first says
+     * each ([Timings.order]); until that is known, and where it says none, all of them.
+     */
+    val verses: List<Verse> = timings?.order?.toList()?.mapNotNull(whole::getOrNull)?.takeIf { it.isNotEmpty() } ?: whole
     private val words = verses.map { verse -> verse.words.map { it.arabic } }
     private val refined = timings?.let { Pointer.refine(words, it) }
 
@@ -120,7 +131,7 @@ class Reading(val surah: Int, val verses: List<Verse>, val track: Track? = null,
      * reciter stops: with a recording, that is where its reciter stopped; without one, at
      * the end of each verse.
      */
-    val rules: List<List<List<Mark>>> = run {
+    val rules: List<List<List<Mark>>> = if (inPassages(surah)) words.map { verse -> verse.map { emptyList() } } else run {
         val stops = refined?.stops ?: Tajweed.stopsAtVerseEnds(words.map { it.size })
         val marks = Tajweed.marks(words.flatten(), stops)
         var w = 0
@@ -163,6 +174,27 @@ class AppModel(app: Application) : AndroidViewModel(app) {
 
     /** A link waiting in the "add playlist" box: shared from YouTube, or being typed. Null when the box is closed. */
     var link by mutableStateOf<String?>(null)
+
+    /**
+     * The text the link being asked for is a recording of, when the box was opened from that
+     * text and not from the playlists (the adhkar: see [askFor]); 0 otherwise, and then each
+     * video's title says which surah it is.
+     */
+    var linkFor by mutableStateOf(0)
+        private set
+
+    /** Opens the box for a link to a recording of [text]: what is added from it is taken for that, whatever it is called. */
+    fun askFor(text: Int) {
+        addError = null
+        linkFor = text
+        link = ""
+    }
+
+    /** Closes the box. */
+    fun dropLink() {
+        link = null
+        linkFor = 0
+    }
     var adding by mutableStateOf(false)
         private set
     var addError by mutableStateOf<String?>(null)
@@ -241,7 +273,7 @@ class AppModel(app: Application) : AndroidViewModel(app) {
                 val open = reading
                 if (live != null && open?.track?.id == live.trackId && open.surah == live.surah) {
                     // Working out every letter's time and the rules takes a moment on a long surah.
-                    val latest = withContext(Dispatchers.Default) { Reading(open.surah, open.verses, open.track, live.timings, open.script) }
+                    val latest = withContext(Dispatchers.Default) { Reading(open.surah, open.whole, open.track, live.timings, open.script) }
                     if (reading === open) reading = latest
                 }
             }
@@ -417,7 +449,7 @@ class AppModel(app: Application) : AndroidViewModel(app) {
         val random = Random(System.nanoTime())
         val found = ArrayList<Hear>()
         // The short surahs first: their verses are the ones the exercises are made of.
-        val tracks = library.playlists.value.flatMap { it.tracks }.filter { it.ready }.shuffled(random).sortedBy { it.surah !in EXERCISE_SURAHS }
+        val tracks = library.playlists.value.flatMap { it.tracks }.filter { it.ready && !inPassages(it.surah) }.shuffled(random).sortedBy { it.surah !in EXERCISE_SURAHS }
         for (track in tracks.take(HEARS_FROM)) {
             if (found.size >= count) break
             val sound = library.audio(track.id) ?: continue
@@ -510,7 +542,8 @@ class AppModel(app: Application) : AndroidViewModel(app) {
     private fun echoes(): List<Echo> {
         val random = Random(System.nanoTime())
         val all = ArrayList<Echo>()
-        for (track in library.playlists.value.flatMap { it.tracks }.filter { it.ready }) {
+        // Verses of the Quran only: the exercises check a recitation against the Quran's own sounds.
+        for (track in library.playlists.value.flatMap { it.tracks }.filter { it.ready && !inPassages(it.surah) }) {
             val sound = library.audio(track.id) ?: continue
             val timings = runCatching { Timings.decode(library.timings(track.id, track.surah).readText()) }.getOrNull()?.takeIf { it.complete } ?: continue
             for ((v, words) in timings.verses.withIndex()) {
@@ -540,6 +573,8 @@ class AppModel(app: Application) : AndroidViewModel(app) {
      * spelling of this surah isn't on the phone.
      */
     private fun dressed(surah: Int, verses: List<Verse>): Pair<List<Verse>, Script> {
+        // The adhkar have one spelling, the everyday one with its vowels, and no meanings or translations to choose from.
+        if (inPassages(surah)) return verses to Script.AMIRI
         val script = Settings.script(getApplication())
         // Surahs kept by versions that fetched every script with every surah have the IndoPak spelling in them.
         val shown = if (script == Script.INDOPAK && !extras.has(Pack.INDOPAK, surah) && verses.none { verse -> verse.words.any { it.indopak != it.arabic } }) Script.MADINAH else script
@@ -681,7 +716,7 @@ class AppModel(app: Application) : AndroidViewModel(app) {
             // What the listening has placed since the file was written, if it is this recording being listened to.
             val live = PrepareWorker.live.value?.takeIf { loaded?.track != null && it.trackId == loaded.track.id && it.surah == surah }
             reading = if (loaded != null && live != null) {
-                withContext(Dispatchers.Default) { Reading(surah, loaded.verses, loaded.track, live.timings, loaded.script) }
+                withContext(Dispatchers.Default) { Reading(surah, loaded.whole, loaded.track, live.timings, loaded.script) }
             } else {
                 loaded
             }
@@ -731,6 +766,7 @@ class AppModel(app: Application) : AndroidViewModel(app) {
     /** Takes a link out of text shared from another app, e.g. "Check this out: https://…". */
     fun offer(shared: String) {
         link = Regex("https?://\\S+").find(shared)?.value ?: shared.trim()
+        linkFor = 0
         addError = null
         tab = 1
         screen = Screen.Home
@@ -742,15 +778,22 @@ class AppModel(app: Application) : AndroidViewModel(app) {
         addError = null
         viewModelScope.launch {
             try {
+                val text = linkFor
                 val found = withContext(Dispatchers.IO) { YouTube.playlist(url.trim()) }
                 val playlist = Playlist(
                     found.url, found.title, found.channel,
-                    found.videos.map { Track(it.id, it.title, it.seconds, SurahMatcher.match(it.title)?.number ?: 0) },
+                    found.videos.map { Track(it.id, it.title, it.seconds, text.takeIf { it > 0 } ?: SurahMatcher.match(it.title)?.number ?: 0) },
                 )
                 library.add(playlist)
-                link = null
-                tab = 1
-                screen = Screen.Recordings(playlist.url)
+                dropLink()
+                if (text > 0) {
+                    // Asked for as a text's recording, it is wanted there and then, and shows on that text's page: there was nothing to choose.
+                    want(playlist.tracks)
+                    screen = Screen.Home
+                } else {
+                    tab = 1
+                    screen = Screen.Recordings(playlist.url)
+                }
             } catch (e: Exception) {
                 val app = getApplication<Application>()
                 addError = if (e is IllegalArgumentException) {
@@ -774,7 +817,7 @@ class AppModel(app: Application) : AndroidViewModel(app) {
             val track = asked[it.id]
             when {
                 track == null -> it
-                !track.ready && track.surah in 1..SURAHS.size -> it.copy(wanted = true, error = null, aside = false)
+                !track.ready && surahOf(track.surah) != null -> it.copy(wanted = true, error = null, aside = false)
                 // A recording that is ready and shows that some verses couldn't be heard again: that is put away.
                 track.ready && track.error != null -> it.copy(error = null)
                 else -> it
@@ -834,7 +877,7 @@ class AppModel(app: Application) : AndroidViewModel(app) {
      * meanwhile. Not while the recordings are paused.
      */
     private fun hearOpen(track: Track) {
-        if (paused || track.error != null || track.surah !in 1..SURAHS.size) return
+        if (paused || track.error != null || surahOf(track.surah) == null) return
         viewModelScope.launch(Dispatchers.IO) {
             val now = library.track(track.id) ?: return@launch
             when {

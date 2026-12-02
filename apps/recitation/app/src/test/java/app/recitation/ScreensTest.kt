@@ -1713,19 +1713,16 @@ class ScreensTest {
     fun recordingsInEnglishByDay() {
         var cancelled: Track? = null
         show("en-day-recordings") { Recordings(Status.Working(Progress("b", Step.LISTEN, 0.43f, speed = 1.1f), "Surah Al-Baqarah", surah = 2), onCancel = { cancelled = it }) }
-        // What is being done is shown in pictures: the words are there for a screen reader, not on the page.
+        // What is being done is said in words, on the card at the top; the pictures beside the recording say the same to a screen reader.
         compose.onNodeWithContentDescription("2 of 7 ready").assertIsDisplayed()
         compose.onAllNodesWithContentDescription("Listening to the recitation… 43%").assertCountEquals(2)
-        compose.onAllNodesWithText("Listening to the recitation… 43%").assertCountEquals(0)
+        compose.onAllNodesWithText("Listening to the recitation… 43%").assertCountEquals(1)
         compose.onAllNodesWithText("1.1×").assertCountEquals(2)
         compose.onNodeWithContentDescription("Waiting its turn").assertIsDisplayed()
         // Each recording is laid out like a surah in the Quran tab: its number with its mark, and under its name the recording's own title.
         compose.onNodeWithText("سورة البقرة | Surah Al-Baqarah").assertIsDisplayed()
         compose.onNodeWithText("Choose surah").assertIsDisplayed()
         compose.onNodeWithContentDescription("Pause").assertIsDisplayed()
-        // Tapping the picture says what it means.
-        compose.onAllNodesWithContentDescription("Listening to the recitation… 43%").onFirst().performClick()
-        compose.onNodeWithText("Listening to the recitation… 43%").assertIsDisplayed()
         // The cross on a queued recording takes just that one out. (The first cross is the card's, which calls everything off.)
         compose.onAllNodesWithContentDescription("Cancel")[1].performClick()
         assertTrue(cancelled?.id == "b")

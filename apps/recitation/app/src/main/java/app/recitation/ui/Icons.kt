@@ -35,6 +35,12 @@ object AppIcons {
 
     val Pause = icon("Pause", "M6,19h4V5H6v14zM14,5v14h4V5h-4z")
 
+    /** The sun coming up over the horizon: the morning adhkar. */
+    val Morning = lines(
+        "Morning", "M7,17A5,5 0 0 1 17,17" to 1.8f, "M3,17H21" to 1.8f, "M7,20.5H17" to 1.8f,
+        "M12,5.5V8" to 1.8f, "M5.3,8.8L7,10.5" to 1.8f, "M18.7,8.8L17,10.5" to 1.8f,
+    )
+
     /** A pen: the hand the verses are written in. */
     val Script = icon("Script", "M3,17.25V21h3.75L17.81,9.94l-3.75,-3.75L3,17.25zM20.71,7.04c0.39,-0.39 0.39,-1.02 0,-1.41l-2.34,-2.34c-0.39,-0.39 -1.02,-0.39 -1.41,0l-1.83,1.83 3.75,3.75 1.83,-1.83z")
 

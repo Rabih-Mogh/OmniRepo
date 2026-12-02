@@ -1,6 +1,7 @@
 package app.recitation.data
 
 import android.content.Context
+import app.recitation.core.inPassages
 import app.recitation.core.SURAHS
 import app.recitation.core.SurahSearch
 import kotlinx.coroutines.Dispatchers
@@ -45,8 +46,10 @@ class Hit(val at: VerseRef, val arabic: String, val translation: String)
 class QuranStore(context: Context, private val api: String = API) {
 
     private val dir = File(context.filesDir, "quran")
+    private val assets = context.assets
 
-    fun has(surah: Int): Boolean = file(surah).exists()
+    /** The adhkar come with the app: they are always there. */
+    fun has(surah: Int): Boolean = inPassages(surah) || file(surah).exists()
 
     /** Whether [surah] can be read with no connection: [has], or what an earlier version kept. */
     fun onPhone(surah: Int): Boolean = has(surah) || old(surah).exists()
@@ -58,6 +61,7 @@ class QuranStore(context: Context, private val api: String = API) {
 
     /** The surah's verses, from the phone if they're there, else from Quran.com. */
     suspend fun surah(surah: Int): List<Verse> = withContext(Dispatchers.IO) {
+        if (inPassages(surah)) return@withContext adhkar()
         val file = file(surah)
         // The last few surahs read are kept as read: a list of kept verses asks for the same
         // surah once for every verse it shows of it.
@@ -75,6 +79,24 @@ class QuranStore(context: Context, private val api: String = API) {
             }
         }
     }
+
+    /**
+     * The morning adhkar, from the file that comes with the app (tools/make_adhkar.py):
+     * each dhikr is a verse, spelt so that its sounds can be read off it. In place of a
+     * translation it has how many times it is said, and where it is reported.
+     */
+    private fun adhkar(): List<Verse> = bundled ?: synchronized(this) {
+        bundled ?: run {
+            val all = JSONArray(assets.open(ADHKAR_FILE).use { it.readBytes().toString(Charsets.UTF_8) })
+            List(all.length()) { i ->
+                val dhikr = all.getJSONObject(i)
+                val words = dhikr.getJSONArray("words")
+                Verse(List(words.length()) { Word(words.getString(it), "") }, listOf(dhikr.optString("times"), dhikr.optString("source")).filter { it.isNotEmpty() }.joinToString(" · "))
+            }.also { bundled = it }
+        }
+    }
+
+    @Volatile private var bundled: List<Verse>? = null
 
     /** The verses kept in [file]; null if it isn't there, or holds something that can't be read, which is then fetched again. */
     private fun read(file: File): List<Verse>? = if (!file.exists()) null else runCatching { verses(file.readText()) }.getOrNull()
@@ -182,6 +204,7 @@ class QuranStore(context: Context, private val api: String = API) {
     }
 
     companion object {
+        private const val ADHKAR_FILE = "adhkar_morning.json"
         private val fetching = Mutex()
 
         /** The surahs read last, by their file and when it was written. */

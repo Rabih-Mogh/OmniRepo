@@ -25,6 +25,7 @@ import androidx.media3.session.SessionCommand
 import androidx.media3.session.SessionResult
 import app.recitation.MainActivity
 import app.recitation.R
+import app.recitation.core.surahOf
 import app.recitation.core.SURAHS
 import app.recitation.core.Timings
 import app.recitation.data.Library
@@ -103,7 +104,7 @@ class PlaybackService : MediaSessionService() {
         val file = library.timings(id, track.surah)
         verses?.let { (of, asOf, starts) -> if (of == id && asOf == file.lastModified()) return starts }
         val timings = runCatching { Timings.decode(file.readText()) }.getOrNull() ?: return IntArray(0)
-        val count = SURAHS.getOrNull(track.surah - 1)?.verses ?: return IntArray(0)
+        val count = timings.order?.size ?: surahOf(track.surah)?.verses ?: return IntArray(0)
         val starts = (0 until count).mapNotNull { if (it == 0) 0 else timings.startOfVerse(it) }.distinct().sorted().toIntArray()
         verses = Triple(id, file.lastModified(), starts)
         return starts
@@ -148,7 +149,7 @@ class PlaybackService : MediaSessionService() {
         fun leftOff(context: Context): Pair<MediaItem, Long>? {
             val place = Settings.lastRead(context) ?: return null
             val file = Library.get(context).audio(place.trackId) ?: return null
-            val surah = SURAHS.getOrNull(place.surah - 1) ?: return null
+            val surah = surahOf(place.surah) ?: return null
             val metadata = MediaMetadata.Builder().setTitle(surah.arabic)
                 .setArtworkData(Artwork.of(context, surah), MediaMetadata.PICTURE_TYPE_FRONT_COVER).build()
             return MediaItem.Builder().setMediaId(place.trackId).setUri(Uri.fromFile(file)).setMediaMetadata(metadata).build() to place.ms.toLong()

@@ -156,6 +156,8 @@ import app.recitation.core.Family
 import app.recitation.core.Mark
 import app.recitation.core.Recital
 import app.recitation.core.Uttered
+import app.recitation.core.surahOf
+import app.recitation.core.inPassages
 import app.recitation.core.SURAHS
 import app.recitation.core.Surah
 import app.recitation.core.Timings
@@ -316,9 +318,10 @@ fun ReaderContent(
     recital: PageRecital? = LocalPageRecital.current,
     onSurah: ((Int) -> Unit)? = null,
 ) {
-    val surah = SURAHS[reading.surah - 1]
+    val surah = surahOf(reading.surah) ?: SURAHS[0]
     val arabic = LocalConfiguration.current.locales[0].language == "ar"
-    val verses = pluralStringResource(R.plurals.verses, surah.verses, surah.verses)
+    // For the adhkar, as many as this recording says.
+    val verses = lengthOf(surah, if (inPassages(surah.number)) reading.verses.size else surah.verses)
     // Also while the reader recites to the phone: their eyes are on the page, not their hands.
     KeepScreenOn(playing || recital?.state == Reciting.Listening)
     // With no recording there are no timings: the words are simply shown, and nothing is lit.
@@ -356,7 +359,10 @@ fun ReaderContent(
     val list = rememberLazyListState(initialFirstVisibleItemIndex = startVerse?.let { it + above } ?: 0)
     // The IndoPak script needs its own font, which is fetched; until it is here, the Madinah mushaf's.
     // Kept from one drawing to the next: every word is handed it, and a new one would have them all drawn again.
-    val hand = remember(script, indopak) { hand(if (script == Script.INDOPAK && indopak == null) Script.MADINAH else script, indopak) }
+    // The adhkar have the one spelling, drawn in the hand that suits everyday spelling.
+    val hand = remember(script, indopak, reading.surah) {
+        hand(if (inPassages(reading.surah)) Script.AMIRI else if (script == Script.INDOPAK && indopak == null) Script.MADINAH else script, indopak)
+    }
 
     // The page follows the recitation until the reader scrolls it themselves. Opened at a
     // verse the recitation can't be moved to, it stays on that verse instead.
@@ -638,7 +644,7 @@ fun ReaderContent(
                                 }
                                 Text(
                                     // Under the Arabic name: the surah's number, its Latin spelling, how long it is.
-                                    if (arabic) verses else stringResource(R.string.name_and_verses, stringResource(R.string.surah_chip, surah.number, surah.latin), verses),
+                                    if (arabic) verses else stringResource(R.string.name_and_verses, if (inPassages(surah.number)) surah.latin else stringResource(R.string.surah_chip, surah.number, surah.latin), verses),
                                     style = MaterialTheme.typography.bodySmall, color = LocalBanner.current.quiet,
                                 )
                             }
@@ -682,7 +688,7 @@ fun ReaderContent(
                 Column(Modifier.fillMaxSize().padding(bottom = padding.calculateBottomPadding())) {
                     if (barStays) {
                         Text(
-                            stringResource(R.string.mismatch, surahName(surah)),
+                            if (inPassages(surah.number)) stringResource(R.string.mismatch_adhkar) else stringResource(R.string.mismatch, surahName(surah)),
                             Modifier.padding(top = top).padding(horizontal = 16.dp, vertical = 8.dp).fillMaxWidth().clip(RoundedCornerShape(12.dp))
                                 .background(MaterialTheme.colorScheme.errorContainer).padding(12.dp),
                             color = MaterialTheme.colorScheme.onErrorContainer, style = MaterialTheme.typography.bodyMedium,
@@ -850,7 +856,7 @@ private fun Verses(
             state = list,
             contentPadding = PaddingValues(top = top, bottom = below + 24.dp),
         ) {
-            item { TitlePage(SURAHS[reading.surah - 1], minHeight = room, basmalaSize = basmalaSize) }
+            item { TitlePage(surahOf(reading.surah) ?: SURAHS[0], minHeight = room, basmalaSize = basmalaSize, count = reading.verses.size) }
             itemsIndexed(reading.verses, contentType = { _, _ -> "verse" }) { v, verse ->
                 val first = firsts.getOrElse(v) { 0 }
                 VerseBlock(
@@ -1702,7 +1708,7 @@ internal fun PlayButton(playing: Boolean, onClick: () -> Unit) {
  * [minHeight] tall.
  */
 @Composable
-private fun TitlePage(surah: Surah, minHeight: Dp, basmalaSize: TextUnit) {
+private fun TitlePage(surah: Surah, minHeight: Dp, basmalaSize: TextUnit, count: Int = surah.verses) {
     val colors = MaterialTheme.colorScheme
     val arabic = LocalConfiguration.current.locales[0].language == "ar"
     Column(
@@ -1712,11 +1718,13 @@ private fun TitlePage(surah: Surah, minHeight: Dp, basmalaSize: TextUnit) {
         // The rules are as wide as the rules between the verses below, so the page lines up.
         HeadingRule(Modifier.fillMaxWidth().padding(horizontal = 8.dp))
         SurahTitle(surah, 54.sp, colors.primary, Modifier.padding(top = 12.dp, bottom = 10.dp), withWord = true)
+        val quran = !inPassages(surah.number)
         if (!arabic) {
-            Text(stringResource(R.string.name_and_meaning, stringResource(R.string.surah_chip, surah.number, surah.latin), surah.meaning), style = MaterialTheme.typography.titleMedium, textAlign = TextAlign.Center)
+            Text(stringResource(R.string.name_and_meaning, if (quran) stringResource(R.string.surah_chip, surah.number, surah.latin) else surah.latin, surah.meaning), style = MaterialTheme.typography.titleMedium, textAlign = TextAlign.Center)
         }
         Text(
-            stringResource(
+            // The adhkar were not revealed, and are not counted in verses.
+            if (!quran) lengthOf(surah, count) else stringResource(
                 R.string.surah_details,
                 pluralStringResource(R.plurals.verses, surah.verses, surah.verses),
                 stringResource(if (surah.madinan) R.string.revealed_madinah else R.string.revealed_makkah),
@@ -1728,7 +1736,7 @@ private fun TitlePage(surah: Surah, minHeight: Dp, basmalaSize: TextUnit) {
         HeadingRule(Modifier.fillMaxWidth().padding(horizontal = 8.dp))
         // A surah opens with the basmala: all but At-Tawbah, which has none, and Al-Fatihah,
         // whose first verse it is, so that it isn't on the page twice.
-        if (surah.number != 9 && surah.number != 1) {
+        if (quran && surah.number != 9 && surah.number != 1) {
             Text(
                 "\uFDFD", Modifier.fillMaxWidth().padding(top = 18.dp).semantics { contentDescription = Recital.BASMALA },
                 textAlign = TextAlign.Center, fontFamily = QuranFont, fontSize = basmalaSize, lineHeight = basmalaSize * 2,

@@ -50,6 +50,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.recitation.R
+import app.recitation.core.surahOf
 import app.recitation.core.SURAHS
 import app.recitation.prepare.PrepareWorker
 import app.recitation.prepare.Step
@@ -217,7 +218,7 @@ fun StatusCard(status: Status, actions: StatusActions, told: Boolean = false, pl
                 Spacer(Modifier.width(12.dp))
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     val working = status as? Status.Working
-                    val surah = working?.surah?.let { SURAHS.getOrNull(it - 1) }
+                    val surah = working?.surah?.let(::surahOf)
                     // Where: the surah the work is for. Work for every recording (the speech model, the engine) has none.
                     if (surah != null) {
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -243,7 +244,7 @@ fun StatusCard(status: Status, actions: StatusActions, told: Boolean = false, pl
             }
             // The sound being downloaded beside that: its own ring, smaller, and the surah it is for.
             (status as? Status.Working)?.fetching?.let { beside ->
-                val surah = SURAHS.getOrNull(beside.surah - 1)
+                val surah = surahOf(beside.surah)
                 Row(Modifier.padding(start = 10.dp, top = 6.dp, end = 8.dp).testTag("fetching-beside"), verticalAlignment = Alignment.CenterVertically) {
                     WorkIcon(beside.picture(), beside.says(), size = 28.dp, ground = if (plain) colors.surfaceContainer else colors.secondaryContainer)
                     Spacer(Modifier.width(22.dp))

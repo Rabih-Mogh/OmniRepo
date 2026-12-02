@@ -42,6 +42,67 @@
     <string name="remove_playlist_body">ستُحذف القائمة وكل ما نُزّل لها من هذا الهاتف.</string>
     <string name="remove">حذف</string>
     <string name="mismatch_short">لا تبدو هذه السورة. تحقّق من السورة.</string>
+    <string name="mismatch_adhkar_short">لم يُعثر فيه على شيء من الأذكار.</string>
+    <string name="mismatch_adhkar">لم يُعثر في هذا التسجيل على شيء من أذكار الصباح. ارجع وتحقّق من أنه تسجيل لها.</string>
+    <string name="add_adhkar_hint">ألصق رابط مقطع على يوتيوب لأذكار الصباح، أو شاركه من يوتيوب إلى التلاوة. يحتفظ التطبيق بالصوت فقط، ويجد كل ذكر فيه، ويضيء الكلمات عند تلاوتها.</string>
+    <string name="add_video_link">رابط المقطع</string>
+    <string name="tab_adhkar">الأذكار</string>
+    <string name="adhkar_hint">أضف مقطعًا من يوتيوب لأذكار الصباح لتستمع معه. يحتفظ التطبيق بالصوت فقط، ويجد كل ذكر حيثما قاله القارئ، ويضيء كلماته عند قولها.</string>
+    <string name="adhkar_add_video">إضافة مقطع</string>
+    <string name="adhkar_read">قراءة</string>
+    <string name="adhkar_recordings">التسجيلات</string>
+    <string name="view_surahs">السور</string>
+    <string name="empty_share">أو شاركها من يوتيوب إلى التلاوة.</string>
+    <string name="playlists_summary">%1$s · %2$s · %3$s</string>
+    <string name="length_hours">%1$d س %2$d د</string>
+    <string name="length_minutes">%1$d د</string>
+    <string name="state_ready">جاهزة</string>
+    <string name="state_waiting">تنتظر</string>
+    <string name="state_playable">يمكن تشغيلها</string>
+    <string name="shown_all">الكل %1$d</string>
+    <string name="shown_ready">جاهزة %1$d</string>
+    <string name="shown_waiting">تنتظر %1$d</string>
+    <string name="shown_wrong">مشكلات %1$d</string>
+    <plurals name="n_playlists">
+        <item quantity="zero">%1$d قائمة</item>
+        <item quantity="one">قائمة واحدة</item>
+        <item quantity="two">قائمتان</item>
+        <item quantity="few">%1$d قوائم</item>
+        <item quantity="many">%1$d قائمة</item>
+        <item quantity="other">%1$d قائمة</item>
+    </plurals>
+    <plurals name="n_recordings">
+        <item quantity="zero">%1$d تلاوة</item>
+        <item quantity="one">تلاوة واحدة</item>
+        <item quantity="two">تلاوتان</item>
+        <item quantity="few">%1$d تلاوات</item>
+        <item quantity="many">%1$d تلاوة</item>
+        <item quantity="other">%1$d تلاوة</item>
+    </plurals>
+    <plurals name="pill_waiting">
+        <item quantity="zero">%1$d تنتظر</item>
+        <item quantity="one">واحدة تنتظر</item>
+        <item quantity="two">اثنتان تنتظران</item>
+        <item quantity="few">%1$d تنتظر</item>
+        <item quantity="many">%1$d تنتظر</item>
+        <item quantity="other">%1$d تنتظر</item>
+    </plurals>
+    <plurals name="pill_failed">
+        <item quantity="zero">%1$d تعذّرت</item>
+        <item quantity="one">واحدة تعذّرت</item>
+        <item quantity="two">اثنتان تعذّرتا</item>
+        <item quantity="few">%1$d تعذّرت</item>
+        <item quantity="many">%1$d تعذّرت</item>
+        <item quantity="other">%1$d تعذّرت</item>
+    </plurals>
+    <plurals name="adhkar">
+        <item quantity="zero">%1$d ذكر</item>
+        <item quantity="one">ذكر واحد</item>
+        <item quantity="two">ذكران</item>
+        <item quantity="few">%1$d أذكار</item>
+        <item quantity="many">%1$d ذكرًا</item>
+        <item quantity="other">%1$d ذكر</item>
+    </plurals>
 
     <!-- Getting a recording ready -->
     <string name="preparing">تجهيز التلاوات</string>

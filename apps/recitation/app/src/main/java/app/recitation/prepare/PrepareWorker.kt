@@ -33,6 +33,8 @@ import app.recitation.data.Extras
 import app.recitation.data.Fetching
 import app.recitation.data.IndoPakFont
 import app.recitation.data.Pack
+import app.recitation.core.inPassages
+import app.recitation.core.Passages
 import app.recitation.core.SURAHS
 import app.recitation.speech.Arriving
 import app.recitation.speech.AudioDecoder
@@ -634,7 +636,11 @@ class PrepareWorker(context: Context, params: WorkerParameters) : CoroutineWorke
         // Roughly where each verse begins, as the fetching found it or as it is found now
         // (see pausesOf): by the side, waiting for nothing and holding nothing up.
         val text = CompletableDeferred<Recital>()
-        val looking: Job? = if (track.ready) null else launch(Dispatchers.Default) {
+        // A text said passage by passage, in an order of the reciter's own (the adhkar), is
+        // not placed as a surah is: nothing says where its passages are until all of it has
+        // been heard, so there are no rough starts to find and no words to place meanwhile.
+        val passages = inPassages(track.surah)
+        val looking: Job? = if (track.ready || passages) null else launch(Dispatchers.Default) {
             // The fetching looks the sound over as it arrives, and keeps what it finds: that is waited for a little.
             val audio = allOfIt() ?: return@launch
             if (arriving != null) repeat(PAUSES_WAITS) { if (!library.pauses(id).exists() && isActive) delay(IDLE_MS) }
@@ -668,7 +674,7 @@ class PrepareWorker(context: Context, params: WorkerParameters) : CoroutineWorke
 
         // Only some verses are to be heard again: that stretch of the sound is listened to, its
         // words placed afresh, and put into the timings the recording already has.
-        val old = if (track.ready && track.againFrom >= 0) timingsIn(timingsFile) else null
+        val old = if (track.ready && track.againFrom >= 0 && !passages) timingsIn(timingsFile) else null
         if (old != null) {
             val audio = allOfIt() ?: throw Stopped()
             val first = track.againFrom.coerceIn(0, verses.size - 1)
@@ -718,7 +724,7 @@ class PrepareWorker(context: Context, params: WorkerParameters) : CoroutineWorke
             fun handOn() {
                 while (true) {
                     val piece = pieces[inOrder] ?: break
-                    live.add(piece.frames, piece.rows)
+                    if (!passages) live.add(piece.frames, piece.rows)
                     inOrder++
                 }
             }
@@ -726,6 +732,11 @@ class PrepareWorker(context: Context, params: WorkerParameters) : CoroutineWorke
             var published = 0
             val stretches = HashMap<Int, Stretch>() // by the piece a stretch heard out of turn begins at
             fun publish() {
+                if (passages) {
+                    // Only how far the listening has got: which passage is said where is found at the end.
+                    starts.show(Timings(emptyList(), 1f, heardMs = inOrder * Hearing.PIECE_MS))
+                    return
+                }
                 val soFar = live.advance()
                 // Every run of pieces past those heard in order: wherever the reader has been.
                 val words = ArrayList<Repeat>()
@@ -806,7 +817,12 @@ class PrepareWorker(context: Context, params: WorkerParameters) : CoroutineWorke
         starts.settle()
         looking?.cancel()
         report(Step.ALIGN, 0f)
-        val timings = recital.place(heard.rows, heard.frames) ?: throw TooShort()
+        val timings = if (passages) {
+            // Each passage is found wherever the reciter says it, and the recording's verses are the ones it says, in its order.
+            Passages.timings(verses.map { verse -> verse.words.map { it.arabic } }, heard.rows, heard.frames)
+        } else {
+            recital.place(heard.rows, heard.frames) ?: throw TooShort()
+        }
         // Listened to again unasked, and it came out worse than what it has: what it has stays.
         if (quiet && !timings.matches) {
             journal.note("surah ${track.surah}: listened to again, kept as it was")
@@ -860,7 +876,8 @@ class PrepareWorker(context: Context, params: WorkerParameters) : CoroutineWorke
         val arrived = CompletableDeferred<File>()
         var looking: Deferred<Pair<List<IntRange>, Int>?>? = null
         val arriving = Arriving(part, whole) { wanted() && looking?.isActive != false }
-        if (!track.ready) looking = async(Dispatchers.Default) { pausesOf(track, arriving, arrived::await) { isActive && wanted() } }
+        // (Not for the adhkar: where a reciter pauses doesn't say which dhikr comes where.)
+        if (!track.ready && !inPassages(track.surah)) looking = async(Dispatchers.Default) { pausesOf(track, arriving, arrived::await) { isActive && wanted() } }
         // The listening may begin on it as it arrives, if it is the one the reader has open.
         val onItsWay = Coming(id, part, whole).also { coming = it }
         try {

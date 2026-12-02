@@ -81,8 +81,8 @@ fun TitleBand(query: String?, onQuery: (String?) -> Unit, onMenu: () -> Unit, st
             Row(Modifier.fillMaxWidth().padding(4.dp), verticalAlignment = Alignment.CenterVertically) {
                 IconButton(onClick = onMenu) { Icon(AppIcons.Menu, stringResource(R.string.menu)) }
                 // The name sits beside the menu button, on the side reading starts from. In Arabic it
-                // is written out with its vowels in the hand the verses' basmala is in: the bold
-                // Ruqaa it used to be in ran its letters and dots together.
+                // is written out with its vowels in the hand the verses' basmala is in, which keeps
+                // its letters and dots apart.
                 if (arabic) {
                     val plain = stringResource(R.string.app_name)
                     Text(

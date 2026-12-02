@@ -10,6 +10,12 @@ object SurahMatcher {
     private val ARABIC_SURAH_WORDS = setOf("سوره", "سورت")
     private val LATIN_SURAH_WORDS = setOf("surah", "sura", "surat", "sorah", "sora", "soorah", "sourate", "sourat", "sure", "suresi")
 
+    /** How a recording of the morning adhkar names itself, as [arabic] and [latin] make the words. */
+    private val ADHKAR = setOf("اذكار", "الاذكار", "واذكار", "ذكر", "اذكارالصباح")
+    private val MORNING = setOf("الصباح", "صباح", "اذكارالصباح")
+    private val LATIN_ADHKAR = setOf("adhkar", "azkar", "athkar", "adkar", "azkaar", "adhkaar", "zikr", "dhikr")
+    private val LATIN_MORNING = setOf("sabah", "sabaah", "morning", "matin", "subh")
+
     /** The "the" in front of a Latin-letter name, in the many ways it gets written. */
     private val ARTICLES = setOf("al", "an", "ar", "as", "ash", "at", "ath", "az", "ad", "adh", "el", "aal", "ali")
 
@@ -38,6 +44,11 @@ object SurahMatcher {
     }
 
     fun match(title: String): Surah? {
+        // The morning adhkar are named as that, not as a surah (and may name surahs they hold).
+        val words = arabic(title)
+        if (ADHKAR.any { it in words } && MORNING.any { it in words }) return surahOf(MORNING_ADHKAR)
+        val latin = latin(title)
+        if (latin.any { it in LATIN_ADHKAR } && latin.any { it in LATIN_MORNING }) return surahOf(MORNING_ADHKAR)
         val number = find(title) ?: return null
         return SURAHS[number - 1]
     }
