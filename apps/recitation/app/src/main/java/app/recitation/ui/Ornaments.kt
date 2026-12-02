@@ -39,6 +39,7 @@ import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.recitation.R
+import app.recitation.core.SURAHS
 import app.recitation.core.Surah
 import app.recitation.data.SurahNames
 
@@ -46,15 +47,18 @@ import app.recitation.data.SurahNames
 val LocalSurahNames = staticCompositionLocalOf<FontFamily?> { null }
 
 /**
- * A surah's name as a title, in calligraphy: the Thuluth of a mushaf's headings when that
- * font has been fetched, the bundled Ruqaa hand until then. [withWord] puts "surah" before
+ * A surah's name as a title: in the calligraphy of the Madinah mushaf's own surah headings
+ * when that font has been fetched; until then, and for a name that calligraphy doesn't
+ * hold (the adhkar's), in the Madinah mushaf's text font. [withWord] puts "surah" before
  * the name. Screen readers get the plain name either way.
  */
 @Composable
 fun SurahTitle(surah: Surah, size: TextUnit, color: Color, modifier: Modifier = Modifier, withWord: Boolean = false) {
     val thuluth = LocalSurahNames.current
-    val plain = if (withWord) stringResource(R.string.surah_title, surah.arabic) else surah.arabic
-    if (thuluth != null) {
+    // The fetched calligraphy holds the 114 surahs' names and no others; and only a surah is called one.
+    val quran = surah.number <= SURAHS.size
+    val plain = if (withWord && quran) stringResource(R.string.surah_title, surah.arabic) else surah.arabic
+    if (thuluth != null && quran) {
         // The glyphs are private-use characters, which read left to right: the name first, the word after it.
         Text(
             SurahNames.glyph(surah.number) + if (withWord) SurahNames.SURAH_WORD else "",
@@ -65,7 +69,7 @@ fun SurahTitle(surah: Surah, size: TextUnit, color: Color, modifier: Modifier = 
     } else {
         Text(
             plain, modifier.semantics { contentDescription = plain },
-            fontFamily = CalligraphyFont, fontSize = size * 0.8f, color = color, maxLines = 1, softWrap = false,
+            fontFamily = MadinahFont, fontSize = size * 0.8f, color = color, maxLines = 1, softWrap = false,
         )
     }
 }
@@ -126,7 +130,9 @@ fun SurahNumber(
         else -> null
     }
     Column(if (label != null) modifier.semantics { contentDescription = label } else modifier, horizontalAlignment = Alignment.CenterHorizontally) {
-        Text(stringResource(R.string.number, number), style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Medium, fontSize = 20.sp), color = ink)
+        // A text that isn't one of the 114 has no number to show: the morning adhkar have the rising sun.
+        if (number > SURAHS.size) Icon(AppIcons.Morning, null, Modifier.size(24.dp), tint = ink)
+        else Text(stringResource(R.string.number, number), style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Medium, fontSize = 20.sp), color = ink)
         when {
             working != null -> WorkIcon(working, null, Modifier.padding(top = 2.dp), size = 20.dp)
             queued -> Icon(AppIcons.Hourglass, null, Modifier.size(14.dp), tint = ink)

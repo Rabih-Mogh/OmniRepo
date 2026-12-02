@@ -28,10 +28,11 @@ class Recital(surah: Int, verses: List<List<String>>, withOpening: Boolean = tru
                 opening--
             }
         }
-        // Not before verses from the middle of a surah, heard again by themselves.
-        if (withOpening) formula(ISTIADHA)
+        // Not before verses from the middle of a surah, heard again by themselves; nor before a text that isn't a surah.
+        val opens = withOpening && surah in 1..SURAHS.size
+        if (opens) formula(ISTIADHA)
         // Al-Fatihah's first verse is the basmala itself; At-Tawbah has none.
-        if (withOpening && surah != 1 && surah != 9) formula(BASMALA)
+        if (opens && surah != 1 && surah != 9) formula(BASMALA)
         var word = 0
         for (verse in verses) {
             for (phones in Phonemizer.verse(verse)) {
@@ -350,6 +351,12 @@ class Timings(
      * recording placed an earlier way is listened to again by itself, in time.
      */
     val method: Int = 0,
+    /**
+     * For a text whose recordings each say its passages in an order of their own (the
+     * adhkar: see [Passages]): which passage of the text each of [verses] is, counting
+     * from 0. Null for a surah, whose verses are its verses.
+     */
+    val order: IntArray? = null,
 ) {
 
     /** False while the recording is still being listened to: [verses] then stops at the last word placed. */
@@ -362,7 +369,7 @@ class Timings(
     fun startOfVerse(verse: Int): Int? = verses.getOrNull(verse)?.firstOrNull()?.startMs ?: sketch?.getOrNull(verse)
 
     /** These timings with [sketch] to go by where words aren't placed. */
-    fun sketched(sketch: IntArray?): Timings = if (sketch == null) this else Timings(verses, clarity, heardMs, repeats, ahead, sketch, method)
+    fun sketched(sketch: IntArray?): Timings = if (sketch == null) this else Timings(verses, clarity, heardMs, repeats, ahead, sketch, method, order)
 
     /**
      * When verses [first] to [last] (counting from 0) are recited, with [margin] ms to spare
@@ -388,7 +395,7 @@ class Timings(
         val replaced = verses.subList(first, first + count).sumOf { it.size }
         val kept = repeats.filter { it.first + it.words.size <= before || it.first >= before + replaced }
         val again = part.repeats.map { Repeat(it.first + before, it.words.map(::moved)) }
-        return Timings(verses.take(first) + part.verses.take(count).map { it.map(::moved) } + verses.drop(first + count), clarity, heardMs, kept + again, ahead, sketch, method)
+        return Timings(verses.take(first) + part.verses.take(count).map { it.map(::moved) } + verses.drop(first + count), clarity, heardMs, kept + again, ahead, sketch, method, order)
     }
 
     /** The verse (counting from 0) being recited at [ms]: the last one whose first word has started. */
@@ -406,7 +413,8 @@ class Timings(
      * one per verse: words apart by spaces, numbers by commas. Then one line for each
      * passage said again: "R", the number of its first word, and its words the same way.
      * And, while there are any, a line for the stretches heard out of turn, "A" and each
-     * one's start and end; and a line for the sketch: "S" and each verse's rough start.
+     * one's start and end; a line for the sketch: "S" and each verse's rough start; and a
+     * line for which passage each verse is: "O" and their numbers.
      */
     fun encode(): String = buildString {
         append(clarity).append(' ').append(heardMs).append(' ').append(method).append('\n')
@@ -421,6 +429,7 @@ class Timings(
         }
         if (ahead.isNotEmpty()) append("A ").append(ahead.joinToString(",") { "${it.first}-${it.last + 1}" }).append('\n')
         sketch?.let { append("S ").append(it.joinToString(",")).append('\n') }
+        order?.let { append("O ").append(it.joinToString(",")).append('\n') }
     }
 
     companion object {
@@ -444,13 +453,14 @@ class Timings(
                 val until = stretch.substringAfter('-').toIntOrNull() ?: return@mapNotNull null
                 from until until
             }.orEmpty()
-            val (again, once) = lines.drop(1).filter { !it.startsWith("S ") && !it.startsWith("A ") }.partition { it.startsWith("R ") }
+            val order = lines.firstOrNull { it.startsWith("O ") || it == "O" }?.removePrefix("O")?.trim()?.split(',')?.mapNotNull(String::toIntOrNull)?.toIntArray()
+            val (again, once) = lines.drop(1).filter { !it.startsWith("S ") && !it.startsWith("A ") && !it.startsWith("O ") && it != "O" }.partition { it.startsWith("R ") }
             val repeats = again.map { line ->
                 val rest = line.removePrefix("R ")
                 Repeat(rest.substringBefore(' ').toInt(), words(rest.substringAfter(' ', "")))
             }
             val head = lines[0].split(' ')
-            return Timings(once.map(::words), head[0].toFloat(), head.getOrNull(1)?.toInt() ?: COMPLETE, repeats, ahead, sketch, head.getOrNull(2)?.toIntOrNull() ?: 0)
+            return Timings(once.map(::words), head[0].toFloat(), head.getOrNull(1)?.toInt() ?: COMPLETE, repeats, ahead, sketch, head.getOrNull(2)?.toIntOrNull() ?: 0, order)
         }
     }
 }

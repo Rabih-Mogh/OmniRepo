@@ -8,6 +8,7 @@ import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.Typeface
 import android.util.LruCache
+import app.recitation.core.SURAHS
 import app.recitation.core.Surah
 import app.recitation.data.SurahNames
 import java.io.ByteArrayOutputStream
@@ -62,10 +63,14 @@ object Artwork {
         })
 
         // The surah's name inside it: in the fetched calligraphy when it is on the phone.
-        val text = if (calligraphy != null) SurahNames.glyph(surah.number) else surah.arabic
+        // The calligraphy holds the 114 surahs' names and no others.
+        val named = calligraphy?.takeIf { surah.number <= SURAHS.size }
+        val text = if (named != null) SurahNames.glyph(surah.number) else surah.arabic
         val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = ink
-            typeface = calligraphy?.let { runCatching { Typeface.createFromFile(it) }.getOrNull() } ?: Typeface.DEFAULT_BOLD
+            // Otherwise in the Madinah mushaf's text font, as the name is drawn in the app.
+            typeface = named?.let { runCatching { Typeface.createFromFile(it) }.getOrNull() }
+                ?: runCatching { androidx.core.content.res.ResourcesCompat.getFont(context, app.recitation.R.font.uthmanic_hafs) }.getOrNull() ?: Typeface.DEFAULT_BOLD
             textSize = s * 0.34f
         }
         // As large as fits between the arch's sides, and centred there by what is actually

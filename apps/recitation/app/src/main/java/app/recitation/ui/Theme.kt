@@ -136,9 +136,6 @@ val QuranFont = FontFamily(Font(R.font.amiri_quran))
  */
 val MadinahFont = FontFamily(Font(R.font.uthmanic_hafs))
 
-/** Aref Ruqaa (SIL Open Font License): a flowing calligraphic hand, for the surahs' names. */
-val CalligraphyFont = FontFamily(Font(R.font.aref_ruqaa_bold))
-
 /**
  * This colour at [strength] over [background], as one solid colour. Arabic letters overlap
  * where they join, so see-through text shows darker patches at every join; text that

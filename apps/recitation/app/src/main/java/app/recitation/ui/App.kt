@@ -41,6 +41,9 @@ import app.recitation.AppModel
 import app.recitation.R
 import app.recitation.Reading
 import app.recitation.Screen
+import app.recitation.core.inPassages
+import app.recitation.core.surahOf
+import app.recitation.core.MORNING_ADHKAR
 import app.recitation.core.SURAHS
 import app.recitation.core.Timings
 import app.recitation.core.Topic
@@ -173,7 +176,7 @@ private fun Screens(model: AppModel, choices: Choices) {
             val starts by produceState<List<Int?>>(emptyList(), reciting.id, reciting.surah, reciting.ready) {
                 value = withContext(Dispatchers.IO) {
                     runCatching { Timings.decode(model.library.timings(reciting.id, reciting.surah).readText()) }.getOrNull()
-                        ?.let { timings -> List(SURAHS[reciting.surah - 1].verses) { timings.startOfVerse(it) } }.orEmpty()
+                        ?.let { timings -> List(timings.order?.size ?: surahOf(reciting.surah)?.verses ?: 0) { timings.startOfVerse(it) } }.orEmpty()
                 }
             }
             val verse = starts.indexOfLast { it != null && it <= at }
@@ -182,7 +185,7 @@ private fun Screens(model: AppModel, choices: Choices) {
                 at = ms
             }
             NowPlayingBar(
-                surah = SURAHS[reciting.surah - 1],
+                surah = surahOf(reciting.surah) ?: SURAHS[0],
                 playing = playback.playing,
                 position = at, duration = playback.duration,
                 verse = verse + 1,
@@ -214,7 +217,8 @@ private fun Screens(model: AppModel, choices: Choices) {
         Screen.Home -> HomeContent(
             tab = model.tab,
             onTab = { model.tab = it },
-            playlists = playlists,
+            // A playlist that holds nothing but recordings of the adhkar is theirs, and shows on their page only.
+            playlists = playlists.filter { p -> p.tracks.isEmpty() || p.tracks.any { !inPassages(it.surah) } },
             status = status,
             actions = actions,
             recited = tracks.filter { it.canPlay }.map { it.surah }.toSet(),
@@ -223,13 +227,24 @@ private fun Screens(model: AppModel, choices: Choices) {
             onSurah = { model.openSurah(it) },
             onOpen = model::open,
             onAdd = { model.link = "" },
+            // The Quran's playlists are on its page; the adhkar's recordings, whatever playlist holds them, are on theirs.
+            onPlay = { model.openSurah(it.surah, prefer = it) },
+            onGet = get,
+            adhkar = { modifier ->
+                AdhkarTab(
+                    recordings = tracks.filter { inPassages(it.surah) }, status = status, actions = actions,
+                    onRead = { model.openSurah(MORNING_ADHKAR) }, onAdd = { model.askFor(MORNING_ADHKAR) },
+                    onOpen = { model.openSurah(it.surah, prefer = it) }, onGet = get, onCancel = model::cancel, onForget = model::forget,
+                    onListenAgain = { get(listOf(model.listenAgain(it))) }, modifier = modifier,
+                )
+            },
             nowPlaying = nowPlaying,
             // Not offered while that very recording is the one playing. Whether its sound is
             // still on the phone is looked up when the place or the playlists change, not
             // each time the screen is drawn.
             streak = listening.summary(LocalDate.now()),
             lastRead = remember(model.lastRead, playlists) { model.lastReadable() }
-                ?.takeIf { it.trackId != playback.trackId }?.let { LastRead(SURAHS[it.surah - 1], it.verse) },
+                ?.takeIf { it.trackId != playback.trackId }?.let { place -> surahOf(place.surah)?.let { LastRead(it, place.verse) } },
             onLastRead = { model.lastReadable()?.let(model::continueFrom) },
             saved = { modifier ->
                 SavedTab(pins, collections, onVerse = model::openVerse, onRemovePin = { model.marks.removePin(it.id) }, onCollection = model::open, modifier = modifier)
@@ -314,12 +329,14 @@ private fun Screens(model: AppModel, choices: Choices) {
                 // A microphone tapped is a wish to fetch it now, even with the downloads paused.
                 onWant = { pressed -> model.wantTajweed(); if (pressed && model.paused) model.resume() },
             )
-            CompositionLocalProvider(LocalPageRecital provides recital) {
+            // The adhkar are not checked as the reader recites them (the rules are the Quran's), and have no exegesis.
+            val quran = !inPassages(screen.number)
+            CompositionLocalProvider(LocalPageRecital provides recital.takeIf { quran }, LocalExplain provides LocalExplain.current.takeIf { quran }) {
                 SurahScreen(model, screen, playlists, status, playback, get, pins, collections, choices, indopak)
             }
         }
         is Screen.Recite -> ReciteScreen(
-            SURAHS[screen.surah - 1], screen.verse, verseOf = { model.verse(VerseRef(screen.surah, it)) },
+            surahOf(screen.surah) ?: SURAHS[0], screen.verse, verseOf = { model.verse(VerseRef(screen.surah, it)) },
             // The model it checks with comes by the background work, like everything else that is fetched.
             fetching = progress?.takeIf { it.trackId == null && (it.step == Step.TAJWEED || it.step == Step.ENGINE) }?.fraction,
             // Pressing its button is a wish to fetch it now, even with the downloads paused.
@@ -377,7 +394,8 @@ private fun Screens(model: AppModel, choices: Choices) {
             link = link, busy = model.adding, error = model.addError,
             onChange = { model.link = it },
             onConfirm = { model.add(link) },
-            onDismiss = { if (!model.adding) model.link = null },
+            onDismiss = { if (!model.adding) model.dropLink() },
+            of = surahOf(model.linkFor),
         )
     }
 }
@@ -438,7 +456,7 @@ private fun SurahScreen(
             ReaderLoading(failed = model.readingFailed, onRetry = model::reload, onBack = { model.back() })
         track != null && reading.timings != null -> PlayingReader(model, reading, track, playlists, playback, page)
         else -> ReaderContent(
-            reading = reading, showMeanings = meanings, playing = false, position = { 0 }, duration = 0,
+            reading = reading, showMeanings = meanings && !inPassages(reading.surah), playing = false, position = { 0 }, duration = 0,
             onBack = { model.back() }, onMeanings = setMeanings, onPlayPause = {}, onSeek = {},
             textScale = textScale, onTextScale = setTextScale,
             script = page.script, indopak = page.indopak,
@@ -673,7 +691,7 @@ private fun PlayingReader(
         // Each comes with a picture in the theme's colours; Android's own media player takes its colours from it.
         fun item(queued: Track): MediaItem? {
             val file = model.library.audio(queued.id) ?: return null
-            val surah = SURAHS[queued.surah - 1]
+            val surah = surahOf(queued.surah) ?: return null
             val metadata = MediaMetadata.Builder().setTitle(if (arabic) surah.arabic else arabicThenLatin(surah)).setArtist(playlist.channel)
                 .setArtworkData(Artwork.of(context, surah, dark = dark), MediaMetadata.PICTURE_TYPE_FRONT_COVER)
             return MediaItem.Builder().setMediaId(queued.id).setUri(Uri.fromFile(file)).setMediaMetadata(metadata.build()).build()
@@ -846,7 +864,7 @@ private fun PlayingReader(
     } else {
         ReaderContent(
             reading = reading,
-            showMeanings = page.meanings,
+            showMeanings = page.meanings && !inPassages(reading.surah),
             playing = playing || (!mine && playWhenLoaded),
             position = { position.intValue },
             duration = if (mine) playback.duration else 0,

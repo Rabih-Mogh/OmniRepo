@@ -68,7 +68,17 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.material3.ExtendedFloatingActionButton
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 import app.recitation.R
+import app.recitation.core.inPassages
+import app.recitation.core.surahOf
+import app.recitation.core.MORNING_ADHKAR
 import app.recitation.core.SURAHS
 import app.recitation.core.Surah
 import app.recitation.data.Hit
@@ -87,6 +97,10 @@ import app.recitation.prepare.Progress
 @Composable
 fun surahName(surah: Surah): String =
     if (LocalConfiguration.current.locales[0].language == "ar") surah.arabic else arabicThenLatin(surah)
+
+/** How long a surah is, in words: its verses; and for the adhkar, how many there are. */
+@Composable
+fun lengthOf(surah: Surah, count: Int = surah.verses): String = pluralStringResource(if (inPassages(surah.number)) R.plurals.adhkar else R.plurals.verses, count, count)
 
 fun arabicThenLatin(surah: Surah): String = "${surah.arabic} · ${surah.latin}"
 
@@ -166,6 +180,9 @@ fun HomeContent(
     unheard: Set<Int> = emptySet(),
     queued: Set<Int> = emptySet(),
     streak: Summary? = null,
+    adhkar: @Composable (Modifier) -> Unit = {},
+    onPlay: (Track) -> Unit = {},
+    onGet: (List<Track>) -> Unit = {},
 ) {
     // Where the work is: the surah being worked on shows the work's picture under its number.
     val workingOn = status as? Status.Working
@@ -181,6 +198,8 @@ fun HomeContent(
     SidePanel(open = menuOpen, onClose = { menuOpen = false }, title = stringResource(R.string.app_name), panel = { menu() }) {
     Column(Modifier.fillMaxSize()) {
         TitleBand(query, onQuery, onMenu = { menuOpen = true }, streak = streak)
+        // The Quran's page is its surahs and the playlists its recitations come from: one or the other, chosen at its top.
+        if (query == null && (tab == 0 || tab == 1)) QuranViews(playlists = tab == 1, onChoose = { onTab(if (it) 1 else 0) })
         if (query != null) {
             SearchResults(query, hits, onSurah, onVerse, Modifier.weight(1f)) { surah -> row(surah) }
         } else if (tab == 0) {
@@ -200,32 +219,19 @@ fun HomeContent(
             stats(Modifier.weight(1f))
         } else if (tab == 4) {
             practice(Modifier.weight(1f))
+        } else if (tab == ADHKAR_TAB) {
+            adhkar(Modifier.weight(1f))
         } else {
-            LazyColumn(Modifier.weight(1f).fillMaxWidth(), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                if (status != null) item { StatusCard(status, actions) }
-                if (playlists.isEmpty()) {
-                    item {
-                        Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)) {
-                            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                Text(stringResource(R.string.empty_title), style = MaterialTheme.typography.titleMedium)
-                                Text(stringResource(R.string.empty_body), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            }
-                        }
-                    }
-                }
-                items(playlists, key = { it.url }) { playlist ->
-                    PlaylistCard(playlist, status, onClick = { onOpen(playlist) })
-                }
-                item { ThemeButton(stringResource(R.string.add_playlist), onAdd, Modifier.fillMaxWidth(), icon = AppIcons.Add, filled = true) }
-            }
+            PlaylistsTab(playlists, status, actions, onOpen, onAdd, onPlay, onGet, Modifier.weight(1f))
         }
         nowPlaying()
         // The tabs step aside while searching.
         if (query == null) {
             BottomBand {
                 Row(Modifier.fillMaxWidth()) {
-                    BottomTab(stringResource(R.string.tab_quran), AppIcons.Book, selected = tab == 0, onClick = { onTab(0) }, modifier = Modifier.weight(1f))
-                    BottomTab(stringResource(R.string.tab_playlists), AppIcons.Playlists, selected = tab == 1, onClick = { onTab(1) }, modifier = Modifier.weight(1f))
+                    // The Quran's tab is its surahs or its playlists, whichever was last on show.
+                    BottomTab(stringResource(R.string.tab_quran), AppIcons.Book, selected = tab == 0 || tab == 1, onClick = { if (tab != 0 && tab != 1) onTab(0) }, modifier = Modifier.weight(1f))
+                    BottomTab(stringResource(R.string.tab_adhkar), AppIcons.Morning, selected = tab == ADHKAR_TAB, onClick = { onTab(ADHKAR_TAB) }, modifier = Modifier.weight(1f))
                     BottomTab(stringResource(R.string.tab_saved), AppIcons.Bookmark, selected = tab == 2, onClick = { onTab(2) }, modifier = Modifier.weight(1f))
                     BottomTab(stringResource(R.string.tab_stats), AppIcons.Stats, selected = tab == 3, onClick = { onTab(3) }, modifier = Modifier.weight(1f))
                     BottomTab(stringResource(R.string.tab_practice), AppIcons.Mic, selected = tab == 4, onClick = { onTab(4) }, modifier = Modifier.weight(1f))
@@ -238,48 +244,234 @@ fun HomeContent(
     }
 }
 
-/**
- * A playlist in the list of them: a ring that fills with the share of its recordings that
- * are ready, or holds the picture of the work while one of them is being worked on; its
- * title and channel; and, in the app's own marks, how many are ready, how many wait their
- * turn and how many couldn't be got ready.
- */
+/** The adhkar's tab: shown second. (Tab 1 is the Quran's playlists, which are reached from the Quran's page.) */
+const val ADHKAR_TAB = 5
+
+/** The switch at the top of the Quran's page: its surahs, or the playlists its recitations come from. */
 @Composable
-private fun PlaylistCard(playlist: Playlist, status: Status?, onClick: () -> Unit) {
+private fun QuranViews(playlists: Boolean, onChoose: (playlists: Boolean) -> Unit) {
     val colors = MaterialTheme.colorScheme
-    val ready = playlist.tracks.count { it.ready }
-    val waiting = playlist.tracks.count { it.wanted }
-    val failed = playlist.tracks.count { it.error != null }
-    val work = (status as? Status.Working)?.let { all -> playlist.tracks.firstNotNullOfOrNull { all.on(it.id) } }
-    Card(Modifier.fillMaxWidth().clickable(onClick = onClick), colors = CardDefaults.cardColors(containerColor = colors.surfaceContainerLow)) {
-        Row(Modifier.padding(start = 14.dp, top = 14.dp, bottom = 14.dp, end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-            WorkIcon(
-                work?.picture() ?: Picture(AppIcons.Playlists, fraction = if (playlist.tracks.isEmpty()) 0f else ready.toFloat() / playlist.tracks.size),
-                work?.says(), size = 46.dp, ground = colors.surfaceContainerLow,
-            )
-            Spacer(Modifier.width(14.dp))
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                Text(playlist.title, style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                if (playlist.channel.isNotEmpty()) {
-                    Text(playlist.channel, style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                }
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                    ReadyCount(playlist, colors.primary)
-                    if (waiting > 0) Count(AppIcons.Hourglass, waiting, pluralStringResource(R.plurals.count_waiting, waiting, waiting), colors.onSurfaceVariant)
-                    if (failed > 0) Count(AppIcons.Warning, failed, pluralStringResource(R.plurals.count_failed, failed, failed), colors.error)
+    Row(Modifier.fillMaxWidth().padding(start = 16.dp, top = 12.dp, end = 16.dp, bottom = 4.dp)) {
+        Row(Modifier.clip(CircleShape).background(colors.surfaceContainerHigh).padding(4.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            for ((isPlaylists, label, icon) in listOf(Triple(false, R.string.view_surahs, AppIcons.Book), Triple(true, R.string.tab_playlists, AppIcons.Playlists))) {
+                val chosen = isPlaylists == playlists
+                Row(
+                    Modifier.clip(CircleShape).background(if (chosen) colors.primary else Color.Transparent)
+                        .selectable(selected = chosen, role = Role.Tab) { onChoose(isPlaylists) }.padding(horizontal = 16.dp, vertical = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Icon(icon, null, Modifier.size(18.dp), tint = if (chosen) colors.onPrimary else colors.onSurfaceVariant)
+                    Text(stringResource(label), style = MaterialTheme.typography.labelLarge, color = if (chosen) colors.onPrimary else colors.onSurfaceVariant)
                 }
             }
-            Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, tint = colors.outline)
         }
     }
 }
 
-/** A mark with a figure beside it; [says] is what the two mean together. */
+/**
+ * The adhkar's own page: the morning adhkar, to read or to add a video of; and the
+ * recordings of them there are, each laid out and worked as a recording in a playlist is.
+ */
 @Composable
-private fun Count(icon: ImageVector, count: Int, says: String, color: Color) {
-    Row(Modifier.clearAndSetSemantics { contentDescription = says }, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-        Icon(icon, null, Modifier.size(14.dp), tint = color)
-        Text(stringResource(R.string.number, count), style = MaterialTheme.typography.bodySmall, color = color)
+fun AdhkarTab(
+    recordings: List<Track>, status: Status?, actions: StatusActions, onRead: () -> Unit, onAdd: () -> Unit,
+    onOpen: (Track) -> Unit, onGet: (List<Track>) -> Unit, onCancel: (Track) -> Unit, onForget: (Track) -> Unit, onListenAgain: (Track) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val text = surahOf(MORNING_ADHKAR) ?: return
+    val colors = MaterialTheme.colorScheme
+    val arabic = LocalConfiguration.current.locales[0].language == "ar"
+    LazyColumn(modifier.fillMaxWidth(), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        item {
+            Card(shape = RoundedCornerShape(28.dp), colors = CardDefaults.cardColors(containerColor = colors.surfaceContainerLow)) {
+                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Box(Modifier.size(56.dp).clip(RoundedCornerShape(18.dp)).background(colors.primaryContainer), contentAlignment = Alignment.Center) {
+                            Icon(AppIcons.Morning, null, Modifier.size(28.dp), tint = colors.onPrimaryContainer)
+                        }
+                        Spacer(Modifier.width(14.dp))
+                        Column(Modifier.weight(1f)) {
+                            SurahTitle(text, 34.sp, colors.primary)
+                            Text(if (arabic) lengthOf(text) else stringResource(R.string.name_and_verses, text.latin, lengthOf(text)), style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
+                        }
+                    }
+                    Text(stringResource(R.string.adhkar_hint), style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant)
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        ThemeButton(stringResource(R.string.adhkar_add_video), onAdd, Modifier.weight(1f), icon = AppIcons.Add, filled = true)
+                        ThemeButton(stringResource(R.string.adhkar_read), onRead, Modifier.weight(1f), icon = AppIcons.Book)
+                    }
+                }
+            }
+        }
+        if (status != null) item { StatusCard(status, actions, told = true) }
+        if (recordings.isNotEmpty()) {
+            item { Text(stringResource(R.string.adhkar_recordings), Modifier.padding(start = 4.dp, top = 8.dp), style = MaterialTheme.typography.titleSmall, color = colors.onSurfaceVariant) }
+            items(recordings, key = { it.id }) { track ->
+                RecordingRow(
+                    track, status, onOpen = { onOpen(track) }, onGet = { onGet(listOf(track)) }, onCancel = { onCancel(track) }, onPickSurah = {},
+                    onForget = { onForget(track) }, onListenAgain = { onListenAgain(track) }, onListenToVerses = {}, canPickSurah = false,
+                )
+            }
+        }
+    }
+}
+
+/**
+ * The playlists: how many there are and how much recitation they hold, what the app is
+ * doing (in words), each playlist as a card, and a button that floats over the list for
+ * adding one. With none yet, the page says what a playlist is for and offers the same button.
+ */
+@Composable
+private fun PlaylistsTab(
+    playlists: List<Playlist>, status: Status?, actions: StatusActions, onOpen: (Playlist) -> Unit, onAdd: () -> Unit,
+    onPlay: (Track) -> Unit, onGet: (List<Track>) -> Unit, modifier: Modifier = Modifier,
+) {
+    val colors = MaterialTheme.colorScheme
+    if (playlists.isEmpty()) {
+        Column(modifier.fillMaxWidth()) {
+            if (status != null) Box(Modifier.padding(16.dp)) { StatusCard(status, actions, told = true) }
+            Column(Modifier.weight(1f).fillMaxWidth().padding(horizontal = 32.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
+                Box(Modifier.size(112.dp).clip(RoundedCornerShape(36.dp)).background(colors.primaryContainer), contentAlignment = Alignment.Center) {
+                    Icon(AppIcons.Playlists, null, Modifier.size(52.dp), tint = colors.onPrimaryContainer)
+                }
+                Spacer(Modifier.height(24.dp))
+                Text(stringResource(R.string.empty_title), style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.Bold), textAlign = TextAlign.Center)
+                Spacer(Modifier.height(8.dp))
+                Text(stringResource(R.string.empty_body), style = MaterialTheme.typography.bodyLarge, color = colors.onSurfaceVariant, textAlign = TextAlign.Center)
+                Spacer(Modifier.height(24.dp))
+                ThemeButton(stringResource(R.string.add_playlist), onAdd, icon = AppIcons.Add, filled = true)
+                Spacer(Modifier.height(12.dp))
+                Text(stringResource(R.string.empty_share), style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant, textAlign = TextAlign.Center)
+            }
+        }
+        return
+    }
+    Box(modifier.fillMaxWidth()) {
+        // Room under the last card for the button that floats over the list.
+        LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 16.dp, top = 16.dp, end = 16.dp, bottom = 96.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            item {
+                Column(Modifier.padding(horizontal = 4.dp, vertical = 4.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text(stringResource(R.string.tab_playlists), style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.Bold))
+                    val recordings = playlists.sumOf { it.tracks.size }
+                    Text(
+                        stringResource(
+                            R.string.playlists_summary, pluralStringResource(R.plurals.n_playlists, playlists.size, playlists.size),
+                            pluralStringResource(R.plurals.n_recordings, recordings, recordings), lengthOf(playlists.sumOf { p -> p.tracks.sumOf { it.seconds } }),
+                        ),
+                        style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant,
+                    )
+                }
+            }
+            if (status != null) item { StatusCard(status, actions, told = true) }
+            items(playlists, key = { it.url }) { playlist ->
+                PlaylistCard(playlist, status, onClick = { onOpen(playlist) }, onPlay = onPlay, onGet = onGet)
+            }
+        }
+        ExtendedFloatingActionButton(
+            onClick = onAdd, modifier = Modifier.align(Alignment.BottomEnd).padding(16.dp),
+            containerColor = colors.primary, contentColor = colors.onPrimary, shape = RoundedCornerShape(18.dp),
+            icon = { Icon(AppIcons.Add, null) }, text = { Text(stringResource(R.string.add_playlist)) },
+        )
+    }
+}
+
+/** How long [seconds] of recitation is, in hours and minutes. */
+@Composable
+fun lengthOf(seconds: Long): String {
+    val hours = (seconds / 3600).toInt()
+    val minutes = ((seconds % 3600) / 60).toInt()
+    return if (hours > 0) stringResource(R.string.length_hours, hours, minutes) else stringResource(R.string.length_minutes, minutes)
+}
+
+/** A mark and a few words in a soft lozenge. [says] is what a screen reader is told in their place. */
+@Composable
+private fun Pill(icon: ImageVector?, text: String, ink: Color, ground: Color, modifier: Modifier = Modifier, says: String = text) {
+    Row(
+        modifier.clip(CircleShape).background(ground).padding(horizontal = 10.dp, vertical = 5.dp).clearAndSetSemantics { contentDescription = says },
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        if (icon != null) Icon(icon, null, Modifier.size(14.dp), tint = ink)
+        Text(text, style = MaterialTheme.typography.labelMedium, color = ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
+    }
+}
+
+/** One line for all of a playlist's recordings: how many are ready, wait their turn, couldn't be got ready, or haven't been asked for. */
+@Composable
+private fun ShareBar(tracks: List<Track>, modifier: Modifier = Modifier) {
+    val colors = MaterialTheme.colorScheme
+    val ready = tracks.count { it.ready }
+    val failed = tracks.count { it.error != null && !it.ready }
+    val waiting = tracks.count { it.wanted && !it.ready && it.error == null }
+    val rest = tracks.size - ready - failed - waiting
+    Row(modifier.fillMaxWidth().height(8.dp), horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+        if (ready > 0) Box(Modifier.weight(ready.toFloat()).fillMaxSize().clip(CircleShape).background(colors.primary))
+        if (waiting > 0) Box(Modifier.weight(waiting.toFloat()).fillMaxSize().clip(CircleShape).background(colors.primary.copy(alpha = 0.35f)))
+        if (failed > 0) Box(Modifier.weight(failed.toFloat()).fillMaxSize().clip(CircleShape).background(colors.error))
+        if (rest > 0 || tracks.isEmpty()) Box(Modifier.weight(maxOf(rest, 1).toFloat()).fillMaxSize().clip(CircleShape).background(colors.surfaceContainerHighest))
+    }
+}
+
+/** How a playlist's recordings stand, in lozenges: how many are ready of how many, how many wait their turn, how many couldn't be got ready. */
+@Composable
+private fun Counts(playlist: Playlist) {
+    val colors = MaterialTheme.colorScheme
+    val ready = playlist.tracks.count { it.ready }
+    val waiting = playlist.tracks.count { it.wanted }
+    val failed = playlist.tracks.count { it.error != null }
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Pill(AppIcons.Sound, stringResource(R.string.ready_of, ready, playlist.tracks.size), colors.onPrimaryContainer, colors.primaryContainer)
+        if (waiting > 0) Pill(AppIcons.Hourglass, pluralStringResource(R.plurals.pill_waiting, waiting, waiting), colors.onSurfaceVariant, colors.surfaceContainerHighest, says = pluralStringResource(R.plurals.count_waiting, waiting, waiting))
+        if (failed > 0) Pill(AppIcons.Warning, pluralStringResource(R.plurals.pill_failed, failed, failed), colors.onErrorContainer, colors.errorContainer, says = pluralStringResource(R.plurals.count_failed, failed, failed))
+    }
+}
+
+/** A round button holding one mark. */
+@Composable
+private fun RoundAction(icon: ImageVector, says: String, ground: Color, ink: Color, size: Dp = 44.dp, enabled: Boolean = true, onClick: () -> Unit) {
+    Box(
+        Modifier.size(size).clip(CircleShape).background(ground).clickable(enabled = enabled, role = Role.Button, onClickLabel = says, onClick = onClick).semantics { contentDescription = says },
+        contentAlignment = Alignment.Center,
+    ) { Icon(icon, null, Modifier.size(size / 2), tint = ink) }
+}
+
+/**
+ * A playlist in the list of them: a tile that holds the picture of the work while one of
+ * its recordings is being worked on; its title, its channel and how much recitation it
+ * holds; a round button that opens its first recording that can be played, or, while none
+ * can, asks for those that haven't been; one line for how its recordings stand; and the
+ * same in words.
+ */
+@Composable
+private fun PlaylistCard(playlist: Playlist, status: Status?, onClick: () -> Unit, onPlay: (Track) -> Unit = {}, onGet: (List<Track>) -> Unit = {}) {
+    val colors = MaterialTheme.colorScheme
+    val work = (status as? Status.Working)?.let { all -> playlist.tracks.firstNotNullOfOrNull { all.on(it.id) } }
+    val playable = playlist.tracks.firstOrNull { it.canPlay }
+    val toGet = playlist.tracks.filter { !it.canPlay && !it.wanted && it.surah > 0 }
+    Card(Modifier.fillMaxWidth().clickable(onClick = onClick), shape = RoundedCornerShape(28.dp), colors = CardDefaults.cardColors(containerColor = colors.surfaceContainerLow)) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.size(56.dp).clip(RoundedCornerShape(18.dp)).background(colors.primaryContainer), contentAlignment = Alignment.Center) {
+                    if (work != null) WorkIcon(work.picture(), work.says(), size = 40.dp, color = colors.onPrimaryContainer, ground = colors.primaryContainer)
+                    else Icon(AppIcons.Playlists, null, Modifier.size(26.dp), tint = colors.onPrimaryContainer)
+                }
+                Spacer(Modifier.width(14.dp))
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text(playlist.title, style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    val length = lengthOf(playlist.tracks.sumOf { it.seconds })
+                    Text(
+                        if (playlist.channel.isNotEmpty()) stringResource(R.string.name_and_verses, playlist.channel, length) else length,
+                        style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                    )
+                }
+                Spacer(Modifier.width(8.dp))
+                when {
+                    playable != null -> RoundAction(AppIcons.Play, stringResource(R.string.play), colors.primary, colors.onPrimary) { onPlay(playable) }
+                    toGet.isNotEmpty() -> RoundAction(AppIcons.Download, pluralStringResource(R.plurals.get_all, toGet.size, toGet.size), colors.surfaceContainerHighest, colors.primary) { onGet(toGet) }
+                }
+            }
+            ShareBar(playlist.tracks)
+            Counts(playlist)
+        }
     }
 }
 
@@ -398,7 +590,7 @@ fun LastReadCard(place: LastRead, onGo: () -> Unit) {
 @Composable
 private fun SurahRow(surah: Surah, recited: Boolean, heard: Boolean, queued: Boolean, working: Status.Working?, onClick: () -> Unit) {
     val arabic = LocalConfiguration.current.locales[0].language == "ar"
-    val verses = pluralStringResource(R.plurals.verses, surah.verses, surah.verses)
+    val verses = lengthOf(surah)
     val colors = MaterialTheme.colorScheme
     // Room to breathe: the rows are the page, so each gets a comfortable height.
     Row(Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 12.dp, vertical = 15.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -418,7 +610,8 @@ private fun SurahRow(surah: Surah, recited: Boolean, heard: Boolean, queued: Boo
             SurahTitle(surah, 32.sp, colors.primary, Modifier.weight(1f))
             Column(horizontalAlignment = Alignment.End) {
                 Text(surah.latin, style = MaterialTheme.typography.titleMedium)
-                Text("${surah.meaning} · $verses", style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
+                // (The adhkar's name says what they are; what it means would crowd the name out.)
+                Text(if (inPassages(surah.number)) verses else "${surah.meaning} · $verses", style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
             }
         }
     }
@@ -426,16 +619,20 @@ private fun SurahRow(surah: Surah, recited: Boolean, heard: Boolean, queued: Boo
 
 /** The box a playlist's link is pasted into. */
 @Composable
-fun AddPlaylistDialog(link: String, busy: Boolean, error: String?, onChange: (String) -> Unit, onConfirm: () -> Unit, onDismiss: () -> Unit) {
+fun AddPlaylistDialog(
+    link: String, busy: Boolean, error: String?, onChange: (String) -> Unit, onConfirm: () -> Unit, onDismiss: () -> Unit,
+    of: Surah? = null,
+) {
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(stringResource(R.string.add_playlist)) },
+        // Asked for from a text of its own (the adhkar), it is that text's recording that is wanted: one video.
+        title = { Text(if (of != null) surahName(of) else stringResource(R.string.add_playlist)) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Text(stringResource(R.string.add_hint), style = MaterialTheme.typography.bodyMedium)
+                Text(stringResource(if (of != null) R.string.add_adhkar_hint else R.string.add_hint), style = MaterialTheme.typography.bodyMedium)
                 OutlinedTextField(
                     value = link, onValueChange = onChange, singleLine = true, enabled = !busy,
-                    label = { Text(stringResource(R.string.add_link)) },
+                    label = { Text(stringResource(if (of != null) R.string.add_video_link else R.string.add_link)) },
                     isError = error != null,
                     supportingText = error?.let { { Text(it) } },
                     modifier = Modifier.fillMaxWidth(),
@@ -475,6 +672,10 @@ fun RecordingsContent(
     var removing by remember { mutableStateOf(false) }
     // The ones to get: whose sound isn't on the phone. One that is there is played, and listened to as it plays.
     val waiting = playlist.tracks.filter { !it.canPlay && !it.wanted && it.surah > 0 }
+    // Which of them are shown: all, those ready, those waiting their turn, or those with something to put right.
+    var showing by rememberSaveable(playlist.url) { mutableStateOf(Shown.ALL) }
+    val shown = playlist.tracks.filter { showing.holds(it) }
+    val colors = MaterialTheme.colorScheme
 
     Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.navigationBars)) {
         Banner {
@@ -493,17 +694,40 @@ fun RecordingsContent(
                 }
             }
         }
-        LazyColumn(Modifier.weight(1f), contentPadding = PaddingValues(bottom = 24.dp)) {
-            if (status != null) item { Box(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) { StatusCard(status, actions) } }
-            if (waiting.isNotEmpty()) {
-                item {
-                    ThemeButton(
-                        pluralStringResource(R.plurals.get_all, waiting.size, waiting.size), { onGet(waiting) },
-                        Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp), icon = AppIcons.Download,
-                    )
+        LazyColumn(Modifier.weight(1f), contentPadding = PaddingValues(start = 16.dp, top = 12.dp, end = 16.dp, bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            if (status != null) item { StatusCard(status, actions, told = true) }
+            // How the playlist stands, and the button that asks for what hasn't been.
+            item {
+                Card(shape = RoundedCornerShape(28.dp), colors = CardDefaults.cardColors(containerColor = colors.surfaceContainerLow)) {
+                    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                val ready = playlist.tracks.count { it.ready }
+                                Text(stringResource(R.string.ready_of, ready, playlist.tracks.size), style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold))
+                                Text(lengthOf(playlist.tracks.sumOf { it.seconds }), style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
+                            }
+                            if (waiting.isNotEmpty()) {
+                                ThemeButton(pluralStringResource(R.plurals.get_all, waiting.size, waiting.size), { onGet(waiting) }, icon = AppIcons.Download, filled = true)
+                            }
+                        }
+                        ShareBar(playlist.tracks)
+                    }
                 }
             }
-            items(playlist.tracks, key = { it.id }) { track ->
+            item {
+                Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    for (kind in Shown.entries) {
+                        val count = playlist.tracks.count { kind.holds(it) }
+                        if (kind != Shown.ALL && count == 0) continue
+                        val chosen = kind == showing
+                        Pill(
+                            kind.icon, stringResource(kind.label, count), if (chosen) colors.onPrimary else colors.onSurfaceVariant, if (chosen) colors.primary else colors.surfaceContainerHigh,
+                            Modifier.clip(CircleShape).selectable(selected = chosen, role = Role.Tab) { showing = kind },
+                        )
+                    }
+                }
+            }
+            items(shown, key = { it.id }) { track ->
                 RecordingRow(
                     track = track,
                     status = status,
@@ -515,17 +739,16 @@ fun RecordingsContent(
                     onListenAgain = { onListenAgain(track) },
                     onListenToVerses = { again = track },
                 )
-                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
             }
         }
         nowPlaying()
     }
 
     picking?.let { track ->
-        SurahPicker(onPick = { onSurah(track, it); picking = null }, onDismiss = { picking = null })
+        SurahPicker(onPick = { onSurah(track, it); picking = null }, onDismiss = { picking = null }, withTexts = true)
     }
     again?.let { track ->
-        val verses = SURAHS.getOrNull(track.surah - 1)?.verses ?: 1
+        val verses = surahOf(track.surah)?.verses ?: 1
         var range by remember(track.id) { mutableStateOf(0..0) }
         AlertDialog(
             onDismissRequest = { again = null },
@@ -569,10 +792,11 @@ private fun RecordingRow(
     onForget: () -> Unit,
     onListenAgain: () -> Unit,
     onListenToVerses: () -> Unit,
+    canPickSurah: Boolean = true,
 ) {
     var menu by remember { mutableStateOf(false) }
     val colors = MaterialTheme.colorScheme
-    val surah = SURAHS.getOrNull(track.surah - 1)
+    val surah = surahOf(track.surah)
     val work = (status as? Status.Working)?.on(track.id)
     val listening = work != null || track.wanted
     // What a recording in the queue is really waiting for, so it never looks stuck: that
@@ -589,26 +813,32 @@ private fun RecordingRow(
         else -> waitsFor.says()
     }
     val mismatch = track.ready && track.clarity < app.recitation.core.Timings.GOOD_ENOUGH
+    val wrong = track.error != null || surah == null || (mismatch && !listening)
     // Tapping a recording opens its surah: to play along if it is ready, otherwise just to read.
-    Row(
-        Modifier.fillMaxWidth().clickable(enabled = surah != null, onClick = onOpen).padding(start = 12.dp, top = 12.dp, bottom = 12.dp, end = 4.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        if (surah != null) {
-            SurahNumber(
-                surah.number, Modifier.width(44.dp), recitation = track.canPlay, heard = track.ready,
-                // A ready one waiting to be listened to again by itself isn't shown as waiting: nothing about it is.
-                queued = track.wanted && !track.ready && work == null && waitsFor == null,
-                working = work?.picture() ?: waitsFor?.picture(), workSays = work?.says() ?: waitsSays,
-            )
-        } else {
-            // Which surah it is isn't known: nothing can be done with it until that is said.
-            Box(Modifier.width(44.dp), contentAlignment = Alignment.Center) { Icon(AppIcons.Warning, null, Modifier.size(22.dp), tint = colors.error) }
+    Card(Modifier.fillMaxWidth().clickable(enabled = surah != null, onClick = onOpen), shape = RoundedCornerShape(22.dp), colors = CardDefaults.cardColors(containerColor = colors.surfaceContainerLow)) {
+    Row(Modifier.padding(start = 12.dp, top = 12.dp, bottom = 12.dp, end = 2.dp), verticalAlignment = Alignment.CenterVertically) {
+        // Its number, with the mark of where its recitation stands, on a tile in the colour of how it stands.
+        Box(
+            Modifier.size(width = 46.dp, height = 52.dp).clip(RoundedCornerShape(15.dp))
+                .background(if (wrong) colors.errorContainer else if (track.canPlay) colors.primaryContainer else colors.surfaceContainerHighest),
+            contentAlignment = Alignment.Center,
+        ) {
+            if (surah != null) {
+                SurahNumber(
+                    surah.number, recitation = track.canPlay, heard = track.ready,
+                    // A ready one waiting to be listened to again by itself isn't shown as waiting: nothing about it is.
+                    queued = track.wanted && !track.ready && work == null && waitsFor == null,
+                    working = work?.picture() ?: waitsFor?.picture(), workSays = work?.says() ?: waitsSays,
+                )
+            } else {
+                // Which surah it is isn't known: nothing can be done with it until that is said.
+                Icon(AppIcons.Warning, null, Modifier.size(22.dp), tint = colors.onErrorContainer)
+            }
         }
         Spacer(Modifier.width(12.dp))
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
             if (surah != null) {
-                SurahTitle(surah, 28.sp, if (track.canPlay) colors.primary else colors.onSurface)
+                SurahTitle(surah, 26.sp, if (track.canPlay) colors.primary else colors.onSurface)
             } else {
                 Text(
                     stringResource(R.string.choose_surah), Modifier.clip(RoundedCornerShape(50)).clickable(role = Role.Button, onClick = onPickSurah),
@@ -617,29 +847,35 @@ private fun RecordingRow(
             }
             Text(track.title, style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(clock((track.seconds * 1000).toInt()), style = MaterialTheme.typography.labelMedium, color = colors.onSurfaceVariant)
+                // How it stands, in a word or two.
+                when {
+                    track.error != null || surah == null -> {}
+                    mismatch && !listening -> {}
+                    // What is being done to it is said in full on the card at the top: here, its picture and how far it has got.
+                    work != null -> Pill(work.picture().icon, stringResource(R.string.percent, (work.progress.fraction * 100).toInt()), colors.onPrimaryContainer, colors.primaryContainer, says = work.says())
+                    waitsSays != null -> Pill(AppIcons.Hourglass, waitsSays, colors.onSurfaceVariant, colors.surfaceContainerHighest, Modifier.weight(1f, fill = false))
+                    track.wanted && !track.ready -> Pill(AppIcons.Hourglass, stringResource(R.string.state_waiting), colors.onSurfaceVariant, colors.surfaceContainerHighest)
+                    track.ready -> Pill(AppIcons.Sound, stringResource(R.string.state_ready), colors.onPrimaryContainer, colors.primaryContainer)
+                    track.canPlay -> Pill(AppIcons.SoundPart, stringResource(R.string.state_playable), colors.onPrimaryContainer, colors.primaryContainer)
+                }
+                Text(clock((track.seconds * 1000).toInt()), style = MaterialTheme.typography.labelMedium, color = colors.onSurfaceVariant, maxLines = 1, softWrap = false)
                 // How the listening compares with playing the recording.
-                if (work != null && work.progress.speed > 0f) Text(times(work.progress.speed), style = MaterialTheme.typography.labelMedium, color = colors.primary)
+                if (work != null && work.progress.speed > 0f) Text(times(work.progress.speed), style = MaterialTheme.typography.labelMedium, color = colors.primary, maxLines = 1, softWrap = false)
             }
-            when {
-                track.error != null -> Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Icon(AppIcons.Warning, null, Modifier.size(16.dp), tint = colors.error)
-                    Text(track.error, style = MaterialTheme.typography.bodySmall, color = colors.error)
-                }
-                mismatch && !listening -> Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Icon(AppIcons.Warning, null, Modifier.size(16.dp), tint = colors.error)
-                    Text(stringResource(R.string.mismatch_short), style = MaterialTheme.typography.bodySmall, color = colors.error)
-                }
+            // What went wrong is said in full.
+            val wrongSays = track.error ?: if (mismatch && !listening) stringResource(if (inPassages(track.surah)) R.string.mismatch_adhkar_short else R.string.mismatch_short) else null
+            if (wrongSays != null) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                Icon(AppIcons.Warning, null, Modifier.size(16.dp), tint = colors.error)
+                Text(wrongSays, style = MaterialTheme.typography.bodySmall, color = colors.error)
             }
         }
+        Spacer(Modifier.width(6.dp))
         when {
             // It can be played as soon as its sound is here: it is listened to as it plays. (Cancel moves to the menu.)
-            track.ready || track.canPlay -> IconButton(onClick = onOpen) { Icon(AppIcons.Play, stringResource(R.string.play), tint = colors.primary) }
-            listening -> IconButton(onClick = onCancel) { Icon(AppIcons.Close, stringResource(R.string.cancel), tint = colors.onSurfaceVariant) }
-            track.error != null -> IconButton(onClick = onGet, enabled = surah != null) { Icon(AppIcons.Retry, stringResource(R.string.try_again), tint = colors.primary) }
-            else -> IconButton(onClick = onGet, enabled = surah != null) {
-                Icon(AppIcons.Download, stringResource(R.string.get), tint = if (surah != null) colors.primary else colors.outline)
-            }
+            track.ready || track.canPlay -> RoundAction(AppIcons.Play, stringResource(R.string.play), colors.primary, colors.onPrimary, 40.dp, onClick = onOpen)
+            listening -> RoundAction(AppIcons.Close, stringResource(R.string.cancel), colors.surfaceContainerHighest, colors.onSurfaceVariant, 40.dp, onClick = onCancel)
+            track.error != null -> RoundAction(AppIcons.Retry, stringResource(R.string.try_again), colors.surfaceContainerHighest, colors.primary, 40.dp, enabled = surah != null, onClick = onGet)
+            else -> RoundAction(AppIcons.Download, stringResource(R.string.get), colors.surfaceContainerHighest, if (surah != null) colors.primary else colors.outline, 40.dp, enabled = surah != null, onClick = onGet)
         }
         Box {
             IconButton(onClick = { menu = true }) { Icon(Icons.Filled.MoreVert, stringResource(R.string.more), tint = colors.onSurfaceVariant) }
@@ -647,13 +883,27 @@ private fun RecordingRow(
                 if (listening && track.canPlay) {
                     DropdownMenuItem(text = { Text(stringResource(R.string.stop_listening)) }, onClick = { menu = false; onCancel() })
                 }
-                DropdownMenuItem(text = { Text(stringResource(R.string.choose_surah)) }, onClick = { menu = false; onPickSurah() })
+                if (canPickSurah) DropdownMenuItem(text = { Text(stringResource(R.string.choose_surah)) }, onClick = { menu = false; onPickSurah() })
                 // What the model heard isn't kept once the words are placed, so placing them better means hearing it again.
                 if (track.ready) DropdownMenuItem(text = { Text(stringResource(R.string.listen_again)) }, onClick = { menu = false; onListenAgain() })
-                if (track.ready && surah != null) DropdownMenuItem(text = { Text(stringResource(R.string.listen_again_verses)) }, onClick = { menu = false; onListenToVerses() })
+                // (Not some verses of the adhkar: which is said where isn't known verse by verse.)
+                if (track.ready && surah != null && !inPassages(track.surah)) DropdownMenuItem(text = { Text(stringResource(R.string.listen_again_verses)) }, onClick = { menu = false; onListenToVerses() })
                 DropdownMenuItem(text = { Text(stringResource(R.string.forget)) }, onClick = { menu = false; onForget() })
             }
         }
+    }
+    }
+}
+
+/** Which of a playlist's recordings are on show. */
+private enum class Shown(val label: Int, val icon: ImageVector?) {
+    ALL(R.string.shown_all, null), READY(R.string.shown_ready, AppIcons.Sound), WAITING(R.string.shown_waiting, AppIcons.Hourglass), WRONG(R.string.shown_wrong, AppIcons.Warning);
+
+    fun holds(track: Track): Boolean = when (this) {
+        ALL -> true
+        READY -> track.ready && track.error == null && track.clarity >= app.recitation.core.Timings.GOOD_ENOUGH
+        WAITING -> track.wanted && !track.ready && track.error == null
+        WRONG -> track.error != null || track.surah <= 0 || (track.ready && track.clarity < app.recitation.core.Timings.GOOD_ENOUGH)
     }
 }
 
@@ -662,21 +912,23 @@ private fun RecordingRow(
  * is open ([current], which the list opens at and marks).
  */
 @Composable
-fun SurahPicker(onPick: (Int) -> Unit, onDismiss: () -> Unit, current: Int = 0) {
+fun SurahPicker(onPick: (Int) -> Unit, onDismiss: () -> Unit, current: Int = 0, withTexts: Boolean = false) {
     val colors = MaterialTheme.colorScheme
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.choose_surah)) },
         text = {
-            LazyColumn(Modifier.height(420.dp), state = rememberLazyListState(initialFirstVisibleItemIndex = (current - 3).coerceAtLeast(0))) {
-                items(SURAHS) { surah ->
+            LazyColumn(Modifier.height(420.dp), state = rememberLazyListState(initialFirstVisibleItemIndex = if (inPassages(current)) 0 else (current - 3 + if (withTexts) 1 else 0).coerceAtLeast(0))) {
+                // The 114 surahs, and ahead of them the text that stands as one: the morning adhkar.
+                items(listOfNotNull(surahOf(MORNING_ADHKAR).takeIf { withTexts }) + SURAHS) { surah ->
                     val here = surah.number == current
                     Row(
                         Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).background(if (here) colors.primary.copy(alpha = 0.12f) else Color.Transparent)
                             .clickable { onPick(surah.number) }.padding(horizontal = 6.dp, vertical = 8.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Text("${surah.number}", Modifier.width(40.dp), color = if (here) colors.primary else colors.onSurfaceVariant)
+                        if (inPassages(surah.number)) Box(Modifier.width(40.dp)) { Icon(AppIcons.Morning, null, Modifier.size(20.dp), tint = if (here) colors.primary else colors.onSurfaceVariant) }
+                        else Text("${surah.number}", Modifier.width(40.dp), color = if (here) colors.primary else colors.onSurfaceVariant)
                         SurahTitle(surah, 24.sp, if (here) colors.primary else colors.onSurface, Modifier.weight(1f))
                         Text(surah.latin, color = if (here) colors.primary else colors.onSurface)
                     }

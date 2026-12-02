@@ -83,6 +83,7 @@ import app.recitation.core.Family
 import app.recitation.core.Holding
 import app.recitation.core.Mel
 import app.recitation.core.Rule
+import app.recitation.core.surahOf
 import app.recitation.core.SURAHS
 import app.recitation.core.Silences
 import app.recitation.core.TajweedReference
@@ -318,7 +319,7 @@ fun DrillScreen(
         DrillOver(title, drills, results, onAgain = { results.clear(); at = 0; over = drills.isEmpty() }, onBack = onBack)
         return
     }
-    val surah = SURAHS[drill.surah - 1]
+    val surah = surahOf(drill.surah) ?: SURAHS[0]
     val ink = drill.topic.ink() ?: MaterialTheme.colorScheme.primary
     // A rule tells what was heard of it place by place; a pair of letters and a stop, word by word as for any verse.
     val measured = drill.topic.rule() != null
@@ -456,7 +457,7 @@ fun DrillOver(title: String, drills: List<Drill>, results: Map<Int, Went>, onAga
                             when (result) { Went.SOUND -> AppIcons.Check; Went.MISSED -> AppIcons.Warning; Went.UNHEARD -> AppIcons.Ear; null -> AppIcons.Hourglass }, null, Modifier.size(20.dp),
                             tint = when (result) { Went.SOUND -> colors.primary; Went.MISSED -> colors.error; Went.UNHEARD, null -> colors.outline },
                         )
-                        Text(stringResource(R.string.recite_verse, surahName(SURAHS[drill.surah - 1]), drill.verse), Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
+                        Text(stringResource(R.string.recite_verse, surahName(surahOf(drill.surah) ?: SURAHS[0]), drill.verse), Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
                         Text(drill.topic.named(drill.letters), style = MaterialTheme.typography.labelLarge, color = colors.onSurfaceVariant)
                     }
                 }
@@ -691,7 +692,7 @@ fun SpotContent(spots: List<Spot>, onPlay: (Spot) -> Unit, onBack: () -> Unit) =
                     CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
                         Text(spot.word, Modifier.testTag("spot-word"), fontFamily = QuranFont, fontSize = 52.sp, lineHeight = 96.sp, color = colors.onSurface, textAlign = TextAlign.Center)
                     }
-                    Text(stringResource(R.string.recite_verse, surahName(SURAHS[spot.surah - 1]), spot.verse), style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
+                    Text(stringResource(R.string.recite_verse, surahName(surahOf(spot.surah) ?: SURAHS[0]), spot.verse), style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
                     if (spot.sound != null) ThemeButton(stringResource(R.string.spot_play), { onPlay(spot) }, icon = AppIcons.Sound)
                     for (family in spot.options) {
                         val name = family.named().let { if (arabic) it.arabic else it.latin }
@@ -781,7 +782,7 @@ fun EchoScreen(echoes: List<Echo>, verseOf: suspend (VerseRef) -> Verse?, fetchi
         clip.play(echo.sound, echo.fromMs, echo.untilMs)
         if (ready) theirs = withContext(Dispatchers.Default) { runCatching { heardIn(context, echo) }.getOrNull() }
     }
-    val surah = SURAHS[echo.surah - 1]
+    val surah = surahOf(echo.surah) ?: SURAHS[0]
     val state = reciter.state
     ReciteContent(
         surah, echo.verse, verse,

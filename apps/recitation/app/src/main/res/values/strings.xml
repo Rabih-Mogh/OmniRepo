@@ -39,6 +39,47 @@
     <string name="remove_playlist_body">The playlist and everything downloaded for it will be removed from this phone.</string>
     <string name="remove">Remove</string>
     <string name="mismatch_short">Doesn\'t sound like this surah. Check the surah.</string>
+    <string name="mismatch_adhkar_short">None of the adhkar were found in it.</string>
+    <string name="mismatch_adhkar">None of the morning adhkar were found in this recording. Go back and check that it is a recording of them.</string>
+    <string name="add_adhkar_hint">Paste the link of a YouTube video of the morning adhkar, or share one to Recitation from YouTube. The app keeps its sound only, finds each dhikr in it, and lights the words up as they are recited.</string>
+    <string name="add_video_link">Video link</string>
+    <string name="tab_adhkar">Adhkar</string>
+    <string name="adhkar_hint">Add a YouTube video of the morning adhkar to listen along with it. The app keeps its sound only, finds each dhikr wherever the reciter says it, and lights its words up as they are said.</string>
+    <string name="adhkar_add_video">Add a video</string>
+    <string name="adhkar_read">Read</string>
+    <string name="adhkar_recordings">Recordings</string>
+    <string name="view_surahs">Surahs</string>
+    <string name="empty_share">Or share one to Recitation from YouTube.</string>
+    <string name="playlists_summary">%1$s · %2$s · %3$s</string>
+    <string name="length_hours">%1$d h %2$d min</string>
+    <string name="length_minutes">%1$d min</string>
+    <string name="state_ready">Ready</string>
+    <string name="state_waiting">Waiting</string>
+    <string name="state_playable">Can be played</string>
+    <string name="shown_all">All %1$d</string>
+    <string name="shown_ready">Ready %1$d</string>
+    <string name="shown_waiting">Waiting %1$d</string>
+    <string name="shown_wrong">Problems %1$d</string>
+    <plurals name="n_playlists">
+        <item quantity="one">%1$d playlist</item>
+        <item quantity="other">%1$d playlists</item>
+    </plurals>
+    <plurals name="n_recordings">
+        <item quantity="one">%1$d recording</item>
+        <item quantity="other">%1$d recordings</item>
+    </plurals>
+    <plurals name="pill_waiting">
+        <item quantity="one">%1$d waiting</item>
+        <item quantity="other">%1$d waiting</item>
+    </plurals>
+    <plurals name="pill_failed">
+        <item quantity="one">%1$d failed</item>
+        <item quantity="other">%1$d failed</item>
+    </plurals>
+    <plurals name="adhkar">
+        <item quantity="one">%1$d dhikr</item>
+        <item quantity="other">%1$d adhkar</item>
+    </plurals>
 
     <!-- Getting a recording ready -->
     <string name="preparing">Getting recitations ready</string>

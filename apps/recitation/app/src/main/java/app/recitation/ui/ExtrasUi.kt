@@ -56,6 +56,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.DialogProperties
 import app.recitation.AppModel
 import app.recitation.R
+import app.recitation.core.surahOf
 import app.recitation.core.SURAHS
 import app.recitation.data.Explained
 import app.recitation.data.Kind
@@ -375,7 +376,7 @@ fun ExegesisDialog(verse: VerseRef, model: AppModel, onChoose: () -> Unit, onDis
         onDismissRequest = onDismiss,
         modifier = Modifier.fillMaxHeight(0.9f).padding(horizontal = 12.dp),
         properties = DialogProperties(usePlatformDefaultWidth = false),
-        title = { Text(stringResource(R.string.exegesis_of, surahName(SURAHS[verse.surah - 1]), verse.verse), style = MaterialTheme.typography.titleLarge) },
+        title = { Text(stringResource(R.string.exegesis_of, surahName(surahOf(verse.surah) ?: SURAHS[0]), verse.verse), style = MaterialTheme.typography.titleLarge) },
         text = { ExegesisContent(pack, verse.verse, explained, failed, onChoose) },
         confirmButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.close)) } },
     )

@@ -27,7 +27,8 @@ phone's dark mode unless light or dark is chosen in its menu. Headings are bold,
 are round and buttons have round ends. The bars at the top and bottom of every screen
 are a colour of their own, teal by day and a dark teal by night, so the page stands apart
 between them; the player sits on the bottom one. The phone's own status icons are drawn
-light on the top bar. Surah names are written in calligraphy. In the list of surahs each
+light on the top bar. Surah names are written in the calligraphy of the Madinah mushaf's
+own surah headings once that has been fetched, and in the mushaf's text font until then. In the list of surahs each
 number is large and plain, the rows are tall, and a faint line with the same margin at
 either end parts them. A surah that has a recitation downloaded (at least one recording
 whose sound is on the phone) is told apart by its number: in teal, with small bars of
@@ -74,15 +75,22 @@ at the far end:
   translation. Words are searched in the surahs already on the phone. Tapping a result
   opens the surah, at the verse found.
 
-Below it are five tabs, at the bottom.
+Below it are five tabs, at the bottom: Quran, Adhkar, Saved, Stats and Practise.
 
-**Quran** lists the 114 surahs, under a card that offers to **move to last read**: the
+**Quran** has a switch at its top: **Surahs** or **Playlists**, the playlists being where
+the Quran's recitations come from (see below). Surahs lists the 114 surahs, under a card that offers to **move to last read**: the
 surah and verse where the last recitation was left. Tap one to read it, whether or not a recitation of it has
 been downloaded; a play mark shows the ones that have. The bar at the bottom of a surah
 says how its recitation stands (none in the playlists, not downloaded, downloading,
 ready) and has the button for the next step. The words are fetched from Quran.com the
 first time a surah is opened, and the app fetches the rest quietly while it is open, so
 the whole Quran ends up readable without a connection.
+
+**Adhkar** is the morning adhkar's own page (see [The morning adhkar](#the-morning-adhkar)):
+a card to read them or to add a YouTube video of them by its link, and under it the
+recordings of them there are, each laid out and worked like a recording in a playlist.
+A playlist that holds nothing but recordings of the adhkar shows here and not among the
+Quran's playlists.
 
 **Saved** lists the pins and the collections (see [Pins and collections](#pins-and-collections)).
 
@@ -107,21 +115,34 @@ phone. Listening is counted while a recitation plays with its surah on show, and
 counts as heard once the recitation has passed through it. It is kept in a file on the
 phone and nowhere else.
 
-**Playlists** is where recitations come from:
+**Playlists**, on the Quran's page, is where its recitations come from. It is headed by
+how many playlists there are, how many recordings and how much recitation they hold, and
+has a button that floats over the list for adding one (with none yet, the page says what
+a playlist is for and offers the same button):
 
 1. **Add a playlist.** Paste a YouTube or YouTube Music playlist link, or use **Share** in
    YouTube and pick Recitation. One surah per video is expected. The app reads which surah
    each video is from its title ("سورة البقرة", "Surah Al-Baqarah", "002 | …"); **Choose
    surah** in a recording's menu corrects it.
-   - A playlist shows as a card: a ring that fills with the share of its recordings that
-     are ready (or holds the picture of the work while one of them is being worked on),
-     its title and channel, and in the app's own marks how many are ready, how many
-     wait their turn and how many couldn't be got ready.
-   - Its recordings are laid out like the surahs of the Quran tab: the surah's number
-     with the mark under it for where its recitation stands (the bars of sound, the
-     work in its ring, an hourglass, or the picture of what it waits for), the surah's
-     name in calligraphy, and under it the recording's own title and how long it is.
-     Only what went wrong is put in words.
+   - A playlist shows as a card: a tile (which holds the picture of the work while one
+     of its recordings is being worked on), its title, its channel and how much
+     recitation it holds; a round button that opens its first recording that can be
+     played, or, while none can, asks for the ones that haven't been; one line cut in
+     the shares of its recordings that are ready, wait their turn, couldn't be got ready
+     or haven't been asked for; and the same in words ("2 of 7 ready", "2 waiting",
+     "1 failed").
+   - Opened, it is headed by a card with how many are ready of how many, how much
+     recitation that is, the same line, and **Get all … ready**. Under it a row chooses
+     which recordings show: all, those ready, those waiting, or those with something to
+     put right (an error, no surah chosen, or a recording that doesn't sound like its surah).
+   - Each recording is a card: the surah's number on a tile in the colour of how it
+     stands (the app's colour once it can be played, grey before, red when something is
+     wrong) with the mark under it for where its recitation stands; the surah's name in
+     calligraphy; the recording's own title; how it stands in a word ("Ready",
+     "Waiting", or how far the work on it has got) and how long it is; a round button
+     for the one thing to do next; and a menu. What went wrong is said in full.
+   - What the app is doing is on a card at the top of these pages, in pictures and in
+     words.
 2. **Get recordings ready.** For each recording the app:
    - downloads the sound (not the video);
    - fetches the surah's words, each word's meaning, and the verse translation;
@@ -296,6 +317,70 @@ phone and nowhere else.
      far the recitation has got, previous verse, play or pause, next verse, the surah's
      number and name, the verse being recited and the time gone of the whole, a cross
      to stop it, and a tap to go back to its surah.
+
+### The morning adhkar
+
+The Adhkar tab has the morning adhkar (أذكار الصباح): the morning chapter of Hisn
+al-Muslim, 26 adhkar, 557 words, each with how many times it is said and where it is
+reported (shown where a verse's translation is). They come with the app
+(`app/src/main/assets/adhkar_morning.json`, written by `tools/make_adhkar.py`), so they
+are read with no connection. **Add a video** asks for the link of a YouTube video of
+them; its sound is fetched like any recording's, and it is listened to when it is opened.
+
+**The text is respelt for the alignment, sounds unchanged.** It is in everyday spelling
+with its vowels, which leaves to the reader what the Quran's script writes out, and
+`core/Phonemizer.kt` follows what is written. So the tool puts the marks of لا on the
+lam and a tanween on the letter before its alif, writes a joining alif as ٱ, gives a
+bare consonant the sukun it is read with, writes the small alif of إله، هذا، السموات,
+writes ﷺ out (it is said), and puts right nine slips of the source's vowelling
+(«الْملْكُ» for «الْمُلْكُ»). A comma is a place the reciter may pause at. The three
+surahs among them are in the Quran's script already.
+
+**A recording of them is not one text said in order.** Listened to with the app's model,
+four real recordings (three well-known reciters and a short one) had: a programme's
+jingle between items; a basmala before every repetition of a surah; what each dhikr is
+worth said after it; repetitions said in full; each reciter's own order; adhkar left
+out; other wordings; and a dhikr said half by half. The aligner places every sound of a
+text somewhere, in order, and other speech costs it no more before a passage than in
+the middle of one: asked where one dhikr is, it spread it over the whole 21 minutes.
+
+**So each dhikr is found by itself** (`core/Passages.kt`). What the model heard is read
+as a run of sounds, and each dhikr, the longest first, is looked for as the stretch of
+that run needing the fewest changes to become its own sounds (at most three in ten).
+Its words are then placed by the aligner in that stretch alone, and it counts as said
+there if eight in ten of its sounds were heard clearly, and six in ten of its first
+third and of its last (a dhikr that ends as another does is otherwise found where only
+the other is said). It is then looked for again before and after, until it is found
+nowhere else; then the next longest, in what is left, so that «سبحان الله وبحمده» is
+not taken from inside the longer dhikr that opens with it.
+
+**The page is the recording's own.** Its "verses" are the adhkar the reciter says, in
+the order each is first said (`Timings.order`), and every later saying of one lights it
+up again, as a passage of a surah gone back over does. What is said that is not among
+the adhkar lights nothing. Until a recording has been listened to the end nothing says
+its order, so no word lights up before that (a surah's words light up as the listening
+goes); without a recording, the adhkar are read in the book's order. A recording in
+which none of them is found says so.
+
+Measured on this project's Mac with the app's model and code:
+
+| Recording | Sayings found | Adhkar found, of 26 | How clearly heard |
+|---|---|---|---|
+| Mishari al-`Afasy, 21 min | 55 | 24 | 0.83 to 1.00 |
+| Fares Abbad, 21 min | 67 | 17 | 0.95 to 1.00 |
+| Muhammad Jibril, 22 min | 42 | 18 | 0.87 to 1.00 |
+| A short one, 4 min | 8 | 6 | 0.82 to 0.97 |
+
+Of al-`Afasy's, the two not found are the chapter's opening line, which he doesn't say,
+and a dhikr with the same words as another. In the others, most of what is not found is
+not said, or is said in other words («بك أستغيث فأصلح لي شأني»), which the page's text
+is not. One real miss: Abbad says «اللهم عافني في بدني…» half by half, the first half
+three times and then the second, and one saying of it was found. Finding takes a
+fraction of a second once the model has heard the recording.
+
+What they are not: checked as the reader recites them (the rules are worked out for the
+Quran's script), coloured by rule, or given word meanings and exegesis. A place pinned
+in them is a place in that recording's order. Only the morning adhkar are there.
 
 ### Tajweed
 
@@ -548,8 +633,8 @@ small model had "left out", it heard 12. So, where the app used to correct:
 Measured as before (322 expert verses, 2,175 words; 159 learner clips, 1,272 words, 203
 of them wrong; a long wait between two sounds standing in for the silences): words the
 learners' teachers passed that the app remarked on, 88 before and 29 now (8.2% to 2.7%);
-its remarks that were right, 39 in 100 before and 63 now; expert words remarked on, 21
-before and 18 now (0.97% to 0.83%). The cost: of the 214 mistakes in the teachers'
+its remarks that were right, 39 in 100 before and 63 now; expert words remarked on, 25
+before and 20 now (1.15% to 0.92%). The cost: of the 214 mistakes in the teachers'
 transcripts it names 105 where it named 109, the four being long vowels left short in
 clips recited fast, which it now passes over with the note above. Of its 61 remarks that
 are still wrong, most are a letter the model is sure it heard (17) and a sound it is
@@ -586,7 +671,7 @@ above was worked out on that one hearing, which is why it does better there than
 other three; the table is the fairer figure. Of second hearings tried (shifted, with
 more silence before it, a twelfth slower to a seventh faster), a tenth faster left the
 fewest false remarks. On the experts' recordings, fetched again for it, the second
-hearing takes away 3 of the 18 words remarked on (15 of 2,175 left, 0.69%) and adds none.
+hearing takes away 4 of the 20 words remarked on (16 of 2,175 left, 0.74%) and adds none.
 
 **And a hidden nun said clearly is told by how near the model came to a clear one**
 (`HeardScript.clearNun`, `Corrections.CLEAR_NUN`). The mistake the learners made most, a
@@ -604,7 +689,7 @@ and 12 of the 802 marked hidden. On the 159 clips with the app's own checker: 31
 94 clear nuns told where 15 were, 117 of the 214 mistakes named where 101 were, and one
 word more remarked on of those the teachers passed (10 of 1,069). On the experts, 2 of
 140 hidden nuns before fourteen different letters are told as clear, both by the fastest
-reciter; the words remarked on stay 15 of 2,175.
+reciter, which takes the words remarked on from 16 to 18 of 2,175 (0.83%).
 
 **What was tried and left out.**
 - *The model's ten other outputs* (heavy or light, echo, nasal and seven more qualities
@@ -679,9 +764,19 @@ What to expect of it, and what not:
   marked for a letter, and on one in eight of the words the reviewer passed. The
   reviewer seldom marked tajweed (the same short ghunnah recurs unmarked from reciter to
   reciter) and many clips end clipped, so how many of those remarks are right is not
-  known. What it does show: a letter said badly it mostly misses. In about half of those
-  the model wrote the right letter (a ض or a ر said poorly is not another letter in its
-  script), and making it less careful brought none back.
+  known. What it does show: a letter said badly it mostly misses. In 11 of the 19 the
+  model wrote the right letter (a ض or a ر said poorly is not another letter in its
+  script). In 8 it wrote another, and the app tells 2 of those. The other six its care
+  passes over, each for a reason of its own: of two the model was not sure enough (under
+  0.7), one was a letter nothing like the right one of which it was not very sure (under
+  0.95), two the second hearing did not bear out, and one was a last ه written as a long
+  vowel, which is not told as a letter. Each care was tried looser, on both hearings,
+  over the experts and both sets of learners. Far letters told from 0.7 give back one of
+  the six for 17 wrong remarks more; the letters reciters mix up told without the second
+  hearing, two for 9; a lower floor for those letters, two for 2, too few to go by. So
+  they stay as they are: of the 117 letters the model wrote differently and the app
+  kept quiet about, on experts and learners together, 6 were marked as a letter said
+  wrongly and 4 as some other mistake.
 - A model forty times the size (Quran Muaalem, 876 MB) was measured beside it: it finds
   no more of the mistakes (63 in 100), and marks fewer right words wrong on the learners
   (4 in 100) but as many on the experts. It was left out.
@@ -1305,6 +1400,8 @@ to four threads, with the same result.
   Android's decoder (if it can't, the listening waits for the whole of it, as before).
 - **One surah per video.** A video with several surahs, part of a surah, or verses
   repeated (as in prayer) won't line up; the app will usually say it doesn't match.
+- **The adhkar's lighting waits for the whole recording**, and rests on four recordings
+  tried on a Mac: a dhikr said in other words than the book's, or half by half, is not lit.
 - **Old or echoing recordings** are heard less clearly and line up less tightly.
 - **Speed on a phone is unknown.** On the Mac the model runs about 450 times faster than
   the recording plays (the model it replaced ran 25 times faster). A phone is much slower;
@@ -1332,13 +1429,13 @@ to four threads, with the same result.
 | Speech model, for the recordings and for the reader reciting | [HisnLabs Tajweed v2](https://huggingface.co/Hisnlabs/tajweed-v2), int8 ONNX, in [models/tajweed-v2](models/tajweed-v2) and fetched by the app. Its base is the encoder of tarteel-ai/whisper-base-ar-quran; its teacher was Quran Muaalem | Apache-2.0 ([text](licenses/Apache-2.0.txt)) |
 | How a recitation is compared with the verse | The rule engine published with that model (`imam.py`), written again in Kotlin | Apache-2.0 ([text](licenses/Apache-2.0.txt)) |
 | What each word should sound like (`tajweed_reference.bin`) | Written with [quran-transcript](https://github.com/obadx/quran-transcript), from the Tanzil Uthmani text it carries (Tanzil Project, tanzil.net) | MIT for quran-transcript; Creative Commons Attribution 3.0 for the Tanzil text ([both](licenses/QuranTranscript-MIT-Tanzil.txt)) |
+| The morning adhkar (`adhkar_morning.json`) | [Morning and Evening Adhkar Database](https://github.com/Seen-Arabic/Morning-And-Evening-Adhkar-DB) (Seen Arabic), the morning chapter of Hisn al-Muslim, respelt by `tools/make_adhkar.py` | MIT ([text](licenses/AdhkarDB-MIT.txt)) |
 | Speech engine | [ONNX Runtime](https://github.com/microsoft/onnxruntime) 1.31.1: its Java classes in the app, its native library in [engine/](engine/) and fetched by the app | MIT ([text](licenses/ONNXRuntime-MIT.txt)) |
 | Reading YouTube | [NewPipe Extractor](https://github.com/TeamNewPipe/NewPipeExtractor) | GPL-3.0 |
-| Font for the Madinah mushaf script | KFGQPC Uthmanic Script HAFS, King Fahd Glorious Quran Printing Complex | Free to use, copy and distribute; may not be sold or modified ([text](licenses/UthmanicHafs-KFGQPC.txt)) |
+| Font for the Madinah mushaf script, and for the surahs' names until their calligraphy is fetched (and the adhkar's name) | KFGQPC Uthmanic Script HAFS, King Fahd Glorious Quran Printing Complex | Free to use, copy and distribute; may not be sold or modified ([text](licenses/UthmanicHafs-KFGQPC.txt)) |
 | Font for the Amiri and everyday scripts, and the basmala | [Amiri Quran](https://github.com/aliftype/amiri) | SIL Open Font License ([text](licenses/AmiriQuran-OFL.txt)) |
 | Font for the IndoPak script | "AlQuran IndoPak by QuranWBW", fetched by the app from Quran.com when that script is chosen and kept on the phone; not stored in this repo. Used only if it is byte for byte the file the app was written against | None stated: their own terms |
 | Calligraphy of the surahs' names | Quran.com's surah-name font, fetched by the app on first run and kept on the phone; not stored in this repo. It is used only if it is byte for byte the file the app was written against | None stated: their own terms |
-| Font for the surahs' names until that is fetched | [Aref Ruqaa](https://github.com/alif-type/aref-ruqaa) | SIL Open Font License ([text](licenses/ArefRuqaa-OFL.txt)) |
 
 Because it includes NewPipe Extractor, this app's own code is under the
 [GPL-3.0](LICENSE).
@@ -1362,7 +1459,8 @@ recitation/
 ├── tools/
 │   ├── make_surahs.py            Writes core's list of surah names from Quran.com
 │   ├── make_test_recitation.py   Writes the real recitation core's tests align
-│   └── make_tajweed_reference.py Writes what every word of the Quran should sound like
+│   ├── make_tajweed_reference.py Writes what every word of the Quran should sound like
+│   └── make_adhkar.py            Writes the morning adhkar, word by word, from the adhkar database
 └── apk/     Ready-to-install builds
 ```
 
