@@ -26,6 +26,7 @@ import app.recitation.core.Corrections
 import app.recitation.core.Drill
 import app.recitation.core.Ending
 import app.recitation.core.Expected
+import app.recitation.core.VerseFinder
 import app.recitation.core.Follower
 import app.recitation.core.Mel
 import app.recitation.core.SecondHearing
@@ -64,7 +65,7 @@ import kotlinx.coroutines.withContext
 @Stable
 class Reciter(private val context: Context, private val scope: CoroutineScope, private val says: Says) {
     /** What it says when it can't: the microphone not allowed, or not to be had; nothing heard; a verse it has no reference for; anything else (takes the reason). */
-    class Says(val refused: String, val busy: String, val nothing: String, val unknown: String, val failed: String)
+    class Says(val refused: String, val busy: String, val nothing: String, val unknown: String, val failed: String, val unfound: String = "")
 
     /** The verse, counted from 1, that is being recited or was recited last; 0 before any. */
     var verse by mutableIntStateOf(0)
@@ -90,6 +91,10 @@ class Reciter(private val context: Context, private val scope: CoroutineScope, p
     val heard = mutableStateMapOf<Int, List<WordRecited>>()
 
     val listening: Boolean get() = state == Reciting.Listening
+
+    /** The verse a reader recited to be taken to (see [find]), once it has been found; null before, and after it has been taken. */
+    var found by mutableStateOf<VerseFinder.Found?>(null)
+        private set
 
     /** Asks the reader to allow the microphone; [allowed] is told the answer. Set by the screen. */
     var ask: () -> Unit = {}
@@ -161,7 +166,7 @@ class Reciter(private val context: Context, private val scope: CoroutineScope, p
         val (surah, verse) = waiting ?: return
         waiting = null
         if (granted) {
-            if (verse == 0) followFrom(surah) else recite(surah, verse)
+            if (surah == FIND) findVerse() else if (verse == 0) followFrom(surah) else recite(surah, verse)
         } else {
             this.verse = verse
             state = Reciting.Failed(says.refused)
@@ -184,6 +189,81 @@ class Reciter(private val context: Context, private val scope: CoroutineScope, p
                 ask()
             }
         }
+    }
+
+    /**
+     * The microphone for finding a verse by saying it: opens it, and when the reader falls
+     * silent (or presses again) has the model listen and looks what it heard up among all
+     * the verses of the Quran (see [VerseFinder]); the verse is then in [found]. Asks for the
+     * microphone the first time.
+     */
+    fun find() {
+        when {
+            listening -> done = true
+            state == Reciting.Checking -> {}
+            ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED -> findVerse()
+            else -> {
+                waiting = FIND to 0
+                ask()
+            }
+        }
+    }
+
+    private fun findVerse() {
+        job?.cancel()
+        player.stop()
+        take = null
+        verse = 0
+        found = null
+        state = Reciting.Listening
+        reached = -1
+        done = false
+        job = scope.launch {
+            // Every verse of the Quran as it sounds is read from the reference while the reader recites: it takes a moment the first time.
+            val finder = async(Dispatchers.Default) { runCatching { finder(context) }.getOrNull() }
+            val blocks = ArrayList<FloatArray>()
+            var samples = 0
+            try {
+                val ending = Ending()
+                Mic.sound().takeWhile { !done }.collect { block ->
+                    blocks += block
+                    samples += block.size
+                    ending.add(block)
+                    level = maxOf(loudness(block), level * LEVEL_FALL)
+                    // Done when they fall silent after reciting, when no voice comes at all, or at as much as the model takes at once.
+                    if (samples >= LONGEST || ending.over(Ending.MID_VERSE, found = false)) done = true
+                }
+            } catch (e: Mic.Unavailable) {
+                finder.cancel()
+                state = Reciting.Failed(says.busy)
+                return@launch
+            }
+            level = 0f
+            state = Reciting.Checking
+            state = try {
+                withContext(Dispatchers.Default) {
+                    val sound = FloatArray(samples)
+                    var at = 0
+                    for (block in blocks) { System.arraycopy(block, 0, sound, at, block.size); at += block.size }
+                    val script = Ears.get(context).hear(sound)
+                    val all = finder.await()
+                    when {
+                        script.symbols.length < 2 -> Reciting.Failed(says.nothing)
+                        all == null -> Reciting.Failed(says.unknown)
+                        else -> all.find(script.symbols)?.let { found = it; Reciting.Idle } ?: Reciting.Failed(says.unfound)
+                    }
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Reciting.Failed(says.failed.format(e.message ?: e.javaClass.simpleName))
+            }
+        }
+    }
+
+    /** The verse found has been gone to: it is not found a second time. */
+    fun took() {
+        found = null
     }
 
     /** Forgets what was heard of [verse]. */
@@ -341,9 +421,11 @@ class Reciter(private val context: Context, private val scope: CoroutineScope, p
         reached = -1
         done = false
         job = scope.launch {
+            val verses = withContext(Dispatchers.Default) {
+                runCatching { context.assets.open(REFERENCE).use { TajweedReference.surah(it, surah) } }.getOrNull().orEmpty()
+            }
             val follower = withContext(Dispatchers.Default) {
                 runCatching {
-                    val verses = context.assets.open(REFERENCE).use { TajweedReference.surah(it, surah) }
                     // The basmala a reader begins with is a verse of Al-Fatihah alone, and At-Tawbah has none.
                     val opening = if (surah == 1 || surah == 9) null else context.assets.open(REFERENCE).use { TajweedReference.surah(it, 1) }.firstOrNull()
                     Follower(verses, opening, tempo).takeIf { verses.isNotEmpty() }
@@ -359,6 +441,23 @@ class Reciter(private val context: Context, private val scope: CoroutineScope, p
             var samples = 0
             var taken = 0L
             var failed: String? = null
+            // The sound heard for good is kept a while longer, each stretch with where it began: a verse whose
+            // wording is remarked on is heard a second time, as a verse recited by itself is (see SecondHearing).
+            val kept = ArrayList<Pair<Long, FloatArray>>()
+            /** The sound recited [from] until [until], in seconds, with a little either side; null if it is no longer kept, or is more than the model takes at once. */
+            fun soundOf(from: Float, until: Float): FloatArray? {
+                val first = kept.firstOrNull()?.first ?: return null
+                val a = maxOf(first, (from * Mel.SAMPLE_RATE).toLong() - SPAN_MARGIN)
+                val b = minOf(kept.last().let { it.first + it.second.size }, (until * Mel.SAMPLE_RATE).toLong() + SPAN_MARGIN)
+                if ((from * Mel.SAMPLE_RATE).toLong() < first || b - a < LEAST || b - a > LONGEST) return null
+                val sound = FloatArray((b - a).toInt())
+                for ((start, stretch) in kept) {
+                    val lo = maxOf(a, start)
+                    val hi = minOf(b, start + stretch.size)
+                    if (hi > lo) System.arraycopy(stretch, (lo - start).toInt(), sound, (lo - a).toInt(), (hi - lo).toInt())
+                }
+                return sound
+            }
             suspend fun look(last: Boolean) {
                 val sound = FloatArray(samples)
                 var at = 0
@@ -369,9 +468,16 @@ class Reciter(private val context: Context, private val scope: CoroutineScope, p
                     if (cut > 0) {
                         val stretch = sound.copyOf(cut)
                         follower.add(ear.hear(stretch), taken.toFloat() / Mel.SAMPLE_RATE, Silences.of(stretch))
+                        kept += taken to stretch
+                        while (kept.size > 1 && kept.sumOf { it.second.size } > KEPT) kept.removeAt(0)
                     }
                     val pending = if (!last && sound.size - cut >= LEAST) ear.hear(sound.copyOfRange(cut, sound.size)) else null
-                    cut to follower.look(pending, last)
+                    // A remark about the wording stands only if a second hearing of the verse makes it too.
+                    cut to follower.look(pending, last).map { verse ->
+                        val again = if (Corrections.wording(verse.words)) soundOf(verse.from, verse.until) else null
+                        val forms = verses.getOrNull(verse.verse)
+                        if (again == null || forms == null) verse else Follower.Finished(verse.verse, confirmed(verse.words, again, forms), verse.from, verse.until)
+                    }
                 }
                 for (verse in finished) {
                     heard[verse.verse + 1] = verse.words
@@ -473,7 +579,7 @@ fun rememberReciter(): Reciter {
     val says = Reciter.Says(
         refused = stringResource(R.string.voice_no_mic), busy = stringResource(R.string.voice_mic_busy),
         nothing = stringResource(R.string.recite_nothing_heard), unknown = stringResource(R.string.recite_no_reference),
-        failed = stringResource(R.string.recite_failed, "%s"),
+        failed = stringResource(R.string.recite_failed, "%s"), unfound = stringResource(R.string.recite_unfound),
     )
     val reciter = remember { Reciter(context, scope, says) }
     DisposableEffect(reciter) { onDispose { reciter.release() } }
@@ -568,6 +674,19 @@ private const val LONGEST = TajweedEar.LONGEST_SECONDS * Mel.SAMPLE_RATE
 
 /** How often, while the reader recites a surah, the word they have reached is looked for. */
 private const val FOLLOW_EVERY_MS = 900L
+
+/** In place of a surah's number: the microphone was asked for to find a verse by saying it. */
+private const val FIND = -1
+
+/** Every verse of the Quran as it sounds, read from the reference once and kept: for finding a verse by saying it. */
+@Volatile private var verseFinder: VerseFinder? = null
+private fun finder(context: Context): VerseFinder = verseFinder ?: synchronized(Reciter::class.java) {
+    verseFinder ?: VerseFinder(context.assets.open(REFERENCE).use { TajweedReference.surahs(it, (1..114).toSet()) }).also { verseFinder = it }
+}
+
+/** How much of the sound a surah is followed in is kept for a second hearing of a verse, in samples (two minutes); and how much either side of a verse goes with it (a fifth of a second). */
+private const val KEPT = 120 * Mel.SAMPLE_RATE
+private const val SPAN_MARGIN = Mel.SAMPLE_RATE / 5
 
 /** How long is left between two looks for the word and letter reached in a verse: they follow one another as fast as the model answers. */
 private const val LOOK_GAP_MS = 150L

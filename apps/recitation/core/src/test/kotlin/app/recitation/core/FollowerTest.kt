@@ -154,4 +154,27 @@ class FollowerTest {
         assertEquals(8, Edits.within("abcxxabc", "abc", after = 4)!!.until)
         assertEquals(8, Edits.within("abcxxabc", "abc", from = 2)!!.until)
     }
+
+    @Test
+    fun `a verse followed is gone over with all the model said of its sounds, and says when it was recited`() {
+        // As the app's ear gives a stretch: with how near the model came to a clear nun at every sound (here: near, everywhere).
+        val said = recording("r3_s67").map { verse ->
+            val count = verse.heard.symbols.length
+            Said(verse.name, verse.forms, HeardScript(verse.heard.symbols, verse.heard.sureness, verse.heard.times, FloatArray(count), FloatArray(count) { -20f }, IntArray(count) { 1 }), verse.silences, verse.seconds)
+        }
+        val (finished, _) = recite(Follower(said.map { it.forms }), said)
+        assertEquals(said.indices.toList(), finished.map { it.verse })
+        // Each as it is gone over recited by itself: a hidden nun the model came near to hearing clear is told as clear here too.
+        for (verse in finished) assertEquals(told(said[verse.verse].alone), told(verse.words), said[verse.verse].name)
+        val clear = finished.sumOf { verse -> verse.words.sumOf { word -> word.corrections.count { it.fault == Fault.IKHFA_CLEAR } } }
+        val plain = recite(Follower(recording("r3_s67").map { it.forms }), recording("r3_s67")).first.sumOf { verse -> verse.words.sumOf { word -> word.corrections.count { it.fault == Fault.IKHFA_CLEAR } } }
+        assertTrue(clear > plain, "told by how near the model came to a clear nun: $clear, without it $plain")
+        // One after another in the recitation's time, each within the stretch it was said in.
+        var at = 0f
+        for (verse in finished) {
+            assertTrue(verse.from >= at - 0.5f && verse.until > verse.from, "${said[verse.verse].name}: ${verse.from} to ${verse.until} after $at")
+            at += said[verse.verse].seconds
+            assertTrue(verse.until <= at + 0.5f, "${said[verse.verse].name}: ends ${verse.until} by $at")
+        }
+    }
 }

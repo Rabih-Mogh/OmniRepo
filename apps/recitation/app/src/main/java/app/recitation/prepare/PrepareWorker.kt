@@ -6,6 +6,7 @@ import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
 import android.content.pm.ServiceInfo
+import android.media.MediaCodec
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
 import android.os.Build
@@ -28,6 +29,7 @@ import app.recitation.core.LiveAlignment
 import app.recitation.core.Recital
 import app.recitation.core.Repeat
 import app.recitation.core.Sketch
+import app.recitation.core.Steady
 import app.recitation.core.Stretch
 import app.recitation.data.Extras
 import app.recitation.data.Fetching
@@ -236,8 +238,27 @@ class PrepareWorker(context: Context, params: WorkerParameters) : CoroutineWorke
         }
     }
 
-    /** The system's own words for what went wrong: the only clue there is from a phone. */
-    private fun detail(e: Exception): String = e.message?.takeIf { it.isNotBlank() }?.let { "${e.javaClass.simpleName}: $it" } ?: e.javaClass.simpleName
+    /**
+     * The system's own words for what went wrong, and the line of the app it went wrong
+     * at: the only clue there is from a phone. A sound decoder's failure comes with a
+     * code of its own, which says more than its words do.
+     */
+    private fun detail(e: Exception): String {
+        val what = e.message?.takeIf { it.isNotBlank() }?.let { "${e.javaClass.simpleName}: $it" } ?: e.javaClass.simpleName
+        val code = (e as? MediaCodec.CodecException)?.let { ", ${it.diagnosticInfo.substringAfterLast('.')}" + if (it.isTransient) ", passing" else if (it.isRecoverable) ", recoverable" else "" }.orEmpty()
+        return what + code + (at(e)?.let { ", at $it" } ?: "")
+    }
+
+    /** The line of the app's own that [e] came through first, as "File.kt:123"; null if none of them is the app's. */
+    private fun at(e: Throwable): String? = e.stackTrace.firstOrNull { it.className.startsWith("app.recitation.") && it.fileName != null }?.let { "${it.fileName}:${it.lineNumber}" }
+
+    /** A failure nothing was expected of: said to the reader, and written down with the way it came, for the report. */
+    private fun unexpected(track: Track, e: Exception): String {
+        val through = e.stackTrace.take(6).joinToString(" < ") { "${it.className.substringAfterLast('.')}.${it.methodName}:${it.lineNumber}" }
+        journal.note("surah ${track.surah}: ${e.javaClass.name} through $through")
+        e.cause?.let { journal.note("surah ${track.surah}: caused by ${it.javaClass.name}: ${it.message}") }
+        return applicationContext.getString(R.string.error_other, detail(e))
+    }
 
     /**
      * The listening: every recording whose sound is on the phone, one at a time, until none
@@ -304,8 +325,12 @@ class PrepareWorker(context: Context, params: WorkerParameters) : CoroutineWorke
                     } catch (e: EngineStore.WontStart) {
                         fail(track, applicationContext.getString(R.string.error_engine, e.detail))
                         break
+                    } catch (e: Steady.Unread) {
+                        // The phone couldn't read the sound, however it was tried: said as that, with where in the recording.
+                        fail(track, applicationContext.getString(R.string.error_sound, clock(e.at), detail(e.cause)))
+                        break
                     } catch (e: Exception) {
-                        fail(track, applicationContext.getString(R.string.error_other, detail(e)))
+                        fail(track, unexpected(track, e))
                         break
                     }
                 }
@@ -429,7 +454,7 @@ class PrepareWorker(context: Context, params: WorkerParameters) : CoroutineWorke
                 // Whatever made it step aside, YouTube isn't asked again in the same breath.
                 delay(ASIDE_MS)
             } catch (e: Exception) {
-                fail(track, applicationContext.getString(R.string.error_other, detail(e)))
+                fail(track, unexpected(track, e))
             } finally {
                 // Its files were deleted while it was being fetched: what was written since goes too.
                 if (library.timesForgotten(track.id) != forgotten) library.clear(track.id)
@@ -526,6 +551,13 @@ class PrepareWorker(context: Context, params: WorkerParameters) : CoroutineWorke
     }
 
     private class Stopped : Exception()
+
+    /** Sample [sample] of a recording as the time it is at: 1:02:03, or 2:03. */
+    private fun clock(sample: Long): String {
+        val seconds = sample / Hearing.SAMPLE_RATE
+        return if (seconds >= 3600) String.format(java.util.Locale.US, "%d:%02d:%02d", seconds / 3600, seconds / 60 % 60, seconds % 60)
+        else String.format(java.util.Locale.US, "%d:%02d", seconds / 60, seconds % 60)
+    }
 
     private class TooShort : Exception()
 
@@ -688,6 +720,7 @@ class PrepareWorker(context: Context, params: WorkerParameters) : CoroutineWorke
                 audio, notes, ::wanted, onPiece = { _, _, _ -> }, onProgress = { report(Step.LISTEN, it) },
                 fromMs = span.first, untilMs = span.last,
                 next = { afterTheReader(); null },
+                note = { journal.note("surah ${track.surah}: $it") },
             ) ?: throw Stopped()
             report(Step.ALIGN, 0f)
             val words = verses.subList(first, last + 1).map { verse -> verse.words.map { it.arabic } }
@@ -806,7 +839,7 @@ class PrepareWorker(context: Context, params: WorkerParameters) : CoroutineWorke
                 }
                 // All of it: what the first pass heard is not heard again, and what it missed is.
                 val audio = allOfIt() ?: throw Stopped()
-                listener.listen(audio, notes, ::wanted, onPiece = onPiece, onProgress = { report(Step.LISTEN, it) }, next = next)
+                listener.listen(audio, notes, ::wanted, onPiece = onPiece, onProgress = { report(Step.LISTEN, it) }, next = next, note = { journal.note("surah ${track.surah}: $it") })
             } finally {
                 lap()
             } ?: throw Stopped()

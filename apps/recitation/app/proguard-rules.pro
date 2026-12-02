@@ -15,3 +15,9 @@
 -dontwarn org.conscrypt.**
 -dontwarn org.bouncycastle.**
 -dontwarn org.openjsse.**
+
+# What goes wrong on a phone is told by the line of the app it went wrong at (the failure
+# shown on a recording, and the report copied from the menu): the app's own classes keep
+# their names and their line numbers.
+-keepattributes SourceFile,LineNumberTable
+-keepnames class app.recitation.** { *; }

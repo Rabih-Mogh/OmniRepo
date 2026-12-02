@@ -21,7 +21,7 @@ import kotlin.math.exp
  */
 class HeardScript(
     val symbols: String, val sureness: FloatArray, val times: FloatArray, val rivals: FloatArray = FloatArray(0),
-    private val nuns: FloatArray = FloatArray(0), private val frames: IntArray = IntArray(0),
+    internal val nuns: FloatArray = FloatArray(0), internal val frames: IntArray = IntArray(0),
 ) {
 
     /**

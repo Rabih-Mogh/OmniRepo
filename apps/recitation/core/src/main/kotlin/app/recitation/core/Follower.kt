@@ -9,15 +9,20 @@ import kotlin.math.abs
  * few words heard say where in the surah the reader is: looked for near where they were
  * first, then anywhere, so a reader may begin at any verse, go back, or skip ahead. When
  * the reader is heard to have gone on into the next verse, the one before is gone over the
- * way a verse recited by itself is (see [Corrections]).
+ * way a verse recited by itself is (see [Corrections]), with everything the model said of
+ * its sounds: how sure it was, how near it came to a twin letter, and to a clear nun.
  *
  * A verse taken up in its middle is followed but not gone over: its beginning wasn't heard.
  * [opening] is the basmala a reader says before the first verse of a surah it isn't a verse
  * of; it is followed so that it isn't taken for the first verse's words, and isn't gone over.
  */
 class Follower(private val verses: List<List<WordForms>>, opening: List<WordForms>? = null, private val tempo: MutableList<Float>? = null) {
-    /** A verse the reader recited to its end: which, counted from 0, and how each of its words went. */
-    class Finished(val verse: Int, val words: List<WordRecited>)
+    /**
+     * A verse the reader recited to its end: which, counted from 0, and how each of its
+     * words went. It was recited [from] until [until], in seconds from the start of the
+     * recitation: for giving that sound a second hearing (see [SecondHearing]).
+     */
+    class Finished(val verse: Int, val words: List<WordRecited>, val from: Float = 0f, val until: Float = 0f)
 
     /** The verse being recited, counted from 0; -1 before that is known, and during the opening. */
     var verse = -1
@@ -37,6 +42,9 @@ class Follower(private val verses: List<List<WordForms>>, opening: List<WordForm
     // What has been heard for good, from the start of the recitation.
     private val symbols = StringBuilder()
     private var sureness = FloatArray(0)
+    private var rivals = FloatArray(0)
+    private var nuns = FloatArray(0) // what is kept of each sound for telling a clear nun (see HeardScript.clearNun)
+    private var frames = IntArray(0)
     private var began = FloatArray(0) // when each sound began, in seconds
     private var ended = FloatArray(0) // and when it ended: where the next began, or the stretch's own end
     private var silences = FloatArray(0)
@@ -52,8 +60,14 @@ class Follower(private val verses: List<List<WordForms>>, opening: List<WordForm
      * seconds into the recitation, with the [silences] found in it (see [Silences.of]).
      */
     fun add(heard: HeardScript, at: Float, silences: FloatArray) {
+        val count = heard.symbols.length
         symbols.append(heard.symbols)
         sureness += heard.sureness
+        // Where a stretch came without them, nothing is said of its twins or its nuns.
+        rivals += if (heard.rivals.size == count) heard.rivals else FloatArray(count)
+        val kept = heard.nuns.size == count && heard.frames.size == count
+        nuns += if (kept) heard.nuns else FloatArray(count)
+        frames += if (kept) heard.frames else IntArray(count)
         began += FloatArray(heard.symbols.length) { heard.times[it] + at }
         ended += FloatArray(heard.symbols.length) { heard.times[it + 1] + at }
         val moved = FloatArray(silences.size) { silences[it] + at }
@@ -169,9 +183,9 @@ class Follower(private val verses: List<List<WordForms>>, opening: List<WordForm
             val b = maxOf(a, ends[k])
             val v = from + k - lead
             if (v >= 0 && b - a >= 2) {
-                val script = HeardScript(heard.substring(a, b), sureness.copyOfRange(a, b), times(a, b))
+                val script = HeardScript(heard.substring(a, b), sureness.copyOfRange(a, b), times(a, b), rivals.copyOfRange(a, b), nuns.copyOfRange(a, b), frames.copyOfRange(a, b))
                 val recited = Expected.recited(verses[v], script.symbols, silences = Silences.among(script.times, silences))
-                out += Finished(v, Corrections.of(recited, script, tempo = tempo))
+                out += Finished(v, Corrections.of(recited, script, tempo = tempo), began[a], ended[b - 1])
             }
             a = b
         }

@@ -487,7 +487,32 @@ the reader is: they are looked for near where the reader was first, where the wo
 refrain are the ones meant, and then anywhere in the surah. When the reader is heard to
 be five sounds into the next verse, the one before is cut out of the run where its
 sounds end, at the silence if there is one within a few sounds, and gone over the way a
-verse recited by itself is.
+verse recited by itself is: with everything the model said of its sounds (how sure it
+was, how near it came to a twin letter, and to a clear nun), and, if anything is
+remarked about its wording, with a second hearing of that verse's sound, which is kept
+for two minutes for this. (A verse whose sound is no longer kept, or is longer than the
+model takes at once, keeps what the first hearing said.)
+
+**A verse recited without fault leads on to the next**, where a verse is recited from
+the Practise tab. When nothing at all is marked in it (and it wasn't recited too fast
+for its lengths to be judged) the screen says so, and after a moment the next verse
+comes with the microphone already open, so the reader carries straight on; the
+microphone closes by itself if no voice comes. A verse with anything to go over stays,
+as does a surah's last verse. The exercises, which have their own order, don't do this.
+
+**A verse can be gone to by saying it** (`core/VerseFinder.kt`). Where the Practise tab
+asks which surah to recite from, **Recite a verse to go to it** opens the microphone
+instead: the reader recites any verse, or its first words, and is taken to that verse
+to recite it. Every verse of the Quran, as it sounds said in one breath, is laid end to
+end in one run of sounds (6,236 verses, read once from the reference that comes with
+the app); the last sounds the model heard are looked for in it wherever they fit with
+the fewest changes, and the verse they end in is the one. The last sounds and not the
+first, so that «أعوذ بالله» and the basmala said before a verse don't send the reader
+to Al-Fatihah; a long tail first (64 sounds), then shorter ones (down to 14) for a
+short verse said after the basmala. More than a sound in four out, and it says it
+couldn't tell. A verse that stands in several places is found where it first stands.
+Tried on 35 real verses as the model heard them (Al-Fatihah, An-Naba, Al-Mulk, three
+reciters): all found, each look taking a few hundredths of a second on a laptop.
 
 **A word that wasn't said is not judged.** It is told as not heard and nothing else:
 no madd, ghunnah or qalqalah in it is called short or missing, since those are ways of
@@ -777,6 +802,20 @@ What to expect of it, and what not:
   they stay as they are: of the 117 letters the model wrote differently and the app
   kept quiet about, on experts and learners together, 6 were marked as a letter said
   wrongly and 4 as some other mistake.
+- Whether the model writes the verse's own word where another was said, from knowing the
+  verse, was looked into on recitations from memory by two reciters whose wrong words
+  are marked from a speech recognizer's transcript, not by ear
+  (nurlingo/quran-recitation-events). Of 144 words marked as another word, the app's
+  model wrote the verse's word in 64. A second model made for letters (the IqraEval
+  wav2vec2 model) was given the same stretches: in 37 the two words differ only by a
+  long vowel's letter or a hamza, which can't be told this way (many are the
+  recognizer's spelling: «فولي» for «فول»); of the other 27 it heard the verse's word
+  in 15, neither in 7, and the transcript's in 5, of which 3 are the comparison's own
+  doing (the app's reading, which is the verse's word, scores the same). That leaves 2
+  of 27 where the app's model may have written the verse's word over another («أم» for
+  «أن», «نزلنا» for «ننزل»). Where the app did tell a wrong word, the second model heard
+  the transcript's word in 18 of 19. So the model mostly writes what was said, and most
+  of those marks are the recognizer's.
 - A model forty times the size (Quran Muaalem, 876 MB) was measured beside it: it finds
   no more of the mistakes (63 in 100), and marks fewer right words wrong on the learners
   (4 in 100) but as many on the experts. It was left out.
@@ -1282,6 +1321,23 @@ was found. In chunks, on the three clear recordings, a stretch begun at any of f
 places was found to the recording's end, with at most 17 ms of work a piece on a laptop.
 About one word in fourteen of a stretch found this way lights up half a second to a
 second off, mostly early, until the pieces in order reach it and place it properly.
+
+A phone's sound decoder can stop in the middle of a recording: the phone takes it back
+for something else, it chokes on a damaged spot in the file, or it won't carry on after a
+jump. Before, any of these ended the recording with "Something went wrong" and the
+decoder's name. Now the recording is read through it (`core/Steady.kt`): the sound is
+opened afresh at the very sample the reading had got to, so nothing is lost or heard
+twice. If the same spot fails again it is passed over, half a second at first and twice
+as much each time, and heard as silence, so everything after it stays where it is in the
+recording. After four failures running (or forty in all) the recording says that its
+sound couldn't be read, at which minute, and what to do: try again, then remove the
+download and get it once more. The decoder is also started anew, not emptied, when the
+listening jumps after having reached the recording's end, and if the decoder Android
+picks first can't be started the phone's others are tried. Any other failure now names
+the line of the app it came from, and the way it came is written in the journal, so the
+report shows it. The reading-through is tested with a made-up recording that fails on
+purpose; a decoder failing on a phone has not been seen here, so which of these causes
+it was is not known.
 
 ### The speech model
 
