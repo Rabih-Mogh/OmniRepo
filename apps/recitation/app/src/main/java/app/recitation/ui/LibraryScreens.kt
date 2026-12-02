@@ -912,13 +912,16 @@ private enum class Shown(val label: Int, val icon: ImageVector?) {
  * is open ([current], which the list opens at and marks).
  */
 @Composable
-fun SurahPicker(onPick: (Int) -> Unit, onDismiss: () -> Unit, current: Int = 0, withTexts: Boolean = false) {
+fun SurahPicker(onPick: (Int) -> Unit, onDismiss: () -> Unit, current: Int = 0, withTexts: Boolean = false, onRecite: (() -> Unit)? = null) {
     val colors = MaterialTheme.colorScheme
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.choose_surah)) },
         text = {
-            LazyColumn(Modifier.height(420.dp), state = rememberLazyListState(initialFirstVisibleItemIndex = if (inPassages(current)) 0 else (current - 3 + if (withTexts) 1 else 0).coerceAtLeast(0))) {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            // In place of looking a surah up: a verse is recited, and the app goes to it.
+            if (onRecite != null) ThemeButton(stringResource(R.string.find_by_reciting), onRecite, Modifier.fillMaxWidth().testTag("find-by-reciting"), icon = AppIcons.Mic, filled = true)
+            LazyColumn(Modifier.height(if (onRecite != null) 370.dp else 420.dp), state = rememberLazyListState(initialFirstVisibleItemIndex = if (inPassages(current)) 0 else (current - 3 + if (withTexts) 1 else 0).coerceAtLeast(0))) {
                 // The 114 surahs, and ahead of them the text that stands as one: the morning adhkar.
                 items(listOfNotNull(surahOf(MORNING_ADHKAR).takeIf { withTexts }) + SURAHS) { surah ->
                     val here = surah.number == current
@@ -933,6 +936,7 @@ fun SurahPicker(onPick: (Int) -> Unit, onDismiss: () -> Unit, current: Int = 0, 
                         Text(surah.latin, color = if (here) colors.primary else colors.onSurface)
                     }
                 }
+            }
             }
         },
         confirmButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } },

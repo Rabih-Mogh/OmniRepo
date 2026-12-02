@@ -97,6 +97,7 @@
     <string name="step_retry">Connection problem. Trying again…</string>
     <string name="error_network">Couldn\'t download it. Check the connection and try again. (%1$s)</string>
     <string name="error_other">Something went wrong: %1$s</string>
+    <string name="error_sound">The phone couldn\'t read this recording\'s sound at %1$s. Try again; if it happens again, choose Remove download and get it once more. (%2$s)</string>
     <string name="error_too_short">The recording is too short for this surah. Check the surah.</string>
     <string name="error_storage">The phone\'s storage is full. Free some space, then try again.</string>
 
@@ -357,6 +358,11 @@
     <string name="recite_verse">%1$s · verse %2$d</string>
     <string name="recite_how">Tap the microphone and recite this verse. It stops listening by itself when you fall silent. Up to half a minute at a time.</string>
     <string name="recite_start">Recite</string>
+    <string name="recite_onward">Nothing to go over. On to the next verse…</string>
+    <string name="recite_unfound">Couldn\'t tell which verse that was. Recite a few more words of it.</string>
+    <string name="find_by_reciting">Recite a verse to go to it</string>
+    <string name="find_title">Find a verse by reciting it</string>
+    <string name="find_how">Tap the microphone and recite any verse, or its first words. The app finds it in the Quran and takes you to it. It stops listening by itself when you fall silent.</string>
     <string name="recite_stops_itself">Listening. It stops by itself when you fall silent; tap to stop sooner.</string>
     <string name="recite_stop">Done reciting</string>
     <string name="recite_again">Recite it again</string>

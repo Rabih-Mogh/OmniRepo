@@ -7,6 +7,7 @@ import app.recitation.core.Heard
 import app.recitation.core.Hearing
 import app.recitation.core.Span
 import app.recitation.core.SpeechModel
+import app.recitation.core.Steady
 import java.io.File
 import java.util.concurrent.ExecutionException
 import java.util.concurrent.Executors
@@ -61,7 +62,8 @@ class Listener(model: File, tuning: Tuning = Tuning.USUAL) : SpeechModel, AutoCl
         fromMs: Int = 0,
         untilMs: Int = Int.MAX_VALUE,
         next: (done: Set<Int>) -> Int? = { null },
-    ): Heard? = AudioDecoder(audio).use { whole ->
+        note: (String) -> Unit = {},
+    ): Heard? = Steady({ AudioDecoder(audio) }, note).use { whole ->
         // Only a stretch of it, when some verses are being listened to again by themselves.
         val source = if (fromMs == 0 && untilMs == Int.MAX_VALUE) whole else Span(whole, fromMs.toLong() * hearing.samplesPerMs, untilMs.toLong() * hearing.samplesPerMs)
         hearing.listen(source, notes, stillWanted, onPiece, onProgress, next)

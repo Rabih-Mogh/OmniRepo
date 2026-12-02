@@ -270,7 +270,10 @@ private fun Screens(model: AppModel, choices: Choices) {
                     tally = mistakes, canEcho = tracks.any { it.ready },
                     onLesson = model::openLesson, onWeak = model::openWeak, onMadd = { model.openMadd() }, onSpot = model::openSpot, onEcho = model::openEcho,
                 )
-                if (choosing) SurahPicker(onPick = { choosing = false; model.openRecite(VerseRef(it, 1)) }, onDismiss = { choosing = false })
+                // Or the verse is found by saying it: recited to the phone, looked up in the whole Quran, and gone to.
+                var finding by remember { mutableStateOf(false) }
+                if (choosing) SurahPicker(onPick = { choosing = false; model.openRecite(VerseRef(it, 1)) }, onDismiss = { choosing = false }, onRecite = { choosing = false; finding = true })
+                if (finding) FindVerseDialog(onFound = { surah, verse -> finding = false; model.openRecite(VerseRef(surah, verse)) }, onDismiss = { finding = false })
             },
             query = model.query,
             onQuery = model::search,

@@ -53,6 +53,9 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.TextButton
+import kotlinx.coroutines.delay
 import app.recitation.R
 import app.recitation.core.Correction
 import app.recitation.core.Fault
@@ -148,6 +151,7 @@ fun ReciteContent(
     onPlayBack: ((WordRecited) -> Unit)? = null,
     reachedPart: Float = -1f,
     level: Float = -1f,
+    onward: Boolean = false,
 ) = Taught {
     val colors = MaterialTheme.colorScheme
     val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
@@ -244,6 +248,8 @@ fun ReciteContent(
                             )
                         }
                     }
+                    // Nothing to go over: the next verse comes by itself, and the reader is told so.
+                    if (onward) Text(stringResource(R.string.recite_onward), Modifier.testTag("recite-onward"), style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant)
                     // Recited fast, its long vowels and doubled letters weren't judged: said, so that none of them is taken as passed.
                     if (state.fast) Text(stringResource(R.string.recite_fast), Modifier.testTag("recite-fast"), style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant)
                     val picked = byWord[chosen]?.takeIf { !it.sound }
@@ -285,6 +291,71 @@ fun ReciteContent(
             }
         }
     }
+}
+
+/**
+ * Whether a verse was recited with nothing at all to go over, its lengths judged too: then
+ * the reader goes on to the next verse without being asked.
+ */
+internal fun faultless(state: Reciting): Boolean = state is Reciting.Heard && !state.fast && state.words.isNotEmpty() && state.words.all { it.sound }
+
+/**
+ * Finding a verse by saying it, as the box for it shows it: what to do, the microphone
+ * button, how loud the phone hears the reader while it listens ([level]), the ear at work
+ * while what was recited is looked up, and what went wrong if it couldn't be. [needsModel]
+ * is true until the tajweed model is on the phone: there is nothing to listen with before.
+ */
+@Composable
+fun FindVerseContent(state: Reciting, level: Float, needsModel: Boolean, onMic: () -> Unit) {
+    val colors = MaterialTheme.colorScheme
+    Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        Text(stringResource(R.string.find_how), style = MaterialTheme.typography.bodyMedium)
+        when (state) {
+            Reciting.Listening -> {
+                val shown by animateFloatAsState(level.coerceAtLeast(0f), tween(90), label = "level")
+                Box(Modifier.fillMaxWidth().height(8.dp).clip(RoundedCornerShape(4.dp)).background(colors.surfaceContainerHighest).testTag("mic-level")) {
+                    Box(Modifier.fillMaxWidth(shown.coerceIn(0.02f, 1f)).height(8.dp).clip(RoundedCornerShape(4.dp)).background(colors.primary))
+                }
+            }
+            Reciting.Checking -> WorkIcon(Picture(AppIcons.Ear), stringResource(R.string.recite_checking), size = 56.dp)
+            is Reciting.Failed -> Text(state.message, style = MaterialTheme.typography.bodyMedium, color = colors.error)
+            else -> {}
+        }
+        if (needsModel) Text(stringResource(R.string.recite_needs_model), style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
+        val busy = state is Reciting.Checking
+        val label = stringResource(if (state == Reciting.Listening) R.string.recite_stop else R.string.recite_start)
+        // A round button in the app's colour: the one on a screen's bottom bar is drawn for the bar, and wouldn't show on a page.
+        Box(
+            Modifier.graphicsLayer { alpha = if (busy || needsModel) 0.4f else 1f }.size(76.dp).clip(CircleShape).background(colors.primary)
+                .clickable(role = Role.Button) { if (!busy && !needsModel) onMic() }.semantics { contentDescription = label },
+            contentAlignment = Alignment.Center,
+        ) { Icon(if (state == Reciting.Listening) AppIcons.Stop else AppIcons.Mic, null, Modifier.size(34.dp), tint = colors.onPrimary) }
+    }
+}
+
+/**
+ * The box for finding a verse by saying it: the reader recites any verse, or its first
+ * words, and [onFound] is told which it is (surah and verse, counted from 1).
+ */
+@Composable
+fun FindVerseDialog(onFound: (surah: Int, verse: Int) -> Unit, onDismiss: () -> Unit) {
+    val context = LocalContext.current.applicationContext
+    val reciter = rememberReciter()
+    val ready = remember { TajweedStore(context).isReady && EngineStore(context).isReady }
+    val found = reciter.found
+    LaunchedEffect(found) {
+        if (found != null) {
+            reciter.took()
+            onFound(found.surah, found.verse)
+        }
+    }
+    val close = { reciter.rest(); onDismiss() }
+    AlertDialog(
+        onDismissRequest = close,
+        title = { Text(stringResource(R.string.find_title)) },
+        text = { FindVerseContent(reciter.state, reciter.level, needsModel = !ready, onMic = reciter::find) },
+        confirmButton = { TextButton(onClick = close) { Text(stringResource(R.string.cancel)) } },
+    )
 }
 
 /**
@@ -427,12 +498,29 @@ fun ReciteScreen(surah: Surah, startVerse: Int, verseOf: suspend (Int) -> Verse?
     // Looked at again whenever the fetching moves: it ends with the model on the phone.
     val ready = remember(fetching) { store.isReady && engine.isReady }
     LaunchedEffect(Unit) { if (!ready) onWant(false) }
+    // Set when this verse is come to from one recited without fault: the microphone opens on it, for the reader to carry straight on.
+    var carryOn by remember { mutableStateOf(false) }
     LaunchedEffect(surah.number, number) {
         verse = null
         reciter.rest()
         verse = verseOf(number)
+        if (carryOn) {
+            carryOn = false
+            if (verse != null && ready) reciter.toggle(surah.number, number)
+        }
     }
     val state = reciter.state
+    // A verse recited with nothing to go over: on to the next, after a moment in which that is seen.
+    val onward = faultless(state) && number < surah.verses
+    LaunchedEffect(onward) {
+        if (onward) {
+            delay(ONWARD_MS)
+            if (faultless(reciter.state)) {
+                carryOn = true
+                number++
+            }
+        }
+    }
     ReciteContent(
         surah, number, verse,
         // Until the model is here, the fetching of it is what there is to show.
@@ -446,5 +534,9 @@ fun ReciteScreen(surah: Surah, startVerse: Int, verseOf: suspend (Int) -> Verse?
         reached = reciter.reached,
         onPlayBack = { reciter.play(it) },
         reachedPart = reciter.reachedPart, level = reciter.level,
+        onward = onward,
     )
 }
+
+/** How long a verse recited without fault stays on show before the next one comes, in ms. */
+private const val ONWARD_MS = 1_500L

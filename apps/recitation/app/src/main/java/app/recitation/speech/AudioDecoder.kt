@@ -2,6 +2,7 @@ package app.recitation.speech
 
 import android.media.AudioFormat
 import android.media.MediaCodec
+import android.media.MediaCodecList
 import android.media.MediaDataSource
 import android.media.MediaExtractor
 import android.media.MediaFormat
@@ -24,7 +25,8 @@ class AudioDecoder private constructor(open: (MediaExtractor) -> Unit) : Samples
     constructor(source: MediaDataSource) : this({ it.setDataSource(source) })
 
     private val extractor = MediaExtractor()
-    private val codec: MediaCodec
+    private val format: MediaFormat
+    private var codec: MediaCodec
     private val info = MediaCodec.BufferInfo()
     private var inputDone = false
     private var outputDone = false
@@ -50,25 +52,29 @@ class AudioDecoder private constructor(open: (MediaExtractor) -> Unit) : Samples
                 extractor.getTrackFormat(it).getString(MediaFormat.KEY_MIME).orEmpty().startsWith("audio/")
             } ?: error("No sound in this file")
             extractor.selectTrack(track)
-            val format = extractor.getTrackFormat(track)
+            format = extractor.getTrackFormat(track)
             sourceRate = format.getInteger(MediaFormat.KEY_SAMPLE_RATE)
             channels = format.getInteger(MediaFormat.KEY_CHANNEL_COUNT)
             total = if (format.containsKey(MediaFormat.KEY_DURATION)) format.getLong(MediaFormat.KEY_DURATION) * SAMPLE_RATE / 1_000_000 else 0
-            decoder = MediaCodec.createDecoderByType(format.getString(MediaFormat.KEY_MIME)!!)
-            decoder.configure(format, null, null, 0)
-            decoder.start()
+            decoder = started(format)
         } catch (e: Throwable) {
             // It couldn't be opened, so nobody will be closing it: let go of what was taken hold of.
             decoder?.release()
             extractor.release()
             throw e
         }
-        codec = decoder!!
+        codec = decoder
     }
 
     override fun seekTo(sample: Long) {
         extractor.seekTo(sample * 1_000_000 / SAMPLE_RATE, MediaExtractor.SEEK_TO_PREVIOUS_SYNC)
-        codec.flush()
+        // A decoder that was told the sound had ended can't be counted on to take more of it
+        // after being emptied, nor can one that won't be emptied: a new one is started instead.
+        if (inputDone || runCatching { codec.flush() }.isFailure) {
+            runCatching { codec.stop() }
+            runCatching { codec.release() }
+            codec = started(format)
+        }
         inputDone = false
         outputDone = false
         positioned = false
@@ -148,7 +154,41 @@ class AudioDecoder private constructor(open: (MediaExtractor) -> Unit) : Samples
 
     override fun close() {
         runCatching { codec.stop() }
-        codec.release()
+        runCatching { codec.release() }
         extractor.release()
+    }
+
+    private companion object {
+        /**
+         * A decoder for [format], started. The one Android picks first; if that one can't
+         * be set up or started (some phones' own decoders refuse a sound they claim to
+         * read), each of the phone's other decoders for this kind of sound in turn.
+         */
+        fun started(format: MediaFormat): MediaCodec {
+            val mime = format.getString(MediaFormat.KEY_MIME)!!
+            fun start(make: () -> MediaCodec): MediaCodec {
+                val decoder = make()
+                try {
+                    decoder.configure(format, null, null, 0)
+                    decoder.start()
+                    return decoder
+                } catch (e: Exception) {
+                    decoder.release()
+                    throw e
+                }
+            }
+            var first: String? = null
+            return try {
+                start { MediaCodec.createDecoderByType(mime).also { first = runCatching { it.name }.getOrNull() } }
+            } catch (e: Exception) {
+                val others = runCatching {
+                    MediaCodecList(MediaCodecList.REGULAR_CODECS).codecInfos
+                        .filter { info -> !info.isEncoder && info.name != first && info.supportedTypes.any { it.equals(mime, ignoreCase = true) } }
+                        .map { it.name }
+                }.getOrDefault(emptyList())
+                for (name in others) runCatching { start { MediaCodec.createByCodecName(name) } }.getOrNull()?.let { return it }
+                throw e
+            }
+        }
     }
 }

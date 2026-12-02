@@ -120,6 +120,7 @@
     <string name="step_retry">مشكلة في الاتصال. جارٍ المحاولة مجدداً…</string>
     <string name="error_network">تعذّر التنزيل. تحقّق من الاتصال وحاول مجدداً. (%1$s)</string>
     <string name="error_other">حدث خطأ: %1$s</string>
+    <string name="error_sound">تعذّر على الهاتف قراءة صوت هذا التسجيل عند %1$s. حاول مجدداً، وإن تكرّر ذلك فاختر «حذف التنزيل» ثم نزّله من جديد. (%2$s)</string>
     <string name="error_too_short">التسجيل أقصر من هذه السورة. تحقّق من السورة.</string>
     <string name="error_storage">مساحة التخزين في الهاتف ممتلئة. أفرِغ بعض المساحة ثم حاول مجدداً.</string>
 
@@ -385,6 +386,11 @@
     <string name="recite_verse">%1$s · الآية %2$d</string>
     <string name="recite_how">اضغط الميكروفون واقرأ هذه الآية. يتوقّف الاستماع وحده حين تسكت. نصف دقيقة على الأكثر في المرة.</string>
     <string name="recite_start">اقرأ</string>
+    <string name="recite_onward">لا شيء يُراجَع. إلى الآية التالية…</string>
+    <string name="recite_unfound">لم أتبيّن أي آية هذه. اتلُ كلمات أكثر منها.</string>
+    <string name="find_by_reciting">اتلُ آية للذهاب إليها</string>
+    <string name="find_title">ابحث عن آية بتلاوتها</string>
+    <string name="find_how">اضغط الميكروفون واتلُ أي آية أو أولها. يجدها التطبيق في القرآن ويأخذك إليها. يتوقف الاستماع تلقائيًا عند سكوتك.</string>
     <string name="recite_stops_itself">يستمع الآن. يتوقّف وحده حين تسكت، واضغط لإيقافه قبل ذلك.</string>
     <string name="recite_stop">انتهيت</string>
     <string name="recite_again">اقرأها مرة أخرى</string>
