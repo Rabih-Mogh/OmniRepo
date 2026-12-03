@@ -1,5 +1,8 @@
 package app.recitation.ui
 
+import app.recitation.data.Settings
+import androidx.compose.material3.Switch
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.withFrameNanos
@@ -625,6 +628,11 @@ fun ReaderContent(
                 }
                 HorizontalDivider(Modifier.padding(vertical = 8.dp), color = MaterialTheme.colorScheme.outlineVariant)
             }
+            // The adhkar with a recording that says some of them again: each once, or all as the reciter says them.
+            if (inPassages(reading.surah) && reading.given?.skips?.isNotEmpty() == true) {
+                SkipRepeats()
+                HorizontalDivider(Modifier.padding(vertical = 8.dp), color = MaterialTheme.colorScheme.outlineVariant)
+            }
             ReadingChoices(showMeanings, onMeanings, textScale, onTextScale, appearance, onAppearance, tajweed, onTajweed)
         },
     ) {
@@ -935,6 +943,30 @@ private fun DhikrCount(dhikr: Dhikr, modifier: Modifier = Modifier) {
     ) {
         Icon(AppIcons.Retry, null, Modifier.size(14.dp), tint = colors.primary)
         Text(says, style = MaterialTheme.typography.labelLarge, color = colors.primary, maxLines = 1)
+    }
+}
+
+/**
+ * The switch for hearing each dhikr of a recording once: what its reciter says again is
+ * jumped over as it plays (see [app.recitation.core.Timings.skips]). Kept in the app's
+ * settings, where the player reads it at each such place, so it takes effect at once.
+ */
+@Composable
+fun SkipRepeats() {
+    val context = LocalContext.current
+    var skip by remember { mutableStateOf(Settings.skipRepeats(context)) }
+    Row(
+        Modifier.fillMaxWidth().toggleable(value = skip, role = Role.Switch, onValueChange = { skip = it; Settings.setSkipRepeats(context, it) }).padding(horizontal = 16.dp, vertical = 8.dp).testTag("skip-repeats"),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(AppIcons.Retry, null, Modifier.size(20.dp), tint = MaterialTheme.colorScheme.primary)
+        Spacer(Modifier.width(12.dp))
+        Column(Modifier.weight(1f)) {
+            Text(stringResource(R.string.skip_repeats), style = MaterialTheme.typography.bodyLarge)
+            Text(stringResource(R.string.skip_repeats_body), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        Spacer(Modifier.width(12.dp))
+        Switch(checked = skip, onCheckedChange = null)
     }
 }
 

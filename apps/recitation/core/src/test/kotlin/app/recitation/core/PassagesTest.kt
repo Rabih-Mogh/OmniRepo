@@ -81,6 +81,47 @@ class PassagesTest {
     }
 
     @Test
+    fun `where a passage is said again is kept, for a player that plays each once`() {
+        val real = fatihah()
+        val width = SoundColumns.WIDTH
+        val ms = SoundColumns.FRAME_MS
+        // The whole recitation three times over; looked for: its fifth verse and its second.
+        val later = real.frames.last() + 100
+        val thrice = Passages.timings(
+            listOf(real.verses[4], real.verses[1]),
+            real.rows + real.rows + real.rows,
+            real.frames + IntArray(real.frames.size) { real.frames[it] + later } + IntArray(real.frames.size) { real.frames[it] + 2 * later },
+        )
+        // Each is said three times, with the other between: four sayings again, each jumped by itself, and none in the first time through.
+        assertEquals(4, thrice.skips.size)
+        assertTrue(thrice.skips.all { it.first >= later * ms - 200 }, "none before the second time through: ${thrice.skips}")
+        for ((n, verse) in listOf(1, 4, 1, 4).withIndex()) {
+            val begins = real.starts[verse][0] + (1 + n / 2) * later * ms
+            assertTrue(abs(thrice.skips[n].first - begins) < 700, "the jump over saying ${n + 1} begins at ${thrice.skips[n].first}, the verse at $begins")
+            assertTrue(thrice.skips[n].last - thrice.skips[n].first in 1_500..12_000, "as long as a verse: ${thrice.skips[n]}")
+        }
+        // Said again right after itself, twice: the fifth verse's own rows put after the recitation's end, a second apart.
+        val once = Passages.find(listOf(real.verses[4]), real.rows, real.frames).single()
+        val its = real.rows.copyOfRange(once.from * width, once.until * width)
+        val at = real.frames.copyOfRange(once.from, once.until)
+        fun after(start: Int) = IntArray(at.size) { start + at[it] - at[0] }
+        val second = real.frames.last() + 50
+        val third = second + (at.last() - at[0]) + 50
+        val timings = Passages.timings(listOf(real.verses[4]), real.rows + its + its, real.frames + after(second) + after(third))
+        assertEquals(2, timings.repeats.size)
+        // The second saying comes long after the first (two verses lie between): jumped from where it begins. The third follows it at once: one stretch with it.
+        assertEquals(1, timings.skips.size)
+        val jump = timings.skips.single()
+        assertTrue(abs(jump.first - second * ms) < 400, "from where the second begins: ${jump.first} for ${second * ms}")
+        assertTrue(abs(jump.last - (third + at.last() - at[0]) * ms) < 600, "to where the third ends: ${jump.last}")
+        // What lies between the first saying and the second is not jumped: it is something else.
+        assertTrue(jump.first > real.starts[6][0])
+        // Kept and read back; and a recording that says nothing twice has nothing to jump.
+        assertEquals(timings.skips, Timings.decode(timings.encode()).skips)
+        assertEquals(emptyList(), Passages.timings(listOf(real.verses[4], real.verses[1]), real.rows, real.frames).skips)
+    }
+
+    @Test
     fun `a passage that isn't said isn't found`() {
         val real = fatihah()
         val said = Passages.find(listOf(ikhlas, real.verses[1]), real.rows, real.frames)

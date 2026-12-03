@@ -395,10 +395,21 @@ With a recording, the page follows the reciter:
 
 - **His order.** The adhkar he says come first, in the order he first says each
   (`Timings.order`).
-- **What he says again** is one dhikr still, not another: every later saying lights the
-  same words again, and the dhikr says how many times it is said in this recording. (In
-  the four recordings about half the adhkar are said more than once, one of them 26
-  times.) Nothing is cut from the sound.
+- **What he says again** is one dhikr still, not another, and the dhikr says how many
+  times it is said in this recording. (In the four recordings about half the adhkar are
+  said more than once, one of them 26 times.) **It is played once**: where a dhikr
+  already said is said again, the recording jumps on (`Timings.skips`,
+  `player/PlaybackService.kt`). A saying again that follows a saying of the same dhikr
+  within fifteen seconds is jumped from where that one ends, so the basmala or the
+  jingle between the two goes with it; one that comes later is jumped from where it
+  begins, and what lies between is heard. The player itself keeps the places, as it
+  does the end of a stretch of verses, so they are jumped with the phone locked. A
+  reciter says a dhikr three times for the listener to say it with him: **Play each
+  dhikr once**, in the page's menu, turns the jumping off, and takes effect at once. A
+  place gone to by hand inside such a stretch plays from there. On the four recordings
+  this takes 489 of 1,264 seconds out of al-`Afasy's, 517 of 1,232 out of Abbad's, 526
+  of 1,307 out of Jibril's and 25 of 222 out of the short one. The sound's file is not
+  changed.
 - **What he leaves out** follows after, in the book's order, paler and marked "Not in
   this recording", so it can still be read. The top of the page says how many of the 26
   the recording has.
@@ -433,8 +444,8 @@ the model also wrote several words wrongly; the ten blessings Abbad says as «ا
 على محمد وعلى آله وصحبه أجمعين», which share too few words with the book's; and «اللهم
 عافني في بدني…», which he says half by half, the first half three times and then the
 second: one saying of it is found. Finding takes a fraction of a second once the model
-has heard the recording. A recording listened to before this was added keeps what was
-found then, until it is listened to again from its menu.
+has heard the recording. A recording listened to before these were added keeps what was
+found then, and plays every repeat, until it is listened to again from its menu.
 
 What they are not: checked as the reader recites them (the rules are worked out for the
 Quran's script), coloured by rule, or given word meanings and exegesis. Only the
