@@ -55,6 +55,8 @@ class PlaybackService : MediaSessionService() {
             .setWakeMode(C.WAKE_MODE_LOCAL)
             .build()
         stop = StopAt(player)
+        // A dhikr its reciter says again is played once, unless the listener wants all of it.
+        Skips(player, ::skipsOf) { Settings.skipRepeats(this) }
         // Tapping the notification opens the surah being recited, not just the app.
         val open = PendingIntent.getActivity(
             this, 1, Intent(this, MainActivity::class.java).setAction(OPEN_RECITING).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP),
@@ -91,6 +93,18 @@ class PlaybackService : MediaSessionService() {
     override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaSession? = session
 
     private var verses: Triple<String, Long, IntArray>? = null // of which recording, as its timings stood when, and where its verses begin
+    private var skips: Triple<String, Long, List<IntRange>>? = null // and the stretches of it in which a passage is said again
+
+    /** The stretches of recording [id], in ms, in which its reciter says again a passage already said (see [Timings.skips]); none for a surah. */
+    private fun skipsOf(id: String): List<IntRange> {
+        val library = Library.get(this)
+        val track = library.track(id) ?: return emptyList()
+        val file = library.timings(id, track.surah)
+        skips?.let { (of, asOf, stretches) -> if (of == id && asOf == file.lastModified()) return stretches }
+        val stretches = runCatching { Timings.decode(file.readText()) }.getOrNull()?.skips.orEmpty()
+        skips = Triple(id, file.lastModified(), stretches)
+        return stretches
+    }
 
     /**
      * Where the verses of recording [id] begin, in ms, as its timings on the phone have
@@ -211,6 +225,50 @@ class ByVerse(player: Player, private val versesOf: (String) -> IntArray) : Forw
 class ResumeReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         if (PlaybackService.canTakeUp(context)) MediaButtonReceiver().onReceive(context, intent)
+    }
+}
+
+/**
+ * Has [player] jump over the stretches of the recording it is playing that [skipsOf] gives
+ * for it (those in which a dhikr is said again), for as long as [wanted] says so. The
+ * player itself keeps the places, as for [StopAt], so they are jumped with the screen off.
+ * A place gone to by hand inside such a stretch is played from there: only reaching a
+ * stretch's start by playing jumps it.
+ */
+@OptIn(markerClass = [UnstableApi::class])
+class Skips(private val player: ExoPlayer, private val skipsOf: (String) -> List<IntRange>, private val wanted: () -> Boolean) : Player.Listener {
+    private var waiting: List<PlayerMessage> = emptyList()
+    private var set: Pair<String, List<IntRange>>? = null
+
+    init {
+        player.addListener(this)
+        // For a recording the player already has.
+        look()
+    }
+
+    override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) = look()
+
+    // And each time it begins to play: the recording may have been listened to again since.
+    override fun onIsPlayingChanged(isPlaying: Boolean) {
+        if (isPlaying) look()
+    }
+
+    private fun look() {
+        val id = player.currentMediaItem?.mediaId
+        val stretches = id?.let(skipsOf).orEmpty()
+        if (set == id?.let { it to stretches }) return
+        waiting.forEach { it.cancel() }
+        waiting = emptyList()
+        set = id?.let { it to stretches }
+        if (id == null) return
+        val item = player.currentMediaItemIndex
+        waiting = stretches.map { stretch ->
+            player.createMessage { _, _ -> if (wanted() && player.currentMediaItem?.mediaId == id) player.seekTo((stretch.last + 1).toLong()) }
+                .setLooper(Looper.getMainLooper())
+                .setPosition(item, stretch.first.toLong())
+                .setDeleteAfterDelivery(false)
+                .send()
+        }
     }
 }
 

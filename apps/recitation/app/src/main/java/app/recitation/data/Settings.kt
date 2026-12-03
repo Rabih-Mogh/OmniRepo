@@ -99,6 +99,14 @@ object Settings {
 
     fun setReminderAt(context: Context, minutes: Int) = store(context).edit().putInt("reminder_at", minutes).apply()
 
+    /**
+     * Whether a recording of the adhkar is played with each dhikr once: what its reciter
+     * says again is jumped over. So until the listener says otherwise.
+     */
+    fun skipRepeats(context: Context): Boolean = store(context).getBoolean("skip_repeats", true)
+
+    fun setSkipRepeats(context: Context, skip: Boolean) = store(context).edit().putBoolean("skip_repeats", skip).apply()
+
     fun appearance(context: Context): Appearance = Appearance.of(store(context).getString("appearance", null))
 
     fun setAppearance(context: Context, appearance: Appearance) = store(context).edit().putString("appearance", appearance.key).apply()

@@ -207,6 +207,13 @@ object Passages {
      * said ten times in one place of the book and a hundred in another) are one. How
      * clearly it was heard is how clearly its sayings were, taken together: nothing if
      * none of the passages is said in it.
+     *
+     * [Timings.skips] are the stretches in which a passage is said again: each from where
+     * the saying before it ends, if that was of the same passage and not long before (so
+     * what a reciter says between two sayings of one dhikr, a basmala or a breath, goes
+     * with the second), or else from where it begins; until where it ends. A reciter says a dhikr three times
+     * for the listener to say it with him; one who only wants to hear each once has the
+     * player jump over these.
      */
     fun timings(passages: List<List<String>>, rows: FloatArray, frameOfRow: IntArray): Timings {
         val distinct = passages.indices.filter { p -> passages.indexOf(passages[p]) == p }
@@ -228,11 +235,30 @@ object Passages {
                 words += saying.words.size
             }
         }
+        // The stretches in which a passage already said is said again.
+        fun beginsMs(s: Said) = frameOfRow[s.from] * SoundColumns.FRAME_MS
+        fun endsMs(s: Said) = (frameOfRow[s.until - 1] + 1) * SoundColumns.FRAME_MS + TAIL_MS
+        val skips = ArrayList<IntRange>()
+        val heard = HashSet<Int>()
+        for ((i, saying) in said.withIndex()) {
+            val passage = distinct[saying.passage]
+            if (heard.add(passage)) continue
+            val before = said[i - 1]
+            // Right after a saying of the same passage: from where that one ends. With more than a few words' worth between them, what lies between is something else, and is left to be heard.
+            val follows = distinct[before.passage] == passage && beginsMs(saying) - endsMs(before) <= BETWEEN_MS
+            val from = if (follows) minOf(endsMs(before), beginsMs(saying)) else maxOf(0, beginsMs(saying) - LEAD_MS)
+            val until = minOf(endsMs(saying), said.getOrNull(i + 1)?.let(::beginsMs) ?: Int.MAX_VALUE)
+            if (until <= from) continue
+            // One after another, they are one stretch.
+            val last = skips.lastOrNull()
+            if (last != null && from <= last.last + 1 + JOINED_MS) skips[skips.lastIndex] = last.first until maxOf(until, last.last + 1) else skips += from until until
+        }
+        skips.removeAll { it.last - it.first + 1 < SHORTEST_SKIP_MS }
         // How clearly the recording was heard is told by what it says as the text has it, where it says any so.
         val judged = said.filter { !it.varied }.ifEmpty { said }
         val clarity = if (judged.isEmpty()) 0f else judged.sumOf { it.clarity.toDouble() }.toFloat() / judged.size
         val varied = said.filter { it.varied }.map { distinct[it.passage] }.distinct()
-        return Timings(verses, clarity, Timings.COMPLETE, again, method = Timings.METHOD, order = order.toIntArray(), varied = varied.takeIf { it.isNotEmpty() }?.toIntArray())
+        return Timings(verses, clarity, Timings.COMPLETE, again, method = Timings.METHOD, order = order.toIntArray(), varied = varied.takeIf { it.isNotEmpty() }?.toIntArray(), skips = skips)
     }
 
     /** Passage [p]'s words placed in rows [from] until [until]; null if it can't fit there at all. */
@@ -300,6 +326,17 @@ object Passages {
 
     /** A word of fewer sounds than this is found everywhere: it isn't looked for, nor counted. */
     private const val SHORTEST_WORD = 3
+
+    /** A saying is taken to end this long after its last sound begins, and a jump over one to begin this long before its first. */
+    private const val TAIL_MS = 150
+    private const val LEAD_MS = 100
+
+    /** What a reciter says between two sayings of one dhikr (a basmala, the programme's jingle) is no longer than this; more is something else. */
+    private const val BETWEEN_MS = 15_000
+
+    /** Two stretches to jump over that lie this close are one; and one shorter than a second isn't worth a jump. */
+    private const val JOINED_MS = 300
+    private const val SHORTEST_SKIP_MS = 1_000
 
     /** A passage of fewer such words than this, or of fewer sounds in them, isn't looked for by its words: too little to tell it by. */
     private const val FEWEST_WORDS = 5

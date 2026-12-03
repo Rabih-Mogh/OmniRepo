@@ -832,4 +832,6 @@
     <string name="last_read_card_plain">آخر ما قُرئ: %1$s</string>
     <string name="dhikr_only_on">هذا الذكر فقط</string>
     <string name="dhikr_varied">بألفاظ أخرى هنا</string>
+    <string name="skip_repeats">تشغيل كل ذكر مرة واحدة</string>
+    <string name="skip_repeats_body">حيث يكرّر القارئ الذكر يقفز التسجيل إلى ما بعده.</string>
 </resources>

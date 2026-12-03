@@ -10,6 +10,7 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
@@ -210,6 +211,19 @@ class AdhkarTest {
         assertTrue(compose.onAllNodes(androidx.compose.ui.test.hasTestTag("dhikr-unsaid"), useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty())
         compose.onAllNodesWithText("Not in this recording").onFirst().assertIsDisplayed()
         assertEquals(0, compose.onAllNodesWithContentDescription("Verse 1").fetchSemanticsNodes().size)
+    }
+
+    @Test
+    @Config(qualifiers = "en-rUS-w411dp-h891dp-420dpi")
+    fun eachDhikrIsPlayedOnceUntilTheListenerAsksForAllOfIt() {
+        // What the player goes by: each once, until the switch says otherwise.
+        assertTrue(app.recitation.data.Settings.skipRepeats(context))
+        show("en-day-skip-repeats") { app.recitation.ui.SkipRepeats() }
+        compose.onNodeWithText("Play each dhikr once").assertIsDisplayed()
+        compose.onNodeWithTag("skip-repeats").performClick()
+        assertTrue(!app.recitation.data.Settings.skipRepeats(context))
+        compose.onNodeWithTag("skip-repeats").performClick()
+        assertTrue(app.recitation.data.Settings.skipRepeats(context))
     }
 
     @Test
