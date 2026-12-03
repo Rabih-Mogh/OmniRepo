@@ -6,12 +6,14 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
+import android.net.Uri
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
 import android.provider.Settings
 import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityNodeInfo
+import android.widget.Toast
 import androidx.core.content.ContextCompat
 import app.safeguard.R
 import app.safeguard.core.Front
@@ -19,6 +21,7 @@ import app.safeguard.core.Judge
 import app.safeguard.core.Page
 import app.safeguard.core.Seen
 import app.safeguard.core.Verdict
+import app.safeguard.core.Why
 import app.safeguard.data.Store
 import app.safeguard.ui.BlockActivity
 import app.safeguard.ui.Words
@@ -33,9 +36,13 @@ import java.time.LocalDateTime
  *
  * It is an accessibility service because that is the one way Android lets an app see what
  * is in front and act on it. The text of a window is read only in browsers (for the
- * address and the blocked words), app stores (for the blocked apps) and the
+ * address and the blocked words), Android's install prompt (for the blocked apps) and the
  * phone's settings (to keep a locked Safeguard from being switched off). Nothing read is
  * kept, and nothing leaves the phone.
+ *
+ * App stores are left alone. Android gives an app no say in what a store installs, so a
+ * blocked app that arrives through one is dealt with as it lands: Android is asked to
+ * remove it, and it is closed whenever it is opened.
  */
 class Watch : AccessibilityService() {
 
@@ -56,6 +63,12 @@ class Watch : AccessibilityService() {
 
     private var closedAt = -10_000L
 
+    // A page being stepped back out of: why it is closed, how many steps back have been
+    // taken, and when the last one was.
+    private var leaving: Why? = null
+    private var steps = 0
+    private var steppedAt = 0L
+
     // Where a browser last showed itself to be, for while its address bar is scrolled away.
     private var lastHost: Pair<String, String>? = null
 
@@ -74,12 +87,22 @@ class Watch : AccessibilityService() {
         }
     }
 
+    // An app landing on the phone. An update to one that is already here is not an arrival.
+    private val added = object : BroadcastReceiver() {
+        override fun onReceive(context: Context, intent: Intent) {
+            if (intent.getBooleanExtra(Intent.EXTRA_REPLACING, false)) return
+            intent.data?.schemeSpecificPart?.let(::arrived)
+        }
+    }
+
     public override fun onServiceConnected() {
         Store.open(this)
         apps = Apps(this)
         val events = IntentFilter(Intent.ACTION_SCREEN_OFF).apply { addAction(Intent.ACTION_USER_PRESENT) }
-        // System broadcasts both; nothing another app sends is listened for.
+        // System broadcasts all; nothing another app sends is listened for.
         ContextCompat.registerReceiver(this, screen, events, ContextCompat.RECEIVER_NOT_EXPORTED)
+        val arrivals = IntentFilter(Intent.ACTION_PACKAGE_ADDED).apply { addDataScheme("package") }
+        ContextCompat.registerReceiver(this, added, arrivals, ContextCompat.RECEIVER_NOT_EXPORTED)
         look()
     }
 
@@ -90,10 +113,7 @@ class Watch : AccessibilityService() {
             // What a window shows only matters where it is read, and not on every keystroke.
             !apps.read(app) -> Unit
             SystemClock.uptimeMillis() - looked >= GAP -> look()
-            !waiting -> {
-                waiting = true
-                handler.postDelayed(again, GAP)
-            }
+            !waiting -> later(GAP)
         }
     }
 
@@ -102,10 +122,12 @@ class Watch : AccessibilityService() {
     override fun onDestroy() {
         settle()
         handler.removeCallbacksAndMessages(null)
-        try {
-            unregisterReceiver(screen)
-        } catch (_: Exception) {
-            // Never connected.
+        for (receiver in listOf(screen, added)) {
+            try {
+                unregisterReceiver(receiver)
+            } catch (_: Exception) {
+                // Never connected.
+            }
         }
         super.onDestroy()
     }
@@ -127,17 +149,23 @@ class Watch : AccessibilityService() {
         if (root == null || app == null || app == packageName) return count(null)
 
         val browser = apps.browser(app)
+        val installer = apps.installer(app)
         // Android's own install prompt is let through while it is asking about this app's update.
-        val updating = apps.installer(app) && AppUpdate.state.value == AppUpdate.State.Installing
+        val updating = installer && AppUpdate.state.value == AppUpdate.State.Installing
         val settings = apps.settings(app) && !updating
-        val store = apps.store(app)
-        val seen = if (browser || store || settings) Reading.texts(root) else emptyList()
+        val seen = if (browser || installer || settings) Reading.texts(root) else emptyList()
         val host = if (browser) host(app, seen) else null
-        val front = Front(app, apps.label(app), browser, store, settings, seen, host)
+        val front = Front(app, apps.label(app), browser, installer, settings, seen, host)
 
         when (val verdict = Judge.look(Store.book.value.rules, front, LocalDateTime.now(), names(), Store::usedSeconds)) {
-            Verdict.Free -> count(null)
-            is Verdict.Counting -> count(verdict.limit)
+            Verdict.Free -> {
+                count(null)
+                left()
+            }
+            is Verdict.Counting -> {
+                count(verdict.limit)
+                left()
+            }
             is Verdict.Closed -> {
                 count(null)
                 close(verdict)
@@ -154,13 +182,70 @@ class Watch : AccessibilityService() {
     // What the app is called in the phone's language and in the other one, for the settings pages about it.
     private fun names(): List<String> = listOf(getString(R.string.app_name), "Safeguard", "الحارس").distinct()
 
+    /**
+     * Closes what is in front. A whole app is covered by the screen that says why, which
+     * leaves for the home screen. A page is stepped back out of first, a step at a time
+     * until what is in front is allowed, and only then is the reason shown, so that
+     * leaving the reason lands somewhere open. A page that a few steps don't get out of
+     * is covered like a whole app. Either way it ends: nothing is closed in a circle.
+     */
     private fun close(verdict: Verdict.Closed) {
-        // Out of the page, so that coming back to the app doesn't land on it again.
-        if (verdict.page) performGlobalAction(GLOBAL_ACTION_BACK)
         val now = SystemClock.uptimeMillis()
-        if (now - closedAt < 1_000) return
-        closedAt = now
-        startActivity(BlockActivity.intent(this, Words.why(this, verdict.why), leave = !verdict.page))
+        if (!verdict.page) {
+            leaving = null
+            if (now - closedAt < 1_000) return
+            closedAt = now
+            return cover(verdict.why, leave = true)
+        }
+        if (leaving != null) {
+            // The last step back is still taking effect; look again once it has.
+            if (now - steppedAt < STEP) return later(STEP - (now - steppedAt))
+        } else {
+            steps = 0
+        }
+        steppedAt = now
+        if (steps < STEPS) {
+            steps++
+            leaving = verdict.why
+            performGlobalAction(GLOBAL_ACTION_BACK)
+            later(STEP)
+        } else {
+            leaving = null
+            cover(verdict.why, leave = true)
+        }
+    }
+
+    /** What is in front is allowed. If stepping back just got here, this is the moment to say why. */
+    private fun left() {
+        val why = leaving ?: return
+        leaving = null
+        // Long after the last step, it would come out of nowhere.
+        if (SystemClock.uptimeMillis() - steppedAt < STALE) cover(why, leave = false)
+    }
+
+    private fun cover(why: Why, leave: Boolean) = startActivity(BlockActivity.intent(this, Words.why(this, why), leave))
+
+    private fun later(millis: Long) {
+        waiting = true
+        handler.removeCallbacks(again)
+        handler.postDelayed(again, millis)
+    }
+
+    /**
+     * An app has just landed on the phone. If it is on the list of blocked apps, Android is
+     * asked to remove it; the answer is the user's to give, and until it is yes the app is
+     * closed whenever it is opened.
+     */
+    internal fun arrived(app: String) {
+        if (app == packageName) return
+        apps.forget(app)
+        val name = Judge.named(Store.book.value.rules, app, apps.label(app)) ?: return
+        Toast.makeText(this, getString(R.string.removing, name), Toast.LENGTH_LONG).show()
+        try {
+            startActivity(Intent(Intent.ACTION_DELETE, Uri.fromParts("package", app, null)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        } catch (_: Exception) {
+            // No prompt to show; the app stays closed all the same.
+        }
     }
 
     /** Charges the time since the last look to the limit that was running. */
@@ -180,6 +265,12 @@ class Watch : AccessibilityService() {
     companion object {
         private const val GAP = 300L
         private const val TICK = 10_000L
+
+        // How many steps back are tried on a page, how long each is given to take effect,
+        // and how long after the last one the reason is still worth showing.
+        private const val STEPS = 3
+        private const val STEP = 600L
+        private const val STALE = 5_000L
 
         /** Whether the phone has the service switched on. */
         fun on(context: Context): Boolean {

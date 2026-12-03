@@ -41,28 +41,21 @@ internal class Apps(private val context: Context) {
         return app in browsers
     }
 
-    fun store(app: String): Boolean = app in STORES || installer(app)
-
     /** Android's prompt for installing and uninstalling, under the names phone makers give it. */
     fun installer(app: String): Boolean = "packageinstaller" in app
 
     /** Anywhere an app can be stopped, switched off or removed from. */
     fun settings(app: String): Boolean = "settings" in app || installer(app) || app in SETTINGS
 
-    /** Whether the text of this app's windows is read at all. */
-    fun read(app: String): Boolean = store(app) || settings(app) || browser(app)
+    /** Whether the text of this app's windows is read at all. App stores are not: they are left alone. */
+    fun read(app: String): Boolean = settings(app) || browser(app)
+
+    /** Forgets what [app] was called, for when it has just been installed or replaced. */
+    fun forget(app: String) {
+        labels.remove(app)
+    }
 
     private companion object {
-        val STORES = setOf(
-            "com.android.vending",
-            "com.sec.android.app.samsungapps",
-            "com.huawei.appmarket",
-            "com.xiaomi.mipicks",
-            "com.heytap.market",
-            "org.fdroid.fdroid",
-            "com.aurora.store",
-        )
-
         // Settings screens that live outside the phone's Settings app.
         val SETTINGS = setOf(
             "com.samsung.accessibility",
