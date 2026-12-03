@@ -415,7 +415,25 @@ class AppModel(app: Application) : AndroidViewModel(app) {
                     sound, maxOf(0, from - 200), until,
                     first?.let { maxOf(0, times[it].startMs - 150) } ?: -1,
                     first?.let { times.getOrNull(it + 2)?.startMs ?: until } ?: -1,
+                    times.map { it.startMs },
                 )
+            }
+            null
+        }.getOrNull()
+    }
+
+    /** How the reciter of a recording on the phone says [verse] of [surah] (both from 1), with when each word begins; null where none has it placed. */
+    suspend fun voiceOf(surah: Int, verse: Int): Voice? = withContext(Dispatchers.IO) {
+        runCatching {
+            for (track in library.playlists.value.flatMap { it.tracks }.filter { it.surah == surah && it.canPlay }) {
+                val sound = library.audio(track.id) ?: continue
+                val timings = placed(track) ?: continue
+                val times = timings.verses.getOrNull(verse - 1)?.takeIf { it.isNotEmpty() } ?: continue
+                val from = times.first().startMs
+                val until = timings.startOfVerse(verse)?.takeIf { it > from } ?: (times.last().startMs + 3_000)
+                // Still being listened to: only a verse the listening has passed is whole.
+                if (!timings.complete && until > timings.heardMs) continue
+                return@runCatching Voice(sound, maxOf(0, from - 200), until, wordsMs = times.map { it.startMs })
             }
             null
         }.getOrNull()
@@ -558,7 +576,7 @@ class AppModel(app: Application) : AndroidViewModel(app) {
             for ((v, words) in timings.verses.withIndex()) {
                 val from = timings.startOfVerse(v) ?: continue
                 val until = timings.startOfVerse(v + 1) ?: continue
-                if (words.size in 3..10 && until - from in 2_000..25_000) all += Echo(track.surah, v + 1, sound, maxOf(0, from - 300), until)
+                if (words.size in 3..10 && until - from in 2_000..25_000) all += Echo(track.surah, v + 1, sound, maxOf(0, from - 300), until, words.map { it.startMs })
             }
         }
         return all.shuffled(random).take(ECHOES)

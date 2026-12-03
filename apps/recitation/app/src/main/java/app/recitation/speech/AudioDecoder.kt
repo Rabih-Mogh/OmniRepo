@@ -8,10 +8,15 @@ import android.media.MediaExtractor
 import android.media.MediaFormat
 import app.recitation.core.Hearing
 import app.recitation.core.Samples
+import app.recitation.core.stretch
 import java.io.File
 import java.nio.ByteOrder
 
 private const val SAMPLE_RATE = Hearing.SAMPLE_RATE
+
+/** The sound of [file] from [fromMs] until [untilMs], as 16 kHz mono samples: a verse of a recording, to be looked at by itself. */
+fun soundOf(file: File, fromMs: Int, untilMs: Int): FloatArray =
+    AudioDecoder(file).use { it.stretch(fromMs.toLong() * SAMPLE_RATE / 1000, untilMs.toLong() * SAMPLE_RATE / 1000) }
 
 /**
  * Reads a downloaded recording as 16 kHz mono samples, the form the speech model takes,

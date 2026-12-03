@@ -350,6 +350,8 @@ private fun Screens(model: AppModel, choices: Choices) {
             fetching = progress?.takeIf { it.trackId == null && (it.step == Step.TAJWEED || it.step == Step.ENGINE) }?.fraction,
             // Pressing its button is a wish to fetch it now, even with the downloads paused.
             onWant = { pressed -> model.wantTajweed(); if (pressed && model.paused) model.resume() }, onBack = { model.back() },
+            // A recording of the surah on the phone gives the reciter to be heard beside.
+            voiceOf = { model.voiceOf(screen.surah, it) },
         )
         is Screen.Voice -> ExerciseScreen(Exercise.entries[screen.exercise], onBack = { model.back() })
         is Screen.Drills -> {

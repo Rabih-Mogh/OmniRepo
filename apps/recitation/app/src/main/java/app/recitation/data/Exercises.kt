@@ -16,8 +16,11 @@ class Spot(
     val sound: File? = null, val fromMs: Int = 0, val untilMs: Int = 0, val rule: Rule? = null,
 )
 
-/** A verse to echo: [verse] of [surah] (both from 1) as [sound] has it recited, from [fromMs] until [untilMs]. */
-class Echo(val surah: Int, val verse: Int, val sound: File, val fromMs: Int, val untilMs: Int)
+/**
+ * A verse to echo: [verse] of [surah] (both from 1) as [sound] has it recited, from [fromMs]
+ * until [untilMs]. [wordsMs] is when each of its words begins in that sound, where known.
+ */
+class Echo(val surah: Int, val verse: Int, val sound: File, val fromMs: Int, val untilMs: Int, val wordsMs: List<Int> = emptyList())
 
 /**
  * Words of a recording that show a rule, to be heard in a lesson: [words] as written, in
@@ -29,6 +32,7 @@ class Hear(val words: String, val sound: File, val fromMs: Int, val untilMs: Int
 /**
  * A verse as the reciter of a recording on the phone says it: [sound] from [fromMs] until
  * [untilMs]. And within it, the words that show what an exercise is about, from [placeFromMs]
- * until [placeUntilMs]; -1 where those couldn't be told.
+ * until [placeUntilMs]; -1 where those couldn't be told. [wordsMs] is when each word of
+ * the verse begins in that sound, as the recording's timings have it.
  */
-class Voice(val sound: File, val fromMs: Int, val untilMs: Int, val placeFromMs: Int = -1, val placeUntilMs: Int = -1)
+class Voice(val sound: File, val fromMs: Int, val untilMs: Int, val placeFromMs: Int = -1, val placeUntilMs: Int = -1, val wordsMs: List<Int> = emptyList())

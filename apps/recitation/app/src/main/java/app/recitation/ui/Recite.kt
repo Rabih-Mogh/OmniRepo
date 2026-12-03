@@ -63,6 +63,7 @@ import app.recitation.core.Spoken
 import app.recitation.core.Surah
 import app.recitation.core.WordRecited
 import app.recitation.data.Verse
+import app.recitation.data.Voice
 import app.recitation.speech.EngineStore
 import app.recitation.speech.TajweedStore
 
@@ -111,7 +112,9 @@ sealed interface Reciting {
  * [focusInk]), stands how far it has got over the verse ([top]), and judges that rule
  * alone: it leaves out the count of sound words ([summary]) and, where it tells what was
  * heard in its own way, what there is to go over word by word ([card]). A word with
- * something to go over can be played back as the reader said it ([onPlayBack]).
+ * something to go over can be played back as the reader said it ([onPlayBack]) and, where
+ * a recording has the verse, as its reciter says it ([onHearWord]). What else there is to
+ * show once the verse has been heard stands under all of that ([after]).
  *
  * While the microphone is open, [reachedPart] is how far through the word being recited
  * the reader is (0..1): the letter they are saying is lit and the ones still to come are
@@ -152,6 +155,8 @@ fun ReciteContent(
     reachedPart: Float = -1f,
     level: Float = -1f,
     onward: Boolean = false,
+    onHearWord: ((WordRecited) -> Unit)? = null,
+    after: (@Composable () -> Unit)? = null,
 ) = Taught {
     val colors = MaterialTheme.colorScheme
     val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
@@ -253,10 +258,14 @@ fun ReciteContent(
                     // Recited fast, its long vowels and doubled letters weren't judged: said, so that none of them is taken as passed.
                     if (state.fast) Text(stringResource(R.string.recite_fast), Modifier.testTag("recite-fast"), style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant)
                     val picked = byWord[chosen]?.takeIf { !it.sound }
-                    if (picked != null && card) CorrectionsCard(picked, onPlayBack = onPlayBack?.takeIf { picked.heardFrom >= 0f }?.let { play -> { play(picked) } }) else if (sound != byWord.size && card) {
+                    if (picked != null && card) CorrectionsCard(
+                        picked, onPlayBack = onPlayBack?.takeIf { picked.heardFrom >= 0f }?.let { play -> { play(picked) } },
+                        onHearReciter = onHearWord?.let { hear -> { hear(picked) } },
+                    ) else if (sound != byWord.size && card) {
                         Text(stringResource(R.string.recite_tap), style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant)
                     }
                     guide?.invoke()
+                    after?.invoke()
                 }
             }
             if (needsModel && state !is Reciting.Fetching) {
@@ -387,10 +396,11 @@ internal fun WordRecited.colour(): Color? {
  * page that sets the rules out. It is in the language chosen for teaching (see [Taught]);
  * where it stands by itself on a page, [switch] gives it the way to change that. At its
  * foot, where the reader's own voice is at hand, the way to hear the word as they said it
- * ([onPlayBack]).
+ * ([onPlayBack]); and where a reciter's recording has the verse, the way to hear the
+ * reciter say that word ([onHearReciter]): the two are heard one after the other.
  */
 @Composable
-internal fun CorrectionsCard(word: WordRecited, modifier: Modifier = Modifier, switch: Boolean = false, onPlayBack: (() -> Unit)? = null) = Taught {
+internal fun CorrectionsCard(word: WordRecited, modifier: Modifier = Modifier, switch: Boolean = false, onPlayBack: (() -> Unit)? = null, onHearReciter: (() -> Unit)? = null) = Taught {
     val colors = MaterialTheme.colorScheme
     val amber = LocalHighlight.current
     val tajweed = LocalTajweed.current
@@ -433,6 +443,8 @@ internal fun CorrectionsCard(word: WordRecited, modifier: Modifier = Modifier, s
             if (word.stopped) Text(stringResource(R.string.recite_stopped_here), style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
             // The word as the phone heard it: what was marked can be heard for what it was.
             if (onPlayBack != null) ThemeButton(stringResource(R.string.recite_play_back), onPlayBack, Modifier.testTag("play-back"), icon = AppIcons.Sound)
+            // And as the reciter says it: heard beside one's own, the difference is plainer than in words.
+            if (onHearReciter != null) ThemeButton(stringResource(R.string.recite_hear_word), onHearReciter, Modifier.testTag("hear-word"), icon = AppIcons.Ear)
         }
     }
 }
@@ -485,14 +497,22 @@ internal fun said(c: Correction): Pair<String, String> {
  * (see [Reciter]). [verseOf] fetches a verse's words. The model is fetched by the
  * background work: [fetching] is how far that has got (null when it isn't being fetched
  * now), and [onWant] asks for it: by itself when the screen opens, or because its button
- * was pressed.
+ * was pressed. Where a recording on the phone has the verse ([voiceOf]), its reciter can be
+ * heard before the verse is recited, and afterwards the reader is set beside them: a
+ * corrected word heard from both, the whole verse from both, and the pace and the line of
+ * each voice (see [BesideReciter]).
  */
 @Composable
-fun ReciteScreen(surah: Surah, startVerse: Int, verseOf: suspend (Int) -> Verse?, fetching: Float?, onWant: (pressed: Boolean) -> Unit, onBack: () -> Unit) {
+fun ReciteScreen(
+    surah: Surah, startVerse: Int, verseOf: suspend (Int) -> Verse?, fetching: Float?, onWant: (pressed: Boolean) -> Unit, onBack: () -> Unit,
+    voiceOf: suspend (Int) -> Voice? = { null },
+) {
     val context = LocalContext.current.applicationContext
     var number by remember(surah.number) { mutableIntStateOf(startVerse.coerceIn(1, surah.verses)) }
     var verse by remember { mutableStateOf<Verse?>(null) }
     val reciter = rememberReciter()
+    val clip = rememberClip()
+    var voice by remember { mutableStateOf<Voice?>(null) }
     val store = remember { TajweedStore(context) }
     val engine = remember { EngineStore(context) }
     // Looked at again whenever the fetching moves: it ends with the model on the phone.
@@ -502,12 +522,16 @@ fun ReciteScreen(surah: Surah, startVerse: Int, verseOf: suspend (Int) -> Verse?
     var carryOn by remember { mutableStateOf(false) }
     LaunchedEffect(surah.number, number) {
         verse = null
+        voice = null
+        clip.stop()
         reciter.rest()
         verse = verseOf(number)
         if (carryOn) {
             carryOn = false
             if (verse != null && ready) reciter.toggle(surah.number, number)
         }
+        // A reciter's recording of it, if one is on the phone: looked for once the microphone, if it is to open, has.
+        voice = voiceOf(number)
     }
     val state = reciter.state
     // A verse recited with nothing to go over: on to the next, after a moment in which that is seen.
@@ -526,16 +550,36 @@ fun ReciteScreen(surah: Surah, startVerse: Int, verseOf: suspend (Int) -> Verse?
         // Until the model is here, the fetching of it is what there is to show.
         state = if (!ready && fetching != null && state == Reciting.Idle) Reciting.Fetching(R.string.recite_getting_model, fetching) else state,
         needsModel = !ready,
-        onMic = { reciter.toggle(surah.number, number) },
+        onMic = {
+            // Nothing plays while the microphone listens: it would be taken for the reader.
+            clip.stop()
+            reciter.hush()
+            reciter.toggle(surah.number, number)
+        },
         onFetch = { onWant(true) },
         onPrevious = { if (number > 1 && !reciter.listening) number-- },
         onNext = { if (number < surah.verses && !reciter.listening) number++ },
         onBack = onBack,
         reached = reciter.reached,
+        onHear = voice?.let { v -> { clip.play(v.sound, v.fromMs, v.untilMs) } },
         onPlayBack = { reciter.play(it) },
         reachedPart = reciter.reachedPart, level = reciter.level,
         onward = onward,
+        onHearWord = hearWord(clip, voice, verse),
+        after = { BesideReciter(reciter, clip, voice, verse) },
     )
+}
+
+/**
+ * The way to hear the reciter of [voice] say one word of [verse]: null where there is no
+ * recording of it, or where the recording and the page count its words otherwise.
+ */
+internal fun hearWord(clip: Clip, voice: Voice?, verse: Verse?): ((WordRecited) -> Unit)? {
+    val words = verse?.words?.size ?: return null
+    if (voice == null || voice.wordsMs.size != words) return null
+    return { word ->
+        voice.wordsMs.getOrNull(word.index)?.let { from -> clip.play(voice.sound, maxOf(0, from - 150), voice.wordsMs.getOrNull(word.index + 1) ?: voice.untilMs) }
+    }
 }
 
 /** How long a verse recited without fault stays on show before the next one comes, in ms. */

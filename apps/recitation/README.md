@@ -518,6 +518,39 @@ comes with the microphone already open, so the reader carries straight on; the
 microphone closes by itself if no voice comes. A verse with anything to go over stays,
 as does a surah's last verse. The exercises, which have their own order, don't do this.
 
+**The reader is set beside a reciter** (`core/Beside.kt`, `ui/BesideUi.kt`). Where a
+recording of the surah is on the phone with the verse's words placed, the reciter can be
+heard before the verse is recited, and once it has been recited:
+
+- **A corrected word is heard from both.** Its card has "Play back how you said it", as
+  before, and now "Hear the reciter say it": that word of the recording. A difference
+  that is hard to take from words is plain when the two are heard one after the other.
+- **The whole verse is heard from both**: "Reciter, then you" plays the reciter's verse
+  and then the reader's, as the microphone took it. The reader's sound is still only in
+  memory, and goes when the screen does.
+- **Their pace.** How long each took over the verse, from the first sound of voice to
+  the last (a breath before it and the reciter's pause after it aren't counted), and
+  whether the reader was faster, slower, or within a fifth of the reciter's pace.
+- **How far each voice moved**, in semitones, leaving out the stray twentieth at each end.
+- **Each voice's line.** The pitch of each (YIN, every 32 ms) is cut at its own words,
+  the reciter's from the recording's timings and the reader's from where the model
+  heard each word, and every word gets the same width in both: what stands over a word
+  in one line was sung on that word in the other, whatever the pace of each. Each line
+  is drawn about that voice's own middle note, so a low voice and a high one are
+  compared by shape, not height. The reader's is thin and in the app's colour, over the
+  reciter's, broad and pale; both read from the right, as the verse does.
+
+The same card stands under a verse in **Echo the reciter**. It is for learning by ear,
+by imitation: nothing in it says a line is right or wrong, and it names no maqam. In
+small studies learners who saw their pitch beside a model's improved, where imitating
+by ear alone improved their hearing but not their saying (a study of Japanese learners
+of English with interactive visual feedback, and a LabPhon 17 abstract on mirroring
+against shadowing; both small, and read for this only in summary). It is not shown where
+the recording and the page count the verse's words differently, and a verse longer than
+a minute is compared over its first minute. A verse recited without fault still goes on
+to the next after a moment, so the card is seen mostly where there was something to go
+over. None of this has been tried with a real voice: the tests sing made-up notes.
+
 **A verse can be gone to by saying it** (`core/VerseFinder.kt`). Where the Practise tab
 asks which surah to recite from, **Recite a verse to go to it** opens the microphone
 instead: the reader recites any verse, or its first words, and is taken to that verse
@@ -1024,7 +1057,9 @@ The other three:
 - **Echo the reciter.** A short verse from one of the reader's recordings is played, the
   reader recites it and is corrected as ever; and for every madd longer than the natural
   one, the counts the reciter held it for stand beside the reader's own. The reciter's
-  counts are had by having the same model listen to that stretch of the recording.
+  counts are had by having the same model listen to that stretch of the recording. Under
+  it, the reader is set beside the reciter as after any verse: both heard one after the
+  other, their pace, and each voice's line (see [Reciting to the phone](#reciting-to-the-phone)).
 
 What these can't judge is what the checker can't: whether ر and ل are heavy or light,
 and a nun held but not hidden.

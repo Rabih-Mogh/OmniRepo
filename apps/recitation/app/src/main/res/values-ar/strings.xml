@@ -796,4 +796,17 @@
     <string name="practice_weak_due">صُحِّحت من قبل وعادت اليوم لتُتلى مرة أخرى: %1$d</string>
     <string name="practice_weak_later">صُحِّحت وتنتظر أن تعود: %1$d</string>
     <string name="practice_weak_how">الآية التي صحّحتها تعود بعد يوم، ثم ثلاثة أيام، ثم أسبوع، ثم ثلاثة أسابيع. وتُترك إذا سلمت في كل مرة.</string>
+    <string name="beside_title">بجانب القارئ</string>
+    <string name="beside_both">القارئ ثم أنت</string>
+    <string name="beside_working">جارٍ وضع التلاوتين جنباً إلى جنب…</string>
+    <string name="beside_pace">أنت: %1$s ث · القارئ: %2$s ث</string>
+    <string name="beside_faster">تلوتها أسرع من القارئ.</string>
+    <string name="beside_slower">تلوتها أبطأ من القارئ.</string>
+    <string name="beside_same">قريب من سرعة القارئ.</string>
+    <string name="beside_range">تحرّك صوتك على مدى %1$s نصف درجة، وصوت القارئ على مدى %2$s.</string>
+    <string name="beside_you">أنت</string>
+    <string name="beside_reciter">القارئ</string>
+    <string name="beside_lines">خطّ صوتك وخطّ صوت القارئ على الآية</string>
+    <string name="beside_how">كل خطّ هو ارتفاع الصوت وانخفاضه على كلمات الآية، حول نغمته الوسطى، ويُقرأ من اليمين. اتّباع خطّ القارئ طريقة للتعلّم بالسماع، وليس شيء منه حكماً من أحكام التجويد.</string>
+    <string name="recite_hear_word">اسمعها من القارئ</string>
 </resources>

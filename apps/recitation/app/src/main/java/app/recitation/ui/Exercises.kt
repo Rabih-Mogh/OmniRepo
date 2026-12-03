@@ -795,12 +795,14 @@ fun EchoScreen(echoes: List<Echo>, verseOf: suspend (VerseRef) -> Verse?, fetchi
     }
     val surah = surahOf(echo.surah) ?: SURAHS[0]
     val state = reciter.state
+    val voice = remember(echo) { Voice(echo.sound, echo.fromMs, echo.untilMs, wordsMs = echo.wordsMs) }
     ReciteContent(
         surah, echo.verse, verse,
         state = if (!ready && fetching != null && state == Reciting.Idle) Reciting.Fetching(R.string.recite_getting_model, fetching) else state,
         needsModel = !ready,
         onMic = {
             clip.stop()
+            reciter.hush()
             reciter.toggle(echo.surah, echo.verse)
         },
         onFetch = { onWant(true) },
@@ -818,6 +820,9 @@ fun EchoScreen(echoes: List<Echo>, verseOf: suspend (VerseRef) -> Verse?, fetchi
         canPrevious = at > 0, canNext = at < echoes.lastIndex,
         onPlayBack = { reciter.play(it) },
         reachedPart = reciter.reachedPart, level = reciter.level,
+        // The reader beside the reciter they echoed: a corrected word from both, the verse from both, the pace and line of each.
+        onHearWord = hearWord(clip, voice, verse),
+        after = { BesideReciter(reciter, clip, voice, verse) },
     )
 }
 
