@@ -50,6 +50,7 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.recitation.R
+import app.recitation.core.inPassages
 import app.recitation.core.surahOf
 import app.recitation.core.SURAHS
 import app.recitation.data.Pin
@@ -64,7 +65,10 @@ fun collectionName(collection: VerseCollection): String =
 
 /** "Al-Baqarah · verse 255". */
 @Composable
-fun verseName(verse: VerseRef): String = stringResource(R.string.verse_of, surahName(surahOf(verse.surah) ?: SURAHS[0]), verse.verse)
+fun verseName(verse: VerseRef): String =
+    // A dhikr is no verse and has no number: it goes by the adhkar's name.
+    if (inPassages(verse.surah)) surahName(surahOf(verse.surah) ?: SURAHS[0])
+    else stringResource(R.string.verse_of, surahName(surahOf(verse.surah) ?: SURAHS[0]), verse.verse)
 
 /** What can be done with the marks of one verse: handed to [VerseMarksContent]. */
 class MarkActions(

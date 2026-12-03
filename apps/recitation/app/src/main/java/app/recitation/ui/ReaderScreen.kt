@@ -104,6 +104,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithContent
@@ -320,8 +321,10 @@ fun ReaderContent(
 ) {
     val surah = surahOf(reading.surah) ?: SURAHS[0]
     val arabic = LocalConfiguration.current.locales[0].language == "ar"
-    // For the adhkar, as many as this recording says.
-    val verses = lengthOf(surah, if (inPassages(surah.number)) reading.verses.size else surah.verses)
+    // The adhkar are counted as adhkar; with a recording that leaves some out, how many of them it says.
+    val verses = if (inPassages(surah.number) && reading.sorted && reading.said < reading.verses.size) {
+        stringResource(R.string.adhkar_in_recording, reading.said, reading.verses.size)
+    } else lengthOf(surah, if (inPassages(surah.number)) reading.verses.size else surah.verses)
     // Also while the reader recites to the phone: their eyes are on the page, not their hands.
     KeepScreenOn(playing || recital?.state == Reciting.Listening)
     // With no recording there are no timings: the words are simply shown, and nothing is lit.
@@ -605,7 +608,8 @@ fun ReaderContent(
                 }
                 HorizontalDivider(Modifier.padding(vertical = 8.dp), color = MaterialTheme.colorScheme.outlineVariant)
             }
-            if (range != null) {
+            // (Not for the adhkar: they have no verses to choose a stretch of. One of them can be played by itself from its own menu.)
+            if (range != null && !inPassages(reading.surah)) {
                 Row(
                     Modifier.fillMaxWidth().clickable(role = Role.Button) { menu = false; choosing = true }.padding(horizontal = 16.dp, vertical = 12.dp),
                     verticalAlignment = Alignment.CenterVertically,
@@ -667,7 +671,9 @@ fun ReaderContent(
                             heard = reading.timings?.takeIf { !it.complete }?.let { listOf(0..it.heardMs) + it.ahead }, speed = speed, waiting = waiting,
                             surah = reading.surah, listeningAt = listeningAt,
                             verseStarts = remember(index) { (1 until reading.verses.size).mapNotNull(index::startOfVerse) },
-                            range = range?.takeIf { it != 0..reading.verses.lastIndex }, onChooseRange = { choosing = true },
+                            range = range?.takeIf { it != 0..reading.verses.lastIndex },
+                            // For the adhkar there is one thing to choose: back to all of them.
+                            onChooseRange = { if (inPassages(reading.surah)) onRange(0..reading.verses.lastIndex) else choosing = true },
                             playing = playing, position = position, duration = duration, onPlayPause = onPlayPause,
                             onSeek = { onSeek(it); follow = true },
                             onPrevious = {
@@ -857,6 +863,7 @@ private fun Verses(
             contentPadding = PaddingValues(top = top, bottom = below + 24.dp),
         ) {
             item { TitlePage(surahOf(reading.surah) ?: SURAHS[0], minHeight = room, basmalaSize = basmalaSize, count = reading.verses.size) }
+            val passages = inPassages(reading.surah)
             itemsIndexed(reading.verses, contentType = { _, _ -> "verse" }) { v, verse ->
                 val first = firsts.getOrElse(v) { 0 }
                 VerseBlock(
@@ -888,7 +895,10 @@ private fun Verses(
                     showTranslation = translated == v,
                     onPlaced = { w, tile -> place.placed(first + w, tile) },
                     wash = { w -> wash(first + w) },
-                    reference = verseName(VerseRef(reading.surah, v + 1)),
+                    // A dhikr is told by where it is reported, not by a number: it has none.
+                    reference = if (passages) listOf(surahName(surahOf(reading.surah) ?: SURAHS[0]), verse.source).filter { it.isNotEmpty() }.joinToString(" · ") else verseName(VerseRef(reading.surah, v + 1)),
+                    // What a dhikr has in place of a verse's number: how often it is said, and what the recording does with it.
+                    dhikr = if (passages) Dhikr(verse.count, verse.times, if (!reading.sorted) -1 else reading.sayings(v), reading.varied(v)) else null,
                     // Only where the recording can be moved to: a verse whose start is known, exactly or roughly.
                     onPlayFrom = if (index?.startOfVerse(v) != null) ({ onPlayFrom(v) }) else null,
                     onOnly = if (onOnly != null && index?.startOfVerse(v) != null) ({ onOnly(v) }) else null,
@@ -901,6 +911,30 @@ private fun Verses(
                 )
             }
         }
+    }
+}
+
+/**
+ * What a dhikr has where a verse has its number: how many times it is said ([count], and
+ * [times], the same in words as its source gives it), and what the recording open with it
+ * does ([sayings]: how many times its reciter says it; 0 if he leaves it out; -1 where
+ * there is no recording to say, or none whose order is known; [varied]: he says it in
+ * other words than these, so the words are lit only roughly).
+ */
+class Dhikr(val count: Int, val times: String, val sayings: Int = -1, val varied: Boolean = false)
+
+/** How many times a dhikr is said, on the rule above it: in words where the phone is in Arabic, as its source has them. */
+@Composable
+private fun DhikrCount(dhikr: Dhikr, modifier: Modifier = Modifier) {
+    val colors = MaterialTheme.colorScheme
+    val arabic = LocalConfiguration.current.locales[0].language == "ar"
+    val says = if (arabic && dhikr.times.isNotEmpty()) dhikr.times else pluralStringResource(R.plurals.dhikr_times, maxOf(1, dhikr.count), maxOf(1, dhikr.count))
+    Row(
+        modifier.background(colors.primary.faded(0.14f, colors.background)).padding(horizontal = 10.dp, vertical = 5.dp).testTag("dhikr-count"),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp),
+    ) {
+        Icon(AppIcons.Retry, null, Modifier.size(14.dp), tint = colors.primary)
+        Text(says, style = MaterialTheme.typography.labelLarge, color = colors.primary, maxLines = 1)
     }
 }
 
@@ -946,6 +980,7 @@ private fun VerseBlock(
     onOnly: (() -> Unit)?,
     onTap: () -> Unit,
     onWord: (Int) -> Unit,
+    dhikr: Dhikr? = null,
 ) {
     // What was heard when the reader recited this verse to the phone, by its words; and the
     // word whose corrections show under the verse: the first with any, until another is tapped.
@@ -966,23 +1001,29 @@ private fun VerseBlock(
                 onClick = onTap, onLongClick = onMark,
             ),
     ) {
-        // The verse's number sits on the rule above it, at the left in every language.
-        val label = stringResource(R.string.verse, number)
+        // The verse's number sits on the rule above it, at the left in every language. A dhikr has
+        // no number: it is no verse of anything, and is said in whatever order one likes. In the
+        // number's place stands how many times it is said.
+        val label = if (dhikr != null) stringResource(R.string.dhikr) else stringResource(R.string.verse, number)
         val direction = LocalLayoutDirection.current
         CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
             // Drawn over the words' blocks, not under them: a filled block reaches up to the rule,
             // and the star, which is solid, covers the corner of it.
             Row(Modifier.fillMaxWidth().zIndex(1f).padding(start = 12.dp, end = 12.dp, top = ABOVE_RULE), verticalAlignment = Alignment.CenterVertically) {
                 HorizontalDivider(Modifier.width(8.dp), color = MaterialTheme.colorScheme.outlineVariant)
-                StarNumber(
-                    number,
-                    size = STAR,
-                    modifier = Modifier.padding(horizontal = 4.dp).clip(CircleShape).clickable(onClickLabel = stringResource(R.string.marks_open), onClick = onMark)
-                        .semantics { contentDescription = label },
-                )
+                if (dhikr != null) {
+                    DhikrCount(dhikr, Modifier.padding(horizontal = 4.dp).clip(RoundedCornerShape(50)).clickable(onClickLabel = stringResource(R.string.marks_open), onClick = onMark))
+                } else {
+                    StarNumber(
+                        number,
+                        size = STAR,
+                        modifier = Modifier.padding(horizontal = 4.dp).clip(CircleShape).clickable(onClickLabel = stringResource(R.string.marks_open), onClick = onMark)
+                            .semantics { contentDescription = label },
+                    )
+                }
                 // What can be done with the verse, right beside its number: recite from it, keep it
                 // (pins and collections; the bookmark is filled once it is in a collection), and more.
-                if (onPlayFrom != null) VerseButton(AppIcons.Play, stringResource(R.string.verse_play_from), onClick = onPlayFrom)
+                if (onPlayFrom != null) VerseButton(AppIcons.Play, stringResource(if (dhikr != null) R.string.dhikr_play_from else R.string.verse_play_from), onClick = onPlayFrom)
                 // The verse's exegesis, in the one the reader has chosen (or the choosing of one).
                 LocalExplain.current?.let { explain -> VerseButton(AppIcons.Exegesis, stringResource(R.string.verse_exegesis, number)) { explain(number) } }
                 VerseButton(
@@ -993,7 +1034,7 @@ private fun VerseBlock(
                 )
                 Box {
                     var more by remember { mutableStateOf(false) }
-                    VerseButton(Icons.Filled.MoreVert, stringResource(R.string.verse_more, number)) { more = true }
+                    VerseButton(Icons.Filled.MoreVert, if (dhikr != null) stringResource(R.string.dhikr_more) else stringResource(R.string.verse_more, number)) { more = true }
                     // The menu reads the way the page does, not left to right like the rule it hangs from.
                     CompositionLocalProvider(LocalLayoutDirection provides direction) {
                         val context = LocalContext.current
@@ -1002,11 +1043,18 @@ private fun VerseBlock(
                         val text = listOf(verse.words.joinToString(" ") { it.arabic }, verse.translation, reference).filter { it.isNotEmpty() }.joinToString("\n")
                         DropdownMenu(expanded = more, onDismissRequest = { more = false }) {
                             if (onOnly != null) {
-                                DropdownMenuItem(text = { Text(stringResource(R.string.verse_only)) }, onClick = { more = false; onOnly() })
+                                DropdownMenuItem(text = { Text(stringResource(if (dhikr != null) R.string.dhikr_only else R.string.verse_only)) }, onClick = { more = false; onOnly() })
                             }
                             if (verse.translation.isNotEmpty()) {
                                 DropdownMenuItem(
-                                    text = { Text(stringResource(if (showTranslation) R.string.verse_translation_hide else R.string.verse_translation_show)) },
+                                    text = {
+                                        Text(
+                                            stringResource(
+                                                if (dhikr != null) (if (showTranslation) R.string.dhikr_source_hide else R.string.dhikr_source_show)
+                                                else if (showTranslation) R.string.verse_translation_hide else R.string.verse_translation_show,
+                                            ),
+                                        )
+                                    },
                                     onClick = { more = false; onTap() },
                                 )
                             }
@@ -1037,6 +1085,17 @@ private fun VerseBlock(
                         Text("$sound/${byWord.size}", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary, maxLines = 1)
                     }
                 }
+                // What the recording does with a dhikr: says it in other words, more than once, or not at all.
+                if (dhikr != null && (dhikr.sayings == 0 || dhikr.sayings > 1 || dhikr.varied)) {
+                    Text(
+                        if (dhikr.sayings == 0) stringResource(R.string.dhikr_unsaid) else listOfNotNull(
+                            if (dhikr.varied) stringResource(R.string.dhikr_varied) else null,
+                            if (dhikr.sayings > 1) stringResource(R.string.dhikr_said_here, dhikr.sayings) else null,
+                        ).joinToString(" · "),
+                        Modifier.padding(start = 6.dp).testTag(if (dhikr.sayings == 0) "dhikr-unsaid" else "dhikr-sayings"),
+                        style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1,
+                    )
+                }
                 Spacer(Modifier.width(4.dp))
                 // What marks the verse: each pin left on it, by name.
                 for (pin in pins) {
@@ -1059,7 +1118,8 @@ private fun VerseBlock(
             var firstRowEnds by remember { mutableIntStateOf(Int.MAX_VALUE) }
             var lastRowStarts by remember { mutableIntStateOf(0) }
             // The verse being played where none of its words is placed yet: all of it is lit, softly.
-            WordBlocks(Modifier.fillMaxWidth().padding(horizontal = EDGE_MARGIN).then(if (playingUnheard) Modifier.testTag("verse-lit") else Modifier), onRows = { firstEnds, lastStarts -> firstRowEnds = firstEnds; lastRowStarts = lastStarts }) {
+            // A dhikr the recording leaves out is still there to read, paler than those it says.
+            WordBlocks(Modifier.fillMaxWidth().padding(horizontal = EDGE_MARGIN).then(if (dhikr?.sayings == 0) Modifier.alpha(0.5f) else Modifier).then(if (playingUnheard) Modifier.testTag("verse-lit") else Modifier), onRows = { firstEnds, lastStarts -> firstRowEnds = firstEnds; lastRowStarts = lastStarts }) {
                 verse.words.forEachIndexed { w, word ->
                     // While the reader recites this verse to the phone, the word lit is the one they have reached.
                     val at = if (listening) reached else current
@@ -1634,13 +1694,13 @@ private fun PlayerBar(
                         Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(5.dp, Alignment.CenterHorizontally), verticalAlignment = Alignment.CenterVertically) {
                             // Which verses will be recited, when not all of them; tap to choose again.
                             if (range != null) {
-                                val label = stringResource(R.string.range_label, range.first + 1, range.last + 1)
+                                val label = if (inPassages(surah)) stringResource(R.string.dhikr_only_on) else stringResource(R.string.range_label, range.first + 1, range.last + 1)
                                 Row(
                                     Modifier.clip(CircleShape).clickable(role = Role.Button, onClick = onChooseRange).padding(horizontal = 4.dp).clearAndSetSemantics { contentDescription = label },
                                     verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(3.dp),
                                 ) {
                                     Icon(AppIcons.Range, null, Modifier.size(13.dp), tint = band.content)
-                                    Text(stringResource(R.string.range_short, range.first + 1, range.last + 1), style = small, color = band.content, maxLines = 1)
+                                    Text(if (inPassages(surah)) label else stringResource(R.string.range_short, range.first + 1, range.last + 1), style = small, color = band.content, maxLines = 1)
                                 }
                             }
                             // The line above is grey where the recording hasn't been heard yet. Here, in
@@ -1849,12 +1909,13 @@ private fun VerseStepper(label: String, verse: Int, allowed: IntRange, onChange:
 
 /** Offers to go back to where the recitation was left. [verse] is the verse it had reached. */
 @Composable
-fun LastReadBar(verse: Int, onGo: () -> Unit, onDismiss: () -> Unit) {
+fun LastReadBar(verse: Int?, onGo: () -> Unit, onDismiss: () -> Unit) {
     Row(
         Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surfaceContainerHigh).padding(start = 16.dp, end = 4.dp, top = 4.dp, bottom = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text(stringResource(R.string.last_read_at, verse), Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
+        // The adhkar have no verses to name the place by ([verse] is null for them).
+        Text(if (verse == null) stringResource(R.string.last_read_plain) else stringResource(R.string.last_read_at, verse), Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
         ThemeButton(stringResource(R.string.move_to_last_read), onGo, icon = AppIcons.Bookmark, filled = true)
         IconButton(onClick = onDismiss) { Icon(AppIcons.Close, stringResource(R.string.close)) }
     }

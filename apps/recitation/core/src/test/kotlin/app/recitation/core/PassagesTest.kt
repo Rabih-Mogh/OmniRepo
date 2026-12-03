@@ -45,6 +45,42 @@ class PassagesTest {
     }
 
     @Test
+    fun `a passage said in other words is found by its words, and said to be so`() {
+        val real = fatihah()
+        // The seventh verse as a text might have it with its two halves the other way round: the reciter says the first half first.
+        val verse = real.verses[6]
+        assertEquals(9, verse.size)
+        val otherwise = verse.drop(4) + verse.take(4)
+        val said = Passages.find(listOf(otherwise), real.rows, real.frames)
+        assertEquals(1, said.size)
+        assertTrue(said[0].varied)
+        assertEquals(otherwise.size, said[0].words.size)
+        // It is found where the verse is said: from about its first word to the recording's end.
+        assertTrue(abs(said[0].words.first().startMs - real.starts[6][0]) < 1_500, "found at the seventh verse: ${said[0].words.first().startMs} for ${real.starts[6][0]}")
+        // The same text as the reciter says it is found as it is, and not said to be in other words.
+        assertTrue(Passages.find(listOf(verse), real.rows, real.frames).single().let { !it.varied })
+        // And the timings say which of the text's passages were said so: here the second given, the first being said as it is.
+        val timings = Passages.timings(listOf(real.verses[1], otherwise), real.rows, real.frames)
+        assertEquals(listOf(0, 1), timings.order!!.toList())
+        assertEquals(listOf(1), timings.varied!!.toList())
+        // How clearly the recording was heard goes by what it says as the text has it.
+        assertTrue(timings.clarity > 0.8f, "clarity ${timings.clarity}")
+        // Kept and read back.
+        assertEquals(listOf(1), Timings.decode(timings.encode()).varied!!.toList())
+        assertEquals(null, Timings.decode(Passages.timings(listOf(real.verses[1]), real.rows, real.frames).encode()).varied)
+    }
+
+    @Test
+    fun `a text that shares only a few words with what is said is not found in other words`() {
+        val real = fatihah()
+        // Three words of the seventh verse among six that are said nowhere in the recording.
+        val mostlyOther = real.verses[6].take(3) + ikhlas
+        assertEquals(emptyList(), Passages.find(listOf(mostlyOther), real.rows, real.frames).map { it.passage })
+        // Too short to be told by its words: two of the fifth verse's four, the other way round.
+        assertEquals(emptyList(), Passages.find(listOf(real.verses[4].takeLast(2) + ikhlas.take(2)), real.rows, real.frames).map { it.passage })
+    }
+
+    @Test
     fun `a passage that isn't said isn't found`() {
         val real = fatihah()
         val said = Passages.find(listOf(ikhlas, real.verses[1]), real.rows, real.frames)

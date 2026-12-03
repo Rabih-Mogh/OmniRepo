@@ -431,11 +431,14 @@ private fun SurahScreen(
     val setTextScale: (Float) -> Unit = choices::size
     // The verse to open at, when the surah was opened from a pin or a collection.
     val startVerse = remember(screen.number) { model.takeStartVerse() }
-    // What marks this surah's verses, and the verse whose pins and collections are open.
-    val marks = remember(pins, collections, screen.number) {
+    // What marks this surah's verses, and the verse whose pins and collections are open. A pin knows its
+    // verse by the verse's place in the text; the page may show the adhkar in a recording's own order.
+    val shown = model.reading?.takeIf { it.surah == screen.number }
+    val marks = remember(pins, collections, screen.number, shown?.numbers) {
+        fun onPage(number: Int) = shown?.shownOf(number) ?: (number - 1)
         VerseMarks(
-            pins.filter { it.at.surah == screen.number }.groupBy({ it.at.verse - 1 }, { it.name }),
-            collections.flatMap { it.verses }.filter { it.surah == screen.number }.map { it.verse - 1 }.toSet(),
+            pins.filter { it.at.surah == screen.number }.groupBy({ onPage(it.at.verse) }, { it.name }),
+            collections.flatMap { it.verses }.filter { it.surah == screen.number }.map { onPage(it.verse) }.toSet(),
         )
     }
     var marking by remember(screen.number) { mutableStateOf<Int?>(null) }
@@ -443,11 +446,11 @@ private fun SurahScreen(
         meanings, setMeanings, textScale, setTextScale,
         // The script chosen, where this surah can be shown in it: the Madinah mushaf's until its spelling and its font are here.
         (model.reading?.script ?: choices.script).let { if (it == Script.INDOPAK && indopak == null) Script.MADINAH else it },
-        indopak, startVerse, marks, { marking = it }, choices.appearance, choices::look,
+        indopak, startVerse?.let { shown?.shownOf(it + 1) ?: it }, marks, { marking = it }, choices.appearance, choices::look,
         choices.tajweed, choices::colour,
     )
     marking?.let { verse ->
-        val here = VerseRef(screen.number, verse + 1)
+        val here = VerseRef(screen.number, shown?.numberOf(verse) ?: (verse + 1))
         VerseMarksDialog(
             here, pins, collections,
             MarkActions(
@@ -920,7 +923,7 @@ private fun PlayingReader(
             suggestion = {
                 offer?.let { place ->
                     LastReadBar(
-                        verse = place.verse,
+                        verse = place.verse.takeIf { !inPassages(reading.surah) },
                         onGo = {
                             controller.seekTo(place.ms.toLong())
                             position.intValue = place.ms

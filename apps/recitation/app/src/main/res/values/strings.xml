@@ -784,4 +784,21 @@
     <string name="recite_hear_word">Hear the reciter say it</string>
     <string name="fault_ra_light">The ر sounded light; here it is heavy</string>
     <string name="fault_ra_light_how">A ر with a fatha or a damma is heavy: raise the back of the tongue towards the roof of the mouth, so the ر and its vowel fill the mouth, as in رَبّ. Said with the tongue flat it comes out thin, like the ر of رِزق.</string>
+    <string name="dhikr">Dhikr</string>
+    <plurals name="dhikr_times">
+        <item quantity="one">Once</item>
+        <item quantity="other">%1$d times</item>
+    </plurals>
+    <string name="dhikr_unsaid">Not in this recording</string>
+    <string name="dhikr_said_here">Said here: %1$d×</string>
+    <string name="dhikr_play_from">Play from this dhikr</string>
+    <string name="dhikr_more">More for this dhikr</string>
+    <string name="dhikr_only">Play this dhikr only</string>
+    <string name="dhikr_source_show">Show where it is reported</string>
+    <string name="dhikr_source_hide">Hide where it is reported</string>
+    <string name="adhkar_in_recording">%1$d of %2$d in this recording</string>
+    <string name="last_read_plain">You stopped part-way through.</string>
+    <string name="last_read_card_plain">Last read: %1$s</string>
+    <string name="dhikr_only_on">This dhikr only</string>
+    <string name="dhikr_varied">In other words here</string>
 </resources>

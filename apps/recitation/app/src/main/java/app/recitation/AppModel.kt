@@ -113,11 +113,33 @@ class Reading(val surah: Int, whole: List<Verse>, val track: Track? = null, timi
     internal val whole: List<Verse> = whole
 
     /**
-     * The verses as they are read. For a recording of a text said passage by passage in an
-     * order of the reciter's own (the adhkar), those it says, in the order it first says
-     * each ([Timings.order]); until that is known, and where it says none, all of them.
+     * For a recording of a text said passage by passage in an order of the reciter's own
+     * (the adhkar): which of the text's passages it says, in the order it first says each
+     * ([Timings.order]). Null for a surah, until that is known, and where it says none.
      */
-    val verses: List<Verse> = timings?.order?.toList()?.mapNotNull(whole::getOrNull)?.takeIf { it.isNotEmpty() } ?: whole
+    private val order: List<Int>? = timings?.order?.toList()?.filter { it in whole.indices }?.distinct()?.takeIf { it.isNotEmpty() }
+
+    /**
+     * The verses as they are read. For the adhkar with a recording: first those it says,
+     * in its order, so the page follows the reciter; then those it leaves out, as the
+     * text has them, so they can still be read. Otherwise all of them, as the text has them.
+     */
+    val verses: List<Verse> = if (order == null) whole else (order + whole.indices.filter { it !in order }).map(whole::get)
+
+    /** Where each of [verses] stands in the text itself, counted from 1: what a pin or a collection knows it by, whatever a recording's order. */
+    val numbers: List<Int> = if (order == null) List(whole.size) { it + 1 } else (order + whole.indices.filter { it !in order }).map { it + 1 }
+
+    /** Whether a recording's own order is known: the first [said] of [verses] are the ones it says. */
+    val sorted: Boolean = order != null
+
+    /** How many of [verses], from the first, the recording says; all of them where it has no order of its own. */
+    val said: Int = order?.size ?: verses.size
+
+    /** The place in the text, from 1, of the verse shown at [shown] (from 0). */
+    fun numberOf(shown: Int): Int = numbers.getOrElse(shown) { shown + 1 }
+
+    /** Where on the page (from 0) the verse that is number [number] of the text (from 1) is shown. */
+    fun shownOf(number: Int): Int = numbers.indexOf(number).takeIf { it >= 0 } ?: (number - 1)
     private val words = verses.map { verse -> verse.words.map { it.arabic } }
     private val refined = timings?.let { Pointer.refine(words, it) }
 
@@ -125,6 +147,18 @@ class Reading(val surah: Int, whole: List<Verse>, val track: Track? = null, timi
     internal val given: Timings? = timings
 
     val timings: Timings? = refined?.timings
+
+    /** Whether the recording says the verse shown at [shown] in other words than the text has (see [Timings.varied]). */
+    fun varied(shown: Int): Boolean = shown in 0 until said && given?.varied?.contains(numberOf(shown) - 1) == true
+
+    /** How many times the recording says the verse shown at [shown]: once and each time it is said again; 0 if it doesn't say it. */
+    fun sayings(shown: Int): Int {
+        if (shown !in 0 until said) return 0
+        val given = given ?: return 0
+        if (shown >= given.verses.size) return 0
+        val first = verses.take(shown).sumOf { it.words.size }
+        return 1 + given.repeats.count { it.first == first }
+    }
 
     /**
      * The rules of recitation at work in each word of each verse. Some depend on where the

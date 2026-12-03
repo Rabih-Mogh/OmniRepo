@@ -9,7 +9,7 @@ class Recital(surah: Int, verses: List<List<String>>, withOpening: Boolean = tru
     val phones: List<Phone>
 
     /** Which word each sound belongs to. Words of the opening formulas come first and have negative numbers. */
-    private val wordOf: IntArray
+    internal val wordOf: IntArray
 
     /** How many words each verse has. */
     private val verseSizes: IntArray = IntArray(verses.size) { verses[it].size }
@@ -357,6 +357,12 @@ class Timings(
      * from 0. Null for a surah, whose verses are its verses.
      */
     val order: IntArray? = null,
+    /**
+     * Of such a text: the passages (counting from 0 in the text) the recording says in
+     * other words than the text has, so that their words are lit only roughly. Null where
+     * there are none.
+     */
+    val varied: IntArray? = null,
 ) {
 
     /** False while the recording is still being listened to: [verses] then stops at the last word placed. */
@@ -369,7 +375,7 @@ class Timings(
     fun startOfVerse(verse: Int): Int? = verses.getOrNull(verse)?.firstOrNull()?.startMs ?: sketch?.getOrNull(verse)
 
     /** These timings with [sketch] to go by where words aren't placed. */
-    fun sketched(sketch: IntArray?): Timings = if (sketch == null) this else Timings(verses, clarity, heardMs, repeats, ahead, sketch, method, order)
+    fun sketched(sketch: IntArray?): Timings = if (sketch == null) this else Timings(verses, clarity, heardMs, repeats, ahead, sketch, method, order, varied)
 
     /**
      * When verses [first] to [last] (counting from 0) are recited, with [margin] ms to spare
@@ -395,7 +401,7 @@ class Timings(
         val replaced = verses.subList(first, first + count).sumOf { it.size }
         val kept = repeats.filter { it.first + it.words.size <= before || it.first >= before + replaced }
         val again = part.repeats.map { Repeat(it.first + before, it.words.map(::moved)) }
-        return Timings(verses.take(first) + part.verses.take(count).map { it.map(::moved) } + verses.drop(first + count), clarity, heardMs, kept + again, ahead, sketch, method, order)
+        return Timings(verses.take(first) + part.verses.take(count).map { it.map(::moved) } + verses.drop(first + count), clarity, heardMs, kept + again, ahead, sketch, method, order, varied)
     }
 
     /** The verse (counting from 0) being recited at [ms]: the last one whose first word has started. */
@@ -430,6 +436,7 @@ class Timings(
         if (ahead.isNotEmpty()) append("A ").append(ahead.joinToString(",") { "${it.first}-${it.last + 1}" }).append('\n')
         sketch?.let { append("S ").append(it.joinToString(",")).append('\n') }
         order?.let { append("O ").append(it.joinToString(",")).append('\n') }
+        varied?.takeIf { it.isNotEmpty() }?.let { append("W ").append(it.joinToString(",")).append('\n') }
     }
 
     companion object {
@@ -454,13 +461,14 @@ class Timings(
                 from until until
             }.orEmpty()
             val order = lines.firstOrNull { it.startsWith("O ") || it == "O" }?.removePrefix("O")?.trim()?.split(',')?.mapNotNull(String::toIntOrNull)?.toIntArray()
-            val (again, once) = lines.drop(1).filter { !it.startsWith("S ") && !it.startsWith("A ") && !it.startsWith("O ") && it != "O" }.partition { it.startsWith("R ") }
+            val varied = lines.firstOrNull { it.startsWith("W ") }?.removePrefix("W ")?.split(',')?.mapNotNull(String::toIntOrNull)?.toIntArray()
+            val (again, once) = lines.drop(1).filter { !it.startsWith("S ") && !it.startsWith("A ") && !it.startsWith("O ") && it != "O" && !it.startsWith("W ") }.partition { it.startsWith("R ") }
             val repeats = again.map { line ->
                 val rest = line.removePrefix("R ")
                 Repeat(rest.substringBefore(' ').toInt(), words(rest.substringAfter(' ', "")))
             }
             val head = lines[0].split(' ')
-            return Timings(once.map(::words), head[0].toFloat(), head.getOrNull(1)?.toInt() ?: COMPLETE, repeats, ahead, sketch, head.getOrNull(2)?.toIntOrNull() ?: 0, order)
+            return Timings(once.map(::words), head[0].toFloat(), head.getOrNull(1)?.toInt() ?: COMPLETE, repeats, ahead, sketch, head.getOrNull(2)?.toIntOrNull() ?: 0, order, varied)
         }
     }
 }

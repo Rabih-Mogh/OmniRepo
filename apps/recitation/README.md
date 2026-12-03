@@ -340,7 +340,7 @@ a playlist is for and offers the same button):
 
 The Adhkar tab has the morning adhkar (أذكار الصباح): the morning chapter of Hisn
 al-Muslim, 26 adhkar, 557 words, each with how many times it is said and where it is
-reported (shown where a verse's translation is). They come with the app
+reported. They come with the app
 (`app/src/main/assets/adhkar_morning.json`, written by `tools/make_adhkar.py`), so they
 are read with no connection. **Add a video** asks for the link of a YouTube video of
 them; its sound is fetched like any recording's, and it is listened to when it is opened.
@@ -372,33 +372,73 @@ the other is said). It is then looked for again before and after, until it is fo
 nowhere else; then the next longest, in what is left, so that «سبحان الله وبحمده» is
 not taken from inside the longer dhikr that opens with it.
 
-**The page is the recording's own.** Its "verses" are the adhkar the reciter says, in
-the order each is first said (`Timings.order`), and every later saying of one lights it
-up again, as a passage of a surah gone back over does. What is said that is not among
-the adhkar lights nothing. Until a recording has been listened to the end nothing says
-its order, so no word lights up before that (a surah's words light up as the listening
-goes); without a recording, the adhkar are read in the book's order. A recording in
-which none of them is found says so.
+**A dhikr said in other words is found by its words.** A dhikr has more wordings than
+one: of the four recordings, two say «اللهم فاطر السماوات والأرض عالم الغيب والشهادة»
+where the book has the two halves the other way round, and the blessing on the Prophet
+ﷺ comes in several forms. Said so, a dhikr is not found as above. So one that was found
+nowhere is looked for once more in what is left of the recording: each of its words by
+itself (a word of three sounds or more, with at most one sound in four of it changed),
+and the dhikr is where seven in ten of its sounds stand, word by word, in a stretch no
+more than half as long again as it is, in whatever order. It is then placed there like
+any other, as well as it goes, and marked as said in other words (`Timings.varied`): its
+words are lit only roughly, since they are not quite the words being said. It is not
+looked for this way if it has fewer than five such words. At six in ten instead of
+seven it also "found" a dhikr in the opening prayer of one recording, where it is not.
+
+**The adhkar are not verses, and the page does not treat them as verses.** They have no
+numbers and no fixed order: a reader says them in whatever order, and so does a reciter.
+Each stands under how many times it is said («ثَلَاثُ مَرَّاتٍ», "3 times"), where a verse
+has its number, with what can be done with it beside that: play from it, pin or keep it,
+and a menu to play it by itself, show where it is reported, copy or share it.
+
+With a recording, the page follows the reciter:
+
+- **His order.** The adhkar he says come first, in the order he first says each
+  (`Timings.order`).
+- **What he says again** is one dhikr still, not another: every later saying lights the
+  same words again, and the dhikr says how many times it is said in this recording. (In
+  the four recordings about half the adhkar are said more than once, one of them 26
+  times.) Nothing is cut from the sound.
+- **What he leaves out** follows after, in the book's order, paler and marked "Not in
+  this recording", so it can still be read. The top of the page says how many of the 26
+  the recording has.
+- **What he says in other words** is marked "In other words here".
+- What is said that is not among the adhkar lights nothing.
+
+Until a recording has been listened to the end nothing says its order, so no word lights
+up before that (a surah's words light up as the listening goes); without a recording, the
+adhkar are read in the book's order. A recording in which none of them is found says so.
+A pin or a kept place knows a dhikr by its place in the book, whatever order a recording
+puts it in. There is no choosing a stretch "from verse to verse" in them, and where the
+app says where a recitation was left it names no verse.
 
 Measured on this project's Mac with the app's model and code:
 
 | Recording | Sayings found | Adhkar found, of 26 | How clearly heard |
 |---|---|---|---|
 | Mishari al-`Afasy, 21 min | 55 | 24 | 0.83 to 1.00 |
-| Fares Abbad, 21 min | 67 | 17 | 0.95 to 1.00 |
-| Muhammad Jibril, 22 min | 42 | 18 | 0.87 to 1.00 |
+| Fares Abbad, 21 min | 69, two of them in other words | 19 | 0.95 to 1.00 |
+| Muhammad Jibril, 22 min | 44, two of them in other words | 20 | 0.87 to 1.00 |
 | A short one, 4 min | 8 | 6 | 0.82 to 0.97 |
+
+(How clearly heard: of the sayings found as the book has them.)
 
 Of al-`Afasy's, the two not found are the chapter's opening line, which he doesn't say,
 and a dhikr with the same words as another. In the others, most of what is not found is
-not said, or is said in other words («بك أستغيث فأصلح لي شأني»), which the page's text
-is not. One real miss: Abbad says «اللهم عافني في بدني…» half by half, the first half
-three times and then the second, and one saying of it was found. Finding takes a
-fraction of a second once the model has heard the recording.
+not said. Of the four found in other words, two are plainly right (the dhikr with its
+halves the other way round, in both recordings) and two are the blessing on the Prophet
+ﷺ found in another form of it, one of those at the close of a prayer that is not among
+the adhkar. Still missed: «يا حي يا قيوم» said as «بك أستغيث فأصلح لي شأني», of which
+the model also wrote several words wrongly; the ten blessings Abbad says as «اللهم صل
+على محمد وعلى آله وصحبه أجمعين», which share too few words with the book's; and «اللهم
+عافني في بدني…», which he says half by half, the first half three times and then the
+second: one saying of it is found. Finding takes a fraction of a second once the model
+has heard the recording. A recording listened to before this was added keeps what was
+found then, until it is listened to again from its menu.
 
 What they are not: checked as the reader recites them (the rules are worked out for the
-Quran's script), coloured by rule, or given word meanings and exegesis. A place pinned
-in them is a place in that recording's order. Only the morning adhkar are there.
+Quran's script), coloured by rule, or given word meanings and exegesis. Only the
+morning adhkar are there.
 
 ### Tajweed
 
