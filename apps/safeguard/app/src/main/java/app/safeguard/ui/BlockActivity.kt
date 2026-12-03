@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -22,6 +23,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import app.safeguard.R
@@ -44,18 +46,24 @@ class BlockActivity : ComponentActivity() {
                 BackHandler(onBack = ::done)
                 Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
                     Column(
-                        Modifier.safeDrawingPadding().padding(32.dp),
+                        Modifier.fillMaxSize().safeDrawingPadding().padding(32.dp),
                         verticalArrangement = Arrangement.spacedBy(20.dp, Alignment.CenterVertically),
                         horizontalAlignment = Alignment.CenterHorizontally,
                     ) {
+                        IconBadge(Glyph.SHIELD, MaterialTheme.colorScheme.primaryContainer, MaterialTheme.colorScheme.onPrimaryContainer, 88.dp)
                         Text(
                             stringResource(R.string.block_title),
                             style = MaterialTheme.typography.headlineSmall,
+                            fontWeight = FontWeight.SemiBold,
                             color = MaterialTheme.colorScheme.primary,
                             textAlign = TextAlign.Center,
                         )
-                        Text(reason, style = MaterialTheme.typography.bodyLarge, textAlign = TextAlign.Center)
-                        Button(onClick = ::done) { Text(stringResource(R.string.ok)) }
+                        Text(
+                            reason,
+                            style = MaterialTheme.typography.bodyLarge, textAlign = TextAlign.Center,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        Button(onClick = ::done, modifier = Modifier.widthIn(min = 160.dp)) { Text(stringResource(R.string.ok)) }
                     }
                 }
             }

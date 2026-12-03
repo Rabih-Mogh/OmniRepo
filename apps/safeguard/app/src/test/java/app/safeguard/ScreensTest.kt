@@ -1,8 +1,10 @@
 package app.safeguard
 
 import android.app.Activity
+import android.app.KeyguardManager
 import android.content.Context
 import android.content.Intent
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
@@ -26,6 +28,7 @@ import org.junit.Before
 import org.junit.Test
 import org.junit.Rule
 import org.junit.runner.RunWith
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
@@ -58,16 +61,21 @@ class ScreensTest {
         open<MainActivity>("en-main") {
             compose.onNodeWithText("Safeguard").assertIsDisplayed()
             // Nothing is switched on in a test, and the first page says so before anything else.
+            compose.onNodeWithText("Safeguard isn't watching").assertIsDisplayed()
             compose.onNodeWithText("Setup").assertIsDisplayed()
             compose.onNodeWithText("Still to switch on: Accessibility, Device admin, Updates").assertIsDisplayed()
+            compose.onNodeWithText("Rules").assertIsDisplayed()
             compose.onNodeWithText("Time limits").assertIsDisplayed()
             compose.onNodeWithText("YouTube, Facebook, Instagram").assertIsDisplayed()
             compose.onNodeWithText("Blocked apps").assertIsDisplayed()
-            compose.onNodeWithText("TikTok").assertIsDisplayed()
             compose.onNodeWithText("Blocked websites").assertIsDisplayed()
-            compose.onNodeWithText("reddit.com").assertIsDisplayed()
             compose.onNodeWithText("Blocked words").assertIsDisplayed()
-            compose.onNodeWithText("casino").assertIsDisplayed()
+            // What is blocked is counted, never named, on the first page.
+            compose.onAllNodesWithText("1 entry").assertCountEquals(3)
+            compose.onNodeWithText("TikTok").assertDoesNotExist()
+            compose.onNodeWithText("reddit.com").assertDoesNotExist()
+            compose.onNodeWithText("casino").assertDoesNotExist()
+            compose.onNodeWithText("Protection").assertIsDisplayed()
             compose.onNodeWithText("Locking").assertIsDisplayed()
             compose.onNodeWithText("Unlocked").assertIsDisplayed()
             compose.onNodeWithText("Waiting period: 1 day").assertIsDisplayed()
@@ -85,10 +93,12 @@ class ScreensTest {
         open<MainActivity>("ar-main") {
             compose.onNodeWithText("الحارس").assertIsDisplayed()
             compose.onNodeWithText("الإعداد").assertIsDisplayed()
+            compose.onNodeWithText("القواعد").assertIsDisplayed()
             compose.onNodeWithText("حدود الوقت").assertIsDisplayed()
             compose.onNodeWithText("التطبيقات المحظورة").assertIsDisplayed()
             compose.onNodeWithText("المواقع المحظورة").assertIsDisplayed()
             compose.onNodeWithText("الكلمات المحظورة").assertIsDisplayed()
+            compose.onAllNodesWithText("عنصر واحد").assertCountEquals(3)
             compose.onNodeWithText("القفل").assertIsDisplayed()
             compose.onNodeWithText("غير مقفل").assertIsDisplayed()
             compose.onNodeWithText("البحث عن تحديثات").assertIsDisplayed()
@@ -98,6 +108,13 @@ class ScreensTest {
                 compose.onNodeWithText("YouTube").assertIsDisplayed()
                 compose.onNodeWithText("إضافة حدّ").assertIsDisplayed()
                 assertTrue("the page's name starts from the right", startsFromTheRight("حدود الوقت"))
+            }
+            page("المواقع المحظورة", "ar-sites", back = "رجوع") {
+                compose.onNodeWithText("مخفية").assertIsDisplayed()
+                compose.onNodeWithText("reddit.com").assertDoesNotExist()
+                compose.onNodeWithText("إظهار").performClick()
+                compose.waitForIdle()
+                compose.onNodeWithText("reddit.com").assertIsDisplayed()
             }
         }
     }
@@ -113,11 +130,23 @@ class ScreensTest {
                 compose.onNodeWithText("Add a limit").assertIsDisplayed()
                 compose.onNodeWithText("TikTok").assertDoesNotExist()
             }
-            page("Blocked apps", "en-apps") {
-                compose.onNodeWithText("TikTok").assertIsDisplayed()
+            page("Blocked apps", "en-apps-hidden") {
+                // Out of sight until the phone's lock is entered: counted, not named.
+                compose.onNodeWithText("1 entry").assertIsDisplayed()
+                compose.onNodeWithText("Hidden").assertIsDisplayed()
+                compose.onNodeWithText("TikTok").assertDoesNotExist()
                 compose.onNodeWithText("Choose from this phone").assertIsDisplayed()
+            }
+            page("Blocked apps", "en-apps") {
+                // A test phone has no lock to ask for, so Show shows.
+                compose.onNodeWithText("Show").performClick()
+                compose.waitForIdle()
+                compose.onNodeWithText("TikTok").assertIsDisplayed()
+                compose.onNodeWithContentDescription("Remove TikTok").assertIsDisplayed()
+                compose.onNodeWithText("Hide").assertIsDisplayed()
                 compose.onNodeWithText("reddit.com").assertDoesNotExist()
             }
+            // Once shown, the other lists are in sight too, until the app is left.
             page("Blocked websites", "en-sites") {
                 compose.onNodeWithText("reddit.com").assertIsDisplayed()
                 compose.onNodeWithText("example.com").assertIsDisplayed()
@@ -126,7 +155,11 @@ class ScreensTest {
             page("Blocked words", "en-words") {
                 compose.onNodeWithText("casino").assertIsDisplayed()
                 compose.onNodeWithText("Word or phrase").assertIsDisplayed()
-                compose.onNodeWithText("reddit.com").assertDoesNotExist()
+                // And out of sight again on asking.
+                compose.onNodeWithText("Hide").performClick()
+                compose.waitForIdle()
+                compose.onNodeWithText("casino").assertDoesNotExist()
+                compose.onNodeWithText("Hidden").assertIsDisplayed()
             }
             page("Locking", "en-lock") {
                 compose.onNodeWithText("Unlocked").assertIsDisplayed()
@@ -146,23 +179,47 @@ class ScreensTest {
 
     @Test
     @Config(qualifiers = "en-rUS-w411dp-h1000dp-420dpi")
+    fun whatIsBlockedStaysHiddenOnAPhoneWithALockUntilItIsEntered() {
+        shadowOf(context.getSystemService(KeyguardManager::class.java)).setIsDeviceSecure(true)
+        open<MainActivity>("en-main-secure") {
+            page("Blocked words", "en-words-hidden") {
+                compose.onNodeWithText("Show").performClick()
+                compose.waitForIdle()
+                // The phone's own prompt is up, and nothing in a test answers it.
+                compose.onNodeWithText("casino").assertDoesNotExist()
+                compose.onNodeWithText("Hidden").assertIsDisplayed()
+            }
+        }
+    }
+
+    @Test
+    @Config(qualifiers = "en-rUS-w411dp-h1000dp-420dpi")
     fun lockedWithChangesWaiting() {
         Store.ask(context, Change.Lock)
         Store.ask(context, Change.Unlock)
         Store.ask(context, Change.Drop(Listed.SITE, "reddit.com"))
         open<MainActivity>("en-main-locked") {
             compose.onNodeWithText("Locked").assertIsDisplayed()
-            compose.onNodeWithText("Waiting: Unlock Safeguard, Stop blocking reddit.com").assertIsDisplayed()
-            // Still blocked while it waits.
-            compose.onNodeWithText("reddit.com").assertIsDisplayed()
+            // Out of sight, a waiting change doesn't name what it is about.
+            compose.onNodeWithText("Waiting: Unlock Safeguard, Stop blocking a website").assertIsDisplayed()
 
             page("Locking", "en-locked") {
                 compose.onNodeWithText("Locked").assertIsDisplayed()
                 compose.onNodeWithText("Ask to unlock").assertIsDisplayed()
                 compose.onNodeWithText("Waiting").assertIsDisplayed()
                 compose.onNodeWithText("Unlock Safeguard").assertIsDisplayed()
-                compose.onNodeWithText("Stop blocking reddit.com").assertIsDisplayed()
+                compose.onNodeWithText("Stop blocking a website").assertIsDisplayed()
+                compose.onNodeWithText("Stop blocking reddit.com").assertDoesNotExist()
                 compose.onAllNodesWithText("in 24 h 0 min").onFirst().assertIsDisplayed()
+            }
+            // In sight, it does, and the entry is still on its list while it waits.
+            page("Blocked websites", "en-sites-leaving") {
+                compose.onNodeWithText("Show").performClick()
+                compose.waitForIdle()
+                compose.onNodeWithText("reddit.com").assertIsDisplayed()
+            }
+            page("Locking", "en-locked-shown") {
+                compose.onNodeWithText("Stop blocking reddit.com").assertIsDisplayed()
             }
         }
     }

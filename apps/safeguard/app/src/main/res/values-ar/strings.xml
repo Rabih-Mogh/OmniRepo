@@ -12,6 +12,23 @@
     <string name="back">رجوع</string>
     <string name="none_yet">لا شيء بعد</string>
     <string name="waiting_list">قيد الانتظار: %1$s</string>
+    <string name="rules_title">القواعد</string>
+    <string name="protection_title">الحماية</string>
+    <plurals name="entries">
+        <item quantity="zero">لا عناصر</item>
+        <item quantity="one">عنصر واحد</item>
+        <item quantity="two">عنصران</item>
+        <item quantity="few">%1$d عناصر</item>
+        <item quantity="many">%1$d عنصراً</item>
+        <item quantity="other">%1$d عنصر</item>
+    </plurals>
+
+    <!-- What is blocked is kept out of sight like a password -->
+    <string name="hidden_title">مخفية</string>
+    <string name="hidden_body">ما تحظره يبقى مخفياً ككلمة المرور. استخدم بصمة الإصبع أو الوجه أو رمز PIN أو النقش أو كلمة مرور الهاتف لرؤية العناصر أو حذف أحدها. يمكنك إضافة المزيد من دون ذلك.</string>
+    <string name="show">إظهار</string>
+    <string name="hide">إخفاء</string>
+    <string name="show_prompt">إظهار ما حظرته</string>
 
     <!-- Setting up -->
     <string name="setup_title">الإعداد</string>
@@ -78,6 +95,9 @@
     <string name="change_drop_site">إيقاف حظر %1$s</string>
     <string name="change_drop_keyword">إيقاف حظر الكلمة «%1$s»</string>
     <string name="change_drop_app">إيقاف حظر التطبيق %1$s</string>
+    <string name="change_drop_a_site">إيقاف حظر موقع</string>
+    <string name="change_drop_a_keyword">إيقاف حظر كلمة</string>
+    <string name="change_drop_an_app">إيقاف حظر تطبيق</string>
     <string name="change_drop_limit">إزالة الحدّ عن %1$s</string>
     <string name="change_put_limit">تخفيف الحدّ على %1$s</string>
     <string name="change_wait">تقصير مدة الانتظار إلى %1$s</string>
@@ -116,7 +136,7 @@
 
     <!-- The lists -->
     <string name="apps_title">التطبيقات المحظورة</string>
-    <string name="apps_about">لا يمكن فتحها. لا يُغلق أي شيء آخر لمجرد ظهور اسم أحدها فيه، ومتاجر التطبيقات تبقى كما هي. وإذا ثُبّت أحدها، يطلب «الحارس» من أندرويد إزالته فور وصوله، ويبقى مغلقاً سواء وافقت أم لا. أما نافذة أندرويد لتثبيت أحدها من ملف فتُغلق. اختر تطبيقات موجودة على الهاتف، أو اكتب اسم تطبيق غير موجود كما يظهر في المتجر، مثل TikTok.</string>
+    <string name="apps_about">لا يمكن فتحها. وإذا ثُبّت أحدها، يطلب «الحارس» من أندرويد إزالته فور وصوله. أما متاجر التطبيقات وكل ما يكتفي بعرض اسمه فتبقى كما هي. اختر تطبيقات موجودة على الهاتف، أو اكتب اسم تطبيق غير موجود، مثل TikTok.</string>
     <string name="removing">%1$s في قائمة التطبيقات المحظورة. «الحارس» يطلب من أندرويد إزالته.</string>
     <string name="apps_choose">اختيار من هذا الهاتف</string>
     <string name="apps_hint">اسم التطبيق</string>

@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.text.KeyboardOptions
@@ -25,7 +26,6 @@ import androidx.compose.material3.FilterChip
 import androidx.compose.material3.InputChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -92,13 +92,11 @@ fun LimitEditor(limit: Limit, fresh: Boolean, wait: String?, onSave: (Limit) -> 
     }
 
     PageFrame(if (fresh) stringResource(R.string.limit_new) else limit.name, onBack = onClose) {
-        OutlinedTextField(
-            value = name, onValueChange = { name = it }, modifier = Modifier.fillMaxWidth(), singleLine = true,
-            label = { Text(stringResource(R.string.limit_name)) },
-        )
+        Field(name, { name = it }, Modifier.fillMaxWidth(), label = stringResource(R.string.limit_name))
 
-        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Text(stringResource(R.string.limit_apps), style = MaterialTheme.typography.titleMedium)
+        // What the limit is on.
+        Group {
+            Heading(Glyph.APPS, stringResource(R.string.limit_apps))
             if (apps.isEmpty()) {
                 Text(stringResource(R.string.limit_apps_none), color = MaterialTheme.colorScheme.onSurfaceVariant)
             } else {
@@ -110,44 +108,50 @@ fun LimitEditor(limit: Limit, fresh: Boolean, wait: String?, onSave: (Limit) -> 
                             selected = false,
                             onClick = { apps = apps - app },
                             label = { Text(shown) },
-                            trailingIcon = { Text("✕", color = MaterialTheme.colorScheme.onSurfaceVariant) },
+                            trailingIcon = { Sign(Glyph.CLOSE, size = 16.dp, tint = MaterialTheme.colorScheme.onSurfaceVariant) },
                             modifier = Modifier.semantics { contentDescription = remove },
                         )
                     }
                 }
             }
-            OutlinedButton(onClick = { choosing = true }) { Text(stringResource(R.string.limit_choose)) }
-        }
-
-        OutlinedTextField(
-            value = sites, onValueChange = { sites = it }, modifier = Modifier.fillMaxWidth(),
-            label = { Text(stringResource(R.string.limit_sites)) },
-            supportingText = { Text(stringResource(R.string.limit_sites_about)) },
-            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
-        )
-
-        Toggle(stringResource(R.string.limit_allowance), allowance) { allowance = it }
-        if (allowance) {
-            OutlinedTextField(
-                value = minutes, onValueChange = { text -> minutes = text.filter(Char::isDigit).take(4) }, singleLine = true,
-                label = { Text(stringResource(R.string.limit_minutes)) },
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+            OutlinedButton(onClick = { choosing = true }) {
+                Sign(Glyph.PLUS, size = 18.dp)
+                Spacer(Modifier.size(8.dp))
+                Text(stringResource(R.string.limit_choose))
+            }
+            Field(
+                sites, { sites = it }, Modifier.fillMaxWidth(), singleLine = false,
+                label = stringResource(R.string.limit_sites), glyph = Glyph.GLOBE, note = stringResource(R.string.limit_sites_about),
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
             )
         }
 
-        Toggle(stringResource(R.string.limit_closed), closed) { closed = it }
-        if (closed) {
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedButton(onClick = { setting = true }) { Text(stringResource(R.string.limit_from, Words.time(context, from))) }
-                OutlinedButton(onClick = { setting = false }) { Text(stringResource(R.string.limit_to, Words.time(context, to))) }
+        Group {
+            Toggle(Glyph.CLOCK, stringResource(R.string.limit_allowance), allowance) { allowance = it }
+            if (allowance) {
+                Field(
+                    minutes, { text -> minutes = text.filter(Char::isDigit).take(4) },
+                    label = stringResource(R.string.limit_minutes),
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                )
             }
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                for (day in DayOfWeek.values()) {
-                    FilterChip(
-                        selected = day in days,
-                        onClick = { days = if (day in days) days - day else days + day },
-                        label = { Text(Words.day(context, day)) },
-                    )
+        }
+
+        Group {
+            Toggle(Glyph.LOCK, stringResource(R.string.limit_closed), closed) { closed = it }
+            if (closed) {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedButton(onClick = { setting = true }) { Text(stringResource(R.string.limit_from, Words.time(context, from))) }
+                    OutlinedButton(onClick = { setting = false }) { Text(stringResource(R.string.limit_to, Words.time(context, to))) }
+                }
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    for (day in DayOfWeek.values()) {
+                        FilterChip(
+                            selected = day in days,
+                            onClick = { days = if (day in days) days - day else days + day },
+                            label = { Text(Words.day(context, day)) },
+                        )
+                    }
                 }
             }
         }
@@ -181,10 +185,24 @@ fun LimitEditor(limit: Limit, fresh: Boolean, wait: String?, onSave: (Limit) -> 
     }
 }
 
+/** One part of a limit, on a panel of its own. */
 @Composable
-private fun Toggle(text: String, on: Boolean, onChange: (Boolean) -> Unit) {
+private fun Group(content: @Composable () -> Unit) {
+    Panel { Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) { content() } }
+}
+
+@Composable
+private fun Heading(glyph: Glyph, text: String, modifier: Modifier = Modifier) {
+    Row(modifier, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        Sign(glyph, size = 20.dp, tint = MaterialTheme.colorScheme.primary)
+        Text(text, style = MaterialTheme.typography.titleMedium)
+    }
+}
+
+@Composable
+private fun Toggle(glyph: Glyph, text: String, on: Boolean, onChange: (Boolean) -> Unit) {
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        Text(text, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
+        Heading(glyph, text, Modifier.weight(1f))
         Switch(checked = on, onCheckedChange = onChange)
     }
 }
@@ -212,10 +230,7 @@ internal fun AppPicker(
         title = { Text(title) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedTextField(
-                    value = search, onValueChange = { search = it }, modifier = Modifier.fillMaxWidth(), singleLine = true,
-                    placeholder = { Text(stringResource(R.string.search)) },
-                )
+                Field(search, { search = it }, Modifier.fillMaxWidth(), hint = stringResource(R.string.search), glyph = Glyph.SEARCH)
                 LazyColumn(Modifier.heightIn(max = 360.dp)) {
                     items(all.filter { it.second.contains(search.trim(), ignoreCase = true) }, key = { it.first }) { (app, shown) ->
                         val entry = if (byName) shown else app
