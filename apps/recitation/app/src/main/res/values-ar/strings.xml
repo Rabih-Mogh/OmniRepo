@@ -834,4 +834,12 @@
     <string name="dhikr_varied">بألفاظ أخرى هنا</string>
     <string name="skip_repeats">تشغيل كل ذكر مرة واحدة</string>
     <string name="skip_repeats_body">حيث يكرّر القارئ الذكر يقفز التسجيل إلى ما بعده.</string>
+    <string name="reading_choose">روايته</string>
+    <string name="reading_title">بأي رواية هذا التسجيل؟</string>
+    <string name="reading_unstated">غير مذكورة (تُعدّ حفصًا)</string>
+    <string name="reading_name">%1$s عن %2$s</string>
+    <string name="reading_by_sound">ليس على رواية حفص سماعًا</string>
+    <string name="reading_note">هذا التسجيل برواية %1$s. والصفحة بألفاظ حفص: حيث تختلفان قد لا يوافق الضوءُ الكلمة، ولا يُستعمل هذا التسجيل في الدروس.</string>
+    <string name="reading_note_sound">يبدو من سماع هذا التسجيل أنه برواية غير حفص: يُسهّل كثيرًا من الهمزات التي يحقّقها حفص، كما يفعل ورش. والصفحة بألفاظ حفص، ولا يُستعمل هذا التسجيل في الدروس. إن كنت تعرف روايته فحدّدها من قائمة التسجيل.</string>
+    <string name="reading_by_sound_short">غير حفص؟</string>
 </resources>

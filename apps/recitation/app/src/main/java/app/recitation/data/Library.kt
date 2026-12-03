@@ -38,6 +38,14 @@ data class Track(
      * version places them. What it has stays as it is until that is done.
      */
     val refresh: Boolean = false,
+    /** The reading it is in, where the listener has said (a [app.recitation.core.Riwaya]'s key); null where they haven't. See [readingOf]. */
+    val reading: String? = null,
+    /**
+     * Of the hamzas its surah's text has, the share that were heard as hamzas when its
+     * words were placed (0..1); -1 where that isn't known, or the surah has too few to
+     * say. Hafs says all of his; a reading that eases the hamza doesn't.
+     */
+    val hamzas: Float = -1f,
 ) {
     /** Whether it can be opened to play: fully prepared, or far enough along. */
     val canPlay: Boolean get() = ready || playable
@@ -152,7 +160,8 @@ class Library private constructor(context: Context) {
                 tracks.put(
                     JSONObject().put("id", t.id).put("title", t.title).put("seconds", t.seconds).put("surah", t.surah)
                         .put("wanted", t.wanted).put("ready", t.ready).put("clarity", t.clarity.toDouble()).put("error", t.error ?: JSONObject.NULL)
-                        .put("playable", t.playable).put("againFrom", t.againFrom).put("againTo", t.againTo).put("aside", t.aside).put("refresh", t.refresh),
+                        .put("playable", t.playable).put("againFrom", t.againFrom).put("againTo", t.againTo).put("aside", t.aside).put("refresh", t.refresh)
+                        .put("reading", t.reading ?: JSONObject.NULL).put("hamzas", t.hamzas.toDouble()),
                 )
             }
             json.put(JSONObject().put("url", p.url).put("title", p.title).put("channel", p.channel).put("tracks", tracks))
@@ -179,6 +188,7 @@ class Library private constructor(context: Context) {
                         t.getBoolean("wanted"), t.getBoolean("ready"), t.getDouble("clarity").toFloat(),
                         if (t.isNull("error")) null else t.getString("error"),
                         t.optBoolean("playable", false), t.optInt("againFrom", -1), t.optInt("againTo", -1), t.optBoolean("aside", false), t.optBoolean("refresh", false),
+                        if (t.isNull("reading")) null else t.optString("reading").takeIf { it.isNotEmpty() }, t.optDouble("hamzas", -1.0).toFloat(),
                     )
                 },
             )

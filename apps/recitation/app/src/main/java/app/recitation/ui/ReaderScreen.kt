@@ -1,6 +1,7 @@
 package app.recitation.ui
 
 import app.recitation.data.Settings
+import app.recitation.data.ReadingOf
 import androidx.compose.material3.Switch
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.layout.width
@@ -943,6 +944,24 @@ private fun DhikrCount(dhikr: Dhikr, modifier: Modifier = Modifier) {
     ) {
         Icon(AppIcons.Retry, null, Modifier.size(14.dp), tint = colors.primary)
         Text(says, style = MaterialTheme.typography.labelLarge, color = colors.primary, maxLines = 1)
+    }
+}
+
+/**
+ * Under a recording that is in another reading than Hafs's ([of]): which, where that is
+ * known, and what it means for the page, whose words and rules are Hafs's.
+ */
+@Composable
+fun ReadingNoteBar(of: ReadingOf, onDismiss: () -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.secondaryContainer).padding(start = 16.dp, end = 4.dp, top = 6.dp, bottom = 6.dp).testTag("reading-note"),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            of.riwaya?.let { stringResource(R.string.reading_note, readingName(it)) } ?: stringResource(R.string.reading_note_sound), Modifier.weight(1f),
+            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSecondaryContainer,
+        )
+        IconButton(onClick = onDismiss) { Icon(AppIcons.Close, stringResource(R.string.close), tint = MaterialTheme.colorScheme.onSecondaryContainer) }
     }
 }
 

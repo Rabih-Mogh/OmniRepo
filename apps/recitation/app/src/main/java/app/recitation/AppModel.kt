@@ -12,6 +12,7 @@ import androidx.work.WorkManager
 import app.recitation.core.Mark
 import app.recitation.core.Pointer
 import app.recitation.core.inPassages
+import app.recitation.core.Riwaya
 import app.recitation.core.surahOf
 import app.recitation.core.SURAHS
 import app.recitation.core.Tajweed
@@ -43,6 +44,8 @@ import app.recitation.data.Marks
 import app.recitation.data.Place
 import app.recitation.data.Playlist
 import app.recitation.data.QuranStore
+import app.recitation.data.ReadingOf
+import app.recitation.data.readingOf
 import app.recitation.data.Settings
 import app.recitation.data.Space
 import app.recitation.data.Stats
@@ -406,7 +409,7 @@ class AppModel(app: Application) : AndroidViewModel(app) {
      */
     fun openDrill(topic: Topic, letters: String = "") {
         viewModelScope.launch {
-            val voiced = library.playlists.value.flatMap { it.tracks }.filter { it.ready }.map { it.surah }.toSet()
+            val voiced = taughtFrom().filter { it.ready }.map { it.surah }.toSet()
             val drills = withContext(Dispatchers.Default) {
                 runCatching { Drills.pick(pool(), topic, Int.MAX_VALUE, Random(System.nanoTime()), letters) }.getOrDefault(emptyList())
                     .sortedBy { it.surah !in voiced }.take(GOES)
@@ -433,7 +436,7 @@ class AppModel(app: Application) : AndroidViewModel(app) {
      */
     suspend fun voiceOf(drill: Drill): Voice? = withContext(Dispatchers.IO) {
         runCatching {
-            for (track in library.playlists.value.flatMap { it.tracks }.filter { it.surah == drill.surah && it.canPlay }) {
+            for (track in taughtFrom().filter { it.surah == drill.surah && it.canPlay }) {
                 val sound = library.audio(track.id) ?: continue
                 val timings = placed(track) ?: continue
                 val times = timings.verses.getOrNull(drill.verse - 1)?.takeIf { it.isNotEmpty() } ?: continue
@@ -459,7 +462,7 @@ class AppModel(app: Application) : AndroidViewModel(app) {
     /** How the reciter of a recording on the phone says [verse] of [surah] (both from 1), with when each word begins; null where none has it placed. */
     suspend fun voiceOf(surah: Int, verse: Int): Voice? = withContext(Dispatchers.IO) {
         runCatching {
-            for (track in library.playlists.value.flatMap { it.tracks }.filter { it.surah == surah && it.canPlay }) {
+            for (track in taughtFrom().filter { it.surah == surah && it.canPlay }) {
                 val sound = library.audio(track.id) ?: continue
                 val timings = placed(track) ?: continue
                 val times = timings.verses.getOrNull(verse - 1)?.takeIf { it.isNotEmpty() } ?: continue
@@ -501,7 +504,7 @@ class AppModel(app: Application) : AndroidViewModel(app) {
         val random = Random(System.nanoTime())
         val found = ArrayList<Hear>()
         // The short surahs first: their verses are the ones the exercises are made of.
-        val tracks = library.playlists.value.flatMap { it.tracks }.filter { it.ready && !inPassages(it.surah) }.shuffled(random).sortedBy { it.surah !in EXERCISE_SURAHS }
+        val tracks = taughtFrom().filter { it.ready && !inPassages(it.surah) }.shuffled(random).sortedBy { it.surah !in EXERCISE_SURAHS }
         for (track in tracks.take(HEARS_FROM)) {
             if (found.size >= count) break
             val sound = library.audio(track.id) ?: continue
@@ -567,7 +570,7 @@ class AppModel(app: Application) : AndroidViewModel(app) {
      */
     private suspend fun spots(): List<Spot> {
         val random = Random(System.nanoTime())
-        val tracks = library.playlists.value.flatMap { it.tracks }
+        val tracks = taughtFrom()
         val byFamily = HashMap<Family, ArrayList<Spot>>()
         for (surah in EXERCISE_SURAHS.sorted()) {
             if (!quran.has(surah)) continue
@@ -604,7 +607,7 @@ class AppModel(app: Application) : AndroidViewModel(app) {
         val random = Random(System.nanoTime())
         val all = ArrayList<Echo>()
         // Verses of the Quran only: the exercises check a recitation against the Quran's own sounds.
-        for (track in library.playlists.value.flatMap { it.tracks }.filter { it.ready && !inPassages(it.surah) }) {
+        for (track in taughtFrom().filter { it.ready && !inPassages(it.surah) }) {
             val sound = library.audio(track.id) ?: continue
             val timings = runCatching { Timings.decode(library.timings(track.id, track.surah).readText()) }.getOrNull()?.takeIf { it.complete } ?: continue
             for ((v, words) in timings.verses.withIndex()) {
@@ -1029,6 +1032,19 @@ class AppModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun forget(track: Track) = library.forget(track.id)
+
+    /** Says which reading [track] is in; null takes that back, and it is told by its title or its sound again. */
+    fun setReading(track: Track, riwaya: Riwaya?) = library.update(track.id) { it.copy(reading = riwaya?.key) }
+
+    /** The reading [track] is in, with the title of its playlist to go by too (see [readingOf]). */
+    fun readingOf(track: Track): ReadingOf = readingOf(track, library.playlists.value.firstOrNull { p -> p.tracks.any { it.id == track.id } }?.title.orEmpty())
+
+    /**
+     * The recordings a learner is taught from: those in the reading the app teaches. One in
+     * another reading is played and followed like any other, but its reciter is no pattern
+     * for Hafs: where Warsh says a ر light or eases a hamza, Hafs does not.
+     */
+    private fun taughtFrom(): List<Track> = library.playlists.value.flatMap { p -> p.tracks.filter { readingOf(it, p.title).hafs } }
 
     /**
      * Has a recording that is on the phone listened to once more and its words placed

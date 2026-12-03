@@ -324,6 +324,7 @@ private fun Screens(model: AppModel, choices: Choices) {
                     onForget = model::forget,
                     onListenAgain = { get(listOf(model.listenAgain(it))) },
                     onListenToVerses = model::listenAgain,
+                    onReading = model::setReading,
                     onRemove = { model.remove(playlist) },
                     nowPlaying = nowPlaying,
                 )
@@ -921,6 +922,10 @@ private fun PlayingReader(
                 if (mine && (at < startOf(chosen) || at >= endOf(chosen))) goTo(startOf(chosen))
             },
             suggestion = {
+                // A recording in another reading than the page's says so, until the note is put away.
+                val of = remember(track, playlists) { model.readingOf(track) }
+                var noted by remember(track.id) { mutableStateOf(false) }
+                if (!of.hafs && !noted && !inPassages(reading.surah)) ReadingNoteBar(of, onDismiss = { noted = true })
                 offer?.let { place ->
                     LastReadBar(
                         verse = place.verse.takeIf { !inPassages(reading.surah) },

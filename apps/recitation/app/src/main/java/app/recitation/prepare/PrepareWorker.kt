@@ -552,6 +552,9 @@ class PrepareWorker(context: Context, params: WorkerParameters) : CoroutineWorke
 
     private class Stopped : Exception()
 
+    /** A surah with fewer hamzas than this says nothing of how its reciter says them. */
+    private val HAMZAS_TO_TELL = 30
+
     /** Sample [sample] of a recording as the time it is at: 1:02:03, or 2:03. */
     private fun clock(sample: Long): String {
         val seconds = sample / Hearing.SAMPLE_RATE
@@ -850,11 +853,13 @@ class PrepareWorker(context: Context, params: WorkerParameters) : CoroutineWorke
         starts.settle()
         looking?.cancel()
         report(Step.ALIGN, 0f)
+        // How many of the text's hamzas were heard as hamzas: what tells a reading that eases them from Hafs (see readingOf).
+        var hamzas = -1f
         val timings = if (passages) {
             // Each passage is found wherever the reciter says it, and the recording's verses are the ones it says, in its order.
             Passages.timings(verses.map { verse -> verse.words.map { it.arabic } }, heard.rows, heard.frames)
         } else {
-            recital.place(heard.rows, heard.frames) ?: throw TooShort()
+            recital.place(heard.rows, heard.frames) { due, said -> if (due >= HAMZAS_TO_TELL) hamzas = said.toFloat() / due } ?: throw TooShort()
         }
         // Listened to again unasked, and it came out worse than what it has: what it has stays.
         if (quiet && !timings.matches) {
@@ -872,7 +877,7 @@ class PrepareWorker(context: Context, params: WorkerParameters) : CoroutineWorke
             notes.delete()
             done.delete()
         }
-        mark { it.copy(ready = true, playable = true, wanted = false, clarity = timings.clarity, error = null, refresh = false) }
+        mark { it.copy(ready = true, playable = true, wanted = false, clarity = timings.clarity, error = null, refresh = false, hamzas = hamzas) }
         asked -= id
     }
 
