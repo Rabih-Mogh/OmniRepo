@@ -29,7 +29,12 @@ class Word(val arabic: String, val meaning: String, val madinah: String = arabic
     }
 }
 
-class Verse(val words: List<Word>, val translation: String)
+/**
+ * A verse: its words and its translation. A dhikr is kept as one too, with what a verse
+ * has none of: how many times it is said ([count], and in words as its source has it,
+ * [times]) and where it is reported ([source]); its [translation] is those two together.
+ */
+class Verse(val words: List<Word>, val translation: String, val count: Int = 0, val times: String = "", val source: String = "")
 
 /** A verse found by searching: where it is, its words as the Madinah mushaf writes them, and its translation. */
 class Hit(val at: VerseRef, val arabic: String, val translation: String)
@@ -91,7 +96,11 @@ class QuranStore(context: Context, private val api: String = API) {
             List(all.length()) { i ->
                 val dhikr = all.getJSONObject(i)
                 val words = dhikr.getJSONArray("words")
-                Verse(List(words.length()) { Word(words.getString(it), "") }, listOf(dhikr.optString("times"), dhikr.optString("source")).filter { it.isNotEmpty() }.joinToString(" · "))
+                Verse(
+                    List(words.length()) { Word(words.getString(it), "") },
+                    listOf(dhikr.optString("times"), dhikr.optString("source")).filter { it.isNotEmpty() }.joinToString(" · "),
+                    dhikr.optInt("count"), dhikr.optString("times"), dhikr.optString("source"),
+                )
             }.also { bundled = it }
         }
     }

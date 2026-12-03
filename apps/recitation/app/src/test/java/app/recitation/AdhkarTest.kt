@@ -76,21 +76,41 @@ class AdhkarTest {
         // In place of a translation: how many times it is said, and where it is reported.
         assertTrue(all.all { it.words.isNotEmpty() && it.translation.isNotEmpty() })
         assertTrue(all[2].translation.startsWith("ثَلَاثُ"))
+        // And each by itself, for the page: a dhikr has a count and a source where a verse has a number.
+        assertEquals(3, all[2].count)
+        assertTrue(all[2].times.startsWith("ثَلَاثُ") && all[2].source.isNotEmpty())
+        assertTrue(all.all { it.count >= 1 })
     }
 
     @Test
-    fun aRecordingsVersesAreTheAdhkarItSaysInItsOwnOrder() {
+    fun aRecordingsPageIsTheAdhkarItSaysInItsOwnOrderAndThenTheOnesItLeavesOut() {
         val all = adhkar()
         // This recording says the sixth dhikr, then the third; the third twice.
         val timings = Timings(listOf(words(all[5], 0), words(all[2], 60_000)), 0.95f, repeats = listOf(Repeat(all[5].words.size, words(all[2], 90_000))), order = intArrayOf(5, 2))
         val reading = Reading(MORNING_ADHKAR, all, Track("a", "أذكار الصباح", 1200, surah = MORNING_ADHKAR, ready = true, clarity = 0.95f), timings, Script.AMIRI)
-        assertEquals(listOf(all[5], all[2]), reading.verses)
+        // The two it says come first, as it says them; the rest follow as the book has them, none of them left off the page.
+        assertEquals(listOf(all[5], all[2]), reading.verses.take(2))
+        assertEquals(all.size, reading.verses.size)
+        assertEquals(listOf(all[0], all[1], all[3]), reading.verses.subList(2, 5))
+        assertTrue(reading.sorted)
+        assertEquals(2, reading.said)
+        // Said once, said twice, not said: a saying again is counted with the dhikr it is of, not as another dhikr.
+        assertEquals(listOf(1, 2, 0), listOf(reading.sayings(0), reading.sayings(1), reading.sayings(2)))
+        // A pin knows a dhikr by its place in the book, wherever a recording puts it on the page.
+        assertEquals(6, reading.numberOf(0))
+        assertEquals(3, reading.numberOf(1))
+        assertEquals(1, reading.numberOf(2))
+        assertEquals(1, reading.shownOf(3))
+        assertEquals(0, reading.shownOf(6))
         assertEquals(all, reading.whole)
         // No rules of tajweed are marked on them: those are worked out for the Quran's script.
         assertTrue(reading.rules.all { verse -> verse.all { it.isEmpty() } })
         // Before the recording has been heard to the end nothing says its order: all of them, as in the book.
         assertEquals(all, Reading(MORNING_ADHKAR, all, null, Timings(emptyList(), 1f, heardMs = 0)).verses)
-        assertEquals(all, Reading(MORNING_ADHKAR, all).verses)
+        val read = Reading(MORNING_ADHKAR, all)
+        assertEquals(all, read.verses)
+        // With nothing to say otherwise, the page is the book's and nothing is said to be left out.
+        assertTrue(!read.sorted && read.said == all.size && read.numberOf(4) == 5 && read.shownOf(5) == 4)
     }
 
     private val recordings = listOf(
@@ -164,6 +184,32 @@ class AdhkarTest {
         // Their own name and length, with nothing of a surah's: no "surah", no number, no place of revelation, no basmala.
         compose.onNodeWithText("Morning Adhkar · The remembrances said in the morning").assertIsDisplayed()
         compose.onNodeWithText("26 adhkar").assertIsDisplayed()
+        // Nor are they numbered as verses are: each has, where a verse has its number, how many times it is said.
+        assertEquals(0, compose.onAllNodesWithContentDescription("Verse 1").fetchSemanticsNodes().size)
+        assertTrue(compose.onAllNodes(androidx.compose.ui.test.hasTestTag("dhikr-count"), useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty())
+        // Read by themselves, nothing is said of a recording.
+        assertEquals(0, compose.onAllNodes(androidx.compose.ui.test.hasTestTag("dhikr-unsaid"), useUnmergedTree = true).fetchSemanticsNodes().size)
+    }
+
+    @Test
+    @Config(qualifiers = "en-rUS-w411dp-h1600dp-420dpi")
+    fun aRecordingsPageSaysWhatItSaysTwiceAndWhatItLeavesOut() {
+        val all = adhkar()
+        // The third dhikr, said twice; then the seventeenth, in other words than the book's. The other twenty-four are not in it.
+        val timings = Timings(listOf(words(all[2], 0), words(all[16], 60_000)), 0.95f, repeats = listOf(Repeat(0, words(all[2], 20_000))), order = intArrayOf(2, 16), varied = intArrayOf(16))
+        val track = Track("a", "أذكار الصباح", 1200, surah = MORNING_ADHKAR, ready = true, clarity = 0.95f)
+        show("en-day-adhkar-recording") {
+            ReaderContent(
+                reading = Reading(MORNING_ADHKAR, all, track, timings, Script.AMIRI), showMeanings = false, playing = false,
+                position = { 0 }, duration = 1_200_000, onBack = {}, onMeanings = {}, onPlayPause = {}, onSeek = {},
+            )
+        }
+        compose.onNodeWithText("Morning Adhkar · 2 of 26 in this recording").assertIsDisplayed()
+        compose.onNodeWithText("Said here: 2×").assertIsDisplayed()
+        compose.onNodeWithText("In other words here").assertIsDisplayed()
+        assertTrue(compose.onAllNodes(androidx.compose.ui.test.hasTestTag("dhikr-unsaid"), useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty())
+        compose.onAllNodesWithText("Not in this recording").onFirst().assertIsDisplayed()
+        assertEquals(0, compose.onAllNodesWithContentDescription("Verse 1").fetchSemanticsNodes().size)
     }
 
     @Test

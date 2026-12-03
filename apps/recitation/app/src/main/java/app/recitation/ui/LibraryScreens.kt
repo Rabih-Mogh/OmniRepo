@@ -576,7 +576,9 @@ fun LastReadCard(place: LastRead, onGo: () -> Unit) {
     Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh)) {
         Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 12.dp, top = 10.dp, bottom = 10.dp), verticalAlignment = Alignment.CenterVertically) {
             Text(
-                stringResource(R.string.last_read_card, surahName(place.surah), place.verse), Modifier.weight(1f),
+                // The adhkar have no verses to name the place by.
+                if (inPassages(place.surah.number)) stringResource(R.string.last_read_card_plain, surahName(place.surah)) else stringResource(R.string.last_read_card, surahName(place.surah), place.verse),
+                Modifier.weight(1f),
                 style = MaterialTheme.typography.bodyMedium,
             )
             Spacer(Modifier.width(12.dp))

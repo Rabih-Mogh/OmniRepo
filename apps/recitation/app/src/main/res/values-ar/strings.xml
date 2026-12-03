@@ -811,4 +811,25 @@
     <string name="recite_hear_word">اسمعها من القارئ</string>
     <string name="fault_ra_light">الراء رقيقة، وحقّها هنا التفخيم</string>
     <string name="fault_ra_light_how">الراء المفتوحة أو المضمومة مفخّمة: ارفع أقصى اللسان نحو الحنك الأعلى حتى يمتلئ الفم بصوتها وصوت حركتها، كما في «رَبّ». وإذا نُطقت واللسان منخفض خرجت رقيقة كراء «رِزق».</string>
+    <string name="dhikr">ذكر</string>
+    <plurals name="dhikr_times">
+        <item quantity="zero">مرة واحدة</item>
+        <item quantity="one">مرة واحدة</item>
+        <item quantity="two">مرتان</item>
+        <item quantity="few">%1$d مرات</item>
+        <item quantity="many">%1$d مرة</item>
+        <item quantity="other">%1$d مرة</item>
+    </plurals>
+    <string name="dhikr_unsaid">ليس في هذا التسجيل</string>
+    <string name="dhikr_said_here">عدد مرّاته هنا: %1$d</string>
+    <string name="dhikr_play_from">التشغيل من هذا الذكر</string>
+    <string name="dhikr_more">المزيد لهذا الذكر</string>
+    <string name="dhikr_only">تشغيل هذا الذكر فقط</string>
+    <string name="dhikr_source_show">إظهار مصدره</string>
+    <string name="dhikr_source_hide">إخفاء مصدره</string>
+    <string name="adhkar_in_recording">%1$d من %2$d في هذا التسجيل</string>
+    <string name="last_read_plain">توقّفتَ قبل نهايته.</string>
+    <string name="last_read_card_plain">آخر ما قُرئ: %1$s</string>
+    <string name="dhikr_only_on">هذا الذكر فقط</string>
+    <string name="dhikr_varied">بألفاظ أخرى هنا</string>
 </resources>

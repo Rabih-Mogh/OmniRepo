@@ -20,6 +20,16 @@ package app.recitation.core
  * found and in what lies after, until it is found nowhere else. Then the next longest, in
  * what is left. A short passage that is also the opening of a longer one
  * («سبحان الله وبحمده») is thus not taken from inside the longer one.
+ *
+ * A dhikr has more wordings than one. A reciter may say «ٱللَّهُمَّ فَاطِرَ ٱلسَّمَٰوَاتِ وَٱلْأَرْضِ عَالِمَ
+ * ٱلْغَيْبِ وَٱلشَّهَادَةِ» where the text has the two halves the other way round, leave a word
+ * out, or end otherwise. Said so, it isn't found as above: too much of it has to be
+ * changed. So a passage that was found nowhere is looked for once more, in what is left,
+ * by its words: each of its words is looked for by itself, and the passage is where
+ * enough of them stand close together, in whatever order ([COVERED] of its sounds, in
+ * a stretch not much longer than it). It is then placed there as any other, as well as
+ * it goes, and marked as said in other words ([Said.varied]): its words are lit only
+ * roughly, since they are not the words being said.
  */
 object Passages {
 
@@ -30,7 +40,7 @@ object Passages {
      * third were heard, and [changed] the share of its sounds that the rough search had
      * to change to find it: both are kept for looking into how it was found.
      */
-    class Said(val passage: Int, val words: List<WordTiming>, val clarity: Float, val from: Int, val until: Int, val ends: Float = 1f, val changed: Float = 0f)
+    class Said(val passage: Int, val words: List<WordTiming>, val clarity: Float, val from: Int, val until: Int, val ends: Float = 1f, val changed: Float = 0f, val varied: Boolean = false)
 
     /**
      * Every saying of every one of [passages] (each its words, in the spelling the
@@ -96,7 +106,98 @@ object Passages {
                 }
             }
         }
+        // Said in other words: those found nowhere, by their words, in what is left.
+        for (p in passages.indices.sortedByDescending { wanted[it].length }) {
+            if (said.any { it.passage == p }) continue
+            val words = wordsOf(recitals[p])
+            val counted = words.filter { it.length >= SHORTEST_WORD }
+            val total = counted.sumOf { it.length }
+            if (counted.size < FEWEST_WORDS || total < FEWEST_SOUNDS) continue
+            // Where each of its words (a word it has twice, once) ends in what was heard.
+            val places = counted.distinct().associateWith { occurrences(script, it) }
+            val window = (wanted[p].length * STRETCH).toInt() + SLACK
+            val among = ArrayDeque(free)
+            while (among.isNotEmpty()) {
+                val span = among.removeFirst()
+                if (span.last - span.first + 1 < total / 2) continue
+                // The stretch of the span, no longer than the window, that holds the most of the passage's sounds.
+                var best = 0
+                var bestFrom = -1
+                var bestUntil = -1
+                val starts = places.flatMap { (word, ends) -> ends.map { it - word.length } }.filter { it >= span.first && it <= span.last }.distinct().sorted()
+                for (s in starts) {
+                    val e = minOf(span.last + 1, s + window)
+                    var covered = 0
+                    var first = Int.MAX_VALUE
+                    var last = -1
+                    for ((word, ends) in places) {
+                        val inside = ends.filter { it - word.length >= s - 1 && it <= e }
+                        val times = minOf(inside.size, counted.count { it == word })
+                        if (times == 0) continue
+                        covered += times * word.length
+                        // As many of its places as the passage has the word, the earliest: the stretch ends with the last of those.
+                        first = minOf(first, inside.first() - word.length)
+                        last = maxOf(last, inside[times - 1])
+                    }
+                    // Of stretches that hold as much, the one that begins latest: the tightest about the passage.
+                    if (covered > 0 && covered >= best) { best = covered; bestFrom = maxOf(span.first, first); bestUntil = minOf(span.last + 1, last) }
+                }
+                if (bestFrom < 0 || best < total * COVERED || bestUntil - bestFrom < total / 2) continue
+                val from = maxOf(if (bestFrom > 0) rowOf[bestFrom - 1] + 1 else 0, rowOf[bestFrom] - MARGIN)
+                val until = minOf(if (bestUntil < rowOf.size) rowOf[bestUntil] else frameOfRow.size, rowOf[bestUntil - 1] + 1 + MARGIN)
+                val found = place(p, recitals[p], rows, frameOfRow, from, until, 1f - best.toFloat() / total) ?: continue
+                said += Said(found.passage, found.words, found.clarity, found.from, found.until, found.ends, found.changed, varied = true)
+                free -= span
+                for (rest in listOf(span.first until bestFrom, bestUntil..span.last)) {
+                    if (rest.isEmpty()) continue
+                    free += rest
+                    among += rest
+                }
+            }
+        }
         return said.sortedBy { it.from }
+    }
+
+    /** The sounds of each word of [recital], as [LETTER] writes them: for looking for its words one by one. */
+    private fun wordsOf(recital: Recital): List<String> {
+        val out = ArrayList<StringBuilder>()
+        var word = Int.MIN_VALUE
+        for ((i, phone) in recital.phones.withIndex()) {
+            if (recital.wordOf[i] != word) { word = recital.wordOf[i]; out += StringBuilder() }
+            if (phone.optional) continue
+            val c = LETTER[phone.sound.ordinal]
+            if (c != SKIPPED && (out.last().isEmpty() || out.last().last() != c)) out.last().append(c)
+        }
+        return out.map { it.toString() }
+    }
+
+    /**
+     * Where [word] ends in [script], each time it is there or all but there: no more than
+     * a sound in four of it changed. Of places next to one another, the one that fits best.
+     */
+    private fun occurrences(script: String, word: String): List<Int> {
+        val allowed = word.length / 4
+        // The fewest changes between the word and a stretch of the script ending at each place (it may begin anywhere).
+        var prev = IntArray(word.length + 1) { it }
+        val costs = IntArray(script.length + 1) { word.length }
+        for (i in 1..script.length) {
+            val row = IntArray(word.length + 1)
+            for (j in 1..word.length) row[j] = minOf(prev[j] + 1, row[j - 1] + 1, prev[j - 1] + if (script[i - 1] == word[j - 1]) 0 else 1)
+            costs[i] = row[word.length]
+            prev = row
+        }
+        val out = ArrayList<Int>()
+        var i = 1
+        while (i <= script.length) {
+            if (costs[i] > allowed) { i++; continue }
+            // A run of places that fit: the best of them, the first of those.
+            var best = i
+            var j = i
+            while (j <= script.length && costs[j] <= allowed) { if (costs[j] < costs[best]) best = j; j++ }
+            out += best
+            i = j
+        }
+        return out
     }
 
     /**
@@ -127,8 +228,11 @@ object Passages {
                 words += saying.words.size
             }
         }
-        val clarity = if (said.isEmpty()) 0f else said.sumOf { it.clarity.toDouble() }.toFloat() / said.size
-        return Timings(verses, clarity, Timings.COMPLETE, again, method = Timings.METHOD, order = order.toIntArray())
+        // How clearly the recording was heard is told by what it says as the text has it, where it says any so.
+        val judged = said.filter { !it.varied }.ifEmpty { said }
+        val clarity = if (judged.isEmpty()) 0f else judged.sumOf { it.clarity.toDouble() }.toFloat() / judged.size
+        val varied = said.filter { it.varied }.map { distinct[it.passage] }.distinct()
+        return Timings(verses, clarity, Timings.COMPLETE, again, method = Timings.METHOD, order = order.toIntArray(), varied = varied.takeIf { it.isNotEmpty() }?.toIntArray())
     }
 
     /** Passage [p]'s words placed in rows [from] until [until]; null if it can't fit there at all. */
@@ -186,4 +290,18 @@ object Passages {
 
     /** A passage of fewer sounds than this is not looked for: it would be found by chance. */
     private const val FEWEST = 8
+
+    /** Said in other words, a passage is where this share of its sounds stands, word by word, close together. */
+    private const val COVERED = 0.7f
+
+    /** And "close together" is a stretch this many times as long as the passage, and a few sounds. */
+    private const val STRETCH = 1.5f
+    private const val SLACK = 10
+
+    /** A word of fewer sounds than this is found everywhere: it isn't looked for, nor counted. */
+    private const val SHORTEST_WORD = 3
+
+    /** A passage of fewer such words than this, or of fewer sounds in them, isn't looked for by its words: too little to tell it by. */
+    private const val FEWEST_WORDS = 5
+    private const val FEWEST_SOUNDS = 20
 }
