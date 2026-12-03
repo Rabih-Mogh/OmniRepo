@@ -782,4 +782,6 @@
     <string name="beside_lines">Your voice\'s line and the reciter\'s over the verse</string>
     <string name="beside_how">Each line is a voice\'s rise and fall over the verse\'s words, about its own middle note, read from the right. Following the reciter\'s line is a way to learn by ear. None of it is a rule of tajweed.</string>
     <string name="recite_hear_word">Hear the reciter say it</string>
+    <string name="fault_ra_light">The ر sounded light; here it is heavy</string>
+    <string name="fault_ra_light_how">A ر with a fatha or a damma is heavy: raise the back of the tongue towards the roof of the mouth, so the ر and its vowel fill the mouth, as in رَبّ. Said with the tongue flat it comes out thin, like the ر of رِزق.</string>
 </resources>

@@ -518,6 +518,47 @@ comes with the microphone already open, so the reader carries straight on; the
 microphone closes by itself if no voice comes. A verse with anything to go over stays,
 as does a surah's last verse. The exercises, which have their own order, don't do this.
 
+**A heavy ر said light is told.** A ر with a fatha or a damma is heavy in Hafs, and
+saying it light (flat-tongued, as in the ر of «رِزق») is among the commonest slips. The
+script the model writes has one sign for ر, heavy or light, so the checker could not tell.
+The model's full weights have another output for exactly this, which the published file
+leaves out; the app now fetches a file that has it (see
+[models/tajweed-v2](models/tajweed-v2)), and where that output says a ر was light the
+word is marked in the colour of the heavy letters with what to do about it. It is told
+as a fine point, and only:
+
+- for a ر with a fatha or a damma, heard as a ر, its vowel heard too, and the model sure
+  of the sound;
+- not in a word a breath ends on (the last word of a verse, or one stopped on). There
+  the model calls a ر light whatever it was: on a ر a verse ends on, at 32 of the
+  experts' 34 heavy ones, and in the last word of a verse a third of Abdul Basit's.
+
+How it was tried, since no recording of a learner here has a ر known to be said light:
+Warsh says many a ر light that Hafs says heavy (after a kasra or a ya in the same word:
+شَاكِرًا، خَيْرٌ، تَذْكِرَةٌ), so two Warsh reciters stand in for the mistake, and two Hafs
+ones for reciting it right, over surahs 25 and 76; one man, Abdul Basit, is in both.
+
+| Run through the app's own checker | Verses | Heavy ر told as light |
+|---|---|---|
+| Five expert reciters, Hafs (surahs 1, 67, 78) | 361 | 0 |
+| Abdul Basit, Hafs (25, 76) | 108 | 0 |
+| al-Husary, Hafs (25, 76) | 90 | 0 |
+| Abdul Basit, Warsh (25, 76) | 100 | 11 |
+| Ibrahim al-Dosary, Warsh (25, 76) | 100 | 12 |
+
+Every one of the 23 is a ر that Warsh does say light (ٱلسِّرَّ، خَيْرٌ، أُمْطِرَتْ، ٱلْكَافِرُ،
+مُبَشِّرًا، سِرَاجًا، شَاكِرًا، أَسَاوِرَ، تَذْكِرَةٌ, and يُقْتِرُوا and بُشْرَىٰ as Warsh reads them).
+Set against the places where Warsh's rule makes the ر light, inside a verse, the model's
+output caught 16 of 24: two in three.
+
+What this does not show: how it does on a learner, whose light ر may not sound like a
+Warsh reciter's; a ر said heavy that should be light, a ر at rest, and the ل of the name
+of Allah, none of which is judged. On the learners' reviewed clips the output went
+against the rule at 5 of 113 places, two of them in words a reviewer had marked for
+their letters. It has no exercise of its own yet, and is not kept among the weak spots.
+A phone that has the published file goes on using it, with nothing said of a ر's weight,
+until the new one (23 MB again) has been fetched; then the older file is deleted.
+
 **The reader is set beside a reciter** (`core/Beside.kt`, `ui/BesideUi.kt`). Where a
 recording of the surah is on the phone with the verse's words placed, the reciter can be
 heard before the verse is recited, and once it has been recited:
@@ -768,8 +809,9 @@ word more remarked on of those the teachers passed (10 of 1,069). On the experts
 reciter, which takes the words remarked on from 16 to 18 of 2,175 (0.83%).
 
 **What was tried and left out.**
-- *The model's ten other outputs* (heavy or light, echo, nasal and seven more qualities
-  of a letter, in its full weights only). They work, each disagreeing with the teachers'
+- *The model's ten other outputs, taken together* (heavy or light, echo, nasal and
+  seven more qualities of a letter, in its full weights only; the one for heavy or light
+  is now used by itself for the ر, see above). They work, each disagreeing with the teachers'
   table on 3 to 7 sounds in 100, but they read the same inner layer as the letters do
   and repeat their mistakes: where the letters were wrong in a way that changes a
   quality, the quality sided with the wrong letter 102 times and with the teachers 24.
@@ -872,8 +914,10 @@ What to expect of it, and what not:
   (4 in 100) but as many on the experts. It was left out.
 - It hears a verse at a time, up to half a minute. A verse longer than that can't be
   recited whole yet.
-- It is for the reading of Hafs from ʿAsim. It does not judge the heavy and light of ر
-  and of the ل of the name of Allah, nor stopping and starting in the wrong places.
+- It is for the reading of Hafs from ʿAsim. Of heavy and light it tells one thing only:
+  a ر with a fatha or a damma said light, away from where a breath ends (see below). It
+  does not judge a ر said heavy that should be light, a ر at rest, the ل of the name of
+  Allah, nor stopping and starting in the wrong places.
 - No tool does catch every mistake: the best published systems still pass about three in
   ten mispronunciations, and the best-known recitation app checks words and vowels but
   not tajweed.
@@ -1061,8 +1105,8 @@ The other three:
   it, the reader is set beside the reciter as after any verse: both heard one after the
   other, their pace, and each voice's line (see [Reciting to the phone](#reciting-to-the-phone)).
 
-What these can't judge is what the checker can't: whether ر and ل are heavy or light,
-and a nun held but not hidden.
+What these can't judge is what the checker can't: whether a ل is heavy or light, a ر
+said heavy that should be light, and a nun held but not hidden.
 
 ### Training the voice
 
@@ -1582,7 +1626,8 @@ recitation/
 │   ├── make_surahs.py            Writes core's list of surah names from Quran.com
 │   ├── make_test_recitation.py   Writes the real recitation core's tests align
 │   ├── make_tajweed_reference.py Writes what every word of the Quran should sound like
-│   └── make_adhkar.py            Writes the morning adhkar, word by word, from the adhkar database
+│   ├── make_adhkar.py            Writes the morning adhkar, word by word, from the adhkar database
+│   └── make_weight_model.py      Makes the model file with the heavy-or-light output from the published one
 └── apk/     Ready-to-install builds
 ```
 

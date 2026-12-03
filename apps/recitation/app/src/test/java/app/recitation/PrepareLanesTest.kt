@@ -86,7 +86,7 @@ class PrepareLanesTest {
         library.add(Playlist("https://example.org/lanes-${tracks.first().id}", "Lanes", "Test", tracks.toList()))
         File(context.filesDir, "quran").mkdirs()
         File(context.filesDir, "quran/1.v2.json").writeText(List(7) { """{"w":[["قُلْ","Say"]],"t":"Say"}""" }.joinToString(",", "[", "]"))
-        standIn(File(context.filesDir, "tajweed/tajweed-v2-int8.onnx"), TajweedStore.BYTES)
+        standIn(File(context.filesDir, "tajweed/${TajweedStore.NAME}"), TajweedStore.BYTES)
         for (part in EngineStore.PARTS) standIn(File(context.filesDir, "engine/${EngineStore.VERSION}/${part.name}"), part.bytes)
         return library
     }
