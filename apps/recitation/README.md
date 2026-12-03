@@ -98,17 +98,35 @@ Quran's playlists.
 [Reciting to the phone](#reciting-to-the-phone)) and **Train your voice** (see
 [Training the voice](#training-the-voice)).
 
-**The days listened on in a row are a plant.** A day counts once a minute has been
-listened to on it. The plant is a seed in the soil before the first day and a sprout on
-it; it grows a pair of leaves at three days and another at a week, flowers at a
-fortnight and bears fruit at a month. On a day not yet listened on it is grey and its
-leaves hang until that day's minute is in; a day missed, and it is a seed again. It
-stands small in the first screen's top bar with the number of days, and a tap opens the
-whole of it: what today still asks for, the longest run so far, and the last seven
-days, each a dot that is filled if it was listened on. The same card heads the Stats tab.
+**The days in a row that counted are a plant.** A day counts once a verse has been
+recited to the phone on it, or a minute listened to. (At first only listening counted,
+so the habit the app rewarded was hearing, not reciting.) The plant is a seed in
+the soil before the first day and a sprout on it; it grows a pair of leaves at three days
+and another at a week, flowers at a fortnight and bears fruit at a month. On a day that
+doesn't count yet it is grey and its leaves hang; a day missed, and it is a seed again.
+It stands small in the first screen's top bar with the number of days, and a tap opens
+the whole of it: what today still asks for, the longest run so far, how many verses were
+recited today, and the last seven days, each a dot that is filled if it counted. The
+same card heads the Stats tab.
+
+**A day has a target of verses to recite.** Five until another is chosen (none, 3, 5, 10
+or 20). Every verse recited to the phone counts, wherever it is recited: on the Practise
+tab, in an exercise, or down a page. The card shows the day's count against the target
+as a bar, and a day whose target was met has a ring of the highlight colour round its
+dot. The Practise tab opens on a card for today: the same bar, how many verses put right
+earlier have come back to be recited again, and how many rules learned are to be done
+again (see [Tajweed lessons and exercises](#tajweed-lessons-and-exercises)).
+**Target and reminder** on that card sets the target and a daily reminder: a
+notification at a chosen time (eight in the evening until changed), shown only on a day
+whose target isn't met yet, or that has verses back to go over; with no target, on a day
+that doesn't count yet. It is off until turned on, and a tap on it opens the Practise
+tab. Android runs it when it suits the phone, so it can come some minutes late
+(`prepare/Reminder.kt`).
 
 **Stats** shows what has been listened to: the time today, over the last seven days (as
-bars, a day each) and in all; how many days in a row; how many of the Quran's 6,236
+bars, a day each) and in all; how many verses were recited to the phone today, over the
+seven days and in all, and in how many of the week's there was nothing to correct;
+how many days in a row; how many of the Quran's 6,236
 verses, and how many whole surahs, have been heard at least once; how many recordings are
 ready and how long they run; what is saved; and the room the app's files take on the
 phone. Listening is counted while a recitation plays with its surah on show, and a verse
@@ -969,10 +987,23 @@ mistake noted in that verse earlier stays on the list of verses to go over.
 - **A rule's exercise**, reached from its lesson. One rule: the ghunnah of a doubled nun or mim, ikhfa, iqlab,
   idgham, qalqalah, or a madd (natural, munfasil, muttasil, lazim, or the one that comes
   of stopping). A verse is offered for a rule only if the rule is listened for in it.
+- **What was put right, and what was learned, comes back.** Practice spread over days
+  is kept better than practice done in one sitting (Carpenter and Pan's review; a 2021
+  meta-analysis puts it near half a standard deviation), so being sound once is not
+  taken as the end of it (`data/Mistakes.kt`). A verse of the weak spots that is recited
+  soundly leaves the list, and comes back after a day; sound again on or after that
+  day, after three days, then a week, then three weeks; sound at the last, it is let
+  go. Missed when it comes back, it is to go over again from the start. Recited before
+  its day, it waits as it was. A rule that is ticked stays ticked, and its exercise is
+  to be done again after three days, then a week, three weeks, and every two months
+  from then on: the list says **Do again** beside its tick until an exercise on it goes
+  well once more. The gaps are a choice, not a finding: the studies say that spacing
+  helps, not which days.
 - **Your weak spots.** Whatever is corrected when the reader recites, anywhere in the
   app, is kept by topic (`data/Mistakes.kt`): how often each came up, and the verses it
-  came up in. This exercise is those verses again, the latest first, each judged for
-  what was corrected in it. A verse recited again with that sound is taken off the list.
+  came up in. This exercise is those verses again, the latest first, and after them the
+  ones put right earlier that are back today, each judged for what was corrected in it.
+  A verse recited again with that sound is taken off the list, to come back later.
 - **Letter pairs.** Verses with one of two letters made close to each other (ص س, ض د,
   ط ت, ظ ذ, ق ك, ح ه, ع ء), judged for one of the pair said for the other.
 - **Stopping on a word.** A longer verse with a word marked to stop on, one that sounds
@@ -1574,7 +1605,7 @@ at the bottom of the menu on the first screen.
 | `INTERNET` | Reading playlists, downloading sound, the verses, the speech model, and the app's own updates. |
 | `ACCESS_NETWORK_STATE` | Knowing whether there is a connection: without one, only recordings with everything on the phone are worked on. |
 | `REQUEST_INSTALL_PACKAGES`, `UPDATE_PACKAGES_WITHOUT_USER_ACTION` | Installing those updates. |
-| `POST_NOTIFICATIONS` | Showing progress while recordings are prepared and while an update downloads. The work runs without it too. |
+| `POST_NOTIFICATIONS` | Showing progress while recordings are prepared and while an update downloads, and the daily reminder to recite if that is turned on. The work runs without it too; the reminder doesn't. |
 | `FOREGROUND_SERVICE`, `FOREGROUND_SERVICE_DATA_SYNC`, `WAKE_LOCK` | Keeping that work going in the background. |
 | `FOREGROUND_SERVICE_MEDIA_PLAYBACK` | Reciting with the screen off. |
 | `RECORD_AUDIO` | Hearing the reader recite, to check the recitation and for the voice exercises. Asked for the first time the microphone button is pressed. What is heard is worked on in the phone's memory and is neither kept nor sent anywhere. |

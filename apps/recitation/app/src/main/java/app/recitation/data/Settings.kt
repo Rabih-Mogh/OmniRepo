@@ -84,6 +84,21 @@ object Settings {
 
     fun setVoiceBest(context: Context, exercise: String, value: Float) = store(context).edit().putFloat("voice_best_$exercise", value).apply()
 
+    /** How many verses the reader means to recite to the phone each day: five until they choose; 0 for no target. */
+    fun reciteTarget(context: Context): Int = store(context).getInt("recite_target", 5)
+
+    fun setReciteTarget(context: Context, verses: Int) = store(context).edit().putInt("recite_target", verses).apply()
+
+    /** Whether the reader is reminded on a day whose reciting isn't done: not until they ask to be. */
+    fun reminder(context: Context): Boolean = store(context).getBoolean("reminder", false)
+
+    fun setReminder(context: Context, on: Boolean) = store(context).edit().putBoolean("reminder", on).apply()
+
+    /** When in the day the reminder comes, in minutes past midnight: eight in the evening until they choose. */
+    fun reminderAt(context: Context): Int = store(context).getInt("reminder_at", 20 * 60)
+
+    fun setReminderAt(context: Context, minutes: Int) = store(context).edit().putInt("reminder_at", minutes).apply()
+
     fun appearance(context: Context): Appearance = Appearance.of(store(context).getString("appearance", null))
 
     fun setAppearance(context: Context, appearance: Appearance) = store(context).edit().putString("appearance", appearance.key).apply()

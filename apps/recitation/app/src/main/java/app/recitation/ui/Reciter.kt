@@ -37,6 +37,7 @@ import app.recitation.core.Trail
 import app.recitation.core.WordForms
 import app.recitation.core.WordRecited
 import app.recitation.data.Mistakes
+import app.recitation.data.Stats
 import app.recitation.speech.EngineStore
 import app.recitation.speech.Mic
 import app.recitation.speech.TajweedEar
@@ -405,6 +406,8 @@ class Reciter(private val context: Context, private val scope: CoroutineScope, p
                 heard[verse] = it.words
                 // Kept for the exercises: what was corrected, and what has been put right.
                 Mistakes.get(context).note(surah, verse, it.words, only)
+                // And for the day: a verse recited, sound or not.
+                if (it.words.isNotEmpty()) Stats.get(context).recited(it.words.all { word -> word.sound })
             }
         }
     }
@@ -482,6 +485,7 @@ class Reciter(private val context: Context, private val scope: CoroutineScope, p
                 for (verse in finished) {
                     heard[verse.verse + 1] = verse.words
                     Mistakes.get(context).note(surah, verse.verse + 1, verse.words)
+                    if (verse.words.isNotEmpty()) Stats.get(context).recited(verse.words.all { it.sound })
                 }
                 // Dropped from the front of what is kept; more has come in at the back meanwhile.
                 var drop = cut

@@ -500,9 +500,9 @@
         <item quantity="one">%1$d تعذّر تجهيزه</item>
         <item quantity="other">%1$d تعذّر تجهيزها</item>
     </plurals>
-    <string name="streak_today_done">تمّ استماع اليوم. تنمو غداً من جديد.</string>
-    <string name="streak_today_left">دقيقة استماع اليوم تُبقيها نامية.</string>
-    <string name="streak_none">استمع دقيقة فتنبت.</string>
+    <string name="streak_today_done">اليوم محسوب. تنمو غداً من جديد.</string>
+    <string name="streak_today_left">آية تتلوها اليوم، أو دقيقة استماع، تُبقيها نامية.</string>
+    <string name="streak_none">اتلُ آية، أو استمع دقيقة، فتنبت.</string>
     <plurals name="streak_best">
         <item quantity="one">الأطول حتى الآن: يوم واحد</item>
         <item quantity="other">الأطول حتى الآن: %1$d يوماً</item>
@@ -770,4 +770,30 @@
     <string name="case_stop">«%1$s»: وقف القارئ هنا. استمع كيف يتغيّر آخر الكلمة عند الوقف.</string>
     <string name="case_letter">«%1$s» فيها %2$s.</string>
     <string name="recite_play_back">اسمع كيف نطقتَها</string>
+    <string name="recite_today_of">تلوتَ اليوم: %1$d من %2$d آيات</string>
+    <string name="recite_today">الآيات المتلوّة اليوم: %1$d</string>
+    <string name="recite_today_met">تمّت تلاوة اليوم.</string>
+    <string name="stats_reciting">الآيات المتلوّة</string>
+    <string name="stats_sound_week">لا شيء يُصحَّح في %1$d من %2$d آية تُليت في آخر ٧ أيام.</string>
+    <string name="today_title">اليوم</string>
+    <string name="today_due">آيات عادت للمراجعة: %1$d</string>
+    <string name="today_again">أحكام تُعاد: %1$d</string>
+    <string name="today_clear">لم يعد شيء للمراجعة اليوم.</string>
+    <string name="daily_change">الهدف والتذكير</string>
+    <string name="daily_title">التلاوة اليومية</string>
+    <string name="daily_target">عدد الآيات التي تتلوها على الهاتف كل يوم</string>
+    <string name="daily_none">بلا هدف</string>
+    <string name="daily_reminder">ذكّرني</string>
+    <string name="daily_reminder_body">إشعار في هذا الوقت، في يوم لم تتمّ تلاوته أو عادت فيه آيات للمراجعة.</string>
+    <string name="daily_time">الوقت: %1$s</string>
+    <string name="reminder_channel">تذكير التلاوة اليومية</string>
+    <string name="reminder_title">تلاوة اليوم</string>
+    <string name="reminder_left">تلوتَ اليوم %1$d من %2$d آيات.</string>
+    <string name="reminder_plain">اتلُ آية اليوم لتواصل نبتتك النموّ.</string>
+    <string name="reminder_due">آيات عادت للمراجعة: %1$d.</string>
+    <string name="lesson_again">يُعاد</string>
+    <string name="practice_again_how">الحكم الذي تعلّمته يعود ليُعاد بعد ثلاثة أيام، ثم أسبوع، ثم ثلاثة أسابيع، ثم كل شهرين.</string>
+    <string name="practice_weak_due">صُحِّحت من قبل وعادت اليوم لتُتلى مرة أخرى: %1$d</string>
+    <string name="practice_weak_later">صُحِّحت وتنتظر أن تعود: %1$d</string>
+    <string name="practice_weak_how">الآية التي صحّحتها تعود بعد يوم، ثم ثلاثة أيام، ثم أسبوع، ثم ثلاثة أسابيع. وتُترك إذا سلمت في كل مرة.</string>
 </resources>

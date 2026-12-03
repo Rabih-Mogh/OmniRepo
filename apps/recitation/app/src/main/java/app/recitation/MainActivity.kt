@@ -23,6 +23,7 @@ import androidx.core.view.WindowInsetsControllerCompat
 import app.recitation.data.Appearance
 import app.recitation.player.PlaybackService
 import app.recitation.prepare.PrepareWorker
+import app.recitation.prepare.Reminder
 import app.recitation.ui.App
 import app.recitation.ui.Choices
 import app.recitation.ui.BandsBelow
@@ -40,6 +41,8 @@ class MainActivity : ComponentActivity() {
         // The app draws its own bars behind the phone's status bar and navigation buttons.
         val clear = SystemBarStyle.auto(Color.TRANSPARENT, Color.TRANSPARENT)
         enableEdgeToEdge(statusBarStyle = clear, navigationBarStyle = clear)
+        // The daily reminder, if it is on, is set again for the time chosen: the clock or its zone may have changed.
+        runCatching { Reminder.set(applicationContext) }
         if (savedInstanceState == null) shared(intent)
         setContent {
             val arabic = LocalConfiguration.current.locales[0].language == "ar"
@@ -111,12 +114,14 @@ class MainActivity : ComponentActivity() {
 
     /**
      * A playlist shared from the YouTube app lands in the "add playlist" box; a tap on the
-     * notification of a recitation that is playing shows its surah.
+     * notification of a recitation that is playing shows its surah; a tap on the daily
+     * reminder opens the Practise tab.
      */
     private fun shared(intent: Intent?) {
         when (intent?.action) {
             Intent.ACTION_SEND -> intent.getStringExtra(Intent.EXTRA_TEXT)?.let(model::offer)
             PlaybackService.OPEN_RECITING -> model.showReciting = true
+            Reminder.OPEN_PRACTICE -> model.openPractice()
         }
     }
 }

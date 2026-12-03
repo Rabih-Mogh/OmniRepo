@@ -17,6 +17,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -51,11 +52,11 @@ import kotlin.math.cos
 import kotlin.math.sin
 
 /**
- * The days listened on in a row, as a plant: a day of listening is a day of growth. It is
- * a seed in the soil before the first day, a sprout on the first, and grows a pair of
- * leaves at a time (at three days, at a week), flowers at a fortnight and bears fruit at
- * a month. On a day not yet listened on it is grey and its leaves hang, until that day's
- * minute is in; a day missed, and it is a seed again.
+ * The days in a row that counted, as a plant: a day on which a verse was recited to the
+ * phone, or a minute listened, is a day of growth. It is a seed in the soil before the
+ * first day, a sprout on the first, and grows a pair of leaves at a time (at three days,
+ * at a week), flowers at a fortnight and bears fruit at a month. On a day that doesn't
+ * count yet it is grey and its leaves hang; a day missed, and it is a seed again.
  */
 @Composable
 fun Plant(
@@ -179,8 +180,9 @@ fun StreakCard(summary: Summary, modifier: Modifier = Modifier) {
 
 /**
  * The whole of it: the plant as it stands, how many days in a row, what today still asks
- * for, the longest run so far, and the last seven days, each a dot that is filled if it
- * was listened on.
+ * for, the longest run so far, how many verses were recited today (against the day's
+ * target, if there is one), and the last seven days, each a dot that is filled if it
+ * counted, and ringed in the highlight colour if its target of verses was recited.
  */
 @Composable
 private fun Streak(summary: Summary) {
@@ -207,14 +209,17 @@ private fun Streak(summary: Summary) {
                 }
             }
         }
+        Recited(summary)
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
             for ((i, day) in summary.week.withIndex()) {
-                val done = day.second >= Summary.A_DAYS_LISTENING
+                val done = summary.counted(i)
                 val today = i == summary.week.lastIndex
                 Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Box(
                         Modifier.size(DAY).clip(CircleShape)
-                            .then(if (done) Modifier.background(colors.primary) else Modifier.border(if (today) 2.dp else 1.dp, if (today) colors.primary else colors.outlineVariant, CircleShape)),
+                            .then(if (done) Modifier.background(colors.primary) else Modifier.border(if (today) 2.dp else 1.dp, if (today) colors.primary else colors.outlineVariant, CircleShape))
+                            // The day's verses were all recited: a ring of the highlight colour round it.
+                            .then(if (summary.met(i)) Modifier.border(3.dp, LocalHighlight.current, CircleShape) else Modifier),
                         contentAlignment = Alignment.Center,
                     ) {
                         if (done) Canvas(Modifier.size(DAY * 0.6f)) { leaf(colors.onPrimary, Offset(size.width / 2, size.height * 0.95f), 0f, size.height * 0.9f) }
@@ -225,6 +230,31 @@ private fun Streak(summary: Summary) {
                     )
                 }
             }
+        }
+    }
+}
+
+/**
+ * How many verses were recited to the phone today: against the day's target as a bar that
+ * fills, or as a bare count where there is no target.
+ */
+@Composable
+fun Recited(summary: Summary, modifier: Modifier = Modifier) {
+    val colors = MaterialTheme.colorScheme
+    val recited = summary.recitedToday.verses
+    Column(modifier.fillMaxWidth().testTag("recited-today"), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        if (summary.target > 0) {
+            val met = recited >= summary.target
+            Text(
+                if (met) stringResource(R.string.recite_today_met) else stringResource(R.string.recite_today_of, recited, summary.target),
+                style = MaterialTheme.typography.bodyMedium, color = if (met) colors.primary else colors.onSurface,
+            )
+            LinearProgressIndicator(
+                progress = { (recited.toFloat() / summary.target).coerceIn(0f, 1f) }, modifier = Modifier.fillMaxWidth(),
+                color = if (met) LocalHighlight.current else colors.primary, trackColor = colors.surfaceContainerHighest, drawStopIndicator = {},
+            )
+        } else {
+            Text(stringResource(R.string.recite_today, recited), style = MaterialTheme.typography.bodyMedium)
         }
     }
 }

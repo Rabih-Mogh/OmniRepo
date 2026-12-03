@@ -142,6 +142,8 @@ private fun Screens(model: AppModel, choices: Choices) {
     val pins by model.marks.pins.collectAsStateWithLifecycle()
     val collections by model.marks.collections.collectAsStateWithLifecycle()
     val listening by model.stats.listening.collectAsStateWithLifecycle()
+    // How many verses the reader means to recite each day: the streak, the Stats tab and the Practise tab all show it.
+    var target by remember { mutableIntStateOf(Settings.reciteTarget(context)) }
     val mistakes by model.mistakes.tally.collectAsStateWithLifecycle()
 
     // One line of truth about the background work, so nothing ever just sits there unexplained.
@@ -242,7 +244,7 @@ private fun Screens(model: AppModel, choices: Choices) {
             // Not offered while that very recording is the one playing. Whether its sound is
             // still on the phone is looked up when the place or the playlists change, not
             // each time the screen is drawn.
-            streak = listening.summary(LocalDate.now()),
+            streak = listening.summary(LocalDate.now(), target),
             lastRead = remember(model.lastRead, playlists) { model.lastReadable() }
                 ?.takeIf { it.trackId != playback.trackId }?.let { place -> surahOf(place.surah)?.let { LastRead(it, place.verse) } },
             onLastRead = { model.lastReadable()?.let(model::continueFrom) },
@@ -253,7 +255,7 @@ private fun Screens(model: AppModel, choices: Choices) {
                 // Measured afresh each time the tab is opened: downloads come and go.
                 val space by produceState<Space?>(null) { value = model.space() }
                 StatsTab(
-                    listening.summary(LocalDate.now()),
+                    listening.summary(LocalDate.now(), target),
                     RecordingStats(tracks.count { it.ready }, tracks.size, tracks.filter { it.ready }.sumOf { it.seconds * 1000L }),
                     SavedStats(pins.size, collections.size, collections.sumOf { it.verses.size }),
                     space, modifier,
@@ -262,6 +264,7 @@ private fun Screens(model: AppModel, choices: Choices) {
             practice = { modifier ->
                 // Which surah to recite from is chosen first; its verses are stepped through on the next screen.
                 var choosing by remember { mutableStateOf(false) }
+                var daily by remember { mutableStateOf(false) }
                 // Opening the tab is reason enough to have the tajweed model fetched, so it is there when a verse is chosen.
                 LaunchedEffect(Unit) { model.wantTajweed() }
                 PracticeTab(
@@ -269,7 +272,10 @@ private fun Screens(model: AppModel, choices: Choices) {
                     onRecite = { choosing = true }, onExercise = { model.openExercise(it.ordinal) }, modifier = modifier,
                     tally = mistakes, canEcho = tracks.any { it.ready },
                     onLesson = model::openLesson, onWeak = model::openWeak, onMadd = { model.openMadd() }, onSpot = model::openSpot, onEcho = model::openEcho,
+                    summary = listening.summary(LocalDate.now(), target), onDaily = { daily = true },
                 )
+                // The day's target of verses, and the reminder of it.
+                if (daily) DailyDialog(target, onTarget = { target = it }, onDismiss = { daily = false })
                 // Or the verse is found by saying it: recited to the phone, looked up in the whole Quran, and gone to.
                 var finding by remember { mutableStateOf(false) }
                 if (choosing) SurahPicker(onPick = { choosing = false; model.openRecite(VerseRef(it, 1)) }, onDismiss = { choosing = false }, onRecite = { choosing = false; finding = true })
