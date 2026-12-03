@@ -77,6 +77,7 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
 import app.recitation.R
 import app.recitation.core.inPassages
+import app.recitation.core.Riwaya
 import app.recitation.core.surahOf
 import app.recitation.core.MORNING_ADHKAR
 import app.recitation.core.SURAHS
@@ -86,6 +87,8 @@ import app.recitation.data.Playlist
 import app.recitation.data.VerseRef
 import app.recitation.data.Summary
 import app.recitation.data.Track
+import app.recitation.data.ReadingOf
+import app.recitation.data.readingOf
 import app.recitation.prepare.PrepareWorker
 import app.recitation.prepare.Progress
 
@@ -670,9 +673,12 @@ fun RecordingsContent(
     nowPlaying: @Composable () -> Unit = {},
     onListenAgain: (Track) -> Unit = {},
     onListenToVerses: (Track, IntRange) -> Unit = { _, _ -> },
+    onReading: (Track, Riwaya?) -> Unit = { _, _ -> },
 ) {
     var picking by remember { mutableStateOf<Track?>(null) }
     var again by remember { mutableStateOf<Track?>(null) }
+    // The recording whose reading is being said.
+    var reading by remember { mutableStateOf<Track?>(null) }
     var menu by remember { mutableStateOf(false) }
     var removing by remember { mutableStateOf(false) }
     // The ones to get: whose sound isn't on the phone. One that is there is played, and listened to as it plays.
@@ -743,6 +749,8 @@ fun RecordingsContent(
                     onForget = { onForget(track) },
                     onListenAgain = { onListenAgain(track) },
                     onListenToVerses = { again = track },
+                    reading = readingOf(track, playlist.title),
+                    onPickReading = { reading = track },
                 )
             }
         }
@@ -751,6 +759,14 @@ fun RecordingsContent(
 
     picking?.let { track ->
         SurahPicker(onPick = { onSurah(track, it); picking = null }, onDismiss = { picking = null }, withTexts = true)
+    }
+    reading?.let { track ->
+        AlertDialog(
+            onDismissRequest = { reading = null },
+            title = { Text(stringResource(R.string.reading_title)) },
+            text = { RiwayaList(Riwaya.of(track.reading), onPick = { onReading(track, it); reading = null }) },
+            confirmButton = { TextButton(onClick = { reading = null }) { Text(stringResource(R.string.cancel)) } },
+        )
     }
     again?.let { track ->
         val verses = surahOf(track.surah)?.verses ?: 1
@@ -798,6 +814,8 @@ private fun RecordingRow(
     onListenAgain: () -> Unit,
     onListenToVerses: () -> Unit,
     canPickSurah: Boolean = true,
+    reading: ReadingOf? = null,
+    onPickReading: (() -> Unit)? = null,
 ) {
     var menu by remember { mutableStateOf(false) }
     val colors = MaterialTheme.colorScheme
@@ -864,6 +882,11 @@ private fun RecordingRow(
                     track.canPlay -> Pill(AppIcons.SoundPart, stringResource(R.string.state_playable), colors.onPrimaryContainer, colors.primaryContainer)
                 }
                 Text(clock((track.seconds * 1000).toInt()), style = MaterialTheme.typography.labelMedium, color = colors.onSurfaceVariant, maxLines = 1, softWrap = false)
+                // Its reading, where it isn't Hafs's: named if it is known, or said to sound like another.
+                if (reading != null && !reading.hafs) {
+                    val says = reading.riwaya?.let { readingName(it) } ?: stringResource(R.string.reading_by_sound)
+                    Pill(AppIcons.Book, reading.riwaya?.let { if (LocalConfiguration.current.locales[0].language == "ar") it.arabic else it.latin } ?: stringResource(R.string.reading_by_sound_short), colors.onSecondaryContainer, colors.secondaryContainer, Modifier.testTag("reading"), says = says)
+                }
                 // How the listening compares with playing the recording.
                 if (work != null && work.progress.speed > 0f) Text(times(work.progress.speed), style = MaterialTheme.typography.labelMedium, color = colors.primary, maxLines = 1, softWrap = false)
             }
@@ -893,10 +916,44 @@ private fun RecordingRow(
                 if (track.ready) DropdownMenuItem(text = { Text(stringResource(R.string.listen_again)) }, onClick = { menu = false; onListenAgain() })
                 // (Not some verses of the adhkar: which is said where isn't known verse by verse.)
                 if (track.ready && surah != null && !inPassages(track.surah)) DropdownMenuItem(text = { Text(stringResource(R.string.listen_again_verses)) }, onClick = { menu = false; onListenToVerses() })
+                // Which reading it is in: said by hand where the title doesn't, or says it wrongly. (The adhkar are in none.)
+                if (onPickReading != null && !inPassages(track.surah)) DropdownMenuItem(text = { Text(stringResource(R.string.reading_choose)) }, onClick = { menu = false; onPickReading() })
                 DropdownMenuItem(text = { Text(stringResource(R.string.forget)) }, onClick = { menu = false; onForget() })
             }
         }
     }
+    }
+}
+
+/** A reading by its transmitter and the reader he transmits from: "ورش عن نافع", "Warsh from Nafiʿ". */
+@Composable
+fun readingName(riwaya: Riwaya): String =
+    if (LocalConfiguration.current.locales[0].language == "ar") stringResource(R.string.reading_name, riwaya.arabic, riwaya.imam)
+    else stringResource(R.string.reading_name, riwaya.latin, riwaya.imamLatin)
+
+/**
+ * The readings to choose a recording's from: not stated first (it is then told by its
+ * title or its sound, and failing those taken for Hafs), then the twenty, two to a
+ * reader. [current] is the one said by hand, if any.
+ */
+@Composable
+fun RiwayaList(current: Riwaya?, onPick: (Riwaya?) -> Unit) {
+    val colors = MaterialTheme.colorScheme
+    LazyColumn(Modifier.height(420.dp).testTag("readings")) {
+        items(listOf<Riwaya?>(null) + Riwaya.entries) { riwaya ->
+            val here = riwaya == current
+            Row(
+                Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).selectable(selected = here, role = Role.RadioButton) { onPick(riwaya) }
+                    .background(if (here) colors.primaryContainer else Color.Transparent).padding(horizontal = 12.dp, vertical = 12.dp).testTag("reading-${riwaya?.key ?: "unstated"}"),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    if (riwaya == null) stringResource(R.string.reading_unstated) else readingName(riwaya), Modifier.weight(1f),
+                    style = MaterialTheme.typography.bodyLarge, color = if (here) colors.onPrimaryContainer else colors.onSurface,
+                )
+                if (here) Icon(AppIcons.Check, null, Modifier.size(20.dp), tint = colors.onPrimaryContainer)
+            }
+        }
     }
 }
 

@@ -451,6 +451,57 @@ What they are not: checked as the reader recites them (the rules are worked out 
 Quran's script), coloured by rule, or given word meanings and exegesis. Only the
 morning adhkar are there.
 
+### Readings other than Hafs
+
+The Quran is recited in ten readings, each handed down by two transmitters: twenty in
+all (`core/Riwaya.kt`). Everything in the app that goes by the text is for one of them,
+Hafs from ʿAsim: the words on the page, the meanings under them, the rules of tajweed and
+their colours, the lessons, and every correction. A recording in another reading is not
+turned away: it shares most of its words with Hafs, so it is listened to and its words
+are lit like any other, with the light off where the two differ. What the app does about
+it is say so, and not teach from it.
+
+**How a recording's reading is known**, the first of these that says anything
+(`data/Readings.kt`):
+
+1. **The listener says.** "Its reading", in a recording's menu, offers the twenty and
+   "not stated".
+2. **A title names it**: the recording's own, or its playlist's ("سورة يوسف برواية ورش عن
+   نافع", "Surah Maryam - Warsh"). A transmitter whose name is also an everyday name
+   (هشام، خلف، روح، إسحاق، إدريس) counts only where the title says it is a reading
+   ("برواية هشام", "خلف عن حمزة"): a reciter may be called so.
+3. **It sounds like another reading.** Hafs says every hamza. Warsh moves a hamza's vowel
+   on to the letter before it, or turns it into a long vowel, in about one place in
+   five. When a recording's words are placed, the hamzas the surah's text has are
+   counted, and how many of them were heard as hamzas (`Recital.place`); under nine in
+   ten, in a surah with thirty or more, the recording is said to sound unlike Hafs. The
+   sound does not say which reading it is: others ease the hamza too.
+4. Otherwise nothing says, and it is taken for Hafs, as nearly every recording is.
+
+| Placed by the app's own aligner | Hamzas heard as hamzas |
+|---|---|
+| Five expert reciters of Hafs, surahs 1, 67 and 78 (14 recordings) | 96% to 100% |
+| Abdul Basit, Hafs, surahs 25 and 76 | 99% (248 of 250) |
+| al-Husary, Hafs, surahs 25 and 76 | 100% (180 of 180) |
+| Abdul Basit, Warsh, surahs 25 and 76 | 79% (168 of 213) |
+| Ibrahim al-Dosary, Warsh, surahs 25 and 76 | 78% (169 of 216) |
+
+**What is done with one that isn't Hafs's.** Its row says so ("Warsh", or "Not Hafs?"
+where only the sound says), and under it, when it is played, the page says which reading
+it is in and that the page's words are Hafs's. It is left out of everything a learner is
+taught from: the words heard in a lesson, Spot the rule, Echo the reciter, and the
+reciter heard before and beside the reader's own recitation. A Warsh reciter says a ر
+light and eases a hamza where Hafs does not: right for Warsh, and a wrong pattern for a
+learner of Hafs.
+
+**What it does not do.** It shows no other reading's text, has no rules or lessons for
+one, and cannot check a reader reciting in one: such a reader would be corrected at
+every place the reading differs from Hafs. The model has a setting for Warsh, which the
+app does not use: told that a Warsh recording is Warsh, it wrote the same as when told
+it was Hafs on one recording, and all but the same on the other. Only Warsh has been tried; a reading that keeps its
+hamzas (Qalun mostly does) will not be told by its sound. A recording placed before this
+was added has no count of hamzas until it is listened to again.
+
 ### Tajweed
 
 The letters are coloured by the rule of recitation they fall under, and the light that
@@ -1289,7 +1340,7 @@ spelling they came with; the rest is downloaded if the script is chosen.
 in the form a phone can read, and a word in them is one drawn shape, so the letter-by-
 letter light and the app's own tajweed colours could not be shown on it. Nor other
 readings than Hafs: Quran.com has no text of them, and the recordings are lined up with
-Hafs.
+Hafs (see [Readings other than Hafs](#readings-other-than-hafs)).
 
 ### Lining words up with the sound
 

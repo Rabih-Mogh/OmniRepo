@@ -803,4 +803,12 @@
     <string name="dhikr_varied">In other words here</string>
     <string name="skip_repeats">Play each dhikr once</string>
     <string name="skip_repeats_body">Where the reciter says a dhikr again, the recording jumps on.</string>
+    <string name="reading_choose">Its reading</string>
+    <string name="reading_title">Which reading is this recording in?</string>
+    <string name="reading_unstated">Not stated (taken as Hafs)</string>
+    <string name="reading_name">%1$s from %2$s</string>
+    <string name="reading_by_sound">Sounds unlike Hafs</string>
+    <string name="reading_note">This recording is in the reading of %1$s. The page has the words of Hafs: where the two differ the light may be off, and this recording is not used in the lessons.</string>
+    <string name="reading_note_sound">This recording sounds like another reading than Hafs: it eases many hamzas that Hafs says, as Warsh does. The page has the words of Hafs, and this recording is not used in the lessons. If you know its reading, set it from the recording\'s menu.</string>
+    <string name="reading_by_sound_short">Not Hafs?</string>
 </resources>

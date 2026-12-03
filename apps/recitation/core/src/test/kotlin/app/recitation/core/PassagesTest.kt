@@ -122,6 +122,20 @@ class PassagesTest {
     }
 
     @Test
+    fun `placing a surah's words says how many of its hamzas were heard as hamzas`() {
+        val real = fatihah()
+        var due = -1
+        var heard = -1
+        val timings = Recital(1, real.verses).place(real.rows, real.frames) { d, h -> due = d; heard = h }
+        assertTrue(timings != null)
+        // Al-Fatihah has three (إِيَّاكَ twice, أَنْعَمْتَ), and a reciter of Hafs says all three. The hamza of the opening «أَعُوذُ» is not one of the surah's.
+        assertEquals(3, due)
+        assertEquals(3, heard)
+        // Asked for nothing, it says nothing, and places the words the same.
+        assertEquals(timings!!.verses.size, Recital(1, real.verses).place(real.rows, real.frames)!!.verses.size)
+    }
+
+    @Test
     fun `a passage that isn't said isn't found`() {
         val real = fatihah()
         val said = Passages.find(listOf(ikhlas, real.verses[1]), real.rows, real.frames)

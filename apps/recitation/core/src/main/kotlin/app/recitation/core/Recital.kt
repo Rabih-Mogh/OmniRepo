@@ -52,10 +52,24 @@ class Recital(surah: Int, verses: List<List<String>>, withOpening: Boolean = tru
      * frame each came from. Passages the reciter said twice are found too (see [Repeats]).
      * Null if the recording is too short to hold the surah.
      */
-    fun place(rows: FloatArray, frameOfRow: IntArray): Timings? {
+    fun place(rows: FloatArray, frameOfRow: IntArray, hamzas: ((due: Int, heard: Int) -> Unit)? = null): Timings? {
         val aligner = Aligner(rows, phones)
         val path = aligner.path() ?: return null
         val starts = aligner.starts(path)
+        // How many hamzas the text has, and how many of them were heard as hamzas: Hafs says
+        // all of his, and a reading that eases the hamza (Warsh moves its vowel on to the
+        // letter before, or turns it to a long vowel) says about one in five of them otherwise.
+        if (hamzas != null) {
+            var due = 0
+            var heard = 0
+            for ((i, phone) in phones.withIndex()) {
+                // Of the surah's own words: the opening formulas are said by some reciters and not by others.
+                if (phone.sound != Sound.HAMZA || wordOf[i] < 0) continue
+                due++
+                if (starts[i] >= 0 && aligner.score(i, starts[i]) > HAMZA_HEARD) heard++
+            }
+            hamzas(due, heard)
+        }
         val repeats = Repeats.find(phones, ordinal, rows, path, starts).mapNotNull { pass -> repeat(pass, frameOfRow) }
         val once = build(starts, frameOfRow, aligner::score, true, phones.size, Timings.COMPLETE)
         return Timings(once.verses, once.clarity, once.heardMs, repeats, method = Timings.METHOD)
@@ -87,6 +101,9 @@ class Recital(surah: Int, verses: List<List<String>>, withOpening: Boolean = tru
 
     private val basmalaSounds: Int by lazy { if (wordOf.count { it < 0 } > istiadhaSounds) wordOf.count { it < 0 } - istiadhaSounds else 0 }
     private val istiadhaSounds: Int by lazy { Phonemizer.verse(ISTIADHA.split(' ')).sumOf { it.size } }
+
+    /** A hamza was heard where the model gave it at least this score at the place the aligner put it (as [Timings.clarity] counts a sound). */
+    private val HAMZA_HEARD = -2.3f
 
     /** Words numbered in order, the opening formulas included, for telling where one ends. */
     private val ordinal: IntArray by lazy {
