@@ -479,6 +479,7 @@ internal fun said(c: Correction): Pair<String, String> {
         Fault.IDGHAM_GHUNNAH_SHORT -> stringResource(R.string.fault_idgham_ghunnah_short) to stringResource(R.string.fault_idgham_ghunnah_short_how, c.wanted)
         Fault.SHADDA_MISSING -> stringResource(R.string.fault_shadda_missing, c.wanted) to stringResource(R.string.fault_shadda_missing_how)
         Fault.QALQALAH_MISSING -> stringResource(R.string.fault_qalqalah_missing, c.wanted) to stringResource(R.string.fault_qalqalah_missing_how)
+        Fault.RA_LIGHT -> stringResource(R.string.fault_ra_light) to stringResource(R.string.fault_ra_light_how)
         // How the letter that was wanted is said, from where in the mouth: what a teacher would show.
         Fault.LETTER -> stringResource(R.string.fault_letter, c.heard, c.wanted) to
             (c.wanted.firstOrNull { it in TIP_LETTERS }?.let { tips[TIP_LETTERS.indexOf(it)] } ?: stringResource(R.string.fault_dropped_how))

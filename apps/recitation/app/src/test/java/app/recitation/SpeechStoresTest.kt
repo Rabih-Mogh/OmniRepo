@@ -70,6 +70,27 @@ class SpeechStoresTest {
     }
 
     @Test
+    fun `a phone with the model as it was published goes on using it until the newer file is fetched`() = runBlocking {
+        val model = ByteArray(200_000) { (it * 7).toByte() }
+        val store = tajweed(model)
+        // The file fetched before: the published model, which says nothing of weight.
+        val older = File(context.filesDir, "tajweed/${app.recitation.speech.TajweedStore.OLDER_NAME}")
+        older.parentFile!!.mkdirs()
+        java.io.RandomAccessFile(older, "rw").use { it.setLength(app.recitation.speech.TajweedStore.OLDER_BYTES) }
+        // There is a model to listen with, though not the one fetched now: that one is still to be had.
+        assertTrue(store.isReady)
+        assertFalse(store.isCurrent)
+        assertEquals(older, store.file)
+        var fetched = false
+        store.obtain { fetched = true }
+        assertTrue(fetched && store.isCurrent && store.isReady)
+        // Now the new one is the one opened, and the older file is gone.
+        assertEquals(app.recitation.speech.TajweedStore.NAME, store.file.name)
+        assertArrayEquals(model, store.file.readBytes())
+        assertFalse(older.exists())
+    }
+
+    @Test
     fun `a tajweed model damaged on the way is not kept`() = runBlocking {
         val store = tajweed(ByteArray(50_000) { it.toByte() }, checksum = "0".repeat(64))
         try {

@@ -57,9 +57,10 @@ class CorrectionsTest {
         assertEquals(Family.QUIET, Correction(Fault.IDGHAM_MISSED, clear = false, wanted = "ر").family)
         assertEquals(Family.ECHO, Correction(Fault.QALQALAH_MISSING, clear = false, wanted = "ب").family)
         assertEquals(null, Correction(Fault.LETTER, clear = true, wanted = "ق", heard = "ك").family)
-        // Every fault is placed, and every family but the heavy letters, which the model doesn't judge, has a fault that leads to it.
+        assertEquals(Family.HEAVY, Correction(Fault.RA_LIGHT, clear = false, wanted = "ر").family)
+        // Every fault is placed, and every family has a fault that leads to it: the heavy letters too, by a heavy ر said light.
         val reached = Fault.entries.flatMap { fault -> Madd.entries.mapNotNull { Correction(fault, clear = false, madd = it, wanted = "ي").family } + listOfNotNull(Correction(fault, clear = false, wanted = "ل").family) }.toSet()
-        assertEquals(Family.entries.toSet() - Family.HEAVY, reached)
+        assertEquals(Family.entries.toSet(), reached)
     }
 
     @Test

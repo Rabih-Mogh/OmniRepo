@@ -963,7 +963,7 @@ class AppModel(app: Application) : AndroidViewModel(app) {
      */
     fun wantTajweed() {
         val app = getApplication<Application>()
-        if (TajweedStore(app).isReady && EngineStore(app).isReady) return
+        if (TajweedStore(app).isCurrent && EngineStore(app).isReady) return
         Settings.setTajweedWanted(app, true)
         if (!paused) PrepareWorker.start(app)
     }

@@ -69,7 +69,8 @@ object Drills {
         Fault.IDGHAM_MISSED, Fault.IDGHAM_GHUNNAH_SHORT -> Topic.IDGHAM
         Fault.QALQALAH_MISSING -> Topic.QALQALAH
         Fault.LETTER -> Topic.LETTERS
-        Fault.SHADDA_MISSING, Fault.VOWEL, Fault.DROPPED, Fault.ADDED, Fault.WORD_MISSING -> null
+        // (A ر said light has no exercise of its own yet.)
+        Fault.SHADDA_MISSING, Fault.VOWEL, Fault.DROPPED, Fault.ADDED, Fault.WORD_MISSING, Fault.RA_LIGHT -> null
     }
 
     private fun topicOf(madd: Madd?): Topic = when (madd) {

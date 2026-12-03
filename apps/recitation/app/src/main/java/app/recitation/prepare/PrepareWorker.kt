@@ -1013,7 +1013,8 @@ class PrepareWorker(context: Context, params: WorkerParameters) : CoroutineWorke
         if (!Settings.tajweedWanted(context)) return
         val store = model
         var attempt = 0
-        while (!(store.isReady && engine.isReady)) {
+        // Until the file the app fetches now is here: a phone that has the one before it is given this one too.
+        while (!(store.isCurrent && engine.isReady)) {
             if (!online()) return
             try {
                 withContext(Dispatchers.IO) {

@@ -46,6 +46,9 @@ enum class Fault {
     /** No echo on a letter of qalqalah. */
     QALQALAH_MISSING,
 
+    /** A ر that is heavy said light. */
+    RA_LIGHT,
+
     /** Another letter said. */
     LETTER,
 
@@ -101,6 +104,7 @@ class Correction(
             // Merged through the nose into ي ن م و, whole into ل ر.
             Fault.IDGHAM_MISSED -> if (wanted.any { it in "لر" }) setOf(Rule.IDGHAM_BILA_GHUNNAH) else setOf(Rule.IDGHAM_GHUNNAH, Rule.IDGHAM_SHAFAWI)
             Fault.QALQALAH_MISSING -> setOf(Rule.QALQALAH)
+            Fault.RA_LIGHT -> setOf(Rule.TAFKHIM_RA)
             Fault.SHADDA_MISSING, Fault.LETTER, Fault.VOWEL, Fault.DROPPED, Fault.ADDED, Fault.WORD_MISSING -> emptySet()
         }
 
@@ -537,6 +541,32 @@ object Corrections {
                     if (!unsure(c.toFrom, c.toUntil)) notes[w] += Correction(Fault.ADDED, clear = true, heard = was)
                 }
                 Edits.Kind.SAME -> {}
+            }
+        }
+
+        // A ر with a fatha or a damma is heavy. Where the model that heard this has a word on weight, and
+        // says the ر was light, that is told. Only where the ر and its vowel were heard as the verse has
+        // them; and not in a word a breath ends on, where the model calls a ر light whatever it was (see
+        // the README: tried on experts, it called a third of the heavy ر in a verse's last word light).
+        if (heard.weights.size == got.length) {
+            val ending = expected.ends.toSet()
+            for (c in changes) {
+                if (c.kind != Edits.Kind.SAME) continue
+                var p = c.from
+                while (p < c.until) {
+                    if (ref[p] != 'ر') { p++; continue }
+                    var q = p
+                    while (q < c.until && ref[q] == 'ر') q++
+                    // Its own vowel, heard too: an a or a u.
+                    if (q < c.until && (ref[q] == 'َ' || ref[q] == 'ُ')) {
+                        val w = (0 until words).firstOrNull { p >= expected.spans[2 * it] && p < expected.spans[2 * it + 1] }
+                        val g = c.toFrom + (p - c.from)
+                        if (w != null && w !in ending && !passed[w] && heard.light(g) && !unsure(g, g + (q - p) + 1)) {
+                            notes[w] += Correction(Fault.RA_LIGHT, clear = false, wanted = "ر")
+                        }
+                    }
+                    p = q
+                }
             }
         }
 

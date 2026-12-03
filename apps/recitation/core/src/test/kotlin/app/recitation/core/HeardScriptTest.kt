@@ -52,4 +52,37 @@ class HeardScriptTest {
         assertEquals(true, heard.clearNun(0, 4).isNaN())
         assertEquals(true, HeardScript(heard.symbols, heard.sureness, heard.times).clearNun(0, 2).isNaN())
     }
+
+    /** One frame of the model's scores on weight: the likeliest of nothing (0), heavy (1), light (2), slightly heavy (3). */
+    private fun weight(best: Int) = FloatArray(HeardScript.WEIGHT_WIDTH) { if (it == best) ln(0.97f) else ln(0.01f) }
+
+    @Test
+    fun `each sound's weight is what the model wrote nearest to where the sound begins`() {
+        // A ر at frame 1 and its a at 3; then, ten frames of silence on, a ر at 14 and a ك at 16.
+        val sounds = mapOf(1 to 'ر', 3 to 'َ', 14 to 'ر', 16 to 'ك')
+        val frames = List(22) { t -> sounds[t]?.let { frame(it to 0.99f) } ?: frame(null to 0.99f) }
+        // On weight it wrote: heavy at frame 2 and held it, light at 4, slightly heavy at 15, and nothing after.
+        val written = mapOf(2 to 1, 3 to 1, 4 to 2, 15 to 3)
+        val weights = List(22) { t -> weight(written[t] ?: 0) }
+        val heard = HeardScript.read(frames.flatMap { it.toList() }.toFloatArray(), frames.size, weights.flatMap { it.toList() }.toFloatArray())
+        assertEquals("رَرك", heard.symbols)
+        // The first ر: heavy, written a frame after it began.
+        assertEquals(HeardScript.HEAVY, heard.weights[0])
+        assertEquals(false, heard.light(0))
+        // The second ر: slightly heavy counts as heavy. The ك after it takes the same word, a frame away.
+        assertEquals(HeardScript.HEAVY, heard.weights[2])
+        assertEquals(HeardScript.HEAVY, heard.weights[3])
+        // Light is light.
+        val light = HeardScript.read(frames.flatMap { it.toList() }.toFloatArray(), frames.size, List(22) { t -> weight(if (t == 1 || t == 14) 2 else 0) }.flatMap { it.toList() }.toFloatArray())
+        assertEquals(true, light.light(0))
+        assertEquals(true, light.light(2))
+        // A word on weight more than a few frames from a sound is not about it.
+        val far = HeardScript.read(frames.flatMap { it.toList() }.toFloatArray(), frames.size, List(22) { t -> weight(if (t == 1) 2 else 0) }.flatMap { it.toList() }.toFloatArray())
+        assertEquals(true, far.light(0))
+        assertEquals(HeardScript.UNSAID, far.weights[2])
+        // A model with no such output says nothing of weight, and nothing is taken for light.
+        val none = HeardScript.read(frames.flatMap { it.toList() }.toFloatArray(), frames.size)
+        assertEquals(0, none.weights.size)
+        assertEquals(false, none.light(0))
+    }
 }

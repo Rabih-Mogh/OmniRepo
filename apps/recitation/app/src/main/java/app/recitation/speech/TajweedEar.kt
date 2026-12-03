@@ -26,20 +26,33 @@ import kotlinx.coroutines.withContext
  * say when each word is recited ([Listener]), and to a reader reciting, to go over how
  * they said it ([TajweedEar]). It is fetched once, from the app's own repository, by the
  * background work that fetches everything else (see PrepareWorker), and kept on the phone.
+ *
+ * The file the app fetches now is that model with one output more: whether each sound
+ * was said heavy or light (see models/tajweed-v2/README.md). A phone that has the file as
+ * it was published goes on using it, with nothing said of weight, until this one has been
+ * fetched; then the older file is deleted.
  */
 class TajweedStore(context: Context, private val source: String = SOURCE, private val bytes: Long = BYTES, private val checksum: String = SHA256) {
 
     private val dir = File(context.filesDir, "tajweed")
-    val file = File(dir, NAME)
+    private val current = File(dir, NAME)
+    private val older = File(dir, OLDER_NAME)
 
-    val isReady: Boolean get() = file.length() == bytes
+    /** Whether the file the app fetches now is on the phone, whole. */
+    val isCurrent: Boolean get() = current.length() == bytes
+
+    /** Whether there is a model to listen with: the current file, or the one before it. */
+    val isReady: Boolean get() = isCurrent || older.length() == OLDER_BYTES
+
+    /** The model to open: the current file once it is here, the older one until then. */
+    val file: File get() = if (isCurrent || older.length() != OLDER_BYTES) current else older
 
     /**
      * Puts the model on the phone if it isn't there yet, reporting progress 0..1. A
      * download that was cut short carries on from where it stopped.
      */
     suspend fun obtain(onProgress: (Float) -> Unit) = withContext(Dispatchers.IO) {
-        if (isReady) return@withContext
+        if (isCurrent) return@withContext
         dir.mkdirs()
         val part = File(dir, "$NAME.part")
         if (part.length() >= bytes) part.delete()
@@ -78,9 +91,11 @@ class TajweedStore(context: Context, private val source: String = SOURCE, privat
             part.delete()
             throw IOException("The tajweed model was damaged on the way. Try again.")
         }
-        file.delete()
-        if (!part.renameTo(file)) throw IOException("Couldn't save the tajweed model.")
-        file.setReadOnly()
+        current.delete()
+        if (!part.renameTo(current)) throw IOException("Couldn't save the tajweed model.")
+        current.setReadOnly()
+        // The file it takes the place of is of no more use.
+        older.delete()
     }
 
     private fun sha256(file: File): String {
@@ -111,10 +126,15 @@ class TajweedStore(context: Context, private val source: String = SOURCE, privat
             return had
         }
 
-        private const val NAME = "tajweed-v2-int8.onnx"
-        const val BYTES = 23_173_931L
-        private const val SHA256 = "79cca1a2fc7ef81e325a3071a5f26cfec69203ef2c63177549065cdc1022c373"
-        private const val SOURCE = "https://raw.githubusercontent.com/Rabih-Mogh/OmniRepo/main/apps/recitation/models/tajweed-v2/model-int8.onnx"
+        /** The model's file on the phone. */
+        const val NAME = "tajweed-v2-int8-weight.onnx"
+        const val BYTES = 23_182_387L
+        private const val SHA256 = "9a2e7de15002086b9fb5e7d16ebe8a127f2ffcddae04ad53488d5e9c6ee3009b"
+        private const val SOURCE = "https://raw.githubusercontent.com/Rabih-Mogh/OmniRepo/main/apps/recitation/models/tajweed-v2/model-int8-weight.onnx"
+
+        /** The file fetched before this one: the model as it was published, with no output on weight. */
+        const val OLDER_NAME = "tajweed-v2-int8.onnx"
+        const val OLDER_BYTES = 23_173_931L
     }
 }
 
@@ -123,7 +143,7 @@ class TajweedStore(context: Context, private val source: String = SOURCE, privat
  * sound, and answers with what it heard in the Quran phonetic script. The engine must
  * have been started (see [EngineStore.start]).
  */
-class TajweedEar(model: File) : AutoCloseable {
+class TajweedEar(val model: File) : AutoCloseable {
 
     private val env = OrtEnvironment.getEnvironment()
     private val session: OrtSession = env.createSession(
@@ -141,8 +161,8 @@ class TajweedEar(model: File) : AutoCloseable {
         val body = minOf(sound.size, LONGEST_SECONDS * Mel.SAMPLE_RATE)
         val padded = FloatArray(body + 2 * lead)
         System.arraycopy(sound, 0, padded, lead, body)
-        val all = session.scores(env, padded)
-        return HeardScript.read(all, all.size / (HeardScript.ALPHABET.length + 1))
+        val (all, weight) = session.heard(env, padded)
+        return HeardScript.read(all, all.size / (HeardScript.ALPHABET.length + 1), weight)
     }
 
     override fun close() = session.close()
@@ -164,7 +184,14 @@ private const val HAFS = 0L
  * between -1 and 1): for every 20 ms of it, the log of the chance of "nothing here" and
  * then of each symbol of the phonetic script. Sound past thirty seconds is left out.
  */
-internal fun OrtSession.scores(env: OrtEnvironment, sound: FloatArray): FloatArray {
+internal fun OrtSession.scores(env: OrtEnvironment, sound: FloatArray): FloatArray = heard(env, sound, withWeight = false).first
+
+/**
+ * The same, and with it what the model's second output says of [sound], where the file
+ * opened has one: for every 20 ms, its scores for nothing, heavy, light and slightly
+ * heavy. Null with the model as it was published, which has no such output.
+ */
+internal fun OrtSession.heard(env: OrtEnvironment, sound: FloatArray, withWeight: Boolean = true): Pair<FloatArray, FloatArray?> {
     val frames = Mel.frames(sound.size)
     val mel = Mel.of(sound)
     // An even number of its frames, as its first layers halve them.
@@ -174,7 +201,8 @@ internal fun OrtSession.scores(env: OrtEnvironment, sound: FloatArray): FloatArr
         OnnxTensor.createTensor(env, LongBuffer.wrap(longArrayOf(HAFS)), longArrayOf(1)).use { reading ->
             run(mapOf("mel" to picture, "riwaya" to reading)).use { result ->
                 val scores = (result[0] as OnnxTensor).floatBuffer // [1, frames / 2, symbols + 1]
-                return FloatArray(scores.remaining()).also { scores.get(it) }
+                val weight = if (withWeight && result.size() > 1) (result[1] as OnnxTensor).floatBuffer else null // [1, frames / 2, 4]
+                return FloatArray(scores.remaining()).also { scores.get(it) } to weight?.let { w -> FloatArray(w.remaining()).also { w.get(it) } }
             }
         }
     }

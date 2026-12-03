@@ -682,9 +682,12 @@ internal object Ears {
     private var ear: TajweedEar? = null
 
     @Synchronized
-    fun get(context: Context): TajweedEar = ear ?: run {
+    fun get(context: Context): TajweedEar {
+        val file = TajweedStore(context).file
+        // Opened on the file that was here before a newer one was fetched: that one is opened in its place.
+        ear?.let { if (it.model == file) return it else runCatching { it.close() } }
         EngineStore(context).start()
-        TajweedEar(TajweedStore(context).file).also { ear = it }
+        return TajweedEar(file).also { ear = it }
     }
 }
 

@@ -45,6 +45,7 @@ class Follower(private val verses: List<List<WordForms>>, opening: List<WordForm
     private var rivals = FloatArray(0)
     private var nuns = FloatArray(0) // what is kept of each sound for telling a clear nun (see HeardScript.clearNun)
     private var frames = IntArray(0)
+    private var weights = ByteArray(0) // whether each sound was said heavy or light (see HeardScript.weights)
     private var began = FloatArray(0) // when each sound began, in seconds
     private var ended = FloatArray(0) // and when it ended: where the next began, or the stretch's own end
     private var silences = FloatArray(0)
@@ -68,6 +69,7 @@ class Follower(private val verses: List<List<WordForms>>, opening: List<WordForm
         val kept = heard.nuns.size == count && heard.frames.size == count
         nuns += if (kept) heard.nuns else FloatArray(count)
         frames += if (kept) heard.frames else IntArray(count)
+        weights += if (heard.weights.size == count) heard.weights else ByteArray(count)
         began += FloatArray(heard.symbols.length) { heard.times[it] + at }
         ended += FloatArray(heard.symbols.length) { heard.times[it + 1] + at }
         val moved = FloatArray(silences.size) { silences[it] + at }
@@ -183,7 +185,7 @@ class Follower(private val verses: List<List<WordForms>>, opening: List<WordForm
             val b = maxOf(a, ends[k])
             val v = from + k - lead
             if (v >= 0 && b - a >= 2) {
-                val script = HeardScript(heard.substring(a, b), sureness.copyOfRange(a, b), times(a, b), rivals.copyOfRange(a, b), nuns.copyOfRange(a, b), frames.copyOfRange(a, b))
+                val script = HeardScript(heard.substring(a, b), sureness.copyOfRange(a, b), times(a, b), rivals.copyOfRange(a, b), nuns.copyOfRange(a, b), frames.copyOfRange(a, b), weights.copyOfRange(a, b))
                 val recited = Expected.recited(verses[v], script.symbols, silences = Silences.among(script.times, silences))
                 out += Finished(v, Corrections.of(recited, script, tempo = tempo), began[a], ended[b - 1])
             }

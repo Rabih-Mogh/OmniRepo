@@ -115,6 +115,17 @@ class BesideScreenTest {
         assertEquals(1, compose.onAllNodes(hasTestTag("beside-both")).fetchSemanticsNodes().size)
     }
 
+    @Test
+    @Config(qualifiers = "en-rUS-w411dp-h891dp-420dpi")
+    fun aHeavyRaSaidLightIsToldInWordsWithItsRulesColour() {
+        val word = WordRecited(2, false, listOf(Correction(Fault.RA_LIGHT, clear = false, wanted = "ر")), emptyList())
+        show("en-day-ra-light") { CorrectionsCard(word) }
+        compose.onNodeWithText("The ر sounded light; here it is heavy").assertIsDisplayed()
+        // A fine point, under the family of the heavy letters, as on the page.
+        compose.onNodeWithTag("rule-family", useUnmergedTree = true).assertExists()
+        assertEquals(app.recitation.core.Family.HEAVY, word.corrections.single().family)
+    }
+
     private fun heard(index: Int, from: Float, until: Float) = WordRecited(index, false, emptyList(), emptyList(), heardFrom = from, heardUntil = until)
 
     @Test
