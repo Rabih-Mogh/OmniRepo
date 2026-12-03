@@ -1,11 +1,14 @@
 package app.safeguard.ui
 
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Shapes
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.unit.dp
 
 // Every role is set: anything left out falls back to Material's purple baseline.
 // Green for what is in place, amber for what is waiting, red for what needs doing.
@@ -87,8 +90,17 @@ private val Night = darkColorScheme(
     surfaceContainerHighest = Color(0xFF2D3735),
 )
 
+// Rounder than Material's own: input boxes, panels and dialogs share one soft corner.
+private val Round = Shapes(
+    extraSmall = RoundedCornerShape(10.dp),
+    small = RoundedCornerShape(12.dp),
+    medium = RoundedCornerShape(18.dp),
+    large = RoundedCornerShape(22.dp),
+    extraLarge = RoundedCornerShape(28.dp),
+)
+
 /** Light or dark as the phone is set. */
 @Composable
 fun SafeguardTheme(content: @Composable () -> Unit) {
-    MaterialTheme(colorScheme = if (isSystemInDarkTheme()) Night else Day, content = content)
+    MaterialTheme(colorScheme = if (isSystemInDarkTheme()) Night else Day, shapes = Round, content = content)
 }

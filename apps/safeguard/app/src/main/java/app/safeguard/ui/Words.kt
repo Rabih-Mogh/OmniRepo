@@ -61,17 +61,28 @@ object Words {
         else -> context.getString(R.string.limit_hours, days(context, hours.days), time(context, hours.from), time(context, hours.to))
     }
 
-    /** A waiting change, as a line in the list of them. */
-    fun change(context: Context, change: Change, rules: Rules): String = when (change) {
+    /** A waiting change, as a line in the list of them. [hidden], it doesn't name what is blocked. */
+    fun change(context: Context, change: Change, rules: Rules, hidden: Boolean = false): String = when (change) {
         Change.Unlock -> context.getString(R.string.change_unlock)
-        is Change.Drop -> context.getString(
-            when (change.list) {
-                Listed.SITE -> R.string.change_drop_site
-                Listed.KEYWORD -> R.string.change_drop_keyword
-                Listed.APP -> R.string.change_drop_app
-            },
-            change.value,
-        )
+        is Change.Drop ->
+            if (hidden) {
+                context.getString(
+                    when (change.list) {
+                        Listed.SITE -> R.string.change_drop_a_site
+                        Listed.KEYWORD -> R.string.change_drop_a_keyword
+                        Listed.APP -> R.string.change_drop_an_app
+                    },
+                )
+            } else {
+                context.getString(
+                    when (change.list) {
+                        Listed.SITE -> R.string.change_drop_site
+                        Listed.KEYWORD -> R.string.change_drop_keyword
+                        Listed.APP -> R.string.change_drop_app
+                    },
+                    change.value,
+                )
+            }
         is Change.DropLimit ->
             context.getString(R.string.change_drop_limit, rules.limits.firstOrNull { it.id == change.id }?.name ?: change.id)
         is Change.PutLimit -> context.getString(R.string.change_put_limit, change.limit.name)

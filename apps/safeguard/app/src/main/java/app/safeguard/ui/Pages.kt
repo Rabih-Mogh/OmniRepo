@@ -7,21 +7,22 @@ import android.provider.Settings
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.InputChip
+import androidx.compose.material3.FilledIconButton
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -34,6 +35,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -48,29 +50,38 @@ import app.safeguard.core.Listed
 import app.safeguard.data.Store
 import app.safeguard.guard.Admin
 
-/** The time limits: each one's use today and closed hours, opening to be changed. */
+/** The time limits: each one's use today as a bar, and its closed hours, opening to be changed. */
 @Composable
 internal fun LimitsPage(limits: List<Limit>, today: Map<String, Long>, onOpen: (Limit) -> Unit, onBack: () -> Unit) {
     val context = LocalContext.current
-    PageFrame(stringResource(R.string.limits_title), onBack) {
+    val colors = MaterialTheme.colorScheme
+    PageFrame(stringResource(R.string.limits_title), onBack, spacing = 12) {
         About(stringResource(R.string.limits_about))
         for (limit in limits) {
-            Card(onClick = { onOpen(limit) }, modifier = Modifier.fillMaxWidth()) {
-                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text(limit.name, style = MaterialTheme.typography.titleMedium)
-                    Text(
-                        limit.minutesPerDay?.let { stringResource(R.string.limit_used, (today[limit.id] ?: 0) / 60_000, it) }
-                            ?: stringResource(R.string.limit_no_allowance),
-                        style = MaterialTheme.typography.bodyMedium,
-                    )
-                    Text(
-                        Words.hours(context, limit.hours),
-                        style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
+            Panel(onClick = { onOpen(limit) }) {
+                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(limit.name, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
+                        Sign(Glyph.FORWARD, size = 20.dp, tint = colors.onSurfaceVariant)
+                    }
+                    val minutes = limit.minutesPerDay
+                    if (minutes != null) {
+                        val spent = (today[limit.id] ?: 0) / 60_000
+                        Bar(if (minutes == 0) 1f else spent.toFloat() / minutes, full = spent >= minutes)
+                        Text(stringResource(R.string.limit_used, spent, minutes), style = MaterialTheme.typography.bodyMedium)
+                    } else {
+                        Text(stringResource(R.string.limit_no_allowance), style = MaterialTheme.typography.bodyMedium)
+                    }
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Sign(Glyph.CLOCK, size = 16.dp, tint = colors.onSurfaceVariant)
+                        Text(Words.hours(context, limit.hours), style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant)
+                    }
                 }
             }
         }
-        OutlinedButton(onClick = { onOpen(Limit(id = "limit-" + System.currentTimeMillis(), name = "")) }) {
+        FilledTonalButton(onClick = { onOpen(Limit(id = "limit-" + System.currentTimeMillis(), name = "")) }) {
+            Sign(Glyph.PLUS, size = 18.dp)
+            Spacer(Modifier.size(8.dp))
             Text(stringResource(R.string.limit_add))
         }
     }
@@ -78,15 +89,19 @@ internal fun LimitsPage(limits: List<Limit>, today: Map<String, Long>, onOpen: (
 
 /** The blocked apps. They go by name, so one that isn't on the phone can be blocked as well as one that is. */
 @Composable
-internal fun AppsPage(apps: Set<String>, leaving: Set<String>, ask: (Change) -> Unit, onBack: () -> Unit) {
+internal fun AppsPage(apps: Set<String>, leaving: Set<String>, sight: Sight, ask: (Change) -> Unit, onBack: () -> Unit) {
     var choosing by remember { mutableStateOf(false) }
     var ticked by remember { mutableStateOf(emptySet<String>()) }
     ListPage(
-        stringResource(R.string.apps_title), stringResource(R.string.apps_about), stringResource(R.string.apps_hint),
-        items = apps, leaving = leaving, clean = { it.trim().ifEmpty { null } },
+        stringResource(R.string.apps_title), stringResource(R.string.apps_about), stringResource(R.string.apps_hint), Glyph.APPS,
+        items = apps, leaving = leaving, sight = sight, clean = { it.trim().ifEmpty { null } },
         onAdd = { ask(Change.Add(Listed.APP, it)) }, onDrop = { ask(Change.Drop(Listed.APP, it)) }, onBack = onBack,
     ) {
-        OutlinedButton(onClick = { choosing = true }) { Text(stringResource(R.string.apps_choose)) }
+        OutlinedButton(onClick = { choosing = true }) {
+            Sign(Glyph.APPS, size = 18.dp)
+            Spacer(Modifier.size(8.dp))
+            Text(stringResource(R.string.apps_choose))
+        }
     }
     if (choosing) {
         AppPicker(
@@ -99,24 +114,27 @@ internal fun AppsPage(apps: Set<String>, leaving: Set<String>, ask: (Change) -> 
             },
             title = stringResource(R.string.apps_choose),
             byName = true,
-            fixed = apps,
+            // Out of sight, the picker doesn't give away which apps are already blocked.
+            fixed = if (sight.hidden) emptySet() else apps,
         )
     }
 }
 
 /**
- * A page holding a list of short entries with a box to add one. Tapping an entry takes it
- * off; one that is waiting to come off ([leaving]) is struck through until it does. [more]
- * goes under the box.
+ * A page holding a list of short entries, with a box to add one. The entries are kept out
+ * of sight like a password: until the phone's lock is entered only their number is shown,
+ * though more can be added. In sight, each has a button that takes it off; one that is
+ * waiting to come off ([leaving]) is struck through until it does. [more] goes under the box.
  */
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun ListPage(
     title: String,
     about: String,
     hint: String,
+    glyph: Glyph,
     items: Set<String>,
     leaving: Set<String>,
+    sight: Sight,
     clean: (String) -> String?,
     onAdd: (String) -> Unit,
     onDrop: (String) -> Unit,
@@ -135,60 +153,105 @@ internal fun ListPage(
             entry = ""
         }
     }
+    val colors = MaterialTheme.colorScheme
 
     PageFrame(title, onBack) {
         About(about)
-        if (items.isNotEmpty()) {
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                for (item in items) {
-                    val remove = stringResource(R.string.remove_item, item)
-                    InputChip(
-                        selected = false,
-                        onClick = { onDrop(item) },
-                        label = { Text(item, textDecoration = if (item in leaving) TextDecoration.LineThrough else null) },
-                        trailingIcon = { Text("✕", color = MaterialTheme.colorScheme.onSurfaceVariant) },
-                        modifier = Modifier.semantics { contentDescription = remove },
-                    )
-                }
-            }
-        }
-        Row(verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            OutlinedTextField(
+        Row(verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            Field(
                 value = entry,
                 onValueChange = {
                     entry = it
                     wrong = false
                 },
                 modifier = Modifier.weight(1f),
-                singleLine = true,
-                placeholder = { Text(hint) },
-                isError = wrong,
-                supportingText = if (wrong && error != null) ({ Text(error) }) else null,
+                hint = hint,
+                glyph = glyph,
+                wrong = wrong,
+                note = error.takeIf { wrong },
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
                 keyboardActions = KeyboardActions(onDone = { add() }),
             )
-            Button(onClick = add, enabled = entry.isNotBlank(), modifier = Modifier.padding(top = 4.dp)) { Text(stringResource(R.string.add)) }
+            val adding = stringResource(R.string.add)
+            FilledIconButton(
+                onClick = add, enabled = entry.isNotBlank(),
+                modifier = Modifier.padding(top = 4.dp).size(48.dp).semantics { contentDescription = adding },
+            ) { Sign(Glyph.PLUS) }
         }
         more()
+
+        when {
+            items.isEmpty() -> About(stringResource(R.string.none_yet))
+            sight.hidden -> Panel {
+                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                        ToneBadge(Glyph.LOCK)
+                        Column {
+                            Text(pluralStringResource(R.plurals.entries, items.size, items.size), style = MaterialTheme.typography.titleMedium)
+                            Text(stringResource(R.string.hidden_title), style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant)
+                        }
+                    }
+                    Text(stringResource(R.string.hidden_body), style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant)
+                    Button(onClick = sight.onShow) {
+                        Sign(Glyph.EYE, size = 18.dp)
+                        Spacer(Modifier.size(8.dp))
+                        Text(stringResource(R.string.show))
+                    }
+                }
+            }
+            else -> {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        pluralStringResource(R.plurals.entries, items.size, items.size),
+                        Modifier.weight(1f).padding(start = 4.dp),
+                        style = MaterialTheme.typography.titleSmall, color = colors.primary,
+                    )
+                    TextButton(onClick = sight.onHide) {
+                        Sign(Glyph.EYE_OFF, size = 18.dp)
+                        Spacer(Modifier.size(8.dp))
+                        Text(stringResource(R.string.hide))
+                    }
+                }
+                Panel {
+                    Column {
+                        items.forEachIndexed { index, item ->
+                            if (index > 0) HorizontalDivider(color = colors.outlineVariant.copy(alpha = 0.5f))
+                            Row(Modifier.padding(start = 16.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                                Text(
+                                    item, Modifier.weight(1f),
+                                    textDecoration = if (item in leaving) TextDecoration.LineThrough else null,
+                                    color = if (item in leaving) colors.onSurfaceVariant else LocalContentColor.current,
+                                )
+                                val remove = stringResource(R.string.remove_item, item)
+                                IconButton(onClick = { onDrop(item) }, modifier = Modifier.semantics { contentDescription = remove }) {
+                                    Sign(Glyph.CLOSE, size = 18.dp, tint = colors.onSurfaceVariant)
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
     }
 }
 
 /** Whether the rules are locked, with the way in and the way out; the changes that are waiting; and how long they wait. */
 @Composable
-internal fun LockPage(book: Book, ask: (Change) -> Unit, onBack: () -> Unit) {
+internal fun LockPage(book: Book, hidden: Boolean, ask: (Change) -> Unit, onBack: () -> Unit) {
     val context = LocalContext.current
     val rules = book.rules
     val period = Words.period(context, rules.waitHours)
     var confirming by remember { mutableStateOf(false) }
     val colors = MaterialTheme.colorScheme
+    val tone = if (rules.locked) Tone.GOOD else Tone.PLAIN
 
     PageFrame(stringResource(R.string.lock_page), onBack) {
-        Card(
-            Modifier.fillMaxWidth(),
-            colors = if (rules.locked) CardDefaults.cardColors(colors.primaryContainer, colors.onPrimaryContainer) else CardDefaults.cardColors(),
-        ) {
-            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(stringResource(if (rules.locked) R.string.lock_on_title else R.string.lock_off_title), style = MaterialTheme.typography.titleMedium)
+        Panel(tone = tone) {
+            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                    ToneBadge(if (rules.locked) Glyph.LOCK else Glyph.UNLOCK, tone)
+                    Text(stringResource(if (rules.locked) R.string.lock_on_title else R.string.lock_off_title), style = MaterialTheme.typography.titleLarge)
+                }
                 Text(
                     if (rules.locked) stringResource(R.string.lock_on_body, period) else stringResource(R.string.lock_off_body),
                     style = MaterialTheme.typography.bodyMedium,
@@ -198,30 +261,40 @@ internal fun LockPage(book: Book, ask: (Change) -> Unit, onBack: () -> Unit) {
                         Text(stringResource(R.string.unlock_ask))
                     }
                 } else {
-                    Button(onClick = { confirming = true }) { Text(stringResource(R.string.lock)) }
-                }
-            }
-        }
-
-        if (book.pending.isNotEmpty()) {
-            Section(stringResource(R.string.waiting_title)) {
-                for (pending in book.pending) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Column(Modifier.weight(1f)) {
-                            Text(Words.change(context, pending.change, rules))
-                            Text(
-                                stringResource(R.string.waiting_in, Words.left(context, pending.left)),
-                                style = MaterialTheme.typography.bodySmall, color = colors.tertiary,
-                            )
-                        }
-                        TextButton(onClick = { Store.cancel(context, pending.change) }) { Text(stringResource(R.string.withdraw)) }
+                    Button(onClick = { confirming = true }) {
+                        Sign(Glyph.LOCK, size = 18.dp)
+                        Spacer(Modifier.size(8.dp))
+                        Text(stringResource(R.string.lock))
                     }
                 }
             }
         }
 
-        Section(stringResource(R.string.wait_title), stringResource(R.string.wait_about)) {
-            Column {
+        if (book.pending.isNotEmpty()) {
+            Label(stringResource(R.string.waiting_title))
+            Panel {
+                Column {
+                    book.pending.forEachIndexed { index, pending ->
+                        if (index > 0) HorizontalDivider(color = colors.outlineVariant.copy(alpha = 0.5f))
+                        Row(Modifier.padding(start = 16.dp, end = 4.dp, top = 8.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Column(Modifier.weight(1f)) {
+                                Text(Words.change(context, pending.change, rules, hidden))
+                                Text(
+                                    stringResource(R.string.waiting_in, Words.left(context, pending.left)),
+                                    style = MaterialTheme.typography.bodySmall, color = colors.tertiary,
+                                )
+                            }
+                            TextButton(onClick = { Store.cancel(context, pending.change) }) { Text(stringResource(R.string.withdraw)) }
+                        }
+                    }
+                }
+            }
+        }
+
+        Label(stringResource(R.string.wait_title))
+        About(stringResource(R.string.wait_about))
+        Panel {
+            Column(Modifier.padding(vertical = 4.dp)) {
                 for (hours in WAITS) {
                     Row(
                         Modifier.fillMaxWidth().clickable(enabled = hours != rules.waitHours) { ask(Change.Wait(hours)) },
@@ -258,7 +331,7 @@ private val WAITS = listOf(1, 6, 12, 24, 48, 72, 168)
 @Composable
 internal fun SetupPage(setup: Setup, locked: Boolean, onStopAdmin: () -> Unit, onBack: () -> Unit) {
     val context = LocalContext.current
-    PageFrame(stringResource(R.string.setup_title), onBack) {
+    PageFrame(stringResource(R.string.setup_title), onBack, spacing = 12) {
         Step(
             on = setup.watching, onTitle = stringResource(R.string.watch_on_title),
             offTitle = stringResource(R.string.watch_off_title), body = stringResource(R.string.watch_off_body),
@@ -298,13 +371,13 @@ private fun Step(
     onAction: () -> Unit,
     more: @Composable () -> Unit = {},
 ) {
-    val colors = MaterialTheme.colorScheme
-    Card(
-        Modifier.fillMaxWidth(),
-        colors = if (on) CardDefaults.cardColors() else CardDefaults.cardColors(colors.errorContainer, colors.onErrorContainer),
-    ) {
-        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text(if (on) onTitle else offTitle, style = MaterialTheme.typography.titleMedium)
+    val tone = if (on) Tone.PLAIN else Tone.WARN
+    Panel(tone = tone) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                if (on) ToneBadge(Glyph.CHECK, Tone.GOOD) else ToneBadge(Glyph.ALERT, Tone.WARN)
+                Text(if (on) onTitle else offTitle, style = MaterialTheme.typography.titleMedium)
+            }
             if (!on) {
                 Text(body, style = MaterialTheme.typography.bodyMedium)
                 Button(onClick = onAction) { Text(action) }
@@ -326,21 +399,5 @@ private fun Context.open(intent: Intent) {
         } catch (_: Exception) {
             // No settings to open.
         }
-    }
-}
-
-/** A line about what a page is for. */
-@Composable
-private fun About(text: String) {
-    Text(text, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-}
-
-/** A heading, a line about what is under it, and what is under it. */
-@Composable
-private fun Section(title: String, about: String? = null, content: @Composable () -> Unit) {
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text(title, style = MaterialTheme.typography.titleLarge)
-        about?.let { About(it) }
-        content()
     }
 }

@@ -20,6 +20,11 @@ resists being switched off, loosened or uninstalled.
   Nothing else is closed for showing its name: app stores, chats and web pages stay open.
   If a blocked app is installed, Safeguard asks Android to remove it the moment it lands,
   and Android's own prompt for installing one from a file is closed.
+- **Out of sight like a password**: the blocked apps, websites and words are counted on
+  the first page but not named. Their pages show them only after the phone's own lock is
+  entered (fingerprint or face where set up, or its PIN, pattern or password), and they
+  go out of sight again when the app is left. More can be added without it. While they
+  are out of sight a waiting change says "Stop blocking a website" and not which one.
 - **Blocked websites**: closed in any browser, with everything under them
   (`example.com` also covers `m.example.com`).
 - **Blocked words**: a browser page that shows one of them, in its address or its text, is closed.
@@ -91,6 +96,10 @@ switched on, and work down its cards. Each one has a button that opens the right
   its device owner, which this version doesn't do.
 - **Locked, any settings page that names Safeguard is closed**, including the list of all
   apps while Safeguard's row is on screen. Use the search in the settings to reach other apps.
+- **What the hiding doesn't cover**: the screen that comes up over something closed still
+  says what it was (the website, or the word a page showed), and the time limits and their
+  websites are always in sight. A phone with no screen lock has nothing to ask for, so
+  there the blocked entries are shown on a tap.
 - **Not tried on a phone yet.** The rules, the waiting, the service's decisions and the
   screens are tested on a computer (see below). How each phone's settings, stores and
   browsers present themselves to the service is only known from running it there.
@@ -109,7 +118,8 @@ safeguard/
 └── app/    Android app (Kotlin, Jetpack Compose, Material 3)
     ├── data/    The rules, waiting changes and the day's use, kept in SharedPreferences
     ├── guard/   The accessibility service that watches and closes; the device admin receiver
-    ├── ui/      The first page and the page for each kind of rule, the limit editor, the screen shown over what was closed
+    ├── ui/      The first page and the page for each kind of rule, the limit editor, the screen shown over what was closed;
+    │            the icons, drawn in code so that no icon library ships with the app
     └── update/  The self-updater
 ```
 
@@ -174,6 +184,7 @@ at the bottom of the first page.
 | Accessibility service | See which app is in front, read browser pages, Android's install prompt and settings pages, and step back out of what is closed |
 | Device admin app (no policies) | Android won't uninstall the app while this is on |
 | `INTERNET` | Only to check for and download the app's own updates |
+| `USE_BIOMETRIC` | Asking for the phone's own lock before what is blocked is shown. The check is Android's; the app never sees what is entered |
 | `REQUEST_INSTALL_PACKAGES`, `UPDATE_PACKAGES_WITHOUT_USER_ACTION` | Installing those updates |
 | `REQUEST_DELETE_PACKAGES` | Asking Android to remove a blocked app that has just been installed; Android still asks you |
 | `FOREGROUND_SERVICE`, `FOREGROUND_SERVICE_DATA_SYNC` | Keep an update downloading when the screen turns off |

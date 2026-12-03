@@ -2,20 +2,10 @@ package app.safeguard.ui
 
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardColors
-import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -28,17 +18,14 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LifecycleResumeEffect
+import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.safeguard.R
 import app.safeguard.core.Book
@@ -84,6 +71,13 @@ fun Home() {
         }
     }
 
+    // What is blocked is kept out of sight like a password: shown only once the phone's own
+    // lock has been entered, and out of sight again as soon as the app is left.
+    var shown by remember { mutableStateOf(false) }
+    LifecycleStartEffect(Unit) { onStopOrDispose { shown = false } }
+    val show = rememberOwnerCheck(stringResource(R.string.show_prompt)) { shown = true }
+    val sight = Sight(hidden = !shown, onShow = show, onHide = { shown = false })
+
     val ask: (Change) -> Unit = { change ->
         val waits = rules.locked && change.loosens(rules)
         Store.ask(context, change)
@@ -120,25 +114,27 @@ fun Home() {
 
     val leaving = book.pending.mapNotNull { it.change as? Change.Drop }
     when (page) {
-        Screen.HOME -> Overview(book, setup) { page = it }
+        Screen.HOME -> Overview(book, setup, hidden = !shown) { page = it }
         Screen.LIMITS -> LimitsPage(
             limits = rules.limits,
             today = used.millis.takeIf { used.day == LocalDate.now().toString() }.orEmpty(),
             onOpen = { editing = it },
             onBack = back,
         )
-        Screen.APPS -> AppsPage(rules.apps, leaving.values(Listed.APP), ask, back)
+        Screen.APPS -> AppsPage(rules.apps, leaving.values(Listed.APP), sight, ask, back)
         Screen.SITES -> ListPage(
-            stringResource(R.string.sites_title), stringResource(R.string.sites_about), stringResource(R.string.sites_hint),
-            items = rules.sites, leaving = leaving.values(Listed.SITE), clean = Page::site, error = stringResource(R.string.sites_error),
+            stringResource(R.string.sites_title), stringResource(R.string.sites_about), stringResource(R.string.sites_hint), Glyph.GLOBE,
+            items = rules.sites, leaving = leaving.values(Listed.SITE), sight = sight,
+            clean = Page::site, error = stringResource(R.string.sites_error),
             onAdd = { ask(Change.Add(Listed.SITE, it)) }, onDrop = { ask(Change.Drop(Listed.SITE, it)) }, onBack = back,
         )
         Screen.WORDS -> ListPage(
-            stringResource(R.string.keywords_title), stringResource(R.string.keywords_about), stringResource(R.string.keywords_hint),
-            items = rules.keywords, leaving = leaving.values(Listed.KEYWORD), clean = { it.trim().lowercase().ifEmpty { null } },
+            stringResource(R.string.keywords_title), stringResource(R.string.keywords_about), stringResource(R.string.keywords_hint), Glyph.WORDS,
+            items = rules.keywords, leaving = leaving.values(Listed.KEYWORD), sight = sight,
+            clean = { it.trim().lowercase().ifEmpty { null } },
             onAdd = { ask(Change.Add(Listed.KEYWORD, it)) }, onDrop = { ask(Change.Drop(Listed.KEYWORD, it)) }, onBack = back,
         )
-        Screen.LOCK -> LockPage(book, ask, back)
+        Screen.LOCK -> LockPage(book, hidden = !shown, ask = ask, onBack = back)
         Screen.SETUP -> SetupPage(
             setup = setup,
             locked = rules.locked,
@@ -153,16 +149,33 @@ fun Home() {
 
 private fun List<Change.Drop>.values(list: Listed): Set<String> = filter { it.list == list }.mapTo(HashSet()) { it.value }
 
-/** The first page: one row for each of the others, saying what is on it. */
+/** Whether what is blocked is out of sight, and the ways to bring it into sight and put it away again. */
+internal class Sight(val hidden: Boolean, val onShow: () -> Unit, val onHide: () -> Unit)
+
+/** The first page: how things stand, and one row for each of the other pages, saying what is on it. */
 @Composable
-private fun Overview(book: Book, setup: Setup, open: (Screen) -> Unit) {
+private fun Overview(book: Book, setup: Setup, hidden: Boolean, open: (Screen) -> Unit) {
     val context = LocalContext.current
     val rules = book.rules
     val comma = stringResource(R.string.comma)
     val none = stringResource(R.string.none_yet)
     val colors = MaterialTheme.colorScheme
 
-    PageFrame(stringResource(R.string.app_name), onBack = null, spacing = 12) {
+    PageColumn(spacing = 10) {
+        Row(
+            Modifier.padding(top = 8.dp, bottom = 8.dp),
+            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp),
+        ) {
+            if (setup.watching) IconBadge(Glyph.SHIELD, colors.primary, colors.onPrimary, 52.dp) else IconBadge(Glyph.ALERT, colors.error, colors.onError, 52.dp)
+            Column {
+                Text(stringResource(R.string.app_name), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold)
+                Text(
+                    stringResource(if (setup.watching) R.string.watch_on_title else R.string.watch_off_title),
+                    style = MaterialTheme.typography.bodyMedium, color = if (setup.watching) colors.primary else colors.error,
+                )
+            }
+        }
+
         val missing = listOfNotNull(
             stringResource(R.string.setup_watch).takeIf { !setup.watching },
             stringResource(R.string.setup_admin).takeIf { !setup.admin },
@@ -171,77 +184,63 @@ private fun Overview(book: Book, setup: Setup, open: (Screen) -> Unit) {
         // Until the phone has everything switched on, that comes first.
         if (missing.isNotEmpty()) {
             Entry(
-                stringResource(R.string.setup_title), listOf(stringResource(R.string.setup_missing, missing.joinToString(comma))),
-                CardDefaults.cardColors(colors.errorContainer, colors.onErrorContainer),
+                Glyph.ALERT, stringResource(R.string.setup_title),
+                listOf(stringResource(R.string.setup_missing, missing.joinToString(comma))), Tone.WARN,
             ) { open(Screen.SETUP) }
         }
 
-        Entry(stringResource(R.string.limits_title), listOf(rules.limits.joinToString(comma) { it.name }.ifEmpty { none })) { open(Screen.LIMITS) }
-        Entry(stringResource(R.string.apps_title), listOf(rules.apps.joinToString(comma).ifEmpty { none })) { open(Screen.APPS) }
-        Entry(stringResource(R.string.sites_title), listOf(rules.sites.joinToString(comma).ifEmpty { none })) { open(Screen.SITES) }
-        Entry(stringResource(R.string.keywords_title), listOf(rules.keywords.joinToString(comma).ifEmpty { none })) { open(Screen.WORDS) }
+        Label(stringResource(R.string.rules_title))
+        Entry(Glyph.CLOCK, stringResource(R.string.limits_title), listOf(rules.limits.joinToString(comma) { it.name }.ifEmpty { none })) {
+            open(Screen.LIMITS)
+        }
+        // What is blocked is only counted here; its page shows it once the phone's lock is entered.
+        Entry(Glyph.APPS, stringResource(R.string.apps_title), listOf(count(rules.apps.size, none))) { open(Screen.APPS) }
+        Entry(Glyph.GLOBE, stringResource(R.string.sites_title), listOf(count(rules.sites.size, none))) { open(Screen.SITES) }
+        Entry(Glyph.WORDS, stringResource(R.string.keywords_title), listOf(count(rules.keywords.size, none))) { open(Screen.WORDS) }
 
+        Label(stringResource(R.string.protection_title))
         Entry(
+            if (rules.locked) Glyph.LOCK else Glyph.UNLOCK,
             stringResource(R.string.lock_page),
             listOfNotNull(
                 stringResource(if (rules.locked) R.string.lock_on_title else R.string.lock_off_title),
                 stringResource(R.string.wait_change, Words.period(context, rules.waitHours)),
                 book.pending.takeIf { it.isNotEmpty() }
-                    ?.let { waiting -> stringResource(R.string.waiting_list, waiting.joinToString(comma) { Words.change(context, it.change, rules) }) },
+                    ?.let { waiting -> stringResource(R.string.waiting_list, waiting.joinToString(comma) { Words.change(context, it.change, rules, hidden) }) },
             ),
-            if (rules.locked) CardDefaults.cardColors(colors.primaryContainer, colors.onPrimaryContainer) else CardDefaults.cardColors(),
+            if (rules.locked) Tone.GOOD else Tone.PLAIN,
         ) { open(Screen.LOCK) }
 
-        if (missing.isEmpty()) Entry(stringResource(R.string.setup_title), listOf(stringResource(R.string.setup_done))) { open(Screen.SETUP) }
+        if (missing.isEmpty()) {
+            Entry(Glyph.CHECK, stringResource(R.string.setup_title), listOf(stringResource(R.string.setup_done))) { open(Screen.SETUP) }
+        }
 
         VersionFooter()
     }
 }
 
-/** A row of the first page: the name of a page, what is on it in a line or more, and an arrow into it. */
 @Composable
-private fun Entry(title: String, lines: List<String>, colors: CardColors = CardDefaults.cardColors(), onClick: () -> Unit) {
-    Card(onClick = onClick, modifier = Modifier.fillMaxWidth(), colors = colors) {
-        Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+private fun count(size: Int, none: String): String = if (size == 0) none else pluralStringResource(R.plurals.entries, size, size)
+
+/** A row of the first page: an icon, the name of a page, what is on it in a line or more, and an arrow into it. */
+@Composable
+private fun Entry(glyph: Glyph, title: String, lines: List<String>, tone: Tone = Tone.PLAIN, onClick: () -> Unit) {
+    Panel(tone = tone, onClick = onClick) {
+        Row(
+            Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
+            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp),
+        ) {
+            ToneBadge(glyph, tone)
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(title, style = MaterialTheme.typography.titleMedium)
                 for (line in lines) {
-                    Text(line, style = MaterialTheme.typography.bodyMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    Text(
+                        line, style = MaterialTheme.typography.bodyMedium, maxLines = 2, overflow = TextOverflow.Ellipsis,
+                        color = LocalContentColor.current.copy(alpha = 0.78f),
+                    )
                 }
             }
-            Arrow(back = false)
+            Sign(Glyph.FORWARD, size = 20.dp)
         }
-    }
-}
-
-/** A page: its name, the way back when there is one, and what is on it. */
-@Composable
-internal fun PageFrame(title: String, onBack: (() -> Unit)?, spacing: Int = 16, content: @Composable ColumnScope.() -> Unit) {
-    Column(
-        Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(20.dp),
-        verticalArrangement = Arrangement.spacedBy(spacing.dp),
-    ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            if (onBack != null) {
-                val back = stringResource(R.string.back)
-                IconButton(onClick = onBack, modifier = Modifier.semantics { contentDescription = back }) { Arrow(back = true) }
-            }
-            Text(title, style = MaterialTheme.typography.headlineMedium)
-        }
-        content()
-    }
-}
-
-/** An arrow head pointing into a page, or [back] out of one, whichever way the language reads. */
-@Composable
-private fun Arrow(back: Boolean) {
-    val color = LocalContentColor.current
-    val toTheLeft = back == (LocalLayoutDirection.current == LayoutDirection.Ltr)
-    Canvas(Modifier.size(20.dp)) {
-        val tip = if (toTheLeft) size.width * 0.3f else size.width * 0.7f
-        val tail = size.width - tip
-        val width = 2.dp.toPx()
-        drawLine(color, Offset(tail, size.height * 0.15f), Offset(tip, size.height * 0.5f), width, StrokeCap.Round)
-        drawLine(color, Offset(tip, size.height * 0.5f), Offset(tail, size.height * 0.85f), width, StrokeCap.Round)
     }
 }

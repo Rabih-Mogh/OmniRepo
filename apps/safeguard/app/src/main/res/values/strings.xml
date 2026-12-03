@@ -12,6 +12,19 @@
     <string name="back">Back</string>
     <string name="none_yet">None yet</string>
     <string name="waiting_list">Waiting: %1$s</string>
+    <string name="rules_title">Rules</string>
+    <string name="protection_title">Protection</string>
+    <plurals name="entries">
+        <item quantity="one">%1$d entry</item>
+        <item quantity="other">%1$d entries</item>
+    </plurals>
+
+    <!-- What is blocked is kept out of sight like a password -->
+    <string name="hidden_title">Hidden</string>
+    <string name="hidden_body">What you block is kept out of sight like a password. Use the phone\'s fingerprint, face, PIN, pattern or password to see the entries or take one off. You can add more without it.</string>
+    <string name="show">Show</string>
+    <string name="hide">Hide</string>
+    <string name="show_prompt">Show what you blocked</string>
 
     <!-- Setting up -->
     <string name="setup_title">Setup</string>
@@ -70,6 +83,9 @@
     <string name="change_drop_site">Stop blocking %1$s</string>
     <string name="change_drop_keyword">Stop blocking the word “%1$s”</string>
     <string name="change_drop_app">Stop blocking the app %1$s</string>
+    <string name="change_drop_a_site">Stop blocking a website</string>
+    <string name="change_drop_a_keyword">Stop blocking a word</string>
+    <string name="change_drop_an_app">Stop blocking an app</string>
     <string name="change_drop_limit">Remove the limit on %1$s</string>
     <string name="change_put_limit">Loosen the limit on %1$s</string>
     <string name="change_wait">Shorten the waiting period to %1$s</string>
@@ -108,7 +124,7 @@
 
     <!-- The lists -->
     <string name="apps_title">Blocked apps</string>
-    <string name="apps_about">These can\'t be opened. Nothing else is closed for showing one\'s name, and app stores are left alone. If one is installed, Safeguard asks Android to remove it the moment it arrives, and it stays closed whether or not you agree. Android\'s own prompt for installing one from a file is closed. Choose apps that are on the phone, or type the name of one that isn\'t, as the store shows it, like TikTok.</string>
+    <string name="apps_about">These can\'t be opened. If one is installed, Safeguard asks Android to remove it as soon as it arrives. App stores, and anything else that only shows its name, are left alone. Choose apps on the phone, or type the name of one that isn\'t, like TikTok.</string>
     <string name="removing">%1$s is on your list of blocked apps. Safeguard is asking Android to remove it.</string>
     <string name="apps_choose">Choose from this phone</string>
     <string name="apps_hint">App name</string>
