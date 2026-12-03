@@ -114,6 +114,21 @@ class Reciter(private val context: Context, private val scope: CoroutineScope, p
         if (canPlay(word)) player.play(sound, word.heardFrom - BEFORE_SECONDS, word.heardUntil + AFTER_SECONDS)
     }
 
+    /** The verse recited last as the microphone took it, while it is the one on show; null otherwise. Nothing of it is kept beyond the screen. */
+    val lastTake: FloatArray? get() = take?.takeIf { takeOf == verse }
+
+    /** Plays the whole of it back, from the first of [words] that was heard to the last; false if there is nothing to play. */
+    fun playAll(words: List<WordRecited>): Boolean {
+        val sound = lastTake ?: return false
+        val heard = words.filter { it.heardFrom >= 0f && it.heardUntil > it.heardFrom }
+        if (heard.isEmpty()) return false
+        player.play(sound, heard.minOf { it.heardFrom } - BEFORE_SECONDS, heard.maxOf { it.heardUntil } + AFTER_SECONDS)
+        return true
+    }
+
+    /** Stops what is being played back. */
+    fun hush() = player.stop()
+
     /** Lets go of what it holds for playing back: when its screen goes. */
     fun release() {
         player.stop()

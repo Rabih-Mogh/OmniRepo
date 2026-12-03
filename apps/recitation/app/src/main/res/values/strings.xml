@@ -769,4 +769,17 @@
     <string name="practice_weak_due">Put right before and back for another go today: %1$d</string>
     <string name="practice_weak_later">Put right and waiting to come back: %1$d</string>
     <string name="practice_weak_how">A verse you put right comes back after a day, then three days, a week and three weeks. It is let go once it was sound every time.</string>
+    <string name="beside_title">Beside the reciter</string>
+    <string name="beside_both">Reciter, then you</string>
+    <string name="beside_working">Setting the two side by side…</string>
+    <string name="beside_pace">You: %1$s s · Reciter: %2$s s</string>
+    <string name="beside_faster">You recited it faster than the reciter.</string>
+    <string name="beside_slower">You recited it slower than the reciter.</string>
+    <string name="beside_same">About the reciter\'s pace.</string>
+    <string name="beside_range">Your voice moved over %1$s semitones; the reciter\'s over %2$s.</string>
+    <string name="beside_you">You</string>
+    <string name="beside_reciter">Reciter</string>
+    <string name="beside_lines">Your voice\'s line and the reciter\'s over the verse</string>
+    <string name="beside_how">Each line is a voice\'s rise and fall over the verse\'s words, about its own middle note, read from the right. Following the reciter\'s line is a way to learn by ear. None of it is a rule of tajweed.</string>
+    <string name="recite_hear_word">Hear the reciter say it</string>
 </resources>
