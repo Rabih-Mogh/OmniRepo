@@ -15,10 +15,11 @@ resists being switched off, loosened or uninstalled.
 
   A new install starts with limits for YouTube, Facebook and Instagram: 30 minutes a day,
   closed Monday to Friday from 9:00 to 17:00. Change them, or add limits for other apps.
-- **Blocked apps**: apps that can't be opened or installed. Choose them from the apps on
-  the phone, or type the name of one that isn't on it. A blocked app is closed when it is
-  opened, and so are its page in the app store and Android's install prompt for it, so an
-  app can be blocked before it is ever installed.
+- **Blocked apps**: apps that can't be opened. Choose them from the apps on the phone, or
+  type the name of one that isn't on it. A blocked app is closed whenever it is opened.
+  Nothing else is closed for showing its name: app stores, chats and web pages stay open.
+  If a blocked app is installed, Safeguard asks Android to remove it the moment it lands,
+  and Android's own prompt for installing one from a file is closed.
 - **Blocked websites**: closed in any browser, with everything under them
   (`example.com` also covers `m.example.com`).
 - **Blocked words**: a browser page that shows one of them, in its address or its text, is closed.
@@ -53,13 +54,16 @@ switched on, and work down its cards. Each one has a button that opens the right
 ## How it works, and its limits
 
 - **Seeing what is in front**: an accessibility service is told by Android when the window
-  in front changes. For most apps it only learns which app that is. In browsers, app
-  stores and the phone's settings it also reads the text on screen: the address bar and
-  page for websites and words, the store page for app names, and the settings page to
-  see whether it is about Safeguard. Nothing it reads is kept, and nothing leaves the phone.
+  in front changes. For most apps it only learns which app that is. In browsers, Android's
+  install prompt and the phone's settings it also reads the text on screen: the address
+  bar and page for websites and words, the prompt for the app it is about, and the
+  settings page to see whether it is about Safeguard. Nothing it reads is kept, and
+  nothing leaves the phone.
 - **Closing**: a closed app is covered by a screen that says why, and **OK** goes to the
-  home screen. A closed page (a website, a store page, a settings page) is stepped back
-  out of first, so the app it was in stays usable.
+  home screen. A closed page (a website, an install prompt, a settings page) is stepped
+  back out of first, a step at a time until what is in front is allowed, and only then
+  is the reason shown, so the app it was in stays usable. A page that three steps don't
+  get out of is covered like a whole app. Either way it ends: nothing is closed in a circle.
 - **Counting time**: a limit's time runs while one of its apps, or a browser on one of its
   sites, is in front with the screen on. Picture-in-picture and sound playing in the
   background don't count.
@@ -68,9 +72,13 @@ switched on, and work down its cards. Each one has a button that opens the right
   named like an address bar. A browser that shows its address some other way won't have
   its websites recognised; blocked words on the page still are.
 - **Blocked apps go by name**: an app is blocked when its name on the phone contains the
-  name on the list, so "TikTok" also covers "TikTok Lite". In the app stores (Google Play,
-  Galaxy Store, AppGallery, GetApps, F-Droid, Aurora Store) and Android's install prompt, a
-  page is closed whenever a listed name is on it, which includes search results that show it.
+  name on the list, so "TikTok" also covers "TikTok Lite".
+- **A blocked app can still be installed from an app store.** Android gives an ordinary
+  app no say in what a store installs, so the stores are left alone. When a blocked app
+  lands on the phone, Safeguard asks Android to remove it; Android asks you, and the
+  answer is yours. Until it is yes the app sits on the phone and is closed whenever it
+  is opened. Only an install from a file goes through Android's own prompt, and that
+  prompt is closed for a blocked app (recognised in English and Arabic).
 - **The waiting period can't be skipped by setting the clock**: it is measured by how long
   the phone has been running, not by the clock. Across a restart it goes by the clock.
 - **Closed hours and the daily allowance do go by the phone's clock.** Setting the time or
@@ -163,10 +171,11 @@ at the bottom of the first page.
 
 | Permission | Why |
 |---|---|
-| Accessibility service | See which app is in front, read browser, store and settings pages, and step back out of what is closed |
+| Accessibility service | See which app is in front, read browser pages, Android's install prompt and settings pages, and step back out of what is closed |
 | Device admin app (no policies) | Android won't uninstall the app while this is on |
 | `INTERNET` | Only to check for and download the app's own updates |
 | `REQUEST_INSTALL_PACKAGES`, `UPDATE_PACKAGES_WITHOUT_USER_ACTION` | Installing those updates |
+| `REQUEST_DELETE_PACKAGES` | Asking Android to remove a blocked app that has just been installed; Android still asks you |
 | `FOREGROUND_SERVICE`, `FOREGROUND_SERVICE_DATA_SYNC` | Keep an update downloading when the screen turns off |
 | `WAKE_LOCK` | Keep the phone awake while an update downloads |
 | `POST_NOTIFICATIONS` | An update's download progress (Android 13+) |

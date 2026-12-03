@@ -9,11 +9,11 @@ data class Front(
     /** The app's name as the phone shows it. */
     val label: String,
     val browser: Boolean = false,
-    /** An app store, or Android's own install prompt. */
-    val store: Boolean = false,
+    /** Android's own prompt for installing an app, which a file from outside an app store goes through. */
+    val installer: Boolean = false,
     /** The phone's settings, or anything else an app can be switched off or removed from. */
     val settings: Boolean = false,
-    /** The text on screen; only read for browsers, stores and settings. */
+    /** The text on screen; only read for browsers, the install prompt and settings. */
     val seen: List<Seen> = emptyList(),
     /** The website a browser is on, when the caller knows better than [seen] does. */
     val host: String? = null,
@@ -35,11 +35,15 @@ sealed interface Verdict {
     /** Allowed, and the time spent counts against the limit with this id. */
     data class Counting(val limit: String) : Verdict
 
-    /** [page] when what is closed is something inside the app (a website, a store page, a settings page) and not the app itself. */
+    /** [page] when what is closed is something inside the app (a website, an install prompt, a settings page) and not the app itself. */
     data class Closed(val why: Why, val page: Boolean) : Verdict
 }
 
 object Judge {
+
+    /** The entry on the list of blocked apps that the app [app], called [label] on the phone, falls under. */
+    fun named(rules: Rules, app: String, label: String): String? =
+        rules.apps.firstOrNull { app.equals(it, ignoreCase = true) || Page.mentions(label, it) }
 
     /**
      * What to do about [front] at [now]. [own] are the names this app goes by, which a
@@ -50,9 +54,10 @@ object Judge {
             return Verdict.Closed(Why.Guarded, page = true)
         }
 
-        rules.apps.firstOrNull { front.app.equals(it, ignoreCase = true) || Page.mentions(front.label, it) }
-            ?.let { return Verdict.Closed(Why.Never(it), page = false) }
-        if (front.store) {
+        named(rules, front.app, front.label)?.let { return Verdict.Closed(Why.Never(it), page = false) }
+        // App stores are left alone, whatever they show. Android's prompt is where an install
+        // is said yes to, and its prompt for removing an app is let through.
+        if (front.installer && front.seen.any { Page.installs(it.text) }) {
             rules.apps.firstOrNull { name -> front.seen.any { Page.mentions(it.text, name) } }
                 ?.let { return Verdict.Closed(Why.Never(it), page = true) }
         }

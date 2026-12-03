@@ -4,7 +4,7 @@
     <string name="app_name">Safeguard</string>
 
     <!-- What Android shows about the app in its own settings -->
-    <string name="watch_about">Safeguard sees which app is in front, and reads the text on screen in browsers, app stores and the phone\'s settings, to close what you asked it to close. Nothing it sees is kept or leaves the phone.</string>
+    <string name="watch_about">Safeguard sees which app is in front, and reads the text on screen in browsers, Android\'s install prompt and the phone\'s settings, to close what you asked it to close. Nothing it sees is kept or leaves the phone.</string>
     <string name="admin_about">Keeps Safeguard from being uninstalled while this is on. It uses no other device admin power.</string>
     <string name="admin_warning">Safeguard can be uninstalled once this is off.</string>
 
@@ -108,7 +108,8 @@
 
     <!-- The lists -->
     <string name="apps_title">Blocked apps</string>
-    <string name="apps_about">These can\'t be opened, and their page in the app store and Android\'s install prompt are closed, so they can\'t be installed either. Choose apps that are on the phone, or type the name of one that isn\'t, as the store shows it, like TikTok.</string>
+    <string name="apps_about">These can\'t be opened. Nothing else is closed for showing one\'s name, and app stores are left alone. If one is installed, Safeguard asks Android to remove it the moment it arrives, and it stays closed whether or not you agree. Android\'s own prompt for installing one from a file is closed. Choose apps that are on the phone, or type the name of one that isn\'t, as the store shows it, like TikTok.</string>
+    <string name="removing">%1$s is on your list of blocked apps. Safeguard is asking Android to remove it.</string>
     <string name="apps_choose">Choose from this phone</string>
     <string name="apps_hint">App name</string>
     <string name="sites_title">Blocked websites</string>

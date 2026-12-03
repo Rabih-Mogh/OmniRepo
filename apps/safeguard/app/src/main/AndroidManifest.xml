@@ -5,6 +5,8 @@
          The internet is used for nothing else. -->
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+    <!-- To ask Android to remove a blocked app that has just been installed. Android still asks the user. -->
+    <uses-permission android:name="android.permission.REQUEST_DELETE_PACKAGES" />
     <uses-permission android:name="android.permission.UPDATE_PACKAGES_WITHOUT_USER_ACTION" />
     <!-- Keep the update downloading, with its progress in a notification, when the screen turns off. -->
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />

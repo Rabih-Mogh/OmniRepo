@@ -83,7 +83,22 @@ class WatchTest {
 
     private fun blocked(): Intent? = shadowOf(app).nextStartedActivity?.takeIf { it.component?.className == BlockActivity::class.java.name }
 
-    private fun steppedBack() = AccessibilityService.GLOBAL_ACTION_BACK in shadowOf(watch).globalActionsPerformed
+    private fun stepsBack() = shadowOf(watch).globalActionsPerformed.count { it == AccessibilityService.GLOBAL_ACTION_BACK }
+
+    private fun steppedBack() = stepsBack() > 0
+
+    private fun later(seconds: Long) = shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(seconds))
+
+    private fun tiktokOnThePhone() {
+        val tiktok = PackageInfo().apply {
+            packageName = "com.zhiliaoapp.musically"
+            applicationInfo = ApplicationInfo().apply {
+                packageName = "com.zhiliaoapp.musically"
+                nonLocalizedLabel = "TikTok"
+            }
+        }
+        shadowOf(app.packageManager).installPackage(tiktok)
+    }
 
     @Test
     fun `an app in its closed hours is covered and left by going home`() {
@@ -130,16 +145,55 @@ class WatchTest {
     fun `a blocked website is stepped back out of, in the browser`() {
         Store.ask(app, Change.Add(Listed.SITE, "reddit.com"))
         show("com.android.chrome", Seen("old.reddit.com/r/all", "com.android.chrome:id/url_bar", editable = true), Seen("Popular posts"))
+        // The reason waits until the step back has landed somewhere open.
+        assertNull(blocked())
+        assertTrue(steppedBack())
+        show("com.android.chrome", Seen("example.com", "com.android.chrome:id/url_bar", editable = true))
         val block = blocked()!!
         assertFalse(block.getBooleanExtra("leave", true))
         assertEquals("reddit.com is on your list of blocked websites.", block.getStringExtra("reason"))
-        assertTrue(steppedBack())
+        assertEquals(1, stepsBack())
+    }
+
+    @Test
+    fun `stepping back goes on while the page behind is closed too, and the reason is shown once`() {
+        Store.ask(app, Change.Add(Listed.SITE, "reddit.com"))
+        show("com.android.chrome", Seen("old.reddit.com/r/all/top", "com.android.chrome:id/url_bar", editable = true))
+        // The page behind it is on the same website.
+        show("com.android.chrome", Seen("old.reddit.com/r/all", "com.android.chrome:id/url_bar", editable = true))
+        // The first step is given its time before the second is taken.
+        assertEquals(1, stepsBack())
+        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(700))
+        assertEquals(2, stepsBack())
+        assertNull(blocked())
+
+        show("com.android.chrome", Seen("example.com", "com.android.chrome:id/url_bar", editable = true))
+        assertFalse(blocked()!!.getBooleanExtra("leave", true))
+        assertNull(blocked())
+    }
+
+    @Test
+    fun `a page that stepping back doesn't get out of is covered, and nothing goes round in a circle`() {
+        Store.ask(app, Change.Add(Listed.SITE, "reddit.com"))
+        show("com.android.chrome", Seen("old.reddit.com/r/all", "com.android.chrome:id/url_bar", editable = true))
+        later(10)
+        assertEquals(3, stepsBack())
+        // Covered like a whole app: leaving the reason goes to the home screen.
+        assertTrue(blocked()!!.getBooleanExtra("leave", false))
+        assertNull(blocked())
+
+        // The reason is in front now, and stays the only thing that happened.
+        show(app.packageName)
+        later(60)
+        assertEquals(3, stepsBack())
+        assertNull(blocked())
     }
 
     @Test
     fun `a blocked word on a page closes it`() {
         Store.ask(app, Change.Add(Listed.KEYWORD, "casino"))
         show("com.android.chrome", Seen("example.com", "com.android.chrome:id/url_bar", editable = true), Seen("Best online casino bonuses"))
+        show("com.android.chrome", Seen("example.com", "com.android.chrome:id/url_bar", editable = true), Seen("News"))
         assertEquals("That page showed “casino”, a word you blocked.", blocked()!!.getStringExtra("reason"))
         assertTrue(steppedBack())
     }
@@ -156,31 +210,70 @@ class WatchTest {
     }
 
     @Test
-    fun `a blocked app that isn't on the phone is closed on its page in the store`() {
+    fun `an app store is left alone, even on a blocked app's page`() {
         Store.ask(app, Change.Add(Listed.APP, "TikTok"))
         show("com.android.vending", Seen("TikTok"), Seen("Install"))
-        assertEquals("TikTok is on your list of blocked apps.", blocked()!!.getStringExtra("reason"))
-        assertTrue(steppedBack())
+        later(10)
+        assertNull(blocked())
+        assertFalse(steppedBack())
+    }
+
+    @Test
+    fun `another app showing a blocked app's name is left alone`() {
+        Store.ask(app, Change.Add(Listed.APP, "TikTok"))
+        show("com.whatsapp", Seen("have you seen this on TikTok?"))
+        show("com.android.chrome", Seen("example.com", "com.android.chrome:id/url_bar", editable = true), Seen("TikTok adds a new feature"))
+        later(10)
+        assertNull(blocked())
+        assertFalse(steppedBack())
     }
 
     @Test
     fun `a blocked app is stopped at Android's install prompt`() {
         Store.ask(app, Change.Add(Listed.APP, "TikTok"))
         show("com.google.android.packageinstaller", Seen("TikTok"), Seen("Do you want to install this app?"))
-        assertEquals("TikTok is on your list of blocked apps.", blocked()!!.getStringExtra("reason"))
         assertTrue(steppedBack())
+        show("com.sec.android.app.myfiles", Seen("Downloads"))
+        assertEquals("TikTok is on your list of blocked apps.", blocked()!!.getStringExtra("reason"))
+    }
+
+    @Test
+    fun `Android's prompt to remove a blocked app is let through`() {
+        Store.ask(app, Change.Add(Listed.APP, "TikTok"))
+        show("com.google.android.packageinstaller", Seen("TikTok"), Seen("Do you want to uninstall this app?"))
+        later(10)
+        assertNull(blocked())
+        assertFalse(steppedBack())
+    }
+
+    @Test
+    fun `a blocked app that lands on the phone is asked to be removed`() {
+        Store.ask(app, Change.Add(Listed.APP, "TikTok"))
+        tiktokOnThePhone()
+        app.sendBroadcast(Intent(Intent.ACTION_PACKAGE_ADDED, Uri.parse("package:com.zhiliaoapp.musically")))
+        later(1)
+        val asked = shadowOf(app).nextStartedActivity
+        assertEquals(Intent.ACTION_DELETE, asked.action)
+        assertEquals(Uri.parse("package:com.zhiliaoapp.musically"), asked.data)
+    }
+
+    @Test
+    fun `an app that isn't blocked lands without a word, and so does an update`() {
+        Store.ask(app, Change.Add(Listed.APP, "Snapchat"))
+        tiktokOnThePhone()
+        app.sendBroadcast(Intent(Intent.ACTION_PACKAGE_ADDED, Uri.parse("package:com.zhiliaoapp.musically")))
+        later(1)
+        Store.ask(app, Change.Add(Listed.APP, "TikTok"))
+        app.sendBroadcast(
+            Intent(Intent.ACTION_PACKAGE_ADDED, Uri.parse("package:com.zhiliaoapp.musically")).putExtra(Intent.EXTRA_REPLACING, true),
+        )
+        later(1)
+        assertNull(shadowOf(app).nextStartedActivity)
     }
 
     @Test
     fun `a blocked app that is on the phone is closed when it is opened`() {
-        val tiktok = PackageInfo().apply {
-            packageName = "com.zhiliaoapp.musically"
-            applicationInfo = ApplicationInfo().apply {
-                packageName = "com.zhiliaoapp.musically"
-                nonLocalizedLabel = "TikTok"
-            }
-        }
-        shadowOf(app.packageManager).installPackage(tiktok)
+        tiktokOnThePhone()
         Store.ask(app, Change.Add(Listed.APP, "tiktok"))
 
         show("com.zhiliaoapp.musically")
@@ -197,8 +290,9 @@ class WatchTest {
 
         Store.ask(app, Change.Lock)
         show("com.android.settings", Seen("App info"), Seen("Safeguard"), Seen("Force stop"))
-        assertTrue(blocked()!!.getStringExtra("reason")!!.startsWith("Safeguard is locked"))
         assertTrue(steppedBack())
+        show("com.android.settings", Seen("Apps"), Seen("WhatsApp"))
+        assertTrue(blocked()!!.getStringExtra("reason")!!.startsWith("Safeguard is locked"))
     }
 
     @Test

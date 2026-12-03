@@ -65,6 +65,17 @@ class PageTest {
     }
 
     @Test
+    fun `installing is told from uninstalling, in English and Arabic`() {
+        assertTrue(Page.installs("Do you want to install this app?"))
+        assertTrue(Page.installs("Install"))
+        assertTrue(Page.installs("هل تريد تثبيت هذا التطبيق؟"))
+        assertFalse(Page.installs("Do you want to uninstall this app?"))
+        assertFalse(Page.installs("App installed."))
+        assertFalse(Page.installs("هل تريد إلغاء تثبيت هذا التطبيق؟"))
+        assertFalse(Page.installs("إلغاء"))
+    }
+
+    @Test
     fun `an Arabic word is found with its article joined on`() {
         assertTrue(Page.mentions("مواقع القمار", "قمار"))
         assertFalse(Page.mentions("مواقع الأخبار", "قمار"))

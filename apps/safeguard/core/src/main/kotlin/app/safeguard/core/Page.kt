@@ -36,6 +36,16 @@ object Page {
     /** Whether [host] is [site] or sits under it, as m.example.com does under example.com. */
     fun on(host: String, site: String): Boolean = host == site || host.endsWith(".$site")
 
+    // How installing an app is spoken of, and how removing one is, in the languages the app knows.
+    private val install = listOf("install", "تثبيت")
+    private val uninstall = listOf("uninstall", "إلغاء تثبيت", "إلغاء التثبيت", "إزالة تثبيت", "إزالة التثبيت")
+
+    /** Whether [text] speaks of installing an app, and not of removing one. */
+    fun installs(text: String): Boolean {
+        val rest = uninstall.fold(text.lowercase(Locale.ROOT)) { left, phrase -> left.replace(phrase, " ") }
+        return install.any { mentions(rest, it) }
+    }
+
     /**
      * Whether [text] says [word], whatever the capitals. An English word has to stand alone,
      * so "bet" isn't found in "better". Other scripts join words to their neighbours (Arabic

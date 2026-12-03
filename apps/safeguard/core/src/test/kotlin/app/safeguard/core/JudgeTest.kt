@@ -81,14 +81,39 @@ class JudgeTest {
     }
 
     @Test
-    fun `a blocked app is closed in the store and when opened, on the phone or not`() {
-        val store = Front("com.android.vending", "Google Play Store", store = true, seen = listOf(Seen("TikTok"), Seen("Install")))
-        assertEquals(Verdict.Closed(Why.Never("TikTok"), page = true), look(store))
+    fun `a blocked app is closed when opened, whatever the phone calls its package`() {
         assertEquals(Verdict.Closed(Why.Never("TikTok"), page = false), look(Front("com.zhiliaoapp.musically", "TikTok")))
         assertEquals(Verdict.Closed(Why.Never("TikTok"), page = false), look(Front("com.zhiliaoapp.musically.go", "TikTok Lite")))
-        // Other pages of the store stay open.
-        val other = Front("com.android.vending", "Google Play Store", store = true, seen = listOf(Seen("Signal"), Seen("Install")))
-        assertEquals(Verdict.Free, look(other))
+        assertEquals("TikTok", Judge.named(rules, "com.zhiliaoapp.musically", "TikTok"))
+        assertEquals(null, Judge.named(rules, "org.thoughtcrime.securesms", "Signal"))
+    }
+
+    @Test
+    fun `an app store stays open, even on a blocked app's page with its install button`() {
+        val page = Front("com.android.vending", "Google Play Store", seen = listOf(Seen("TikTok"), Seen("Install")))
+        assertEquals(Verdict.Free, look(page))
+    }
+
+    @Test
+    fun `nothing is closed for showing a blocked app's name`() {
+        val chat = Front("com.whatsapp", "WhatsApp", seen = listOf(Seen("have you seen this on TikTok?")))
+        assertEquals(Verdict.Free, look(chat))
+        assertEquals(Verdict.Free, look(chrome("example.com/news", "TikTok adds a new feature")))
+        val list = Front("com.android.settings", "Settings", settings = true, seen = listOf(Seen("Apps"), Seen("TikTok"), Seen("WhatsApp")))
+        assertEquals(Verdict.Free, look(list, rules = rules.copy(locked = true)))
+    }
+
+    @Test
+    fun `Android's install prompt for a blocked app is closed, and its prompt to remove one is not`() {
+        fun prompt(vararg texts: String) =
+            Front("com.google.android.packageinstaller", "Package installer", installer = true, settings = true, seen = texts.map { Seen(it) })
+
+        val closed = Verdict.Closed(Why.Never("TikTok"), page = true)
+        assertEquals(closed, look(prompt("TikTok", "Do you want to install this app?", "Cancel", "Install")))
+        assertEquals(closed, look(prompt("TikTok", "هل تريد تثبيت هذا التطبيق؟", "إلغاء", "تثبيت")))
+        assertEquals(Verdict.Free, look(prompt("Signal", "Do you want to install this app?", "Cancel", "Install")))
+        assertEquals(Verdict.Free, look(prompt("TikTok", "Do you want to uninstall this app?", "Cancel", "OK")))
+        assertEquals(Verdict.Free, look(prompt("TikTok", "هل تريد إلغاء تثبيت هذا التطبيق؟", "إلغاء", "موافق")))
     }
 
     @Test
