@@ -478,9 +478,18 @@ class AppModel(app: Application) : AndroidViewModel(app) {
         return found
     }
 
-    /** Opens the verses the reader was last corrected in, each to be recited again for what was corrected. */
+    /**
+     * Opens the verses to go over, each to be recited again for what was corrected in it:
+     * those not put right yet, the latest first, then those put right that have come back today.
+     */
     fun openWeak() {
-        screen = Screen.Drills(null, "", mistakes.tally.value.open.take(GOES))
+        screen = Screen.Drills(null, "", mistakes.tally.value.toGoOver(java.time.LocalDate.now()).take(GOES))
+    }
+
+    /** Shows the Practise tab: where the daily reminder leads. */
+    fun openPractice() {
+        screen = Screen.Home
+        tab = app.recitation.ui.PRACTICE_TAB
     }
 
     /** Opens the counting of a madd, aiming for [counts]; from a lesson, Back returns to it. */

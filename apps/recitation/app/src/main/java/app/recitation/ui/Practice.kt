@@ -62,12 +62,14 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import app.recitation.core.Topic
+import app.recitation.data.Summary
 import app.recitation.data.Tally
 import app.recitation.R
 import app.recitation.core.Pitch
 import app.recitation.core.VoiceTake
 import app.recitation.data.Settings
 import app.recitation.speech.Mic
+import java.time.LocalDate
 import java.util.Locale
 import kotlin.math.ln
 import kotlinx.coroutines.CancellationException
@@ -105,9 +107,10 @@ private fun shown(exercise: Exercise, value: Float): String = when (exercise) {
 }
 
 /**
- * The first screen's Practise tab: reciting a verse to the phone to be corrected, the
- * tajweed exercises (see [TajweedExercises]), and the voice exercises, each with the best
- * result so far ([bests]; 0 before the first go).
+ * The first screen's Practise tab: what today asks for ([summary], as it stands on [day];
+ * see [TodayCard]), reciting a verse to the phone to be corrected, the tajweed exercises
+ * (see [TajweedExercises]), and the voice exercises, each with the best result so far
+ * ([bests]; 0 before the first go).
  */
 @Composable
 fun PracticeTab(
@@ -122,9 +125,13 @@ fun PracticeTab(
     onMadd: () -> Unit = {},
     onSpot: () -> Unit = {},
     onEcho: () -> Unit = {},
+    summary: Summary? = null,
+    day: LocalDate = LocalDate.now(),
+    onDaily: () -> Unit = {},
 ) {
     val colors = MaterialTheme.colorScheme
     Column(modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        if (summary != null) TodayCard(summary, tally.due(day).size, RULE_TOPICS.count { tally.again(it, "", day) }, onDaily, Modifier.fillMaxWidth())
         Card(colors = CardDefaults.cardColors(containerColor = colors.surfaceContainerLow)) {
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -136,7 +143,7 @@ fun PracticeTab(
                 ThemeButton(stringResource(R.string.practice_recite_go), onRecite, Modifier.fillMaxWidth(), icon = AppIcons.Mic, filled = true)
             }
         }
-        TajweedExercises(tally, canEcho, onLesson, onWeak, onMadd, onSpot, onEcho)
+        TajweedExercises(tally, canEcho, onLesson, onWeak, onMadd, onSpot, onEcho, day)
         Card(colors = CardDefaults.cardColors(containerColor = colors.surfaceContainerLow)) {
             Column(Modifier.padding(vertical = 16.dp)) {
                 Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {

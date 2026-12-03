@@ -26,6 +26,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -68,7 +69,7 @@ fun StatsTab(summary: Summary, recordings: RecordingStats, saved: SavedStats, sp
     val colors = MaterialTheme.colorScheme
     val context = LocalContext.current
     val allVerses = SURAHS.sumOf { it.verses }
-    LazyColumn(modifier.fillMaxWidth(), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    LazyColumn(modifier.fillMaxWidth().testTag("stats"), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         // The days listened on in a row, as a plant that grows with them.
         item { StreakCard(summary, Modifier.fillMaxWidth()) }
         item {
@@ -79,6 +80,22 @@ fun StatsTab(summary: Summary, recordings: RecordingStats, saved: SavedStats, sp
                     Figure(timeSpent(summary.allTime), stringResource(R.string.stats_all_time), Modifier.weight(1f))
                 }
                 WeekBars(summary.week, Modifier.fillMaxWidth().padding(top = 12.dp))
+            }
+        }
+        item {
+            // What was recited to the phone: how many verses, and how many of them had nothing to correct.
+            Section(stringResource(R.string.stats_reciting)) {
+                Row(Modifier.fillMaxWidth().testTag("stats-recited"), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Figure(stringResource(R.string.number, summary.recitedToday.verses), stringResource(R.string.stats_today), Modifier.weight(1f))
+                    Figure(stringResource(R.string.number, summary.recitedWeek.verses), stringResource(R.string.stats_week), Modifier.weight(1f))
+                    Figure(stringResource(R.string.number, summary.recitedAll.verses), stringResource(R.string.stats_all_time), Modifier.weight(1f))
+                }
+                if (summary.recitedWeek.verses > 0) {
+                    Text(
+                        stringResource(R.string.stats_sound_week, summary.recitedWeek.sound, summary.recitedWeek.verses), Modifier.padding(top = 10.dp),
+                        style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant,
+                    )
+                }
             }
         }
         item {

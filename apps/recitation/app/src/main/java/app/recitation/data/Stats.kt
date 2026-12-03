@@ -10,19 +10,26 @@ import java.io.File
 import java.io.IOException
 import java.time.LocalDate
 
+/** The verses recited to the phone on a day: how many, and how many of them had nothing to correct. */
+class Recited(val verses: Int = 0, val sound: Int = 0)
+
 /**
  * What has been listened to: how long on each day, and which verses of each surah
- * (numbered from 1) have been heard at least once.
+ * (numbered from 1) have been heard at least once. And what has been recited to the
+ * phone: how many verses on each day ([recited]).
  */
-class Listening(val days: Map<LocalDate, Long> = emptyMap(), val heard: Map<Int, Set<Int>> = emptyMap()) {
+class Listening(val days: Map<LocalDate, Long> = emptyMap(), val heard: Map<Int, Set<Int>> = emptyMap(), val recited: Map<LocalDate, Recited> = emptyMap()) {
 
-    /** The figures the Stats tab shows, as they stand on [today]. */
-    fun summary(today: LocalDate): Summary {
+    /** Whether [day] counts towards the run of days: a minute of listening, or a verse recited. */
+    fun counts(day: LocalDate): Boolean = (days[day] ?: 0L) >= A_MINUTE || (recited[day]?.verses ?: 0) > 0
+
+    /** The figures the Stats tab shows, as they stand on [today]; [target] is how many verses the reader means to recite a day. */
+    fun summary(today: LocalDate, target: Int = 0): Summary {
         val week = List(7) { today.minusDays((6 - it).toLong()) }.map { it to (days[it] ?: 0L) }
-        // Days in a row with a minute or more of listening, up to today; a day not yet begun doesn't break the run.
+        // Days in a row that count, up to today; a day not yet begun doesn't break the run.
         var streak = 0
-        var day = if ((days[today] ?: 0L) >= A_MINUTE) today else today.minusDays(1)
-        while ((days[day] ?: 0L) >= A_MINUTE) {
+        var day = if (counts(today)) today else today.minusDays(1)
+        while (counts(day)) {
             streak++
             day = day.minusDays(1)
         }
@@ -30,10 +37,10 @@ class Listening(val days: Map<LocalDate, Long> = emptyMap(), val heard: Map<Int,
         var best = 0
         var run = 0
         var before: LocalDate? = null
-        for (listened in days.filter { it.value >= A_MINUTE }.keys.sorted()) {
-            run = if (before != null && listened == before.plusDays(1)) run + 1 else 1
+        for (counted in (days.keys + recited.keys).filter(::counts).sorted()) {
+            run = if (before != null && counted == before.plusDays(1)) run + 1 else 1
             best = maxOf(best, run)
-            before = listened
+            before = counted
         }
         return Summary(
             today = days[today] ?: 0L,
@@ -43,6 +50,9 @@ class Listening(val days: Map<LocalDate, Long> = emptyMap(), val heard: Map<Int,
             best = best,
             versesHeard = heard.values.sumOf { it.size },
             surahsHeard = heard.count { (surah, verses) -> SURAHS.getOrNull(surah - 1)?.verses == verses.size },
+            recited = week.map { recited[it.first] ?: Recited() },
+            recitedAll = Recited(recited.values.sumOf { it.verses }, recited.values.sumOf { it.sound }),
+            target = target,
         )
     }
 
@@ -52,15 +62,32 @@ class Listening(val days: Map<LocalDate, Long> = emptyMap(), val heard: Map<Int,
 }
 
 /**
- * [week]: the last seven days, oldest first, each with its listening time in ms. [streak]
- * is how many days in a row have been listened on, up to today or yesterday, and [best]
- * the longest such run there has been.
+ * [week]: the last seven days, oldest first, each with its listening time in ms, and
+ * [recited] what was recited to the phone on each of them. [streak] is how many days in a
+ * row have counted (a minute listened or a verse recited), up to today or yesterday, and
+ * [best] the longest such run there has been. [recitedAll] is all that was ever recited,
+ * and [target] how many verses the reader means to recite each day (0 for no target).
  */
-class Summary(val today: Long, val week: List<Pair<LocalDate, Long>>, val allTime: Long, val streak: Int, val versesHeard: Int, val surahsHeard: Int, val best: Int = streak) {
+class Summary(
+    val today: Long, val week: List<Pair<LocalDate, Long>>, val allTime: Long, val streak: Int, val versesHeard: Int, val surahsHeard: Int, val best: Int = streak,
+    val recited: List<Recited> = week.map { Recited() }, val recitedAll: Recited = Recited(), val target: Int = 0,
+) {
     val thisWeek: Long get() = week.sumOf { it.second }
 
-    /** Whether today has been listened on: until it has, the run stands but hasn't grown. */
-    val todayDone: Boolean get() = today >= A_DAYS_LISTENING
+    /** The verses recited today, and how many of them were sound. */
+    val recitedToday: Recited get() = recited.lastOrNull() ?: Recited()
+
+    /** The verses recited over the seven days, and how many of them were sound. */
+    val recitedWeek: Recited get() = Recited(recited.sumOf { it.verses }, recited.sumOf { it.sound })
+
+    /** Whether day [i] of the week counts towards the run. */
+    fun counted(i: Int): Boolean = week[i].second >= A_DAYS_LISTENING || (recited.getOrNull(i)?.verses ?: 0) > 0
+
+    /** Whether day [i] of the week had its target of verses recited. */
+    fun met(i: Int): Boolean = target > 0 && (recited.getOrNull(i)?.verses ?: 0) >= target
+
+    /** Whether today counts already: until it does, the run stands but hasn't grown. */
+    val todayDone: Boolean get() = today >= A_DAYS_LISTENING || recitedToday.verses > 0
 
     companion object {
         /** How much listening makes a day count, in ms: a minute. */
@@ -80,7 +107,17 @@ class Stats(private val file: File, private val today: () -> LocalDate = LocalDa
         val now = _listening.value
         val day = today()
         val heard = now.heard[surah].orEmpty() + verses.map { it + 1 }.filter { it in 1..(SURAHS.getOrNull(surah - 1)?.verses ?: 0) }
-        _listening.value = Listening(now.days + (day to (now.days[day] ?: 0L) + ms), now.heard + (surah to heard))
+        _listening.value = Listening(now.days + (day to (now.days[day] ?: 0L) + ms), now.heard + (surah to heard), now.recited)
+        save()
+    }
+
+    /** Notes a verse recited to the phone today; [sound] if nothing in it was corrected. */
+    @Synchronized
+    fun recited(sound: Boolean) {
+        val now = _listening.value
+        val day = today()
+        val before = now.recited[day] ?: Recited()
+        _listening.value = Listening(now.days, now.heard, now.recited + (day to Recited(before.verses + 1, before.sound + if (sound) 1 else 0)))
         save()
     }
 
@@ -88,9 +125,11 @@ class Stats(private val file: File, private val today: () -> LocalDate = LocalDa
         val json = JSONObject(file.readText())
         val days = json.getJSONObject("days")
         val heard = json.getJSONObject("heard")
+        val recited = json.optJSONObject("recited")
         Listening(
             days.keys().asSequence().associate { LocalDate.parse(it) to days.getLong(it) },
             heard.keys().asSequence().associate { it.toInt() to ranges(heard.getString(it)) },
+            recited?.keys()?.asSequence()?.associate { day -> recited.getJSONArray(day).let { LocalDate.parse(day) to Recited(it.getInt(0), it.getInt(1)) } }.orEmpty(),
         )
     } catch (_: Exception) {
         // One that can't be read: start counting afresh, but not by writing over it.
@@ -103,6 +142,7 @@ class Stats(private val file: File, private val today: () -> LocalDate = LocalDa
         val json = JSONObject()
             .put("days", JSONObject().apply { for ((day, ms) in now.days) put(day.toString(), ms) })
             .put("heard", JSONObject().apply { for ((surah, verses) in now.heard) put(surah.toString(), written(verses)) })
+            .put("recited", JSONObject().apply { for ((day, done) in now.recited) put(day.toString(), org.json.JSONArray().put(done.verses).put(done.sound)) })
         // With the storage full it can't be kept; the next note tries again. The recitation isn't stopped for it.
         try {
             file.writeWhole(json.toString())

@@ -247,6 +247,9 @@ fun HomeContent(
 /** The adhkar's tab: shown second. (Tab 1 is the Quran's playlists, which are reached from the Quran's page.) */
 const val ADHKAR_TAB = 5
 
+/** The Practise tab's number. */
+const val PRACTICE_TAB = 4
+
 /** The switch at the top of the Quran's page: its surahs, or the playlists its recitations come from. */
 @Composable
 private fun QuranViews(playlists: Boolean, onChoose: (playlists: Boolean) -> Unit) {

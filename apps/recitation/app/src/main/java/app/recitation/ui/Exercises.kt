@@ -105,6 +105,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import java.time.LocalDate
 import java.io.File
 import java.util.Locale
 import kotlin.math.abs
@@ -160,6 +161,7 @@ fun TajweedExercises(
     onMadd: () -> Unit,
     onSpot: () -> Unit,
     onEcho: () -> Unit,
+    day: LocalDate = LocalDate.now(),
 ) {
     val colors = MaterialTheme.colorScheme
     val tajweed = LocalTajweed.current
@@ -173,6 +175,8 @@ fun TajweedExercises(
             )
             // What the count counts: an exercise that went well, not a lesson that was opened.
             Text(stringResource(R.string.practice_learned_how, Drills.needed(Drills.GOES), Drills.GOES), Modifier.testTag("learned-how"), style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
+            // And what happens to a rule once it is ticked: it comes back.
+            if (RULE_TOPICS.any { tally.learned(it) }) Text(stringResource(R.string.practice_again_how), style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
             // The rules in the order a learner meets them, each by its own name with the dot of its colour.
             Column {
                 for (topic in RULE_TOPICS) {
@@ -183,7 +187,8 @@ fun TajweedExercises(
                     ) {
                         Box(Modifier.size(12.dp).background(tajweed.ink(topic.rule()!!.family), CircleShape))
                         Text(topic.named(), Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
-                        // Ticked once learned; until then, the best its exercise has gone.
+                        // Ticked once learned; until then, the best its exercise has gone. One that has come back says so beside its tick.
+                        if (learned && tally.again(topic, "", day)) Text(stringResource(R.string.lesson_again), Modifier.testTag("again-${topic.name}"), style = MaterialTheme.typography.labelLarge, color = LocalHighlight.current)
                         if (learned) Icon(AppIcons.Check, stringResource(R.string.lesson_learned), Modifier.size(20.dp), tint = colors.primary)
                         else tally.best(topic)?.let { (sound, of) -> Text(stringResource(R.string.score, sound, of), Modifier.testTag("best-${topic.name}"), style = MaterialTheme.typography.labelLarge, color = colors.onSurfaceVariant) }
                         Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, Modifier.size(20.dp), tint = colors.outline)
@@ -191,8 +196,14 @@ fun TajweedExercises(
                 }
             }
         }
-        ExerciseCard(AppIcons.Retry, stringResource(R.string.practice_weak_title), stringResource(if (tally.open.isEmpty()) R.string.practice_weak_none else R.string.practice_weak_body)) {
-            if (tally.open.isNotEmpty()) {
+        val due = tally.due(day).size
+        val waiting = tally.later.size - due
+        ExerciseCard(AppIcons.Retry, stringResource(R.string.practice_weak_title), stringResource(if (tally.open.isEmpty() && tally.later.isEmpty()) R.string.practice_weak_none else R.string.practice_weak_body)) {
+            // What was put right comes back: how many are back today, how many are still waiting, and why.
+            if (due > 0) Text(stringResource(R.string.practice_weak_due, due), Modifier.testTag("weak-due"), style = MaterialTheme.typography.bodyMedium, color = LocalHighlight.current)
+            if (waiting > 0) Text(stringResource(R.string.practice_weak_later, waiting), Modifier.testTag("weak-later"), style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant)
+            if (tally.later.isNotEmpty()) Text(stringResource(R.string.practice_weak_how), style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
+            if (tally.open.isNotEmpty() || due > 0) {
                 // Where the reader is corrected most, with how often.
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     for ((topic, count) in tally.weakest.take(4)) {

@@ -67,6 +67,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeDown
 import androidx.compose.ui.test.swipeUp
@@ -2898,7 +2899,7 @@ class ScreensTest {
         compose.waitForIdle()
         compose.onAllNodes(isRoot()).onLast().captureRoboImage("build/screens/en-day-streak.png")
         compose.onNodeWithText("3 days in a row").assertIsDisplayed()
-        compose.onNodeWithText("Today's minute is in. It grows again tomorrow.").assertIsDisplayed()
+        compose.onNodeWithText("Today counts. It grows again tomorrow.").assertIsDisplayed()
     }
 
     @Test
@@ -2936,9 +2937,12 @@ class ScreensTest {
         compose.onNodeWithText("24 min").assertIsDisplayed()
         compose.onNodeWithText("2 h 33 min").assertIsDisplayed()
         compose.onNodeWithText("3 days in a row").assertIsDisplayed()
-        compose.onNodeWithText("152 of 6236 verses").assertIsDisplayed()
-        compose.onNodeWithText("2 of 114 surahs heard in full").assertIsDisplayed()
-        compose.onNodeWithText("12 of 114").assertIsDisplayed()
+        // What was recited to the phone has a section too; the rest is further down the page.
+        compose.onNodeWithText("Verses recited today: 0").assertIsDisplayed()
+        for (further in listOf("152 of 6236 verses", "2 of 114 surahs heard in full", "12 of 114")) {
+            compose.onNodeWithTag("stats").performScrollToNode(androidx.compose.ui.test.hasText(further))
+            compose.onNodeWithText(further).assertIsDisplayed()
+        }
     }
 
     @Test
