@@ -1,9 +1,6 @@
 package app.recitation.ui
 
-import app.recitation.data.Settings
 import app.recitation.data.ReadingOf
-import androidx.compose.material3.Switch
-import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.withFrameNanos
@@ -325,10 +322,8 @@ fun ReaderContent(
 ) {
     val surah = surahOf(reading.surah) ?: SURAHS[0]
     val arabic = LocalConfiguration.current.locales[0].language == "ar"
-    // The adhkar are counted as adhkar; with a recording that leaves some out, how many of them it says.
-    val verses = if (inPassages(surah.number) && reading.sorted && reading.said < reading.verses.size) {
-        stringResource(R.string.adhkar_in_recording, reading.said, reading.verses.size)
-    } else lengthOf(surah, if (inPassages(surah.number)) reading.verses.size else surah.verses)
+    // The adhkar are counted as adhkar.
+    val verses = lengthOf(surah, if (inPassages(surah.number)) reading.verses.size else surah.verses)
     // Also while the reader recites to the phone: their eyes are on the page, not their hands.
     KeepScreenOn(playing || recital?.state == Reciting.Listening)
     // With no recording there are no timings: the words are simply shown, and nothing is lit.
@@ -613,7 +608,7 @@ fun ReaderContent(
                 HorizontalDivider(Modifier.padding(vertical = 8.dp), color = MaterialTheme.colorScheme.outlineVariant)
             }
             // (Not for the adhkar: they have no verses to choose a stretch of. One of them can be played by itself from its own menu.)
-            if (range != null && !inPassages(reading.surah)) {
+            if (range != null) {
                 Row(
                     Modifier.fillMaxWidth().clickable(role = Role.Button) { menu = false; choosing = true }.padding(horizontal = 16.dp, vertical = 12.dp),
                     verticalAlignment = Alignment.CenterVertically,
@@ -627,11 +622,6 @@ fun ReaderContent(
                         style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary,
                     )
                 }
-                HorizontalDivider(Modifier.padding(vertical = 8.dp), color = MaterialTheme.colorScheme.outlineVariant)
-            }
-            // The adhkar with a recording that says some of them again: each once, or all as the reciter says them.
-            if (inPassages(reading.surah) && reading.given?.skips?.isNotEmpty() == true) {
-                SkipRepeats()
                 HorizontalDivider(Modifier.padding(vertical = 8.dp), color = MaterialTheme.colorScheme.outlineVariant)
             }
             ReadingChoices(showMeanings, onMeanings, textScale, onTextScale, appearance, onAppearance, tajweed, onTajweed)
@@ -682,7 +672,7 @@ fun ReaderContent(
                             verseStarts = remember(index) { (1 until reading.verses.size).mapNotNull(index::startOfVerse) },
                             range = range?.takeIf { it != 0..reading.verses.lastIndex },
                             // For the adhkar there is one thing to choose: back to all of them.
-                            onChooseRange = { if (inPassages(reading.surah)) onRange(0..reading.verses.lastIndex) else choosing = true },
+                            onChooseRange = { choosing = true },
                             playing = playing, position = position, duration = duration, onPlayPause = onPlayPause,
                             onSeek = { onSeek(it); follow = true },
                             onPrevious = {
@@ -703,7 +693,7 @@ fun ReaderContent(
                 Column(Modifier.fillMaxSize().padding(bottom = padding.calculateBottomPadding())) {
                     if (barStays) {
                         Text(
-                            if (inPassages(surah.number)) stringResource(R.string.mismatch_adhkar) else stringResource(R.string.mismatch, surahName(surah)),
+                            stringResource(R.string.mismatch, surahName(surah)),
                             Modifier.padding(top = top).padding(horizontal = 16.dp, vertical = 8.dp).fillMaxWidth().clip(RoundedCornerShape(12.dp))
                                 .background(MaterialTheme.colorScheme.errorContainer).padding(12.dp),
                             color = MaterialTheme.colorScheme.onErrorContainer, style = MaterialTheme.typography.bodyMedium,
@@ -906,8 +896,8 @@ private fun Verses(
                     wash = { w -> wash(first + w) },
                     // A dhikr is told by where it is reported, not by a number: it has none.
                     reference = if (passages) listOf(surahName(surahOf(reading.surah) ?: SURAHS[0]), verse.source).filter { it.isNotEmpty() }.joinToString(" · ") else verseName(VerseRef(reading.surah, v + 1)),
-                    // What a dhikr has in place of a verse's number: how often it is said, and what the recording does with it.
-                    dhikr = if (passages) Dhikr(verse.count, verse.times, if (!reading.sorted) -1 else reading.sayings(v), reading.varied(v)) else null,
+                    // What a dhikr has in place of a verse's number: how often it is said.
+                    dhikr = if (passages) Dhikr(verse.count, verse.times) else null,
                     // Only where the recording can be moved to: a verse whose start is known, exactly or roughly.
                     onPlayFrom = if (index?.startOfVerse(v) != null) ({ onPlayFrom(v) }) else null,
                     onOnly = if (onOnly != null && index?.startOfVerse(v) != null) ({ onOnly(v) }) else null,
@@ -925,12 +915,9 @@ private fun Verses(
 
 /**
  * What a dhikr has where a verse has its number: how many times it is said ([count], and
- * [times], the same in words as its source gives it), and what the recording open with it
- * does ([sayings]: how many times its reciter says it; 0 if he leaves it out; -1 where
- * there is no recording to say, or none whose order is known; [varied]: he says it in
- * other words than these, so the words are lit only roughly).
+ * [times], the same in words as its source gives it).
  */
-class Dhikr(val count: Int, val times: String, val sayings: Int = -1, val varied: Boolean = false)
+class Dhikr(val count: Int, val times: String)
 
 /** How many times a dhikr is said, on the rule above it: in words where the phone is in Arabic, as its source has them. */
 @Composable
@@ -962,30 +949,6 @@ fun ReadingNoteBar(of: ReadingOf, onDismiss: () -> Unit) {
             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSecondaryContainer,
         )
         IconButton(onClick = onDismiss) { Icon(AppIcons.Close, stringResource(R.string.close), tint = MaterialTheme.colorScheme.onSecondaryContainer) }
-    }
-}
-
-/**
- * The switch for hearing each dhikr of a recording once: what its reciter says again is
- * jumped over as it plays (see [app.recitation.core.Timings.skips]). Kept in the app's
- * settings, where the player reads it at each such place, so it takes effect at once.
- */
-@Composable
-fun SkipRepeats() {
-    val context = LocalContext.current
-    var skip by remember { mutableStateOf(Settings.skipRepeats(context)) }
-    Row(
-        Modifier.fillMaxWidth().toggleable(value = skip, role = Role.Switch, onValueChange = { skip = it; Settings.setSkipRepeats(context, it) }).padding(horizontal = 16.dp, vertical = 8.dp).testTag("skip-repeats"),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Icon(AppIcons.Retry, null, Modifier.size(20.dp), tint = MaterialTheme.colorScheme.primary)
-        Spacer(Modifier.width(12.dp))
-        Column(Modifier.weight(1f)) {
-            Text(stringResource(R.string.skip_repeats), style = MaterialTheme.typography.bodyLarge)
-            Text(stringResource(R.string.skip_repeats_body), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        }
-        Spacer(Modifier.width(12.dp))
-        Switch(checked = skip, onCheckedChange = null)
     }
 }
 
@@ -1136,17 +1099,6 @@ private fun VerseBlock(
                         Text("$sound/${byWord.size}", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary, maxLines = 1)
                     }
                 }
-                // What the recording does with a dhikr: says it in other words, more than once, or not at all.
-                if (dhikr != null && (dhikr.sayings == 0 || dhikr.sayings > 1 || dhikr.varied)) {
-                    Text(
-                        if (dhikr.sayings == 0) stringResource(R.string.dhikr_unsaid) else listOfNotNull(
-                            if (dhikr.varied) stringResource(R.string.dhikr_varied) else null,
-                            if (dhikr.sayings > 1) stringResource(R.string.dhikr_said_here, dhikr.sayings) else null,
-                        ).joinToString(" · "),
-                        Modifier.padding(start = 6.dp).testTag(if (dhikr.sayings == 0) "dhikr-unsaid" else "dhikr-sayings"),
-                        style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1,
-                    )
-                }
                 Spacer(Modifier.width(4.dp))
                 // What marks the verse: each pin left on it, by name.
                 for (pin in pins) {
@@ -1169,8 +1121,7 @@ private fun VerseBlock(
             var firstRowEnds by remember { mutableIntStateOf(Int.MAX_VALUE) }
             var lastRowStarts by remember { mutableIntStateOf(0) }
             // The verse being played where none of its words is placed yet: all of it is lit, softly.
-            // A dhikr the recording leaves out is still there to read, paler than those it says.
-            WordBlocks(Modifier.fillMaxWidth().padding(horizontal = EDGE_MARGIN).then(if (dhikr?.sayings == 0) Modifier.alpha(0.5f) else Modifier).then(if (playingUnheard) Modifier.testTag("verse-lit") else Modifier), onRows = { firstEnds, lastStarts -> firstRowEnds = firstEnds; lastRowStarts = lastStarts }) {
+            WordBlocks(Modifier.fillMaxWidth().padding(horizontal = EDGE_MARGIN).then(if (playingUnheard) Modifier.testTag("verse-lit") else Modifier), onRows = { firstEnds, lastStarts -> firstRowEnds = firstEnds; lastRowStarts = lastStarts }) {
                 verse.words.forEachIndexed { w, word ->
                     // While the reader recites this verse to the phone, the word lit is the one they have reached.
                     val at = if (listening) reached else current
@@ -1414,7 +1365,11 @@ private fun WordTile(
     val colors = MaterialTheme.colorScheme
     val water = remember { Path() }
     var left by remember { mutableFloatStateOf(0f) }
-    val written = word.shownIn(hand.script)
+    val spelt = word.shownIn(hand.script)
+    // The signs for pausing are taken off the word and written after it, where they can be read (see PauseSign).
+    // The IndoPak script has signs of its own, in its own font: it is left as it is.
+    val pausing = remember(word, hand.script) { if (hand.script == Script.INDOPAK) "" else pauseSigns(word.arabic) }
+    val written = remember(spelt, pausing) { if (pausing.isEmpty()) spelt else withoutPauseSigns(spelt) }
     val isCurrent = state == WordState.CURRENT
     // Nothing switches on or off: the block's fill and the light fade from one word to the
     // next, and a word keeps a glow round it once it has been recited.
@@ -1503,6 +1458,7 @@ private fun WordTile(
             if (spelling.exact) Typefaces.of(context, hand.script)?.let { Repaint(written, it, letterSize) } else null
         }
         val coloured = if (repaint != null) rules else emptyList()
+        Row(verticalAlignment = Alignment.Top) {
         Text(
             written, fontFamily = hand.font, fontSize = hand.size * textScale, lineHeight = hand.line * textScale, color = colors.onSurface,
             style = if (glowing > 0f) LocalTextStyle.current.copy(shadow = Shadow(aura.copy(alpha = glowing), Offset.Zero, halo)) else LocalTextStyle.current,
@@ -1614,6 +1570,8 @@ private fun WordTile(
                 }
             },
         )
+        if (pausing.isNotEmpty()) PauseSign(pausing, hand.size * textScale * PAUSE_SIGN_SCALE, hand.line * textScale, colors.primary)
+        }
         if (showMeaning) {
             val meaningInk by animateColorAsState(
                 when (state) {
@@ -1745,13 +1703,13 @@ private fun PlayerBar(
                         Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(5.dp, Alignment.CenterHorizontally), verticalAlignment = Alignment.CenterVertically) {
                             // Which verses will be recited, when not all of them; tap to choose again.
                             if (range != null) {
-                                val label = if (inPassages(surah)) stringResource(R.string.dhikr_only_on) else stringResource(R.string.range_label, range.first + 1, range.last + 1)
+                                val label = stringResource(R.string.range_label, range.first + 1, range.last + 1)
                                 Row(
                                     Modifier.clip(CircleShape).clickable(role = Role.Button, onClick = onChooseRange).padding(horizontal = 4.dp).clearAndSetSemantics { contentDescription = label },
                                     verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(3.dp),
                                 ) {
                                     Icon(AppIcons.Range, null, Modifier.size(13.dp), tint = band.content)
-                                    Text(if (inPassages(surah)) label else stringResource(R.string.range_short, range.first + 1, range.last + 1), style = small, color = band.content, maxLines = 1)
+                                    Text(stringResource(R.string.range_short, range.first + 1, range.last + 1), style = small, color = band.content, maxLines = 1)
                                 }
                             }
                             // The line above is grey where the recording hasn't been heard yet. Here, in
@@ -1876,6 +1834,9 @@ private val NARROWEST = 5.dp
 val TEXT_SCALES = 0.7f..2.0f
 
 /** The font a script is drawn in, and how large, so that the scripts come out about the same size on the page. */
+/** How much larger than the word's letters its signs for pausing are written, beside it. */
+private const val PAUSE_SIGN_SCALE = 1.7f
+
 private class Hand(val script: Script, val font: FontFamily, val size: TextUnit, val line: TextUnit)
 
 private fun hand(script: Script, indopak: FontFamily?): Hand = when (script) {

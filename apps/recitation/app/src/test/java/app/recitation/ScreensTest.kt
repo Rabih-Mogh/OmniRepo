@@ -801,10 +801,13 @@ class ScreensTest {
         val drill = Drill(112, 3, Topic.QALQALAH)
         assertEquals(listOf(emptyList(), listOf("يَلِدْ".length - 2..<"يَلِدْ".length), emptyList(), listOf("يُولَدْ".length - 2..<"يُولَدْ".length)), focusOf(context, drill, ruled[3]))
         show("en-day-drill-before") { Drilled(drill, ruled[3], null, mapOf(0 to Went.SOUND, 1 to Went.MISSED)) }
-        // What to do, in a line; that nothing else is judged; and the rule's example in time.
+        // What to do, in a line, and that nothing else is judged. The rule's example in time is the lesson's: a tap away here.
         compose.onNodeWithText("Let each coloured letter go with a small bounce, and no vowel.").assertIsDisplayed()
         compose.onNodeWithText("Only this is judged here.", substring = true).assertIsDisplayed()
-        compose.onNodeWithTag("strip").assertIsDisplayed()
+        compose.onNodeWithTag("strip").assertDoesNotExist()
+        compose.onNodeWithTag("drill-remind").performClick()
+        compose.waitForIdle()
+        compose.onNodeWithTag("strip").assertExists()
         // How the exercise stands, and how many sound goes make the rule learned.
         compose.onNodeWithText("1 sound, 6 needed").assertIsDisplayed()
     }

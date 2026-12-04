@@ -93,7 +93,7 @@ fun Rule.named(): RuleName = when (this) {
     Rule.IDGHAM_MUTAQARIBAYN -> RuleName("إدغام المتقاربَين", "Idgham al-mutaqaribayn", R.string.tajweed_idgham_mutaqaribayn, "قُل رَّبِّ · نَخْلُقكُّم")
     Rule.LAM_SHAMSIYYAH -> RuleName("اللام الشمسية", "Lam shamsiyyah", R.string.tajweed_lam_shamsiyyah, "ٱلشَّمْسِ · ٱلنَّاسِ")
     Rule.HAMZAT_WASL -> RuleName("همزة الوصل", "Hamzat al-wasl", R.string.tajweed_hamzat_wasl, "بِسْمِ ٱللَّهِ")
-    Rule.SILENT -> RuleName("ما لا يُلفَظ", "Silent letters", R.string.tajweed_silent, "قَالُوا۟ · أَنَا۠")
+    Rule.SILENT -> RuleName("ما لا يُلفَظ", "Silent letters", R.string.tajweed_silent, "قَالُواْ · أَنَا۠")
 }
 
 /**
@@ -171,6 +171,20 @@ fun TajweedRules(modifier: Modifier = Modifier) {
         }
         item {
             Text(stringResource(R.string.tajweed_plain), Modifier.padding(top = 24.dp), style = MaterialTheme.typography.bodySmall, color = quiet)
+        }
+        // What the mushaf itself is marked with, colours or none: where to stop, and how a letter is said.
+        item(key = "signs-pausing") {
+            Column(Modifier.padding(top = 28.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Text(stringResource(R.string.signs_pausing), Modifier.semantics { heading() }, style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold))
+                Text(stringResource(R.string.signs_pausing_note), style = MaterialTheme.typography.bodyMedium, color = quiet)
+                MushafSignRows(PAUSING)
+            }
+        }
+        item(key = "signs-other") {
+            Column(Modifier.padding(top = 28.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Text(stringResource(R.string.signs_other), Modifier.semantics { heading() }, style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold))
+                MushafSignRows(OTHER_SIGNS)
+            }
         }
     }
 }

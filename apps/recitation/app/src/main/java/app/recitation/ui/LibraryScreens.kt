@@ -275,15 +275,13 @@ private fun QuranViews(playlists: Boolean, onChoose: (playlists: Boolean) -> Uni
 }
 
 /**
- * The adhkar's own page: the morning adhkar, to read or to add a video of; and the
- * recordings of them there are, each laid out and worked as a recording in a playlist is.
+ * The adhkar's own page: the morning adhkar, to read. (Until 1.107 a video of them could be
+ * added and listened along with. A reciter says the adhkar in an order of their own, some
+ * of them again and some not at all, with other things said between: the page could not
+ * be made to follow that well enough, and recordings were taken out of it.)
  */
 @Composable
-fun AdhkarTab(
-    recordings: List<Track>, status: Status?, actions: StatusActions, onRead: () -> Unit, onAdd: () -> Unit,
-    onOpen: (Track) -> Unit, onGet: (List<Track>) -> Unit, onCancel: (Track) -> Unit, onForget: (Track) -> Unit, onListenAgain: (Track) -> Unit,
-    modifier: Modifier = Modifier,
-) {
+fun AdhkarTab(onRead: () -> Unit, modifier: Modifier = Modifier) {
     val text = surahOf(MORNING_ADHKAR) ?: return
     val colors = MaterialTheme.colorScheme
     val arabic = LocalConfiguration.current.locales[0].language == "ar"
@@ -302,21 +300,8 @@ fun AdhkarTab(
                         }
                     }
                     Text(stringResource(R.string.adhkar_hint), style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant)
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        ThemeButton(stringResource(R.string.adhkar_add_video), onAdd, Modifier.weight(1f), icon = AppIcons.Add, filled = true)
-                        ThemeButton(stringResource(R.string.adhkar_read), onRead, Modifier.weight(1f), icon = AppIcons.Book)
-                    }
+                    ThemeButton(stringResource(R.string.adhkar_read), onRead, Modifier.fillMaxWidth(), icon = AppIcons.Book, filled = true)
                 }
-            }
-        }
-        if (status != null) item { StatusCard(status, actions, told = true) }
-        if (recordings.isNotEmpty()) {
-            item { Text(stringResource(R.string.adhkar_recordings), Modifier.padding(start = 4.dp, top = 8.dp), style = MaterialTheme.typography.titleSmall, color = colors.onSurfaceVariant) }
-            items(recordings, key = { it.id }) { track ->
-                RecordingRow(
-                    track, status, onOpen = { onOpen(track) }, onGet = { onGet(listOf(track)) }, onCancel = { onCancel(track) }, onPickSurah = {},
-                    onForget = { onForget(track) }, onListenAgain = { onListenAgain(track) }, onListenToVerses = {}, canPickSurah = false,
-                )
             }
         }
     }
@@ -629,18 +614,16 @@ private fun SurahRow(surah: Surah, recited: Boolean, heard: Boolean, queued: Boo
 @Composable
 fun AddPlaylistDialog(
     link: String, busy: Boolean, error: String?, onChange: (String) -> Unit, onConfirm: () -> Unit, onDismiss: () -> Unit,
-    of: Surah? = null,
 ) {
     AlertDialog(
         onDismissRequest = onDismiss,
-        // Asked for from a text of its own (the adhkar), it is that text's recording that is wanted: one video.
-        title = { Text(if (of != null) surahName(of) else stringResource(R.string.add_playlist)) },
+        title = { Text(stringResource(R.string.add_playlist)) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Text(stringResource(if (of != null) R.string.add_adhkar_hint else R.string.add_hint), style = MaterialTheme.typography.bodyMedium)
+                Text(stringResource(R.string.add_hint), style = MaterialTheme.typography.bodyMedium)
                 OutlinedTextField(
                     value = link, onValueChange = onChange, singleLine = true, enabled = !busy,
-                    label = { Text(stringResource(if (of != null) R.string.add_video_link else R.string.add_link)) },
+                    label = { Text(stringResource(R.string.add_link)) },
                     isError = error != null,
                     supportingText = error?.let { { Text(it) } },
                     modifier = Modifier.fillMaxWidth(),
@@ -758,7 +741,7 @@ fun RecordingsContent(
     }
 
     picking?.let { track ->
-        SurahPicker(onPick = { onSurah(track, it); picking = null }, onDismiss = { picking = null }, withTexts = true)
+        SurahPicker(onPick = { onSurah(track, it); picking = null }, onDismiss = { picking = null })
     }
     reading?.let { track ->
         AlertDialog(
@@ -891,7 +874,7 @@ private fun RecordingRow(
                 if (work != null && work.progress.speed > 0f) Text(times(work.progress.speed), style = MaterialTheme.typography.labelMedium, color = colors.primary, maxLines = 1, softWrap = false)
             }
             // What went wrong is said in full.
-            val wrongSays = track.error ?: if (mismatch && !listening) stringResource(if (inPassages(track.surah)) R.string.mismatch_adhkar_short else R.string.mismatch_short) else null
+            val wrongSays = track.error ?: if (mismatch && !listening) stringResource(R.string.mismatch_short) else null
             if (wrongSays != null) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 Icon(AppIcons.Warning, null, Modifier.size(16.dp), tint = colors.error)
                 Text(wrongSays, style = MaterialTheme.typography.bodySmall, color = colors.error)
@@ -915,9 +898,9 @@ private fun RecordingRow(
                 // What the model heard isn't kept once the words are placed, so placing them better means hearing it again.
                 if (track.ready) DropdownMenuItem(text = { Text(stringResource(R.string.listen_again)) }, onClick = { menu = false; onListenAgain() })
                 // (Not some verses of the adhkar: which is said where isn't known verse by verse.)
-                if (track.ready && surah != null && !inPassages(track.surah)) DropdownMenuItem(text = { Text(stringResource(R.string.listen_again_verses)) }, onClick = { menu = false; onListenToVerses() })
+                if (track.ready && surah != null) DropdownMenuItem(text = { Text(stringResource(R.string.listen_again_verses)) }, onClick = { menu = false; onListenToVerses() })
                 // Which reading it is in: said by hand where the title doesn't, or says it wrongly. (The adhkar are in none.)
-                if (onPickReading != null && !inPassages(track.surah)) DropdownMenuItem(text = { Text(stringResource(R.string.reading_choose)) }, onClick = { menu = false; onPickReading() })
+                if (onPickReading != null) DropdownMenuItem(text = { Text(stringResource(R.string.reading_choose)) }, onClick = { menu = false; onPickReading() })
                 DropdownMenuItem(text = { Text(stringResource(R.string.forget)) }, onClick = { menu = false; onForget() })
             }
         }
@@ -974,7 +957,7 @@ private enum class Shown(val label: Int, val icon: ImageVector?) {
  * is open ([current], which the list opens at and marks).
  */
 @Composable
-fun SurahPicker(onPick: (Int) -> Unit, onDismiss: () -> Unit, current: Int = 0, withTexts: Boolean = false, onRecite: (() -> Unit)? = null) {
+fun SurahPicker(onPick: (Int) -> Unit, onDismiss: () -> Unit, current: Int = 0, onRecite: (() -> Unit)? = null) {
     val colors = MaterialTheme.colorScheme
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -983,17 +966,15 @@ fun SurahPicker(onPick: (Int) -> Unit, onDismiss: () -> Unit, current: Int = 0, 
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
             // In place of looking a surah up: a verse is recited, and the app goes to it.
             if (onRecite != null) ThemeButton(stringResource(R.string.find_by_reciting), onRecite, Modifier.fillMaxWidth().testTag("find-by-reciting"), icon = AppIcons.Mic, filled = true)
-            LazyColumn(Modifier.height(if (onRecite != null) 370.dp else 420.dp), state = rememberLazyListState(initialFirstVisibleItemIndex = if (inPassages(current)) 0 else (current - 3 + if (withTexts) 1 else 0).coerceAtLeast(0))) {
-                // The 114 surahs, and ahead of them the text that stands as one: the morning adhkar.
-                items(listOfNotNull(surahOf(MORNING_ADHKAR).takeIf { withTexts }) + SURAHS) { surah ->
+            LazyColumn(Modifier.height(if (onRecite != null) 370.dp else 420.dp), state = rememberLazyListState(initialFirstVisibleItemIndex = (current - 3).coerceAtLeast(0))) {
+                items(SURAHS) { surah ->
                     val here = surah.number == current
                     Row(
                         Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).background(if (here) colors.primary.copy(alpha = 0.12f) else Color.Transparent)
                             .clickable { onPick(surah.number) }.padding(horizontal = 6.dp, vertical = 8.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        if (inPassages(surah.number)) Box(Modifier.width(40.dp)) { Icon(AppIcons.Morning, null, Modifier.size(20.dp), tint = if (here) colors.primary else colors.onSurfaceVariant) }
-                        else Text("${surah.number}", Modifier.width(40.dp), color = if (here) colors.primary else colors.onSurfaceVariant)
+                        Text("${surah.number}", Modifier.width(40.dp), color = if (here) colors.primary else colors.onSurfaceVariant)
                         SurahTitle(surah, 24.sp, if (here) colors.primary else colors.onSurface, Modifier.weight(1f))
                         Text(surah.latin, color = if (here) colors.primary else colors.onSurface)
                     }

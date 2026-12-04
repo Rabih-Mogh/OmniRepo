@@ -34,6 +34,9 @@ enum class Fault {
     /** A nun before ب not turned into a hidden mim. */
     IQLAB_MISSED,
 
+    /** A mim before ب said without its hold through the nose (ikhfa shafawi). */
+    MIM_CLEAR,
+
     /** A nun that should merge into the next letter said clearly. */
     IDGHAM_MISSED,
 
@@ -100,6 +103,7 @@ class Correction(
             Fault.GHUNNAH_SHORT -> setOf(Rule.GHUNNAH)
             Fault.IKHFA_CLEAR, Fault.IKHFA_SHORT -> setOf(Rule.IKHFA, Rule.IKHFA_SHAFAWI)
             Fault.IQLAB_MISSED -> setOf(Rule.IQLAB)
+            Fault.MIM_CLEAR -> setOf(Rule.IKHFA_SHAFAWI)
             Fault.IDGHAM_GHUNNAH_SHORT -> setOf(Rule.IDGHAM_GHUNNAH, Rule.IDGHAM_SHAFAWI)
             // Merged through the nose into ي ن م و, whole into ل ر.
             Fault.IDGHAM_MISSED -> if (wanted.any { it in "لر" }) setOf(Rule.IDGHAM_BILA_GHUNNAH) else setOf(Rule.IDGHAM_GHUNNAH, Rule.IDGHAM_SHAFAWI)
@@ -456,7 +460,9 @@ object Corrections {
                     else if (allows && n > 0 && heard.clearNun(hidden[1], hidden[2]) > CLEAR_NUN) add(Correction(Fault.IKHFA_CLEAR, clear = false))
                     else if (n != 0 && n < u.counts - 1) add(Correction(Fault.IKHFA_SHORT, clear = false))
                 }
-                Listened.IQLAB -> if ('۾' !in slice(hs - 1, he + 1)) add(Correction(Fault.IQLAB_MISSED, clear = false))
+                Listened.IQLAB, Listened.IKHFA_SHAFAWI -> if ('۾' !in slice(hs - 1, he + 1)) {
+                    add(Correction(if (u.kind == Listened.IQLAB) Fault.IQLAB_MISSED else Fault.MIM_CLEAR, clear = false))
+                }
                 Listened.GHUNNAH, Listened.IDGHAM_GHUNNAH -> {
                     val n = run(got, max(0, hs - 1), min(got.length, he + 1), u.symbol)[0]
                     held = n

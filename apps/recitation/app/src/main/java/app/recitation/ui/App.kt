@@ -178,7 +178,7 @@ private fun Screens(model: AppModel, choices: Choices) {
             val starts by produceState<List<Int?>>(emptyList(), reciting.id, reciting.surah, reciting.ready) {
                 value = withContext(Dispatchers.IO) {
                     runCatching { Timings.decode(model.library.timings(reciting.id, reciting.surah).readText()) }.getOrNull()
-                        ?.let { timings -> List(timings.order?.size ?: surahOf(reciting.surah)?.verses ?: 0) { timings.startOfVerse(it) } }.orEmpty()
+                        ?.let { timings -> List(surahOf(reciting.surah)?.verses ?: 0) { timings.startOfVerse(it) } }.orEmpty()
                 }
             }
             val verse = starts.indexOfLast { it != null && it <= at }
@@ -219,8 +219,7 @@ private fun Screens(model: AppModel, choices: Choices) {
         Screen.Home -> HomeContent(
             tab = model.tab,
             onTab = { model.tab = it },
-            // A playlist that holds nothing but recordings of the adhkar is theirs, and shows on their page only.
-            playlists = playlists.filter { p -> p.tracks.isEmpty() || p.tracks.any { !inPassages(it.surah) } },
+            playlists = playlists,
             status = status,
             actions = actions,
             recited = tracks.filter { it.canPlay }.map { it.surah }.toSet(),
@@ -229,16 +228,10 @@ private fun Screens(model: AppModel, choices: Choices) {
             onSurah = { model.openSurah(it) },
             onOpen = model::open,
             onAdd = { model.link = "" },
-            // The Quran's playlists are on its page; the adhkar's recordings, whatever playlist holds them, are on theirs.
             onPlay = { model.openSurah(it.surah, prefer = it) },
             onGet = get,
             adhkar = { modifier ->
-                AdhkarTab(
-                    recordings = tracks.filter { inPassages(it.surah) }, status = status, actions = actions,
-                    onRead = { model.openSurah(MORNING_ADHKAR) }, onAdd = { model.askFor(MORNING_ADHKAR) },
-                    onOpen = { model.openSurah(it.surah, prefer = it) }, onGet = get, onCancel = model::cancel, onForget = model::forget,
-                    onListenAgain = { get(listOf(model.listenAgain(it))) }, modifier = modifier,
-                )
+                AdhkarTab(onRead = { model.openSurah(MORNING_ADHKAR) }, modifier = modifier)
             },
             nowPlaying = nowPlaying,
             // Not offered while that very recording is the one playing. Whether its sound is
@@ -407,7 +400,6 @@ private fun Screens(model: AppModel, choices: Choices) {
             onChange = { model.link = it },
             onConfirm = { model.add(link) },
             onDismiss = { if (!model.adding) model.dropLink() },
-            of = surahOf(model.linkFor),
         )
     }
 }
@@ -432,11 +424,9 @@ private fun SurahScreen(
     val setTextScale: (Float) -> Unit = choices::size
     // The verse to open at, when the surah was opened from a pin or a collection.
     val startVerse = remember(screen.number) { model.takeStartVerse() }
-    // What marks this surah's verses, and the verse whose pins and collections are open. A pin knows its
-    // verse by the verse's place in the text; the page may show the adhkar in a recording's own order.
-    val shown = model.reading?.takeIf { it.surah == screen.number }
-    val marks = remember(pins, collections, screen.number, shown?.numbers) {
-        fun onPage(number: Int) = shown?.shownOf(number) ?: (number - 1)
+    // What marks this surah's verses, and the verse whose pins and collections are open.
+    val marks = remember(pins, collections, screen.number) {
+        fun onPage(number: Int) = number - 1
         VerseMarks(
             pins.filter { it.at.surah == screen.number }.groupBy({ onPage(it.at.verse) }, { it.name }),
             collections.flatMap { it.verses }.filter { it.surah == screen.number }.map { onPage(it.verse) }.toSet(),
@@ -447,11 +437,11 @@ private fun SurahScreen(
         meanings, setMeanings, textScale, setTextScale,
         // The script chosen, where this surah can be shown in it: the Madinah mushaf's until its spelling and its font are here.
         (model.reading?.script ?: choices.script).let { if (it == Script.INDOPAK && indopak == null) Script.MADINAH else it },
-        indopak, startVerse?.let { shown?.shownOf(it + 1) ?: it }, marks, { marking = it }, choices.appearance, choices::look,
+        indopak, startVerse, marks, { marking = it }, choices.appearance, choices::look,
         choices.tajweed, choices::colour,
     )
     marking?.let { verse ->
-        val here = VerseRef(screen.number, shown?.numberOf(verse) ?: (verse + 1))
+        val here = VerseRef(screen.number, verse + 1)
         VerseMarksDialog(
             here, pins, collections,
             MarkActions(
@@ -925,10 +915,10 @@ private fun PlayingReader(
                 // A recording in another reading than the page's says so, until the note is put away.
                 val of = remember(track, playlists) { model.readingOf(track) }
                 var noted by remember(track.id) { mutableStateOf(false) }
-                if (!of.hafs && !noted && !inPassages(reading.surah)) ReadingNoteBar(of, onDismiss = { noted = true })
+                if (!of.hafs && !noted) ReadingNoteBar(of, onDismiss = { noted = true })
                 offer?.let { place ->
                     LastReadBar(
-                        verse = place.verse.takeIf { !inPassages(reading.surah) },
+                        verse = place.verse,
                         onGo = {
                             controller.seekTo(place.ms.toLong())
                             position.intValue = place.ms

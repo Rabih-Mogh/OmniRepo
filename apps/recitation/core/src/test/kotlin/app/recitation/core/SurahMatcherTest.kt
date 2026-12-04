@@ -42,11 +42,10 @@ class SurahMatcherTest {
     }
 
     @Test
-    fun `a recording of the morning adhkar is known by its name, not taken for a surah it holds`() {
-        assertEquals(MORNING_ADHKAR, SurahMatcher.match("أذكار الصباح بصوت مشاري العفاسي")?.number)
-        assertEquals(MORNING_ADHKAR, SurahMatcher.match("Morning Adhkar | Azkar as-Sabah")?.number)
-        assertEquals(MORNING_ADHKAR, SurahMatcher.match("أذكار الصباح كاملة - آية الكرسي وسورة الإخلاص")?.number)
-        // The evening ones are another text, which the app doesn't have.
-        assertEquals(null, SurahMatcher.match("أذكار المساء")?.number)
+    fun `a recording of the adhkar is not taken for a surah it holds`() {
+        assertNull(SurahMatcher.match("أذكار الصباح بصوت مشاري العفاسي"))
+        assertNull(SurahMatcher.match("Morning Adhkar | Azkar as-Sabah"))
+        assertNull(SurahMatcher.match("أذكار الصباح كاملة - آية الكرسي وسورة الإخلاص"))
+        assertNull(SurahMatcher.match("أذكار المساء"))
     }
 }

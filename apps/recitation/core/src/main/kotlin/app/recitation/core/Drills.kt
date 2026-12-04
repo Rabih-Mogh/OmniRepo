@@ -64,7 +64,7 @@ object Drills {
         Fault.MADD_SHORT, Fault.MADD_LONG, Fault.MADD_MISSING, Fault.MADD_UNEVEN -> topicOf(madd)
         Fault.MADD_ADDED -> Topic.MADD_NATURAL
         Fault.GHUNNAH_SHORT -> Topic.GHUNNAH
-        Fault.IKHFA_CLEAR, Fault.IKHFA_SHORT -> Topic.IKHFA
+        Fault.IKHFA_CLEAR, Fault.IKHFA_SHORT, Fault.MIM_CLEAR -> Topic.IKHFA
         Fault.IQLAB_MISSED -> Topic.IQLAB
         Fault.IDGHAM_MISSED, Fault.IDGHAM_GHUNNAH_SHORT -> Topic.IDGHAM
         Fault.QALQALAH_MISSING -> Topic.QALQALAH
@@ -106,7 +106,7 @@ object Drills {
     fun topicOf(awaited: Awaited): Topic? = when (awaited.kind) {
         Listened.MADD -> topicOf(awaited.madd)
         Listened.QALQALAH -> Topic.QALQALAH
-        Listened.IKHFA -> Topic.IKHFA
+        Listened.IKHFA, Listened.IKHFA_SHAFAWI -> Topic.IKHFA
         Listened.IQLAB -> Topic.IQLAB
         Listened.GHUNNAH -> Topic.GHUNNAH
         Listened.IDGHAM_GHUNNAH, Listened.IDGHAM -> Topic.IDGHAM
@@ -199,7 +199,18 @@ object Drills {
         for ((surah, verses) in surahs) for ((v, verse) in verses.withIndex()) {
             if ((topic == Topic.STOP || verse.size in LENGTHS) && has(verse, topic, letters)) all += Drill(surah, v + 1, topic, letters, if (topic == Topic.STOP) stopIn(verse) else -1)
         }
-        return all.shuffled(random).take(count)
+        // The same words are one verse to practise, wherever they are («مَتَـٰعًا لَّكُمْ وَلِأَنْعَـٰمِكُمْ» is
+        // 79:33 and 80:32), and so is a verse that only opens with one word more («فَإِنَّ مَعَ ٱلْعُسْرِ يُسْرًا»).
+        val kept = ArrayList<Drill>()
+        val said = ArrayList<String>()
+        for (drill in all.shuffled(random)) {
+            if (kept.size >= count) break
+            val words = surahs.getValue(drill.surah)[drill.verse - 1].joinToString(" ") { it.inside.script }
+            if (said.any { it.endsWith(words) || words.endsWith(it) }) continue
+            kept += drill
+            said += words
+        }
+        return kept
     }
 
     /**

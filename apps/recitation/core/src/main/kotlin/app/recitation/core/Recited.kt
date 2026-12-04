@@ -34,7 +34,7 @@ class MaddAt(val from: Int, val until: Int, val rule: Madd)
 
 /**
  * One way a word sounds: its [script]; whether it ends in a nun or tanween that merges
- * into the next word ([merges]); and its madds.
+ * into the next word, or is turned into a mim before its ب ([merges]); and its madds.
  */
 class Form(val script: String, val merges: Boolean, val madds: List<MaddAt>)
 
@@ -101,7 +101,12 @@ object TajweedReference {
 }
 
 /** What a teacher listens for at one place of the expected script. */
-enum class Listened { MADD, QALQALAH, IKHFA, IQLAB, GHUNNAH, IDGHAM_GHUNNAH, IDGHAM, SHADDA }
+enum class Listened {
+    MADD, QALQALAH, IKHFA, IQLAB, GHUNNAH, IDGHAM_GHUNNAH, IDGHAM, SHADDA,
+
+    /** A mim hidden before ب (ikhfa shafawi): it sounds as a turned nun does, but it is a mim's own rule. */
+    IKHFA_SHAFAWI,
+}
 
 /** One thing listened for: [from] until [until] of the expected script, in [word] (counted within the breaths as recited). */
 class Awaited(val from: Int, val until: Int, val kind: Listened, val word: Int, val counts: Int = 0, val madd: Madd? = null, val symbol: Char = ' ')
@@ -259,6 +264,16 @@ class Expected(
         /** How far from a silence, in sounds, the end of a breath may be lined up and still be taken to end there. */
         private const val NEAR = 2
 
+        /**
+         * Whether the hidden mim that ends at [until] of [form], a way a word sounds, is the
+         * word's own mim, hidden before a ب that opens the next word («هُم بِهِ»), and not a nun
+         * or a tanween turned into one («مِنۢ بَعْدِ», «سَمِيعٌۢ بَصِيرٌ», «أَنۢبِئْهُم»). A nun
+         * inside a word is always a turned one; at a word's end the reference file marks a
+         * nun or a tanween that goes into the next word ([Form.merges]), and a mim it leaves
+         * unmarked.
+         */
+        private fun ownMim(form: Form, until: Int): Boolean = until == form.script.length && !form.merges
+
         /** The words [from] until [until] of [verse] said in one breath. */
         fun breath(verse: List<WordForms>, from: Int, until: Int): Expected {
             val count = until - from
@@ -307,7 +322,8 @@ class Expected(
                     val before = if (i > 0) wordAt(i - 1) else w
                     when {
                         c == 'ں' -> awaited += Awaited(i, j, Listened.IKHFA, w, n, symbol = c)
-                        c == '۾' -> awaited += Awaited(i, j, Listened.IQLAB, w, n, symbol = c)
+                        // A hidden mim before ب: a nun turned into one (iqlab), or a mim that was there all along (ikhfa shafawi).
+                        c == '۾' -> awaited += Awaited(i, j, if (ownMim(forms[w], j - spans[2 * w])) Listened.IKHFA_SHAFAWI else Listened.IQLAB, w, n, symbol = c)
                         // ننننَ / ممممِ: a nun or mim with a shadda, or a nun merged into one.
                         (c == 'ن' || c == 'م') && n >= 3 -> {
                             val merged = before != w && forms[before].merges

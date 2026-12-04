@@ -7,6 +7,7 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -653,23 +654,54 @@ fun cueOf(topic: Topic): Int = when (topic) {
     Topic.LETTERS -> R.string.cue_letters
 }
 
+/** What saying [topic] wrong on purpose is: the slip the rule is there to keep from, in a line. */
+internal fun wrongOf(topic: Topic): Int = when (topic) {
+    Topic.GHUNNAH -> R.string.wrong_ghunnah
+    Topic.IKHFA -> R.string.wrong_ikhfa
+    Topic.IQLAB -> R.string.wrong_iqlab
+    Topic.IDGHAM -> R.string.wrong_idgham
+    Topic.QALQALAH -> R.string.wrong_qalqalah
+    Topic.MADD_NATURAL, Topic.MADD_MUNFASIL, Topic.MADD_MUTTASIL, Topic.MADD_LAZIM, Topic.MADD_ARID -> R.string.wrong_madd
+    Topic.STOP -> R.string.wrong_stop
+    Topic.LETTERS -> R.string.wrong_letters
+}
+
 /**
  * What an exercise asks for, under its verse: the one thing to do, in a line, in the
- * rule's colour; that nothing else is judged; and the rule's example in time, to keep the
- * length of it in the eye while reciting.
+ * rule's colour, and that nothing else is judged. Where each verse is taken twice, which
+ * [go] this is: 1, to be said wrong on purpose (the slip to make, in the colour of a
+ * mistake, and that this go isn't counted), or 2, to be said right; 0 where a verse is
+ * taken once. The rule's example laid out in time (how it is written and said, what goes
+ * through the nose, its counts) is the lesson's: here it is folded away under a line that
+ * opens it, for a reader who wants reminding.
  */
 @Composable
-fun DrillGuide(topic: Topic, letters: String, ink: Color) {
+fun DrillGuide(topic: Topic, letters: String, ink: Color, go: Int = 0) {
     val colors = MaterialTheme.colorScheme
+    var reminded by remember(topic, letters) { mutableStateOf(false) }
+    val wrong = go == 1
     Column(Modifier.testTag("drill-guide"), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        if (go > 0) {
+            Text(
+                stringResource(if (wrong) R.string.drill_go_wrong else R.string.drill_go_right), Modifier.testTag(if (wrong) "go-wrong" else "go-right"),
+                style = MaterialTheme.typography.labelLarge, color = if (wrong) colors.error else colors.primary,
+            )
+        }
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            Box(Modifier.padding(top = 7.dp).size(12.dp).background(ink, CircleShape))
+            Box(Modifier.padding(top = 7.dp).size(12.dp).background(if (wrong) colors.error else ink, CircleShape))
             Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text(stringResource(cueOf(topic)), style = MaterialTheme.typography.bodyLarge, color = colors.onSurface)
-                Text(stringResource(R.string.drill_only), style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
+                Text(stringResource(if (wrong) wrongOf(topic) else cueOf(topic)), style = MaterialTheme.typography.bodyLarge, color = colors.onSurface)
+                Text(stringResource(if (wrong) R.string.drill_wrong_why else R.string.drill_only), style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
             }
         }
-        RulePicture(topic, letters, ink, short = true)
+        if (hasPicture(topic, letters)) {
+            Text(
+                stringResource(R.string.drill_remind),
+                Modifier.clip(RoundedCornerShape(8.dp)).clickable(role = Role.Button) { reminded = !reminded }.padding(vertical = 4.dp).testTag("drill-remind"),
+                style = MaterialTheme.typography.labelLarge, color = colors.primary,
+            )
+            AnimatedVisibility(reminded) { RulePicture(topic, letters, ink, short = true) }
+        }
     }
 }
 
@@ -764,6 +796,7 @@ private fun said(measure: Measure): String {
         Listened.MADD -> if (sound) stringResource(R.string.result_counts_sound, measure.heard) else stringResource(R.string.result_counts, measure.heard, measure.wanted)
         Listened.QALQALAH -> stringResource(if (sound) R.string.result_echo else R.string.result_no_echo)
         Listened.IQLAB -> stringResource(if (sound) R.string.result_turned else R.string.result_not_turned)
+        Listened.IKHFA_SHAFAWI -> stringResource(if (sound) R.string.result_held else R.string.result_cut)
         Listened.IDGHAM, Listened.SHADDA -> stringResource(if (sound) R.string.result_merged else R.string.result_clear_nun)
         Listened.GHUNNAH, Listened.IKHFA, Listened.IDGHAM_GHUNNAH -> stringResource(
             when (measure.fault) {

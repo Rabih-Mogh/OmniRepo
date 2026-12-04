@@ -16,7 +16,8 @@ all came out as the phonetizer's own). So each word is written in up to four for
 
 One line per verse: "surah:verse", then a tab and a word, and so on. A word is its four forms parted by "|"; a
 form left empty is the same as the first (for the fourth: as the third). A form is the script, then "~" if the
-word ends in a nun or tanween that merges into the next word, then "@" and its long vowels that fall under a
+word ends in a nun or tanween that merges into the next word or is turned into a mim before its ب (which tells
+«مِنۢ بَعْدِ», iqlab, from «هُم بِهِ», a mim of the word's own hidden before ب), then "@" and its long vowels that fall under a
 rule of madd, each as start-end and a letter for the rule:
     n natural  f munfasil  t muttasil  T muttasil at a stop  z lazim  r 'arid  l lin
 """
@@ -50,7 +51,11 @@ def forms(words):
             if u.kind == 'madd' and a <= u.s < b:
                 assert u.e <= b, (words, u)
                 madd.append((u.s - a, u.e - a, RULE[u.rule]))
-        out.append((ref.phonemes[a:b], gone[k], madd))
+        # A nun turned into a mim before ب is written with a small mim over it, which the test above doesn't take for a
+        # nun; and a tanween turned the same way doesn't always count there as gone.
+        nun = words[k].rstrip('ْۭۡۢ').endswith('ن') or any(c in words[k] for c in '\u064B\u064C\u064D\u08F0\u08F1\u08F2')
+        turned = ref.phonemes[a:b].endswith('۾') and nun
+        out.append((ref.phonemes[a:b], gone[k] or turned, madd))
     return out
 
 
