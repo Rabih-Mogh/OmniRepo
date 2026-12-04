@@ -87,10 +87,7 @@ first time a surah is opened, and the app fetches the rest quietly while it is o
 the whole Quran ends up readable without a connection.
 
 **Adhkar** is the morning adhkar's own page (see [The morning adhkar](#the-morning-adhkar)):
-a card to read them or to add a YouTube video of them by its link, and under it the
-recordings of them there are, each laid out and worked like a recording in a playlist.
-A playlist that holds nothing but recordings of the adhkar shows here and not among the
-Quran's playlists.
+a card to read them from.
 
 **Saved** lists the pins and the collections (see [Pins and collections](#pins-and-collections)).
 
@@ -342,10 +339,9 @@ The Adhkar tab has the morning adhkar (أذكار الصباح): the morning cha
 al-Muslim, 26 adhkar, 557 words, each with how many times it is said and where it is
 reported. They come with the app
 (`app/src/main/assets/adhkar_morning.json`, written by `tools/make_adhkar.py`), so they
-are read with no connection. **Add a video** asks for the link of a YouTube video of
-them; its sound is fetched like any recording's, and it is listened to when it is opened.
+are read with no connection.
 
-**The text is respelt for the alignment, sounds unchanged.** It is in everyday spelling
+**The text is respelt so that its sounds can be read off it, sounds unchanged.** It is in everyday spelling
 with its vowels, which leaves to the reader what the Quran's script writes out, and
 `core/Phonemizer.kt` follows what is written. So the tool puts the marks of لا on the
 lam and a tanween on the letter before its alif, writes a joining alif as ٱ, gives a
@@ -354,98 +350,29 @@ writes ﷺ out (it is said), and puts right nine slips of the source's vowelling
 («الْملْكُ» for «الْمُلْكُ»). A comma is a place the reciter may pause at. The three
 surahs among them are in the Quran's script already.
 
-**A recording of them is not one text said in order.** Listened to with the app's model,
-four real recordings (three well-known reciters and a short one) had: a programme's
-jingle between items; a basmala before every repetition of a surah; what each dhikr is
-worth said after it; repetitions said in full; each reciter's own order; adhkar left
-out; other wordings; and a dhikr said half by half. The aligner places every sound of a
-text somewhere, in order, and other speech costs it no more before a passage than in
-the middle of one: asked where one dhikr is, it spread it over the whole 21 minutes.
-
-**So each dhikr is found by itself** (`core/Passages.kt`). What the model heard is read
-as a run of sounds, and each dhikr, the longest first, is looked for as the stretch of
-that run needing the fewest changes to become its own sounds (at most three in ten).
-Its words are then placed by the aligner in that stretch alone, and it counts as said
-there if eight in ten of its sounds were heard clearly, and six in ten of its first
-third and of its last (a dhikr that ends as another does is otherwise found where only
-the other is said). It is then looked for again before and after, until it is found
-nowhere else; then the next longest, in what is left, so that «سبحان الله وبحمده» is
-not taken from inside the longer dhikr that opens with it.
-
-**A dhikr said in other words is found by its words.** A dhikr has more wordings than
-one: of the four recordings, two say «اللهم فاطر السماوات والأرض عالم الغيب والشهادة»
-where the book has the two halves the other way round, and the blessing on the Prophet
-ﷺ comes in several forms. Said so, a dhikr is not found as above. So one that was found
-nowhere is looked for once more in what is left of the recording: each of its words by
-itself (a word of three sounds or more, with at most one sound in four of it changed),
-and the dhikr is where seven in ten of its sounds stand, word by word, in a stretch no
-more than half as long again as it is, in whatever order. It is then placed there like
-any other, as well as it goes, and marked as said in other words (`Timings.varied`): its
-words are lit only roughly, since they are not quite the words being said. It is not
-looked for this way if it has fewer than five such words. At six in ten instead of
-seven it also "found" a dhikr in the opening prayer of one recording, where it is not.
-
 **The adhkar are not verses, and the page does not treat them as verses.** They have no
 numbers and no fixed order: a reader says them in whatever order, and so does a reciter.
 Each stands under how many times it is said («ثَلَاثُ مَرَّاتٍ», "3 times"), where a verse
 has its number, with what can be done with it beside that: play from it, pin or keep it,
 and a menu to play it by itself, show where it is reported, copy or share it.
 
-With a recording, the page follows the reciter:
+There is no choosing a stretch "from verse to verse" in them.
 
-- **His order.** The adhkar he says come first, in the order he first says each
-  (`Timings.order`).
-- **What he says again** is one dhikr still, not another, and the dhikr says how many
-  times it is said in this recording. (In the four recordings about half the adhkar are
-  said more than once, one of them 26 times.) **It is played once**: where a dhikr
-  already said is said again, the recording jumps on (`Timings.skips`,
-  `player/PlaybackService.kt`). A saying again that follows a saying of the same dhikr
-  within fifteen seconds is jumped from where that one ends, so the basmala or the
-  jingle between the two goes with it; one that comes later is jumped from where it
-  begins, and what lies between is heard. The player itself keeps the places, as it
-  does the end of a stretch of verses, so they are jumped with the phone locked. A
-  reciter says a dhikr three times for the listener to say it with him: **Play each
-  dhikr once**, in the page's menu, turns the jumping off, and takes effect at once. A
-  place gone to by hand inside such a stretch plays from there. On the four recordings
-  this takes 489 of 1,264 seconds out of al-`Afasy's, 517 of 1,232 out of Abbad's, 526
-  of 1,307 out of Jibril's and 25 of 222 out of the short one. The sound's file is not
-  changed.
-- **What he leaves out** follows after, in the book's order, paler and marked "Not in
-  this recording", so it can still be read. The top of the page says how many of the 26
-  the recording has.
-- **What he says in other words** is marked "In other words here".
-- What is said that is not among the adhkar lights nothing.
-
-Until a recording has been listened to the end nothing says its order, so no word lights
-up before that (a surah's words light up as the listening goes); without a recording, the
-adhkar are read in the book's order. A recording in which none of them is found says so.
-A pin or a kept place knows a dhikr by its place in the book, whatever order a recording
-puts it in. There is no choosing a stretch "from verse to verse" in them, and where the
-app says where a recitation was left it names no verse.
-
-Measured on this project's Mac with the app's model and code:
-
-| Recording | Sayings found | Adhkar found, of 26 | How clearly heard |
-|---|---|---|---|
-| Mishari al-`Afasy, 21 min | 55 | 24 | 0.83 to 1.00 |
-| Fares Abbad, 21 min | 69, two of them in other words | 19 | 0.95 to 1.00 |
-| Muhammad Jibril, 22 min | 44, two of them in other words | 20 | 0.87 to 1.00 |
-| A short one, 4 min | 8 | 6 | 0.82 to 0.97 |
-
-(How clearly heard: of the sayings found as the book has them.)
-
-Of al-`Afasy's, the two not found are the chapter's opening line, which he doesn't say,
-and a dhikr with the same words as another. In the others, most of what is not found is
-not said. Of the four found in other words, two are plainly right (the dhikr with its
-halves the other way round, in both recordings) and two are the blessing on the Prophet
-ﷺ found in another form of it, one of those at the close of a prayer that is not among
-the adhkar. Still missed: «يا حي يا قيوم» said as «بك أستغيث فأصلح لي شأني», of which
-the model also wrote several words wrongly; the ten blessings Abbad says as «اللهم صل
-على محمد وعلى آله وصحبه أجمعين», which share too few words with the book's; and «اللهم
-عافني في بدني…», which he says half by half, the first half three times and then the
-second: one saying of it is found. Finding takes a fraction of a second once the model
-has heard the recording. A recording listened to before these were added keeps what was
-found then, and plays every repeat, until it is listened to again from its menu.
+**No recording goes with them.** Until 1.107 a YouTube video of the adhkar
+could be added and the page followed it: each dhikr was found wherever the reciter said
+it, the page took his order, what he said again was counted with its dhikr and jumped
+over as it played, and a dhikr said in other words was found by its words. On the three
+full recordings tried on this project's Mac that found 19 to 24 of the 26 adhkar. It did not
+make a recording something to listen along with: a reciter says the adhkar in an order
+of his own, some of them again and some not at all, with a programme's jingle, what each
+dhikr is worth, and prayers that are not among them said between, and the page could not
+be put in his order nor the sound be cut down to the adhkar well enough. Rabih's
+judgement on using it was that it was a bad idea, and it was taken out: the finding
+(`core/Passages.kt`), the jumping in the player, the page's order by recording, **Add a
+video**, and choosing the adhkar as what a recording is. A recording an earlier version
+had lined up with the adhkar becomes a recording the app can't name, like any that isn't
+a surah, and what was kept of it (its sound, its timings) is deleted. A recording whose
+title says it is the morning adhkar is still not taken for a surah it names.
 
 What they are not: checked as the reader recites them (the rules are worked out for the
 Quran's script), coloured by rule, or given word meanings and exegesis. Only the
@@ -543,15 +470,37 @@ the heavy letters that are always heavy (خ ص ض غ ط ق ظ), and the few one-
   letter. Coloured here and not tagged there: the heavy r and l, مدّ العِوَض, the letter
   an n is merged into, a doubled m or n that opens a word, and rules that depend on a
   stop inside a verse.
+  Checked again, wider, on 2026-12-04: 42 surahs (1, 2, 18, 36, 67 and 78 to 114; 11,090
+  words) against the rule classes Quran.com now sends with each word. Once the two ways
+  of marking are allowed for (Quran.com colours both letters of a rule that joins two
+  words; it has no class for a letter merged into its like, nor for the heavy letters),
+  what is left is Quran.com's own: 86 long vowels before a hamza in the next word tagged
+  as the joined madd («قَالُوٓا۟ إِنَّا», «يَـٰٓأَيُّهَا»), which are the separated one here. No
+  place was found where the colour here is the wrong rule. So the rules are still worked
+  out here and not fetched: the fetched ones would bring those slips with them, and
+  would leave out the heavy r and l.
 - **Stopping and running on.** Several rules depend on whether the reciter stops after a
   word: an n at a word's end merges into the next word only if he runs on; the long vowel
   before a word's last letter is drawn out, and a final q, t, b, j or d echoes, only if he
-  stops there; a joining alif is silent only when run into. With a recording, the colours
-  and the light follow what its reciter did: he is taken to have stopped where he waits
-  long after a word (0.7 s after a short sound, 1.8 s after a long vowel, a quarter less
-  at a verse's end). Without a recording, a stop is assumed at the end of every verse.
-  This is an estimate from the word timings, not from the sound itself, so a short breath
-  can be missed and a very long vowel taken for a stop.
+  stops there; a joining alif is silent only when run into. The page colours the rules as
+  a mushaf that colours them does: for a reciter who stops at the end of every verse and
+  runs on inside it, with or without a recording. (Until 1.107 a recording's page went by
+  where its reciter was taken to have stopped, told from the waits between words: 0.7 s
+  after a short sound, 1.8 s after a long vowel. A reciter who holds a nasal sound long,
+  or takes a quick breath between two verses, then had a rule coloured in where it isn't
+  and left out where it is, across many words. The estimate is still used for how the
+  light moves, and, together with the page's own marks, for choosing the words a lesson
+  plays.)
+- **The mushaf's signs for stopping.** The Madinah text carries them on the word they
+  follow: مـ (must stop), لا (don't), ج (either), صلى (going on is better), قلى (stopping
+  is better), the three dots of two places of which one is stopped at, and the س of a
+  silence. In the text they are no larger than a vowel sign and were easily missed, so
+  the page takes them off the word and writes them after it, larger and in the app's
+  colour (`ui/MushafSigns.kt`; not in the IndoPak script, whose font has signs of its
+  own). **All the rules** ends with what each of them says, and with the other signs a
+  reader meets: the sajdah, the quarter of a hizb, the small م of iqlab, the madd sign,
+  the small ا و ي, the two small circles of letters not said, tanween stacked or
+  offset, a ن with or without its sukun, and the dots of imalah, ishmam and tashil.
 - **No letter is skipped.** A letter merged into the next one has no sound of its own, so
   the light used to jump over it. It now gets the opening part of the sound it is merged
   into: the n of "min rabbihim" is lit as the doubled r begins. Silent letters before a
@@ -1028,7 +977,11 @@ What to expect of it, and what not:
 
 **The app teaches before it tests.** The Practise tab opens on the lessons: the ten rules
 in the order a learner meets them, each by its own name with the dot of its colour, and
-a tick on the ones learned. A lesson (`ui/Lessons.kt`) shows the rule in pictures; plays
+a tick on the ones learned. A lesson (`ui/Lessons.kt`) opens with **What it is**, the
+rule in two or three plain sentences, and **How to spot it without colours**: what in the
+mushaf's own writing tells that the rule applies (a ن with no sukun sign, a tanween whose
+marks are offset, the small م, a shadda on the next word's first letter, the madd sign and
+what follows it), so that it can be found in any mushaf. Then it shows the rule in pictures; plays
 words from the reader's own recordings that have it, at a tap, so it is heard as a
 reciter does it; says when the rule comes (the letters that bring it about), how it is
 said (where the tongue and lips are, what goes through the nose, how many counts), and
@@ -1046,6 +999,24 @@ sound. A verse may be recited again and counts as it last went. The tick comes t
 the sixth is sound and is kept from then on; until then the list shows the best the
 exercise has gone ("5/8"), and the exercise shows its goes as a row of dots with how many
 are sound of the number needed. The rule is said in a line under the count.
+
+**Each verse is taken twice: said wrong, then said right.** The first go asks for the
+slip the rule is there to keep from, on purpose (the ن said plainly, the madd cut to one
+count, no bounce on the ق), so that the difference is felt and heard; the phone says
+whether it heard the mistake. That go leaves no trace: it isn't a result, it isn't kept
+among the weak spots, and it isn't counted among the day's verses. The second go is the
+one that counts. Going over weak spots takes each verse once. The rule's example laid
+out in time (written, said, nose, counts) is the lesson's picture; in an exercise it
+is folded away under **Remind me of the rule**, since there it only repeated the lesson.
+
+**The verses were gone through for every rule** (`DrillVersesTest`, over Al-Fatihah and
+surahs 78 to 114). Eight of the eighteen verses offered for iqlab had none: a م before ب
+(«فَإِذَا هُم بِٱلسَّاهِرَةِ») sounds as a turned ن does, and the reference file wrote both
+alike. That is ikhfa shafawi, a rule of the mim: it is now told apart (the reference file
+marks a ن or tanween turned before ب; 496 words in the Quran end in a mim of their own
+before ب), practised under ikhfa, and corrected in its own words instead of as "iqlab
+missed". The same words are offered once («مَتَـٰعًا لَّكُمْ وَلِأَنْعَـٰمِكُمْ» is 79:33 and
+80:32), and so is a verse that only opens with one word more.
 
 **The pictures** (`ui/RulePictures.kt`) are drawn by the app, not stored:
 
@@ -1111,9 +1082,11 @@ the player the recitations go through (which is paused meanwhile):
   that asks ("«مِن»: its nun comes before ق, one of the fifteen letters of ikhfa … ق is
   a heavy letter, so the nasal sound before it is heavy too"), or that the reciter stops
   on the word and what that does to it.
-- In an exercise, **Hear the reciter** plays the verse before it is recited, and after a
-  verse that wasn't sound for its rule, **Hear how the reciter says it** plays the words
-  the rule is in. The verses of an exercise are chosen from surahs that have a recording
+- In an exercise and when reciting a surah verse by verse, **Hear the reciter** stands
+  over the verse and stays there: the verse can be heard before it is recited and again
+  afterwards, sound or not (asking for it after a faultless verse keeps the page from
+  moving on by itself). After a go, **Hear how the reciter says it** plays the words the
+  rule is in. The verses of an exercise are chosen from surahs that have a recording
   first, so there is a voice for as many of them as can be.
 - Over the counting of a madd, each kind of madd in the table can be heard held by the reciter.
 
@@ -1551,6 +1524,18 @@ report shows it. The reading-through is tested with a made-up recording that fai
 purpose; a decoder failing on a phone has not been seen here, so which of these causes
 it was is not known.
 
+That was not enough on Rabih's phone: some surahs still ended with the decoder's failure
+(reported 2026-12-04, after 1.99). One thing the reading-through did not do: opened
+afresh, the recording was given to the same decoder, which breaks off at the same place,
+four times running. A decoder that breaks off in the middle of a recording is now not
+gone back to while the phone has another (`speech/AudioDecoder.kt`, `decoderOrder`): the
+recording is opened again with Android's own software decoder, which every phone has and
+which reads whatever the format allows, then with the phone maker's others, for as long
+as the app runs. Playback is given the same way out (`setEnableDecoderFallback`). Which
+decoder comes next is tested; that this is what was failing on that phone is a reading of
+the report's one word, not something seen: if a recording still fails, the line in
+brackets under it (or **Copy a report**) says which decoder, with what code, and where.
+
 ### The speech model
 
 One model does all the listening: **HisnLabs Tajweed v2**, 23 MB. It listens to the
@@ -1668,8 +1653,6 @@ to four threads, with the same result.
   Android's decoder (if it can't, the listening waits for the whole of it, as before).
 - **One surah per video.** A video with several surahs, part of a surah, or verses
   repeated (as in prayer) won't line up; the app will usually say it doesn't match.
-- **The adhkar's lighting waits for the whole recording**, and rests on four recordings
-  tried on a Mac: a dhikr said in other words than the book's, or half by half, is not lit.
 - **Old or echoing recordings** are heard less clearly and line up less tightly.
 - **Speed on a phone is unknown.** On the Mac the model runs about 450 times faster than
   the recording plays (the model it replaced ran 25 times faster). A phone is much slower;

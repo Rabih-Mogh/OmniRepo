@@ -107,7 +107,8 @@ sealed interface Reciting {
  * judgement over the general one ([verdict]), a mark on the word to stop on ([stopAfter],
  * counted from 0), and its own say over whether there is a verse before and after
  * ([canPrevious], [canNext]). Where a reciter's recording has the verse, [onHear] plays
- * it: the verse is heard before it is recited. An exercise on one rule has the letters
+ * it, from a button over the verse that stays there: the verse can be heard before it is
+ * recited and again afterwards, however the reciting went. An exercise on one rule has the letters
  * the rule falls on in the rule's colour ([focus], for each word the stretches of it, in
  * [focusInk]), stands how far it has got over the verse ([top]), and judges that rule
  * alone: it leaves out the count of sound words ([summary]) and, where it tells what was
@@ -179,6 +180,11 @@ fun ReciteContent(
         }
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
             top?.invoke()
+            // How it should go, in the reciter's own voice: there before the verse is recited and after it, sound or not.
+            // Not while the microphone is open or what it took is gone over: it would be taken for the reader.
+            if (onHear != null && state != Reciting.Listening && state != Reciting.Checking) {
+                ThemeButton(stringResource(R.string.echo_play), onHear, Modifier.testTag("hear-reciter"), icon = AppIcons.Sound)
+            }
             // The verse, from the right whatever the phone's language.
             CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
                 FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
@@ -219,8 +225,6 @@ fun ReciteContent(
             when (state) {
                 Reciting.Idle -> {
                     if (guide != null) guide() else Text(how ?: stringResource(R.string.recite_how), style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant)
-                    // How it should go, in the reciter's own voice.
-                    if (onHear != null) ThemeButton(stringResource(R.string.echo_play), onHear, Modifier.testTag("hear-reciter"), icon = AppIcons.Sound)
                 }
                 // It closes the microphone by itself when the reader falls silent: said, so they don't wait to be asked.
                 Reciting.Listening -> {
@@ -475,6 +479,7 @@ internal fun said(c: Correction): Pair<String, String> {
         Fault.IKHFA_CLEAR -> stringResource(R.string.fault_ikhfa_clear) to stringResource(R.string.fault_ikhfa_clear_how)
         Fault.IKHFA_SHORT -> stringResource(R.string.fault_ikhfa_short) to stringResource(R.string.fault_ikhfa_short_how)
         Fault.IQLAB_MISSED -> stringResource(R.string.fault_iqlab_missed) to stringResource(R.string.fault_iqlab_missed_how)
+        Fault.MIM_CLEAR -> stringResource(R.string.fault_mim_clear) to stringResource(R.string.fault_mim_clear_how)
         Fault.IDGHAM_MISSED -> stringResource(R.string.fault_idgham_missed) to stringResource(R.string.fault_idgham_missed_how, c.wanted)
         Fault.IDGHAM_GHUNNAH_SHORT -> stringResource(R.string.fault_idgham_ghunnah_short) to stringResource(R.string.fault_idgham_ghunnah_short_how, c.wanted)
         Fault.SHADDA_MISSING -> stringResource(R.string.fault_shadda_missing, c.wanted) to stringResource(R.string.fault_shadda_missing_how)
@@ -535,8 +540,10 @@ fun ReciteScreen(
         voice = voiceOf(number)
     }
     val state = reciter.state
+    // Set when the reader asks to hear the reciter once the verse has been recited: the verse stays until they move on themselves.
+    var stay by remember(surah.number, number) { mutableStateOf(false) }
     // A verse recited with nothing to go over: on to the next, after a moment in which that is seen.
-    val onward = faultless(state) && number < surah.verses
+    val onward = faultless(state) && number < surah.verses && !stay
     LaunchedEffect(onward) {
         if (onward) {
             delay(ONWARD_MS)
@@ -562,7 +569,7 @@ fun ReciteScreen(
         onNext = { if (number < surah.verses && !reciter.listening) number++ },
         onBack = onBack,
         reached = reciter.reached,
-        onHear = voice?.let { v -> { clip.play(v.sound, v.fromMs, v.untilMs) } },
+        onHear = voice?.let { v -> { if (reciter.state is Reciting.Heard) stay = true; clip.play(v.sound, v.fromMs, v.untilMs) } },
         onPlayBack = { reciter.play(it) },
         reachedPart = reciter.reachedPart, level = reciter.level,
         onward = onward,
@@ -584,4 +591,4 @@ internal fun hearWord(clip: Clip, voice: Voice?, verse: Verse?): ((WordRecited) 
 }
 
 /** How long a verse recited without fault stays on show before the next one comes, in ms. */
-private const val ONWARD_MS = 1_500L
+private const val ONWARD_MS = 2_500L

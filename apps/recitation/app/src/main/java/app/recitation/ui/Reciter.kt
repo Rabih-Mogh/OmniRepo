@@ -137,6 +137,7 @@ class Reciter(private val context: Context, private val scope: CoroutineScope, p
 
     private var surah = 0
     private var only: Drill? = null
+    private var kept = true
     private var done = false
     private var job: Job? = null
     private var waiting: Pair<Int, Int>? = null
@@ -162,10 +163,13 @@ class Reciter(private val context: Context, private val scope: CoroutineScope, p
      * The microphone button of [verse] of [surah]: opens the microphone on it, or, with the
      * microphone open, says the reader is done. Asks for the microphone the first time.
      * Recited for an exercise on one thing ([only]), only that thing is kept of what was
-     * corrected (see [Mistakes.note]).
+     * corrected (see [Mistakes.note]). A go that isn't [kept] leaves no trace: nothing of it
+     * is kept to go over, and it isn't counted among the day's verses (a mistake made on
+     * purpose, to feel the difference, is not a mistake to come back to).
      */
-    fun toggle(surah: Int, verse: Int, only: Drill? = null) {
+    fun toggle(surah: Int, verse: Int, only: Drill? = null, kept: Boolean = true) {
         this.only = only
+        this.kept = kept
         when {
             listening -> done = true
             state == Reciting.Checking -> {}
@@ -419,10 +423,12 @@ class Reciter(private val context: Context, private val scope: CoroutineScope, p
                 take = sound
                 takeOf = verse
                 heard[verse] = it.words
-                // Kept for the exercises: what was corrected, and what has been put right.
-                Mistakes.get(context).note(surah, verse, it.words, only)
-                // And for the day: a verse recited, sound or not.
-                if (it.words.isNotEmpty()) Stats.get(context).recited(it.words.all { word -> word.sound })
+                if (kept) {
+                    // Kept for the exercises: what was corrected, and what has been put right.
+                    Mistakes.get(context).note(surah, verse, it.words, only)
+                    // And for the day: a verse recited, sound or not.
+                    if (it.words.isNotEmpty()) Stats.get(context).recited(it.words.all { word -> word.sound })
+                }
             }
         }
     }

@@ -306,6 +306,11 @@ fun DrillScreen(
     val ready = remember(fetching) { store.isReady && engine.isReady }
     LaunchedEffect(Unit) { if (!ready) onWant(false) }
     val drill = drills.getOrNull(at)
+    // An exercise on one rule takes each verse twice: first said wrong on purpose, to feel what the rule
+    // changes, then said right. Going over weak spots, a verse for each thing corrected, takes each once.
+    val twice = remember(drills) { drills.map { it.topic to it.letters }.distinct().size == 1 }
+    var wrongGo by remember(drills, at) { mutableStateOf(twice) }
+    var wrongWent by remember(drills, at) { mutableStateOf<Went?>(null) }
     var voice by remember { mutableStateOf<Voice?>(null) }
     val clip = rememberClip()
     LaunchedEffect(drills, at) {
@@ -322,8 +327,11 @@ fun DrillScreen(
     val state = reciter.state
     LaunchedEffect(state) {
         if (state is Reciting.Heard && drill != null) {
-            results[at] = Drills.went(drill, state.words)
-            onScore(results.values.count { it == Went.SOUND }, drills.size)
+            // The go said wrong on purpose is neither a result nor a score: only the one said right is.
+            if (wrongGo) wrongWent = Drills.went(drill, state.words) else {
+                results[at] = Drills.went(drill, state.words)
+                onScore(results.values.count { it == Went.SOUND }, drills.size)
+            }
         }
     }
     if (over || drill == null) {
@@ -346,7 +354,7 @@ fun DrillScreen(
         onMic = {
             // The reader's voice is what is listened to: the reciter's falls silent.
             clip.stop()
-            reciter.toggle(drill.surah, drill.verse, only = drill)
+            reciter.toggle(drill.surah, drill.verse, only = drill, kept = !wrongGo)
         },
         onFetch = { onWant(true) },
         onPrevious = { if (at > 0 && !reciter.listening) at-- },
@@ -356,7 +364,13 @@ fun DrillScreen(
         title = title,
         subtitle = stringResource(R.string.drill_progress, at + 1, drills.size) + " · " + stringResource(R.string.recite_verse, surahName(surah), drill.verse),
         verdict = {
-            results[at]?.let { went ->
+            val heardWords = (state as? Reciting.Heard)?.words?.let { Drills.only(drill, it) }.orEmpty()
+            if (wrongGo) wrongWent?.let { went ->
+                WrongVerdict(drill, went, verse, heardWords) {
+                    wrongGo = false
+                    reciter.rest()
+                }
+            } else results[at]?.let { went ->
                 DrillVerdict(
                     drill, went,
                     // The words the go was about as the reciter says them, or failing that the whole verse.
@@ -371,7 +385,7 @@ fun DrillScreen(
         focus = focus, focusInk = ink,
         // Going over weak spots is a verse for each thing corrected: there is no one rule for it to make learned.
         top = { DrillPips(results, drills.size, at, learning = drills.map { it.topic to it.letters }.distinct().size == 1) },
-        guide = { DrillGuide(drill.topic, drill.letters, ink) },
+        guide = { DrillGuide(drill.topic, drill.letters, ink, go = if (!twice) 0 else if (wrongGo) 1 else 2) },
         summary = false, card = !measured,
         onPlayBack = { reciter.play(it) },
         reachedPart = reciter.reachedPart, level = reciter.level,
@@ -427,7 +441,39 @@ fun DrillVerdict(drill: Drill, went: Went, onHear: (() -> Unit)? = null, verse: 
                 Text(how, style = MaterialTheme.typography.bodySmall, color = colors.onSurface)
             }
             if (missed) Text(stringResource(lessonOf(drill.topic, drill.letters).how), Modifier.testTag("drill-teach"), style = MaterialTheme.typography.bodyMedium, color = colors.onSurface)
-            if (missed && onHear != null) ThemeButton(stringResource(R.string.drill_hear_it), onHear, Modifier.testTag("hear-it"), icon = AppIcons.Sound)
+            // The words the go was about in the reciter's voice: after a go to go over, and after a sound one too.
+            if (went != Went.UNHEARD && onHear != null) ThemeButton(stringResource(R.string.drill_hear_it), onHear, Modifier.testTag("hear-it"), icon = AppIcons.Sound)
+        }
+    }
+}
+
+/**
+ * How the go said wrong on purpose went: the mistake was heard (each place of the rule as
+ * it was heard), or it wasn't, the verse having come out right all the same. Either way
+ * the way on is to say it right ([onRight]); nothing of this go is counted or kept.
+ */
+@Composable
+fun WrongVerdict(drill: Drill, went: Went, verse: Verse?, words: List<WordRecited>, onRight: () -> Unit) {
+    val colors = MaterialTheme.colorScheme
+    val name = drill.topic.named(drill.letters)
+    val says = stringResource(
+        when (went) {
+            Went.MISSED -> R.string.drill_wrong_heard
+            Went.SOUND -> R.string.drill_wrong_not_heard
+            Went.UNHEARD -> if (drill.topic == Topic.STOP) R.string.drill_stop_unheard else R.string.drill_unheard
+        },
+        name,
+    )
+    val ink = if (went == Went.MISSED) colors.primary else colors.outline
+    Row(
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(ink.copy(alpha = 0.1f)).padding(12.dp).testTag("wrong-verdict"),
+        verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        Icon(if (went == Went.MISSED) AppIcons.Ear else AppIcons.Hourglass, null, Modifier.size(22.dp), tint = ink)
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(says, style = MaterialTheme.typography.titleSmall, color = colors.onSurface)
+            if (went == Went.MISSED && words.any { it.measures.isNotEmpty() }) RuleResults(verse, words, drill.topic.ink() ?: colors.primary)
+            ThemeButton(stringResource(R.string.drill_say_right), onRight, Modifier.testTag("say-right"), icon = AppIcons.Mic, filled = true)
         }
     }
 }

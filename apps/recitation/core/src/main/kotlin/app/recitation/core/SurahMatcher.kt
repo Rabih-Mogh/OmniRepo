@@ -44,11 +44,12 @@ object SurahMatcher {
     }
 
     fun match(title: String): Surah? {
-        // The morning adhkar are named as that, not as a surah (and may name surahs they hold).
+        // A recording of the morning adhkar is not a surah, whichever surahs it names among what it holds. (The
+        // adhkar are read and recited from their own page; a recording is not lined up with them.)
         val words = arabic(title)
-        if (ADHKAR.any { it in words } && MORNING.any { it in words }) return surahOf(MORNING_ADHKAR)
+        if (ADHKAR.any { it in words } && MORNING.any { it in words }) return null
         val latin = latin(title)
-        if (latin.any { it in LATIN_ADHKAR } && latin.any { it in LATIN_MORNING }) return surahOf(MORNING_ADHKAR)
+        if (latin.any { it in LATIN_ADHKAR } && latin.any { it in LATIN_MORNING }) return null
         val number = find(title) ?: return null
         return SURAHS[number - 1]
     }

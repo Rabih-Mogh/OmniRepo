@@ -18,6 +18,20 @@ private const val SAMPLE_RATE = Hearing.SAMPLE_RATE
 fun soundOf(file: File, fromMs: Int, untilMs: Int): FloatArray =
     AudioDecoder(file).use { it.stretch(fromMs.toLong() * SAMPLE_RATE / 1000, untilMs.toLong() * SAMPLE_RATE / 1000) }
 
+/** Whether the decoder called [name] is one of Android's own, in software, which every phone has: not the phone maker's. */
+internal fun isPlatformDecoder(name: String): Boolean = name.startsWith("c2.android.") || name.startsWith("OMX.google.")
+
+/**
+ * The order in which the phone's decoders for a kind of sound ([all], by name, as the
+ * phone lists them) are tried once one of them has broken off in the middle of a
+ * recording ([distrusted]): those that haven't, Android's own software ones first, since
+ * they read whatever the format allows; then, if there is nothing else, those that have.
+ */
+internal fun decoderOrder(all: List<String>, distrusted: Set<String>): List<String> {
+    val names = all.distinct().sortedBy { !isPlatformDecoder(it) }
+    return names.filter { it !in distrusted } + names.filter { it in distrusted }
+}
+
 /**
  * Reads a downloaded recording as 16 kHz mono samples, the form the speech model takes,
  * a block at a time so a two-hour surah never has to fit in memory.
@@ -32,6 +46,9 @@ class AudioDecoder private constructor(open: (MediaExtractor) -> Unit) : Samples
     private val extractor = MediaExtractor()
     private val format: MediaFormat
     private var codec: MediaCodec
+
+    /** The decoder's name, taken while it is sound: one that has failed may not say it any more. */
+    private var decoderName: String? = null
     private val info = MediaCodec.BufferInfo()
     private var inputDone = false
     private var outputDone = false
@@ -69,6 +86,21 @@ class AudioDecoder private constructor(open: (MediaExtractor) -> Unit) : Samples
             throw e
         }
         codec = decoder
+        decoderName = runCatching { decoder.name }.getOrNull()
+    }
+
+    /**
+     * The decoder broke off in the middle of the recording: it is not gone back to while
+     * the phone has another. Whoever reads the recording opens it afresh (see
+     * [app.recitation.core.Steady]), and that is then done with another decoder: opened
+     * with the same one, it would break off at the same place.
+     */
+    private fun <T> trusting(work: () -> T): T = try {
+        work()
+    } catch (e: IllegalStateException) {
+        // MediaCodec.CodecException is one of these, and so is what a decoder that has given up answers with.
+        decoderName?.let { distrusted += it }
+        throw e
     }
 
     override fun seekTo(sample: Long) {
@@ -79,6 +111,7 @@ class AudioDecoder private constructor(open: (MediaExtractor) -> Unit) : Samples
             runCatching { codec.stop() }
             runCatching { codec.release() }
             codec = started(format)
+            decoderName = runCatching { codec.name }.getOrNull()
         }
         inputDone = false
         outputDone = false
@@ -86,7 +119,9 @@ class AudioDecoder private constructor(open: (MediaExtractor) -> Unit) : Samples
         phase = 0.0
     }
 
-    override fun read(): FloatArray? {
+    override fun read(): FloatArray? = trusting { decoded() }
+
+    private fun decoded(): FloatArray? {
         while (!outputDone) {
             if (!inputDone) {
                 val index = codec.dequeueInputBuffer(10_000)
@@ -164,10 +199,15 @@ class AudioDecoder private constructor(open: (MediaExtractor) -> Unit) : Samples
     }
 
     private companion object {
+        /** The decoders that broke off in the middle of a recording, by name, for as long as the app runs. */
+        val distrusted: MutableSet<String> = java.util.Collections.synchronizedSet(HashSet())
+
         /**
          * A decoder for [format], started. The one Android picks first; if that one can't
          * be set up or started (some phones' own decoders refuse a sound they claim to
-         * read), each of the phone's other decoders for this kind of sound in turn.
+         * read), each of the phone's other decoders for this kind of sound in turn. Once a
+         * decoder has broken off in the middle of a recording, the others come before it
+         * (see [decoderOrder]).
          */
         fun started(format: MediaFormat): MediaCodec {
             val mime = format.getString(MediaFormat.KEY_MIME)!!
@@ -181,6 +221,15 @@ class AudioDecoder private constructor(open: (MediaExtractor) -> Unit) : Samples
                     decoder.release()
                     throw e
                 }
+            }
+            val bad = synchronized(distrusted) { distrusted.toSet() }
+            if (bad.isNotEmpty()) {
+                val all = runCatching {
+                    MediaCodecList(MediaCodecList.REGULAR_CODECS).codecInfos
+                        .filter { info -> !info.isEncoder && info.supportedTypes.any { it.equals(mime, ignoreCase = true) } }
+                        .map { it.name }
+                }.getOrDefault(emptyList())
+                for (name in decoderOrder(all, bad)) runCatching { start { MediaCodec.createByCodecName(name) } }.getOrNull()?.let { return it }
             }
             var first: String? = null
             return try {

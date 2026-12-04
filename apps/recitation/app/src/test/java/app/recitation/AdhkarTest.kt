@@ -17,10 +17,9 @@ import androidx.compose.ui.test.performClick
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import app.recitation.core.MORNING_ADHKAR
-import app.recitation.core.Repeat
-import app.recitation.core.Timings
-import app.recitation.core.WordTiming
+import app.recitation.core.SurahMatcher
 import app.recitation.core.surahOf
+import app.recitation.data.Library
 import app.recitation.data.QuranStore
 import app.recitation.data.Script
 import app.recitation.data.Track
@@ -41,7 +40,7 @@ import org.junit.runner.RunWith
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
-/** The morning adhkar: read and listened along with as a surah is, from the text that comes with the app. */
+/** The morning adhkar: read from the text that comes with the app, each with how many times it is said; no recording goes with them. */
 @RunWith(AndroidJUnit4::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 class AdhkarTest {
@@ -56,13 +55,6 @@ class AdhkarTest {
         compose.setContent { RecitationTheme { Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) { content() } } }
         compose.waitForIdle()
         compose.onRoot().captureRoboImage("build/screens/$picture.png")
-    }
-
-    /** Each word a second long from [fromMs], its letters reached evenly through it. */
-    private fun words(verse: Verse, fromMs: Int) = verse.words.mapIndexed { i, word ->
-        val n = word.arabic.length
-        val ms = fromMs + i * 1000
-        WordTiming(ms, intArrayOf(n / 3, ms, 2 * n / 3, ms + 330, n, ms + 660))
     }
 
     @Test
@@ -84,40 +76,31 @@ class AdhkarTest {
     }
 
     @Test
-    fun aRecordingsPageIsTheAdhkarItSaysInItsOwnOrderAndThenTheOnesItLeavesOut() {
+    fun thePageIsTheAdhkarAsTheBookHasThemWithNoRulesOfTajweedMarked() {
         val all = adhkar()
-        // This recording says the sixth dhikr, then the third; the third twice.
-        val timings = Timings(listOf(words(all[5], 0), words(all[2], 60_000)), 0.95f, repeats = listOf(Repeat(all[5].words.size, words(all[2], 90_000))), order = intArrayOf(5, 2))
-        val reading = Reading(MORNING_ADHKAR, all, Track("a", "أذكار الصباح", 1200, surah = MORNING_ADHKAR, ready = true, clarity = 0.95f), timings, Script.AMIRI)
-        // The two it says come first, as it says them; the rest follow as the book has them, none of them left off the page.
-        assertEquals(listOf(all[5], all[2]), reading.verses.take(2))
-        assertEquals(all.size, reading.verses.size)
-        assertEquals(listOf(all[0], all[1], all[3]), reading.verses.subList(2, 5))
-        assertTrue(reading.sorted)
-        assertEquals(2, reading.said)
-        // Said once, said twice, not said: a saying again is counted with the dhikr it is of, not as another dhikr.
-        assertEquals(listOf(1, 2, 0), listOf(reading.sayings(0), reading.sayings(1), reading.sayings(2)))
-        // A pin knows a dhikr by its place in the book, wherever a recording puts it on the page.
-        assertEquals(6, reading.numberOf(0))
-        assertEquals(3, reading.numberOf(1))
-        assertEquals(1, reading.numberOf(2))
-        assertEquals(1, reading.shownOf(3))
-        assertEquals(0, reading.shownOf(6))
-        assertEquals(all, reading.whole)
-        // No rules of tajweed are marked on them: those are worked out for the Quran's script.
-        assertTrue(reading.rules.all { verse -> verse.all { it.isEmpty() } })
-        // Before the recording has been heard to the end nothing says its order: all of them, as in the book.
-        assertEquals(all, Reading(MORNING_ADHKAR, all, null, Timings(emptyList(), 1f, heardMs = 0)).verses)
         val read = Reading(MORNING_ADHKAR, all)
         assertEquals(all, read.verses)
-        // With nothing to say otherwise, the page is the book's and nothing is said to be left out.
-        assertTrue(!read.sorted && read.said == all.size && read.numberOf(4) == 5 && read.shownOf(5) == 4)
+        // No rules of tajweed are marked on them: those are worked out for the Quran's script.
+        assertTrue(read.rules.all { verse -> verse.all { it.isEmpty() } })
     }
 
-    private val recordings = listOf(
-        Track("a", "أذكار الصباح بصوت مشاري العفاسي", 1265, surah = MORNING_ADHKAR, ready = true, clarity = 0.96f),
-        Track("b", "أذكار الصباح", 1233, surah = MORNING_ADHKAR, ready = true, clarity = 0f),
-    )
+    @Test
+    fun aRecordingIsNotTakenForTheAdhkarAndOneAnEarlierVersionKeptForThemIsLetGoOf() {
+        // By its title a recording of the adhkar is no surah, whichever surahs it names; nor is it the adhkar's.
+        assertEquals(null, SurahMatcher.match("أذكار الصباح بصوت مشاري العفاسي"))
+        assertEquals(null, SurahMatcher.match("أذكار الصباح كاملة - آية الكرسي وسورة الإخلاص"))
+        // What 1.107 and earlier kept: a recording lined up with the adhkar, ready to play, beside one of a surah.
+        val kept = """[{"url":"u","title":"t","channel":"c","tracks":[
+            {"id":"a","title":"أذكار الصباح","seconds":1200,"surah":$MORNING_ADHKAR,"wanted":true,"ready":true,"clarity":0.9,"error":null,"playable":true},
+            {"id":"b","title":"سورة الفاتحة","seconds":70,"surah":1,"wanted":true,"ready":true,"clarity":0.9,"error":null,"playable":true}]}]"""
+        val gone = ArrayList<String>()
+        val tracks = Library.read(kept, gone::add).single().tracks
+        // It is a recording the app can't name now, not wanted and not to be played; its files are deleted. The surah's is as it was.
+        assertEquals(listOf(0, 1), tracks.map { it.surah })
+        assertTrue(!tracks[0].wanted && !tracks[0].ready && !tracks[0].canPlay)
+        assertTrue(tracks[1].wanted && tracks[1].ready && tracks[1].canPlay)
+        assertEquals(listOf("a"), gone)
+    }
 
     @Composable
     private fun Home(tab: Int, onTab: (Int) -> Unit = {}, adhkar: @Composable (Modifier) -> Unit = {}) =
@@ -125,36 +108,22 @@ class AdhkarTest {
 
     @Test
     @Config(qualifiers = "en-rUS-w411dp-h891dp-420dpi")
-    fun theAdhkarHaveAPageOfTheirOwn() {
+    fun theAdhkarHaveAPageOfTheirOwnToReadThemFrom() {
         var read = false
-        var added = false
-        var opened: Track? = null
-        show("en-day-adhkar-page") {
-            Home(ADHKAR_TAB) { modifier ->
-                AdhkarTab(recordings, null, StatusActions(), onRead = { read = true }, onAdd = { added = true }, onOpen = { opened = it }, onGet = {}, onCancel = {}, onForget = {}, onListenAgain = {}, modifier = modifier)
-            }
-        }
+        show("en-day-adhkar-page") { Home(ADHKAR_TAB) { modifier -> AdhkarTab(onRead = { read = true }, modifier = modifier) } }
         compose.onNodeWithText("Morning Adhkar · 26 adhkar").assertIsDisplayed()
-        // They are read from here, and a video of them is added from here.
         compose.onNodeWithText("Read").performClick()
-        compose.onNodeWithText("Add a video").performClick()
-        assertTrue(read && added)
-        // Their recordings are here, not among the Quran's playlists: each opens as a recording does.
-        compose.onNodeWithText("أذكار الصباح بصوت مشاري العفاسي").performClick()
-        assertEquals("a", opened?.id)
-        // One in which none of them was found says so.
-        compose.onNodeWithText("None of the adhkar were found in it.").assertIsDisplayed()
+        assertTrue(read)
+        // No video is added for them, and no recording is listed with them.
+        assertEquals(0, compose.onAllNodesWithText("Add a video").fetchSemanticsNodes().size)
+        assertEquals(0, compose.onAllNodesWithText("Recordings").fetchSemanticsNodes().size)
     }
 
     @Test
     @Config(qualifiers = "ar-rLB-w411dp-h891dp-night-420dpi")
     fun theAdhkarsPageInArabicByNight() {
-        show("ar-night-adhkar-page") {
-            Home(ADHKAR_TAB) { modifier ->
-                AdhkarTab(emptyList(), null, StatusActions(), onRead = {}, onAdd = {}, onOpen = {}, onGet = {}, onCancel = {}, onForget = {}, onListenAgain = {}, modifier = modifier)
-            }
-        }
-        compose.onNodeWithText("إضافة مقطع").assertIsDisplayed()
+        show("ar-night-adhkar-page") { Home(ADHKAR_TAB) { modifier -> AdhkarTab(onRead = {}, modifier = modifier) } }
+        compose.onNodeWithText("قراءة").assertIsDisplayed()
         compose.onNodeWithText("الأذكار").assertIsDisplayed()
     }
 
@@ -175,7 +144,7 @@ class AdhkarTest {
 
     @Test
     @Config(qualifiers = "en-rUS-w411dp-h891dp-420dpi")
-    fun theAdhkarAreReadAsTheBookHasThemUntilARecordingSaysOtherwise() {
+    fun theAdhkarAreReadAsTheBookHasThem() {
         show("en-day-adhkar-read") {
             ReaderContent(
                 reading = Reading(MORNING_ADHKAR, adhkar(), script = Script.AMIRI), showMeanings = false, playing = false,
@@ -188,57 +157,5 @@ class AdhkarTest {
         // Nor are they numbered as verses are: each has, where a verse has its number, how many times it is said.
         assertEquals(0, compose.onAllNodesWithContentDescription("Verse 1").fetchSemanticsNodes().size)
         assertTrue(compose.onAllNodes(androidx.compose.ui.test.hasTestTag("dhikr-count"), useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty())
-        // Read by themselves, nothing is said of a recording.
-        assertEquals(0, compose.onAllNodes(androidx.compose.ui.test.hasTestTag("dhikr-unsaid"), useUnmergedTree = true).fetchSemanticsNodes().size)
-    }
-
-    @Test
-    @Config(qualifiers = "en-rUS-w411dp-h1600dp-420dpi")
-    fun aRecordingsPageSaysWhatItSaysTwiceAndWhatItLeavesOut() {
-        val all = adhkar()
-        // The third dhikr, said twice; then the seventeenth, in other words than the book's. The other twenty-four are not in it.
-        val timings = Timings(listOf(words(all[2], 0), words(all[16], 60_000)), 0.95f, repeats = listOf(Repeat(0, words(all[2], 20_000))), order = intArrayOf(2, 16), varied = intArrayOf(16))
-        val track = Track("a", "أذكار الصباح", 1200, surah = MORNING_ADHKAR, ready = true, clarity = 0.95f)
-        show("en-day-adhkar-recording") {
-            ReaderContent(
-                reading = Reading(MORNING_ADHKAR, all, track, timings, Script.AMIRI), showMeanings = false, playing = false,
-                position = { 0 }, duration = 1_200_000, onBack = {}, onMeanings = {}, onPlayPause = {}, onSeek = {},
-            )
-        }
-        compose.onNodeWithText("Morning Adhkar · 2 of 26 in this recording").assertIsDisplayed()
-        compose.onNodeWithText("Said here: 2×").assertIsDisplayed()
-        compose.onNodeWithText("In other words here").assertIsDisplayed()
-        assertTrue(compose.onAllNodes(androidx.compose.ui.test.hasTestTag("dhikr-unsaid"), useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty())
-        compose.onAllNodesWithText("Not in this recording").onFirst().assertIsDisplayed()
-        assertEquals(0, compose.onAllNodesWithContentDescription("Verse 1").fetchSemanticsNodes().size)
-    }
-
-    @Test
-    @Config(qualifiers = "en-rUS-w411dp-h891dp-420dpi")
-    fun eachDhikrIsPlayedOnceUntilTheListenerAsksForAllOfIt() {
-        // What the player goes by: each once, until the switch says otherwise.
-        assertTrue(app.recitation.data.Settings.skipRepeats(context))
-        show("en-day-skip-repeats") { app.recitation.ui.SkipRepeats() }
-        compose.onNodeWithText("Play each dhikr once").assertIsDisplayed()
-        compose.onNodeWithTag("skip-repeats").performClick()
-        assertTrue(!app.recitation.data.Settings.skipRepeats(context))
-        compose.onNodeWithTag("skip-repeats").performClick()
-        assertTrue(app.recitation.data.Settings.skipRepeats(context))
-    }
-
-    @Test
-    @Config(qualifiers = "ar-rLB-w411dp-h891dp-night-420dpi")
-    fun aRecordingOfTheAdhkarLightsTheWordBeingSaid() {
-        val all = adhkar()
-        val timings = Timings(listOf(words(all[2], 0), words(all[16], 60_000)), 0.95f, repeats = listOf(Repeat(0, words(all[2], 20_000))), order = intArrayOf(2, 16))
-        val track = Track("a", "أذكار الصباح", 1200, surah = MORNING_ADHKAR, ready = true, clarity = 0.95f)
-        show("ar-night-adhkar-playing") {
-            ReaderContent(
-                reading = Reading(MORNING_ADHKAR, all, track, timings, Script.AMIRI), showMeanings = false, playing = true,
-                position = { 22_500 }, duration = 1_200_000, onBack = {}, onMeanings = {}, onPlayPause = {}, onSeek = {},
-            )
-        }
-        // Under their own name, with no "surah" before it.
-        compose.onAllNodesWithContentDescription("أذكار الصباح").onFirst().assertExists()
     }
 }

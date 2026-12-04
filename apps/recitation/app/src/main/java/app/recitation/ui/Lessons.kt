@@ -57,10 +57,12 @@ import app.recitation.data.Hear
 
 /**
  * What a lesson says: when the thing comes (none for letters, which come everywhere), how
- * it is said, the slip most often made with it, and words of the Quran that show it. All
- * but the words are strings of the app, in its language.
+ * it is said, the slip most often made with it, and words of the Quran that show it; and,
+ * before all of that, what the thing is ([what]) and how it is told in a mushaf that has
+ * no colours, from the signs it is written with ([spot]; none for letters). All but the
+ * words are strings of the app, in its language.
  */
-class Lesson(val whenItComes: Int?, val how: Int, val slip: Int?, val examples: String)
+class Lesson(val whenItComes: Int?, val how: Int, val slip: Int?, val examples: String, val what: Int? = null, val spot: Int? = null)
 
 /**
  * The lesson on [topic]; for letters, on the pair [letters]. What is taught is what the
@@ -68,18 +70,18 @@ class Lesson(val whenItComes: Int?, val how: Int, val slip: Int?, val examples: 
  * bring it about, how it is made, and its length in counts.
  */
 fun lessonOf(topic: Topic, letters: String = ""): Lesson = when (topic) {
-    Topic.GHUNNAH -> Lesson(R.string.lesson_ghunnah_when, R.string.lesson_ghunnah_how, R.string.lesson_ghunnah_slip, "إِنَّ · ثُمَّ · ٱلنَّاسِ")
-    Topic.IKHFA -> Lesson(R.string.lesson_ikhfa_when, R.string.lesson_ikhfa_how, R.string.lesson_ikhfa_slip, "مِن قَبْلِ · أَنتُمْ · عَلِيمًا قَدِيرًا")
-    Topic.IQLAB -> Lesson(R.string.lesson_iqlab_when, R.string.lesson_iqlab_how, R.string.lesson_iqlab_slip, "مِنۢ بَعْدِ · سَمِيعٌۢ بَصِيرٌ · أَنۢبِئْهُم")
-    Topic.IDGHAM -> Lesson(R.string.lesson_idgham_when, R.string.lesson_idgham_how, R.string.lesson_idgham_slip, "مَن يَقُولُ · مِن وَلِىٍّ · مِن رَّبِّهِمْ · هُدًى لِّلْمُتَّقِينَ")
-    Topic.QALQALAH -> Lesson(R.string.lesson_qalqalah_when, R.string.lesson_qalqalah_how, R.string.lesson_qalqalah_slip, "يَخْلُقْ · ٱلْفَلَقِ · أَحَدٌ · وَتَبَّ")
-    Topic.MADD_NATURAL -> Lesson(R.string.lesson_madd_natural_when, R.string.lesson_madd_natural_how, R.string.lesson_madd_natural_slip, "قَالَ · يَقُولُ · قِيلَ")
-    Topic.MADD_MUNFASIL -> Lesson(R.string.lesson_madd_munfasil_when, R.string.lesson_madd_munfasil_how, R.string.lesson_madd_munfasil_slip, "بِمَآ أُنزِلَ · قُوٓا۟ أَنفُسَكُمْ · إِنَّآ أَعْطَيْنَـٰكَ")
-    Topic.MADD_MUTTASIL -> Lesson(R.string.lesson_madd_muttasil_when, R.string.lesson_madd_muttasil_how, R.string.lesson_madd_muttasil_slip, "ٱلسَّمَآءِ · جَآءَ · سُوٓءَ")
-    Topic.MADD_LAZIM -> Lesson(R.string.lesson_madd_lazim_when, R.string.lesson_madd_lazim_how, R.string.lesson_madd_lazim_slip, "ٱلضَّآلِّينَ · ٱلْحَآقَّةُ · الٓمٓ")
-    Topic.MADD_ARID -> Lesson(R.string.lesson_madd_arid_when, R.string.lesson_madd_arid_how, R.string.lesson_madd_arid_slip, "ٱلْعَـٰلَمِينَ · نَسْتَعِينُ · خَوْفٍ")
-    Topic.STOP -> Lesson(R.string.lesson_stop_when, R.string.lesson_stop_how, R.string.lesson_stop_slip, "عَلِيمًا ← عَلِيمَا · رَحْمَةً ← رَحْمَهْ · ٱلْفَلَقِ ← ٱلْفَلَقْ")
-    Topic.LETTERS -> Drills.PAIRS.indexOf(letters).coerceAtLeast(0).let { pair -> Lesson(null, PAIR_LESSONS[pair], null, PAIR_WORDS[pair]) }
+    Topic.GHUNNAH -> Lesson(R.string.lesson_ghunnah_when, R.string.lesson_ghunnah_how, R.string.lesson_ghunnah_slip, "إِنَّ · ثُمَّ · ٱلنَّاسِ", R.string.lesson_ghunnah_what, R.string.lesson_ghunnah_spot)
+    Topic.IKHFA -> Lesson(R.string.lesson_ikhfa_when, R.string.lesson_ikhfa_how, R.string.lesson_ikhfa_slip, "مِن قَبْلِ · أَنتُمْ · عَلِيمًا قَدِيرًا", R.string.lesson_ikhfa_what, R.string.lesson_ikhfa_spot)
+    Topic.IQLAB -> Lesson(R.string.lesson_iqlab_when, R.string.lesson_iqlab_how, R.string.lesson_iqlab_slip, "مِنۢ بَعْدِ · سَمِيعٌۢ بَصِيرٌ · أَنۢبِئْهُم", R.string.lesson_iqlab_what, R.string.lesson_iqlab_spot)
+    Topic.IDGHAM -> Lesson(R.string.lesson_idgham_when, R.string.lesson_idgham_how, R.string.lesson_idgham_slip, "مَن يَقُولُ · مِن وَلِىٍّ · مِن رَّبِّهِمْ · هُدًى لِّلْمُتَّقِينَ", R.string.lesson_idgham_what, R.string.lesson_idgham_spot)
+    Topic.QALQALAH -> Lesson(R.string.lesson_qalqalah_when, R.string.lesson_qalqalah_how, R.string.lesson_qalqalah_slip, "يَخْلُقْ · ٱلْفَلَقِ · أَحَدٌ · وَتَبَّ", R.string.lesson_qalqalah_what, R.string.lesson_qalqalah_spot)
+    Topic.MADD_NATURAL -> Lesson(R.string.lesson_madd_natural_when, R.string.lesson_madd_natural_how, R.string.lesson_madd_natural_slip, "قَالَ · يَقُولُ · قِيلَ", R.string.lesson_madd_natural_what, R.string.lesson_madd_natural_spot)
+    Topic.MADD_MUNFASIL -> Lesson(R.string.lesson_madd_munfasil_when, R.string.lesson_madd_munfasil_how, R.string.lesson_madd_munfasil_slip, "بِمَآ أُنزِلَ · قُوٓا۟ أَنفُسَكُمْ · إِنَّآ أَعْطَيْنَـٰكَ", R.string.lesson_madd_munfasil_what, R.string.lesson_madd_munfasil_spot)
+    Topic.MADD_MUTTASIL -> Lesson(R.string.lesson_madd_muttasil_when, R.string.lesson_madd_muttasil_how, R.string.lesson_madd_muttasil_slip, "ٱلسَّمَآءِ · جَآءَ · سُوٓءَ", R.string.lesson_madd_muttasil_what, R.string.lesson_madd_muttasil_spot)
+    Topic.MADD_LAZIM -> Lesson(R.string.lesson_madd_lazim_when, R.string.lesson_madd_lazim_how, R.string.lesson_madd_lazim_slip, "ٱلضَّآلِّينَ · ٱلْحَآقَّةُ · الٓمٓ", R.string.lesson_madd_lazim_what, R.string.lesson_madd_lazim_spot)
+    Topic.MADD_ARID -> Lesson(R.string.lesson_madd_arid_when, R.string.lesson_madd_arid_how, R.string.lesson_madd_arid_slip, "ٱلْعَـٰلَمِينَ · نَسْتَعِينُ · خَوْفٍ", R.string.lesson_madd_arid_what, R.string.lesson_madd_arid_spot)
+    Topic.STOP -> Lesson(R.string.lesson_stop_when, R.string.lesson_stop_how, R.string.lesson_stop_slip, "عَلِيمًا ← عَلِيمَا · رَحْمَةً ← رَحْمَهْ · ٱلْفَلَقِ ← ٱلْفَلَقْ", R.string.lesson_stop_what, R.string.lesson_stop_spot)
+    Topic.LETTERS -> Drills.PAIRS.indexOf(letters).coerceAtLeast(0).let { pair -> Lesson(null, PAIR_LESSONS[pair], null, PAIR_WORDS[pair], R.string.lesson_pair_what) }
 }
 
 private val PAIR_LESSONS = intArrayOf(
@@ -144,7 +146,10 @@ fun LessonContent(topic: Topic, letters: String, hears: List<Hear>, learned: Boo
                     Text(rule.named().arabic, fontFamily = QuranFont, fontSize = 26.sp, lineHeight = 44.sp, color = ink)
                 }
             }
-            // First, the rule in pictures: how the mouth makes it, and how long it lasts.
+            // First of all, what the thing is; then how to tell it in a mushaf with no colours, from its signs.
+            lesson.what?.let { Part(stringResource(R.string.lesson_what), stringResource(it), Modifier.testTag("lesson-what")) }
+            lesson.spot?.let { Part(stringResource(R.string.lesson_spot), stringResource(it), Modifier.testTag("lesson-spot")) }
+            // Then the rule in pictures: how the mouth makes it, and how long it lasts.
             if (hasPicture(topic, letters)) {
                 Text(stringResource(R.string.lesson_see), Modifier.semantics { heading() }, style = MaterialTheme.typography.labelLarge, color = colors.primary)
                 RulePicture(topic, letters, ink)
@@ -265,8 +270,8 @@ fun commentOn(case: Case, topic: Topic): String? {
 
 /** A part of a lesson: its heading and what it says. */
 @Composable
-private fun Part(heading: String, text: String, mark: Color = MaterialTheme.colorScheme.primary) {
-    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+private fun Part(heading: String, text: String, modifier: Modifier = Modifier, mark: Color = MaterialTheme.colorScheme.primary) {
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Text(heading, Modifier.semantics { heading() }, style = MaterialTheme.typography.labelLarge, color = mark)
         Text(text, style = MaterialTheme.typography.bodyLarge)
     }

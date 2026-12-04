@@ -1,5 +1,6 @@
 package app.recitation.data
 
+import app.recitation.core.inPassages
 import android.content.Context
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -175,24 +176,7 @@ class Library private constructor(context: Context) {
     }
 
     private fun load(): List<Playlist> = if (!file.exists()) emptyList() else try {
-        val json = JSONArray(file.readText())
-        List(json.length()) { i ->
-            val p = json.getJSONObject(i)
-            val tracks = p.getJSONArray("tracks")
-            Playlist(
-                p.getString("url"), p.getString("title"), p.getString("channel"),
-                List(tracks.length()) { k ->
-                    val t = tracks.getJSONObject(k)
-                    Track(
-                        t.getString("id"), t.getString("title"), t.getLong("seconds"), t.getInt("surah"),
-                        t.getBoolean("wanted"), t.getBoolean("ready"), t.getDouble("clarity").toFloat(),
-                        if (t.isNull("error")) null else t.getString("error"),
-                        t.optBoolean("playable", false), t.optInt("againFrom", -1), t.optInt("againTo", -1), t.optBoolean("aside", false), t.optBoolean("refresh", false),
-                        if (t.isNull("reading")) null else t.optString("reading").takeIf { it.isNotEmpty() }, t.optDouble("hamzas", -1.0).toFloat(),
-                    )
-                },
-            )
-        }
+        read(file.readText(), ::deleteFiles)
     } catch (_: Exception) {
         // It can't be read. Start afresh, but not by writing over it.
         file.setAside()
@@ -200,6 +184,36 @@ class Library private constructor(context: Context) {
     }
 
     companion object {
+/**
+         * The playlists as the library's file ([text]) has them. A recording an earlier
+         * version had lined up with the adhkar is no longer one of theirs: it comes out as a
+         * recording the app can't name, and [letGo] is told to delete what was kept of it.
+         */
+        internal fun read(text: String, letGo: (String) -> Unit): List<Playlist> {
+            val json = JSONArray(text)
+            return List(json.length()) { i ->
+                val p = json.getJSONObject(i)
+                val tracks = p.getJSONArray("tracks")
+                Playlist(
+                    p.getString("url"), p.getString("title"), p.getString("channel"),
+                    List(tracks.length()) { k ->
+                        val t = tracks.getJSONObject(k)
+                        // Up to 1.107 a recording could be lined up with the adhkar. It no longer is: such a recording is one
+                        // the app can't name, like any other that isn't a surah, and what was kept of it is let go of.
+                        val named = !inPassages(t.getInt("surah"))
+                        if (!named) letGo(t.getString("id"))
+                        Track(
+                            t.getString("id"), t.getString("title"), t.getLong("seconds"), if (named) t.getInt("surah") else 0,
+                            t.getBoolean("wanted") && named, t.getBoolean("ready") && named, t.getDouble("clarity").toFloat(),
+                            if (t.isNull("error") || !named) null else t.getString("error"),
+                            t.optBoolean("playable", false) && named, t.optInt("againFrom", -1), t.optInt("againTo", -1), t.optBoolean("aside", false), t.optBoolean("refresh", false),
+                            if (t.isNull("reading")) null else t.optString("reading").takeIf { it.isNotEmpty() }, t.optDouble("hamzas", -1.0).toFloat(),
+                        )
+                    },
+                )
+            }
+        }
+
         @Volatile private var instance: Library? = null
 
         fun get(context: Context): Library =
