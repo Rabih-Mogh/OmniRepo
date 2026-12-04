@@ -1,15 +1,15 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">Recitation</string>
+    <string name="app_name">Tilawah</string>
     <!-- The first screen's title: the name as it is said, as the Arabic one has its article. -->
-    <string name="home_title">The Recitation</string>
+    <string name="home_title">Tilawah</string>
     <string name="tagline">Read the Quran word by word, and follow a recitation as you listen.</string>
 
     <!-- Playlists -->
     <string name="empty_title">Add a playlist to begin</string>
     <string name="empty_body">Paste the link of a YouTube playlist of Quran recitation, one surah per video. The app downloads the sound only, then works out when each word is recited so you can read along.</string>
     <string name="add_playlist">Add playlist</string>
-    <string name="add_hint">Paste a YouTube playlist link, or use Share in YouTube and pick Recitation.</string>
+    <string name="add_hint">Paste a YouTube playlist link, or use Share in YouTube and pick Tilawah.</string>
     <string name="add_link">Playlist link</string>
     <string name="add">Add</string>
     <string name="add_not_a_link">That isn\'t a YouTube playlist or video link.</string>
@@ -43,7 +43,7 @@
     <string name="adhkar_hint">The remembrances said in the morning, each with how many times it is said and where it is reported.</string>
     <string name="adhkar_read">Read</string>
     <string name="view_surahs">Surahs</string>
-    <string name="empty_share">Or share one to Recitation from YouTube.</string>
+    <string name="empty_share">Or share one to Tilawah from YouTube.</string>
     <string name="playlists_summary">%1$s · %2$s · %3$s</string>
     <string name="length_hours">%1$d h %2$d min</string>
     <string name="length_minutes">%1$d min</string>

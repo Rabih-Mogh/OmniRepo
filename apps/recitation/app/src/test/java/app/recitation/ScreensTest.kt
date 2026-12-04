@@ -2260,10 +2260,10 @@ class ScreensTest {
         show("en-day-title-band") {
             HomeContent(0, {}, emptyList(), null, StatusActions(), recited = setOf(1), onSurah = {}, onOpen = {}, onAdd = {}, onQuery = { searching = it })
         }
-        compose.onNodeWithText("The Recitation").assertIsDisplayed()
+        compose.onNodeWithText("Tilawah").assertIsDisplayed()
         compose.onNodeWithContentDescription("Menu").assertIsDisplayed()
         // The name is at the left, right beside the menu button.
-        val name = compose.onNodeWithText("The Recitation").fetchSemanticsNode().boundsInRoot
+        val name = compose.onNodeWithText("Tilawah").fetchSemanticsNode().boundsInRoot
         val menu = compose.onNodeWithContentDescription("Menu").fetchSemanticsNode().boundsInRoot
         assertTrue(name.left >= menu.right && name.left - menu.right < 60f)
         // No emblem and no second line: the band is the name between its two buttons.

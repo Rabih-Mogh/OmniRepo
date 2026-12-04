@@ -108,7 +108,7 @@ class ReportTest {
         Journal.get(context).note("surah 36: 60 pieces at 0.91x")
 
         val report = Report.text(context)
-        for (line in listOf("Recitation: ", "Phone: ", "Android: ", "Cores: ", "Memory: ", "Battery saver: ", "Storage: ", "Speech model: not on the phone", "Work \"prepare-now\": none", "Work \"prepare-unused\": ")) {
+        for (line in listOf("Tilawah: ", "Phone: ", "Android: ", "Cores: ", "Memory: ", "Battery saver: ", "Storage: ", "Speech model: not on the phone", "Work \"prepare-now\": none", "Work \"prepare-unused\": ")) {
             assertTrue("\"$line\" is in:\n$report", line in report)
         }
         assertTrue(report, "run on 6 threads" in report)
