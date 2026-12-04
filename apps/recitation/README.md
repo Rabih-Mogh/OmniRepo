@@ -1,6 +1,9 @@
-# Recitation
+# Tilawah
 
-An Android app for reading the Quran word by word and following a recitation of it.
+Tilawah (تلاوة, the reciting of the Quran) is an Android app for reading the Quran word by
+word and following a recitation of it. It was called Recitation until 1.108: its folder here,
+its package (`app.recitation`) and the address it looks for updates at keep that name, so
+the app already on a phone updates in place and keeps what it has.
 Every surah can be opened and read, each word with its meaning underneath. Give the app a
 YouTube playlist of a recitation and it downloads the sound only, works out when each word
 is recited, and plays along: the block of the word being recited is filled and
@@ -49,7 +52,7 @@ they are not made paler, and the colours of the rules on them stay as they are.
 ## How it works
 
 The band at the top of the first screen has the menu button, the app's name beside it
-("The Recitation" in English, as the Arabic name has its article), and the search button
+("Tilawah" in English, «التلاوة» in Arabic), and the search button
 at the far end:
 
 - **Menu** (the three lines) opens a panel beside the page: the whole page slides aside
@@ -136,7 +139,7 @@ has a button that floats over the list for adding one (with none yet, the page s
 a playlist is for and offers the same button):
 
 1. **Add a playlist.** Paste a YouTube or YouTube Music playlist link, or use **Share** in
-   YouTube and pick Recitation. One surah per video is expected. The app reads which surah
+   YouTube and pick Tilawah. One surah per video is expected. The app reads which surah
    each video is from its title ("سورة البقرة", "Surah Al-Baqarah", "002 | …"); **Choose
    surah** in a recording's menu corrects it.
    - A playlist shows as a card: a tile (which holds the picture of the work while one

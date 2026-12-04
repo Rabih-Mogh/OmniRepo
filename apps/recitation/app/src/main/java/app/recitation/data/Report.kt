@@ -30,7 +30,7 @@ object Report {
             append(name).append(": ").append(runCatching { value().toString() }.getOrElse { "? (${it.javaClass.simpleName})" }).append('\n')
         }
 
-        line("Recitation") { AppUpdate.installedVersionName(context) }
+        line("Tilawah") { AppUpdate.installedVersionName(context) }
         line("Phone") { "${Build.MANUFACTURER} ${Build.MODEL}" + if (Build.VERSION.SDK_INT >= 31) ", ${Build.SOC_MANUFACTURER} ${Build.SOC_MODEL}" else "" }
         line("Android") { "${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT})" }
         line("Cores") { Runtime.getRuntime().availableProcessors() }
