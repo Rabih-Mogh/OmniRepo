@@ -1,5 +1,8 @@
 package app.recitation.ui
 
+import app.recitation.data.Verse
+import app.recitation.data.Marks
+import app.recitation.widget.StreakWidgets
 import android.Manifest
 import android.content.ComponentName
 import android.content.pm.PackageManager
@@ -231,7 +234,9 @@ private fun Screens(model: AppModel, choices: Choices) {
             onPlay = { model.openSurah(it.surah, prefer = it) },
             onGet = get,
             adhkar = { modifier ->
-                AdhkarTab(onRead = { model.openSurah(MORNING_ADHKAR) }, modifier = modifier)
+                // Their text comes with the app: read once, when the tab is first shown.
+                val adhkar by produceState(emptyList<Verse>()) { value = model.adhkar() }
+                AdhkarTab(onRead = { model.openSurah(MORNING_ADHKAR) }, modifier = modifier, adhkar = adhkar, onOpen = { model.openVerse(VerseRef(MORNING_ADHKAR, it)) })
             },
             nowPlaying = nowPlaying,
             // Not offered while that very recording is the one playing. Whether its sound is
@@ -242,7 +247,10 @@ private fun Screens(model: AppModel, choices: Choices) {
                 ?.takeIf { it.trackId != playback.trackId }?.let { place -> surahOf(place.surah)?.let { LastRead(it, place.verse) } },
             onLastRead = { model.lastReadable()?.let(model::continueFrom) },
             saved = { modifier ->
-                SavedTab(pins, collections, onVerse = model::openVerse, onRemovePin = { model.marks.removePin(it.id) }, onCollection = model::open, modifier = modifier)
+                SavedTab(
+                    pins, collections, onVerse = model::openVerse, onRemovePin = { model.marks.removePin(it.id) }, onCollection = model::open, modifier = modifier,
+                    onForget = { model.marks.setSaved(Marks.LATER, it, false) },
+                )
             },
             stats = { modifier ->
                 // Measured afresh each time the tab is opened: downloads come and go.
@@ -252,6 +260,11 @@ private fun Screens(model: AppModel, choices: Choices) {
                     RecordingStats(tracks.count { it.ready }, tracks.size, tracks.filter { it.ready }.sumOf { it.seconds * 1000L }),
                     SavedStats(pins.size, collections.size, collections.sumOf { it.verses.size }),
                     space, modifier,
+                    // Heard to its end: every verse of it has been heard at least once. With a recitation: one of it can be played.
+                    map = SurahMap(
+                        listening.heard.filter { (surah, verses) -> SURAHS.getOrNull(surah - 1)?.verses == verses.size }.keys,
+                        tracks.filter { it.canPlay }.map { it.surah }.toSet(),
+                    ),
                 )
             },
             practice = { modifier ->
@@ -334,7 +347,9 @@ private fun Screens(model: AppModel, choices: Choices) {
             )
             // The adhkar are not checked as the reader recites them (the rules are the Quran's), and have no exegesis.
             val quran = !inPassages(screen.number)
-            CompositionLocalProvider(LocalPageRecital provides recital.takeIf { quran }, LocalExplain provides LocalExplain.current.takeIf { quran }) {
+            // (A dhikr is not saved for later one press at a time: it has no number to go back to.)
+            val later: ((Int, Boolean) -> Unit)? = if (quran) ({ verse, on -> model.marks.setSaved(Marks.LATER, VerseRef(screen.number, verse), on) }) else null
+            CompositionLocalProvider(LocalPageRecital provides recital.takeIf { quran }, LocalExplain provides LocalExplain.current.takeIf { quran }, LocalSaveLater provides later) {
                 SurahScreen(model, screen, playlists, status, playback, get, pins, collections, choices, indopak)
             }
         }
@@ -429,7 +444,9 @@ private fun SurahScreen(
         fun onPage(number: Int) = number - 1
         VerseMarks(
             pins.filter { it.at.surah == screen.number }.groupBy({ onPage(it.at.verse) }, { it.name }),
-            collections.flatMap { it.verses }.filter { it.surah == screen.number }.map { onPage(it.verse) }.toSet(),
+            // Kept in a collection the reader named; and, apart from those, saved for later.
+            collections.filter { !it.builtIn }.flatMap { it.verses }.filter { it.surah == screen.number }.map { onPage(it.verse) }.toSet(),
+            collections.filter { it.builtIn }.flatMap { it.verses }.filter { it.surah == screen.number }.map { onPage(it.verse) }.toSet(),
         )
     }
     var marking by remember(screen.number) { mutableStateOf<Int?>(null) }
@@ -511,6 +528,8 @@ class Choices(private val context: Context, arabic: Boolean) {
     fun look(appearance: Appearance) {
         this.appearance = appearance
         Settings.setAppearance(context, appearance)
+        // The widget on the home screen is light or dark with the app.
+        runCatching { StreakWidgets.refresh(context) }
     }
 
     fun show(meanings: Boolean) {

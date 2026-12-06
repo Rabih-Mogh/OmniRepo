@@ -1,0 +1,200 @@
+package app.recitation.widget
+
+import android.app.AlarmManager
+import android.app.PendingIntent
+import android.appwidget.AppWidgetManager
+import android.appwidget.AppWidgetProvider
+import android.content.ComponentName
+import android.content.Context
+import android.content.Intent
+import android.content.res.Configuration
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.os.Bundle
+import android.view.View
+import android.widget.RemoteViews
+import app.recitation.MainActivity
+import app.recitation.R
+import app.recitation.data.Appearance
+import app.recitation.data.Settings
+import app.recitation.data.Stats
+import app.recitation.data.Summary
+import app.recitation.ui.drawDayMark
+import app.recitation.ui.drawShamsa
+import java.time.LocalDate
+import java.time.ZoneId
+import kotlin.math.ceil
+
+/**
+ * The widget for the home screen: the days in a row that counted, as the ornament the app
+ * draws for them, with the last seven days under it where there is room. A tap opens the
+ * app. It is drawn by [StreakWidgets].
+ */
+class StreakWidget : AppWidgetProvider() {
+    override fun onUpdate(context: Context, manager: AppWidgetManager, ids: IntArray) = StreakWidgets.refresh(context)
+
+    // Placed or made another size: what it shows goes by the room it has.
+    override fun onAppWidgetOptionsChanged(context: Context, manager: AppWidgetManager, id: Int, options: Bundle) = StreakWidgets.refresh(context)
+
+    // The last one is taken off the home screen: nothing is left to wake for at midnight.
+    override fun onDisabled(context: Context) = StreakWidgets.rest(context)
+
+    override fun onReceive(context: Context, intent: Intent) {
+        super.onReceive(context, intent)
+        // A new day, or a clock, zone or language that changed: the run and its words may read differently now.
+        when (intent.action) {
+            StreakWidgets.NEW_DAY, Intent.ACTION_TIME_CHANGED, Intent.ACTION_TIMEZONE_CHANGED, Intent.ACTION_LOCALE_CHANGED -> StreakWidgets.refresh(context)
+        }
+    }
+}
+
+/** The colours a widget is drawn in, as ARGB: the app's bar, by day and by night. */
+internal class WidgetColors(val ground: Int, val content: Int, val quiet: Int, val ink: Int, val gold: Int, val faint: Int)
+
+/** What a widget shows for the room it has: [SMALL] is one row of the home screen, [TALL] more than one, and [WIDE] has room for words beside the ornament. */
+internal enum class WidgetShape { SMALL, TALL, WIDE }
+
+/**
+ * Draws every [StreakWidget] on the home screen from what [Stats] holds. It is asked to
+ * when a day begins to count, when the look of the app is changed, when the app is
+ * opened, and by the widget itself: when it is placed or resized, at the start of each
+ * day, and every few hours besides.
+ */
+object StreakWidgets {
+    internal const val NEW_DAY = "app.recitation.widget.NEW_DAY"
+    private const val REQ_OPEN = 41
+    private const val REQ_NEW_DAY = 42
+
+    /** Under this height, in dp, a widget is one row: the ornament and the number of days side by side. */
+    internal const val TALL_FROM = 100
+
+    /** From this width, in dp, a widget of more than one row has its words beside the ornament. */
+    internal const val WIDE_FROM = 250
+
+    private val Day = WidgetColors(
+        ground = 0xFF0E5E6F.toInt(), content = 0xFFFFFFFF.toInt(), quiet = 0xFFCFDFE2.toInt(),
+        ink = 0xFFFFFFFF.toInt(), gold = 0xFFFFC24A.toInt(), faint = 0xFF86AEB7.toInt(),
+    )
+    private val Night = WidgetColors(
+        ground = 0xFF0F2B31.toInt(), content = 0xFFF5F5F5.toInt(), quiet = 0xFFC7CDCE.toInt(),
+        ink = 0xFF5EDCCB.toInt(), gold = 0xFFFFB627.toInt(), faint = 0xFF6F8286.toInt(),
+    )
+
+    internal fun shapeOf(widthDp: Int, heightDp: Int): WidgetShape = when {
+        heightDp in 1 until TALL_FROM -> WidgetShape.SMALL
+        widthDp >= WIDE_FROM -> WidgetShape.WIDE
+        else -> WidgetShape.TALL
+    }
+
+    /** What is said under the number of days: whether today counts yet. */
+    internal fun today(summary: Summary): Int = when {
+        summary.todayDone -> R.string.widget_today_done
+        summary.streak > 0 -> R.string.widget_today_left
+        else -> R.string.widget_none
+    }
+
+    /** Draws them all again, and sees to it that they are drawn again when the next day begins. Nothing is done with none on the home screen. */
+    fun refresh(context: Context) {
+        val app = context.applicationContext
+        val manager = AppWidgetManager.getInstance(app) ?: return
+        val ids = manager.getAppWidgetIds(ComponentName(app, StreakWidget::class.java))
+        if (ids.isEmpty()) return
+        val summary = Stats.get(app).listening.value.summary(LocalDate.now(), Settings.reciteTarget(app))
+        for (id in ids) {
+            val options = manager.getAppWidgetOptions(id)
+            // Held upright a widget is as narrow and as tall as it gets: the room it is sure to have across, and the most it has down.
+            val shape = shapeOf(options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH), options.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT))
+            manager.updateAppWidget(id, views(app, summary, shape))
+        }
+        wakeAtNewDay(app)
+    }
+
+    /** One widget's picture of [summary]. */
+    internal fun views(context: Context, summary: Summary, shape: WidgetShape): RemoteViews {
+        val colors = colors(context)
+        val density = context.resources.displayMetrics.density
+        val layout = when (shape) {
+            WidgetShape.SMALL -> R.layout.widget_streak_small
+            WidgetShape.TALL -> R.layout.widget_streak_tall
+            WidgetShape.WIDE -> R.layout.widget_streak_wide
+        }
+        val days = context.resources.getQuantityString(R.plurals.stats_streak, summary.streak, summary.streak)
+        val today = context.getString(today(summary))
+        return RemoteViews(context.packageName, layout).apply {
+            setInt(R.id.widget_root, "setBackgroundResource", if (colors === Night) R.drawable.widget_ground_night else R.drawable.widget_ground)
+            setContentDescription(R.id.widget_root, "$days. $today")
+            // In one row it is small: its shapes alone, as in the app's top bar.
+            setImageViewBitmap(R.id.widget_ornament, ornament(summary, colors, (ORNAMENT_DP * density).toInt(), flat = shape == WidgetShape.SMALL))
+            setTextViewText(R.id.widget_count, context.getString(R.string.number, summary.streak))
+            setTextColor(R.id.widget_count, if (summary.todayDone) colors.content else colors.quiet)
+            setTextViewText(R.id.widget_label, context.resources.getQuantityString(R.plurals.widget_days, summary.streak))
+            setTextColor(R.id.widget_label, colors.quiet)
+            if (shape != WidgetShape.SMALL) {
+                val rtl = context.resources.configuration.layoutDirection == View.LAYOUT_DIRECTION_RTL
+                setImageViewBitmap(R.id.widget_week, week(summary, colors, density, rtl))
+            }
+            if (shape == WidgetShape.WIDE) {
+                setTextViewText(R.id.widget_today, today)
+                setTextColor(R.id.widget_today, colors.content)
+            }
+            val open = Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            setOnClickPendingIntent(R.id.widget_root, PendingIntent.getActivity(context, REQ_OPEN, open, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE))
+        }
+    }
+
+    /** Light or dark as the reader chose in the app's menu; as the phone is set, until they do. */
+    private fun colors(context: Context): WidgetColors = when (Settings.appearance(context)) {
+        Appearance.LIGHT -> Day
+        Appearance.DARK -> Night
+        Appearance.AUTO ->
+            if (context.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK == Configuration.UI_MODE_NIGHT_YES) Night else Day
+    }
+
+    private const val ORNAMENT_DP = 96
+
+    private fun ornament(summary: Summary, colors: WidgetColors, px: Int, flat: Boolean): Bitmap {
+        val bitmap = Bitmap.createBitmap(px, px, Bitmap.Config.ARGB_8888)
+        drawShamsa(Canvas(bitmap), px.toFloat(), px.toFloat(), summary.streak, summary.todayDone, colors.ink, colors.gold, colors.faint, flat)
+        return bitmap
+    }
+
+    private const val DAY_DP = 16
+    private const val GAP_DP = 6
+
+    /**
+     * The last seven days as the app's own card has them, today at the end reading goes
+     * to, each marked as a verse's end is: a gilded star if the day counted, with the dot
+     * at its heart if its target of verses was recited; a ring if it didn't, today's the heavier.
+     */
+    internal fun week(summary: Summary, colors: WidgetColors, density: Float, rtl: Boolean): Bitmap {
+        val n = summary.week.size
+        // A whole number of pixels, so that no day is cut at its edge.
+        val day = ceil(DAY_DP * density)
+        val gap = ceil(GAP_DP * density)
+        val bitmap = Bitmap.createBitmap((n * day + (n - 1) * gap).toInt(), day.toInt(), Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(bitmap)
+        for (i in 0 until n) {
+            val place = if (rtl) n - 1 - i else i
+            drawDayMark(canvas, place * (day + gap) + day / 2, day / 2, day, summary.counted(i), i == n - 1, summary.met(i), colors.ink, colors.gold, colors.faint)
+        }
+        return bitmap
+    }
+
+    private fun newDay(context: Context): PendingIntent = PendingIntent.getBroadcast(
+        context, REQ_NEW_DAY, Intent(context, StreakWidget::class.java).setAction(NEW_DAY), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+    )
+
+    /** When the next day begins, in ms: what counted yesterday is a day back then, and today hasn't begun to count. */
+    internal fun nextDay(today: LocalDate, zone: ZoneId): Long = today.plusDays(1).atStartOfDay(zone).toInstant().toEpochMilli()
+
+    // Not to the minute, and the phone isn't woken for it: a widget is only looked at with the screen on.
+    private fun wakeAtNewDay(context: Context) {
+        val alarms = context.getSystemService(AlarmManager::class.java) ?: return
+        alarms.set(AlarmManager.RTC, nextDay(LocalDate.now(), ZoneId.systemDefault()) + 1_000, newDay(context))
+    }
+
+    /** No widget is left: nothing is drawn at the start of a day. */
+    internal fun rest(context: Context) {
+        context.getSystemService(AlarmManager::class.java)?.cancel(newDay(context))
+    }
+}

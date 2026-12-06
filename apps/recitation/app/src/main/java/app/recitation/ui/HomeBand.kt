@@ -1,5 +1,13 @@
 package app.recitation.ui
 
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.ui.platform.testTag
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -73,14 +81,13 @@ private const val NAME_WITH_VOWELS = "التِّلَاوَة"
  * an arrow to leave it.
  */
 @Composable
-fun TitleBand(query: String?, onQuery: (String?) -> Unit, onMenu: () -> Unit, streak: Summary? = null) {
+fun TitleBand(query: String?, onQuery: (String?) -> Unit, onSettings: () -> Unit, streak: Summary? = null) {
     val band = LocalBanner.current
     val arabic = LocalConfiguration.current.locales[0].language == "ar"
     Banner {
         if (query == null) {
-            Row(Modifier.fillMaxWidth().padding(4.dp), verticalAlignment = Alignment.CenterVertically) {
-                IconButton(onClick = onMenu) { Icon(AppIcons.Menu, stringResource(R.string.menu)) }
-                // The name sits beside the menu button, on the side reading starts from. In Arabic it
+            Row(Modifier.fillMaxWidth().padding(start = 12.dp, top = 4.dp, end = 4.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                // The name is first, on the side reading starts from. In Arabic it
                 // is written out with its vowels in the hand the verses' basmala is in, which keeps
                 // its letters and dots apart.
                 if (arabic) {
@@ -96,8 +103,9 @@ fun TitleBand(query: String?, onQuery: (String?) -> Unit, onMenu: () -> Unit, st
                     )
                 }
                 DoingChip()
-                // The days listened on in a row, as a plant that grows with them.
+                // The days listened on in a row, as an ornament that grows with them.
                 if (streak != null) StreakChip(streak)
+                IconButton(onClick = onSettings) { Icon(AppIcons.Tune, stringResource(R.string.settings)) }
                 IconButton(onClick = { onQuery("") }) { Icon(AppIcons.Search, stringResource(R.string.search)) }
             }
         } else {
@@ -119,6 +127,25 @@ fun TitleBand(query: String?, onQuery: (String?) -> Unit, onMenu: () -> Unit, st
             }
             LaunchedEffect(Unit) { focus.requestFocus() }
         }
+    }
+}
+
+/**
+ * The settings: what belongs to the whole app, as a page gone into from the first screen's
+ * band and left by its arrow or Back. (Until 1.109 it was a panel that slid in beside the page.)
+ */
+@Composable
+fun SettingsPage(onBack: () -> Unit, content: @Composable () -> Unit) {
+    val band = LocalBanner.current
+    BackHandler(onBack = onBack)
+    Column(Modifier.fillMaxSize().testTag("settings")) {
+        Banner {
+            Row(Modifier.fillMaxWidth().padding(4.dp), verticalAlignment = Alignment.CenterVertically) {
+                IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.back)) }
+                Text(stringResource(R.string.settings), Modifier.padding(horizontal = 8.dp).semantics { heading() }, style = MaterialTheme.typography.titleLarge, color = band.content, maxLines = 1)
+            }
+        }
+        Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(vertical = 16.dp).windowInsetsPadding(WindowInsets.navigationBars)) { content() }
     }
 }
 

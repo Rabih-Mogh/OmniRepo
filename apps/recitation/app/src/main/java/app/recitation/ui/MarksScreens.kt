@@ -1,5 +1,9 @@
 package app.recitation.ui
 
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.graphics.Color
+import androidx.compose.material3.Switch
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -90,23 +94,35 @@ fun VerseMarksDialog(verse: VerseRef, pins: List<Pin>, collections: List<VerseCo
     )
 }
 
+/** The heading of one of the three ways a verse is kept, with its own mark in its own colour. */
+@Composable
+private fun KindHeading(icon: ImageVector, tint: Color, title: String, modifier: Modifier = Modifier, trailing: @Composable () -> Unit = {}) {
+    Row(modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Icon(icon, null, Modifier.size(20.dp), tint = tint)
+        Spacer(Modifier.width(10.dp))
+        Text(title, Modifier.weight(1f), style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurface)
+        trailing()
+    }
+}
+
 /**
- * The inside of [VerseMarksDialog]. Pins: each can be moved to this verse (a pin is on one
- * verse only), or taken off it, and a new one can be left here. Collections: each can
- * take this verse in or let it go, and a new one can be started with it.
+ * The inside of [VerseMarksDialog]: the three ways a verse is kept, each apart under its own
+ * mark. Pins say where the reader is: each can be moved to this verse (a pin is on one verse
+ * only), or taken off it, and a new one can be left here. For later is one switch: a verse
+ * to come back to. Collections are sets the reader names: each can take this verse in or
+ * let it go, and a new one can be started with it.
  */
 @Composable
 fun VerseMarksContent(verse: VerseRef, pins: List<Pin>, collections: List<VerseCollection>, actions: MarkActions) {
     val colors = MaterialTheme.colorScheme
+    val later = collections.firstOrNull { it.builtIn }
     Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        Text(stringResource(R.string.pins_title), style = MaterialTheme.typography.titleSmall, color = colors.primary)
+        KindHeading(AppIcons.Pin, colors.primary, stringResource(R.string.pins_title))
         Text(stringResource(R.string.pins_note), style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
         for (pin in pins) {
             val here = pin.at == verse
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Icon(AppIcons.Pin, null, Modifier.size(20.dp), tint = if (here) colors.primary else colors.onSurfaceVariant)
-                Spacer(Modifier.width(10.dp))
-                Column(Modifier.weight(1f)) {
+                Column(Modifier.weight(1f).padding(start = 30.dp)) {
                     Text(pin.name, style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     Text(if (here) stringResource(R.string.pin_here) else verseName(pin.at), style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
                 }
@@ -121,23 +137,32 @@ fun VerseMarksContent(verse: VerseRef, pins: List<Pin>, collections: List<VerseC
         val unnamed = stringResource(R.string.pin_default, pins.size + 1)
         NameAndAdd(stringResource(R.string.pin_new), unnamed, stringResource(R.string.pin_add), mayBeEmpty = true) { actions.newPin(it.ifBlank { unnamed }) }
 
-        HorizontalDivider(Modifier.padding(vertical = 6.dp), color = colors.outlineVariant)
-        Text(stringResource(R.string.collections_title), style = MaterialTheme.typography.titleSmall, color = colors.primary)
-        for (collection in collections) {
-            val kept = verse in collection.verses
+        if (later != null) {
+            HorizontalDivider(Modifier.padding(vertical = 6.dp), color = colors.outlineVariant)
+            val saved = verse in later.verses
+            KindHeading(if (saved) AppIcons.Flag else AppIcons.FlagOutline, gilding(), stringResource(R.string.collection_later))
+            Text(stringResource(R.string.collection_later_note), style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
             Row(
-                Modifier.fillMaxWidth().toggleable(value = kept, role = Role.Checkbox, onValueChange = { actions.keep(collection, it) }).padding(vertical = 6.dp),
+                Modifier.fillMaxWidth().toggleable(value = saved, role = Role.Switch, onValueChange = { actions.keep(later, it) }).padding(start = 30.dp).testTag("save-for-later"),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Icon(if (kept) AppIcons.Bookmark else AppIcons.BookmarkOutline, null, Modifier.size(22.dp), tint = if (kept) colors.primary else colors.onSurfaceVariant)
-                Spacer(Modifier.width(10.dp))
-                Column(Modifier.weight(1f)) {
-                    Text(collectionName(collection), style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    if (collection.builtIn) {
-                        Text(stringResource(R.string.collection_later_note), style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
-                    }
-                }
+                Text(stringResource(R.string.later_save), Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
+                Switch(checked = saved, onCheckedChange = null)
+            }
+        }
+
+        HorizontalDivider(Modifier.padding(vertical = 6.dp), color = colors.outlineVariant)
+        KindHeading(AppIcons.Bookmark, colors.primary, stringResource(R.string.collections_title))
+        for (collection in collections.filter { !it.builtIn }) {
+            val kept = verse in collection.verses
+            Row(
+                Modifier.fillMaxWidth().toggleable(value = kept, role = Role.Checkbox, onValueChange = { actions.keep(collection, it) }).padding(start = 30.dp, top = 6.dp, bottom = 6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(collectionName(collection), Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Text(stringResource(R.string.number, collection.verses.size), style = MaterialTheme.typography.labelLarge, color = colors.onSurfaceVariant)
+                Spacer(Modifier.width(10.dp))
+                Icon(if (kept) AppIcons.Bookmark else AppIcons.BookmarkOutline, null, Modifier.size(22.dp), tint = if (kept) colors.primary else colors.onSurfaceVariant)
             }
         }
         NameAndAdd(stringResource(R.string.collection_new), null, stringResource(R.string.collection_add), mayBeEmpty = false, actions.newCollection)
@@ -159,7 +184,11 @@ private fun NameAndAdd(label: String, placeholder: String?, add: String, mayBeEm
     }
 }
 
-/** The third tab of the first screen: the pins, each with the verse it is on, and the collections. */
+/**
+ * What was saved of the Quran, the third list of its page: the pins, each with the verse it
+ * is on; the verses saved for later, each by itself; and the collections. Each of the three
+ * is under its own mark, and the rows are parted by a line, as the surahs are.
+ */
 @Composable
 fun SavedTab(
     pins: List<Pin>,
@@ -168,45 +197,52 @@ fun SavedTab(
     onRemovePin: (Pin) -> Unit,
     onCollection: (VerseCollection) -> Unit,
     modifier: Modifier = Modifier,
+    onForget: (VerseRef) -> Unit = {},
 ) {
     val colors = MaterialTheme.colorScheme
-    LazyColumn(modifier.fillMaxWidth(), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        item { Text(stringResource(R.string.pins_title), style = MaterialTheme.typography.titleMedium, color = colors.primary) }
-        if (pins.isEmpty()) {
-            item { Text(stringResource(R.string.saved_hint), style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant) }
-        }
+    val later = collections.firstOrNull { it.builtIn }
+    val line: @Composable () -> Unit = { HorizontalDivider(Modifier.padding(start = 30.dp), thickness = 1.dp, color = colors.outlineVariant) }
+    LazyColumn(modifier.fillMaxWidth(), contentPadding = PaddingValues(horizontal = 20.dp, vertical = 16.dp)) {
+        item { KindHeading(AppIcons.Pin, colors.primary, stringResource(R.string.pins_title), Modifier.padding(bottom = 4.dp)) }
         items(pins, key = { "pin-" + it.id }) { pin ->
-            Card(Modifier.fillMaxWidth().clickable { onVerse(pin.at) }, colors = CardDefaults.cardColors(containerColor = colors.surfaceContainerLow)) {
-                Row(Modifier.padding(start = 16.dp, top = 6.dp, bottom = 6.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Icon(AppIcons.Pin, null, Modifier.size(22.dp), tint = colors.primary)
-                    Spacer(Modifier.width(12.dp))
-                    Column(Modifier.weight(1f)) {
-                        Text(pin.name, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        Text(verseName(pin.at), style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant)
-                    }
-                    IconButton(onClick = { onRemovePin(pin) }) { Icon(AppIcons.Close, stringResource(R.string.pin_remove), tint = colors.onSurfaceVariant) }
+            Row(Modifier.fillMaxWidth().clickable { onVerse(pin.at) }.padding(start = 30.dp, top = 6.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text(pin.name, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(verseName(pin.at), style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant)
+                }
+                IconButton(onClick = { onRemovePin(pin) }) { Icon(AppIcons.Close, stringResource(R.string.pin_remove), tint = colors.onSurfaceVariant) }
+            }
+            line()
+        }
+        if (later != null) {
+            item {
+                KindHeading(AppIcons.Flag, gilding(), stringResource(R.string.collection_later), Modifier.padding(top = 20.dp, bottom = 4.dp).testTag("later")) {
+                    Text(pluralStringResource(R.plurals.verses, later.verses.size, later.verses.size), style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
                 }
             }
-        }
-        item { Text(stringResource(R.string.collections_title), Modifier.padding(top = 8.dp), style = MaterialTheme.typography.titleMedium, color = colors.primary) }
-        items(collections, key = { "collection-" + it.id }) { collection ->
-            Card(Modifier.fillMaxWidth().clickable { onCollection(collection) }, colors = CardDefaults.cardColors(containerColor = colors.surfaceContainerLow)) {
-                Row(Modifier.padding(horizontal = 16.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Icon(AppIcons.Bookmark, null, Modifier.size(22.dp), tint = colors.primary)
-                    Spacer(Modifier.width(12.dp))
-                    Column(Modifier.weight(1f)) {
-                        Text(collectionName(collection), style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        Text(
-                            pluralStringResource(R.plurals.verses, collection.verses.size, collection.verses.size),
-                            style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant,
-                        )
-                    }
+            if (later.verses.isEmpty()) {
+                item { Text(stringResource(R.string.collection_later_note), Modifier.padding(start = 30.dp, bottom = 8.dp), style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant) }
+            }
+            items(later.verses.sorted(), key = { "later-${it.surah}-${it.verse}" }) { verse ->
+                Row(Modifier.fillMaxWidth().clickable { onVerse(verse) }.padding(start = 30.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text(verseName(verse), Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    IconButton(onClick = { onForget(verse) }) { Icon(AppIcons.Close, stringResource(R.string.collection_take_out), tint = colors.onSurfaceVariant) }
                 }
+                line()
+            }
+            if (later.verses.isNotEmpty()) {
+                item { TextButton(onClick = { onCollection(later) }, Modifier.padding(start = 18.dp)) { Text(stringResource(R.string.later_open)) } }
             }
         }
-        if (pins.isNotEmpty()) {
-            item { Text(stringResource(R.string.saved_hint), style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant) }
+        item { KindHeading(AppIcons.Bookmark, colors.primary, stringResource(R.string.collections_title), Modifier.padding(top = 20.dp, bottom = 4.dp)) }
+        items(collections.filter { !it.builtIn }, key = { "collection-" + it.id }) { collection ->
+            Row(Modifier.fillMaxWidth().clickable { onCollection(collection) }.padding(start = 30.dp, top = 12.dp, bottom = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text(collectionName(collection), Modifier.weight(1f), style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(pluralStringResource(R.plurals.verses, collection.verses.size, collection.verses.size), style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant)
+            }
+            line()
         }
+        item { Text(stringResource(R.string.saved_hint), Modifier.padding(top = 16.dp), style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant) }
     }
 }
 

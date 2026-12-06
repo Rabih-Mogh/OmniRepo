@@ -1,5 +1,11 @@
 package app.recitation.ui
 
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.key
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -117,7 +123,10 @@ fun Topic.countsToHold(): Int? = when (this) {
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun LessonContent(topic: Topic, letters: String, hears: List<Hear>, learned: Boolean, onHear: (Hear) -> Unit, onPractise: () -> Unit, onBack: () -> Unit, onCount: (() -> Unit)? = null) = Taught {
+fun LessonContent(
+    topic: Topic, letters: String, hears: List<Hear>, learned: Boolean, onHear: (Hear) -> Unit, onPractise: () -> Unit, onBack: () -> Unit, onCount: (() -> Unit)? = null,
+    startStep: Int = 0,
+) = Taught {
     val colors = MaterialTheme.colorScheme
     val arabic = LocalConfiguration.current.locales[0].language == "ar"
     val lesson = lessonOf(topic, letters)
@@ -125,6 +134,8 @@ fun LessonContent(topic: Topic, letters: String, hears: List<Hear>, learned: Boo
     val ink = topic.ink() ?: colors.primary
     // Which of the words to hear was played last: its case is told under it.
     var told by remember(topic, letters) { mutableIntStateOf(-1) }
+    // A lesson is taken a step at a time: what the rule is, how to spot it, how it looks and sounds; the fourth step is saying it, in its exercise.
+    var step by rememberSaveable(topic, letters) { mutableIntStateOf(startStep.coerceIn(0, LESSON_STEPS.lastIndex - 1)) }
     Column(Modifier.fillMaxSize()) {
         Banner {
             Row(Modifier.fillMaxWidth().padding(4.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -138,32 +149,54 @@ fun LessonContent(topic: Topic, letters: String, hears: List<Hear>, learned: Boo
                 TeachSwitch(Modifier.padding(end = 10.dp))
             }
         }
+        // The steps, across the top: the ones gone through gilded, the one on show filled. A press goes to any of them.
+        Row(Modifier.fillMaxWidth().padding(start = 8.dp, top = 12.dp, end = 8.dp, bottom = 4.dp)) {
+            for ((i, label) in LESSON_STEPS.withIndex()) {
+                Column(
+                    Modifier.weight(1f).clip(RoundedCornerShape(12.dp)).clickable(role = Role.Tab) { if (i < LESSON_STEPS.lastIndex) step = i else onPractise() }.padding(vertical = 4.dp).testTag("lesson-step-$i"),
+                    horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    StarNumber(i + 1, size = 30.dp, color = if (i < step) gilding() else if (i == step) colors.primary else colors.outline)
+                    Text(
+                        stringResource(label), style = MaterialTheme.typography.labelMedium.copy(fontWeight = if (i == step) FontWeight.Bold else FontWeight.Normal),
+                        color = if (i == step) colors.onSurface else colors.onSurfaceVariant, maxLines = 1,
+                    )
+                }
+            }
+        }
+        HorizontalDivider(Modifier.padding(horizontal = 16.dp), color = colors.outlineVariant)
+        key(step) {
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(16.dp).testTag("lesson"), verticalArrangement = Arrangement.spacedBy(16.dp)) {
             // The rule by its own name, in the colour it has on the page.
-            if (rule != null) {
+            if (step == 0 && rule != null) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     Box(Modifier.size(14.dp).background(ink, CircleShape))
                     Text(rule.named().arabic, fontFamily = QuranFont, fontSize = 26.sp, lineHeight = 44.sp, color = ink)
                 }
             }
             // First of all, what the thing is; then how to tell it in a mushaf with no colours, from its signs.
-            lesson.what?.let { Part(stringResource(R.string.lesson_what), stringResource(it), Modifier.testTag("lesson-what")) }
-            lesson.spot?.let { Part(stringResource(R.string.lesson_spot), stringResource(it), Modifier.testTag("lesson-spot")) }
+            if (step == 0) {
+                lesson.what?.let { Part(stringResource(R.string.lesson_what), stringResource(it), Modifier.testTag("lesson-what")) }
+                lesson.whenItComes?.let { Part(stringResource(R.string.lesson_when), stringResource(it)) }
+            }
+            if (step == 1) lesson.spot?.let { Part(stringResource(R.string.lesson_spot), stringResource(it), Modifier.testTag("lesson-spot")) }
             // Then the rule in pictures: how the mouth makes it, and how long it lasts.
-            if (hasPicture(topic, letters)) {
+            if (step == 2 && hasPicture(topic, letters)) {
                 Text(stringResource(R.string.lesson_see), Modifier.semantics { heading() }, style = MaterialTheme.typography.labelLarge, color = colors.primary)
                 RulePicture(topic, letters, ink)
                 if (onCount != null && topic.countsToHold() != null) ThemeButton(stringResource(R.string.lesson_count_it), onCount, Modifier.testTag("lesson-count"), icon = AppIcons.Steady)
             }
-            if (topic == Topic.LETTERS) {
+            if (step == 2 && topic == Topic.LETTERS) {
                 // Where each of the two is made.
                 val tips = stringArrayResource(R.array.letter_tips)
                 for (letter in letters) TIP_LETTERS.indexOf(letter).takeIf { it >= 0 }?.let { Text(tips[it], style = MaterialTheme.typography.bodyLarge) }
             }
             // Then how it sounds: words from the reader's own recordings that show it, in their
             // reciter's voice, each played at a tap. Nothing is played until one is tapped.
-            Text(stringResource(R.string.lesson_hear), Modifier.semantics { heading() }, style = MaterialTheme.typography.labelLarge, color = colors.primary)
-            if (hears.isEmpty()) {
+            if (step == 2) Text(stringResource(R.string.lesson_hear), Modifier.semantics { heading() }, style = MaterialTheme.typography.labelLarge, color = colors.primary)
+            if (step != 2) {
+                // (Heard on the third step.)
+            } else if (hears.isEmpty()) {
                 Text(stringResource(R.string.lesson_hear_none), style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant)
             } else {
                 for ((i, hear) in hears.withIndex()) {
@@ -191,12 +224,13 @@ fun LessonContent(topic: Topic, letters: String, hears: List<Hear>, learned: Boo
                     }
                 }
             }
-            lesson.whenItComes?.let { Part(stringResource(R.string.lesson_when), stringResource(it)) }
-            Part(stringResource(if (topic == Topic.LETTERS) R.string.lesson_differ else R.string.lesson_how), stringResource(lesson.how))
-            lesson.slip?.let { Part(stringResource(R.string.lesson_slip), stringResource(it), mark = colors.error) }
+            if (step == 2) {
+                Part(stringResource(if (topic == Topic.LETTERS) R.string.lesson_differ else R.string.lesson_how), stringResource(lesson.how))
+                lesson.slip?.let { Part(stringResource(R.string.lesson_slip), stringResource(it), mark = colors.error) }
+            }
             // Words of the Quran that show it, from the right whatever the phone's language, the letters it falls on in its colour.
-            Text(stringResource(R.string.lesson_examples), Modifier.semantics { heading() }, style = MaterialTheme.typography.labelLarge, color = colors.primary)
-            CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
+            if (step == 1) Text(stringResource(R.string.lesson_examples), Modifier.semantics { heading() }, style = MaterialTheme.typography.labelLarge, color = colors.primary)
+            if (step == 1) CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
                 FlowRow(Modifier.fillMaxWidth().testTag("lesson-examples"), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     for ((i, example) in lesson.examples.split(" · ").withIndex()) {
                         if (i > 0) Text("·", fontFamily = QuranFont, fontSize = 28.sp, lineHeight = 58.sp, color = colors.outline)
@@ -206,8 +240,16 @@ fun LessonContent(topic: Topic, letters: String, hears: List<Hear>, learned: Boo
                 }
             }
         }
-        Box(Modifier.fillMaxWidth().windowInsetsPadding(WindowInsets.navigationBars).padding(12.dp)) {
-            ThemeButton(stringResource(R.string.lesson_practise), onPractise, Modifier.fillMaxWidth().testTag("lesson-practise"), icon = AppIcons.Mic, filled = true)
+        }
+        // Back a step, or on to the next; after the third, on to saying it.
+        Row(Modifier.fillMaxWidth().windowInsetsPadding(WindowInsets.navigationBars).padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
+            if (step > 0) TextButton(onClick = { step-- }, Modifier.testTag("lesson-back")) { Text(stringResource(R.string.lesson_back)) }
+            Spacer(Modifier.weight(1f))
+            if (step < LESSON_STEPS.lastIndex - 1) {
+                ThemeButton(stringResource(R.string.lesson_next, stringResource(LESSON_STEPS[step + 1])), { step++ }, Modifier.testTag("lesson-next"), filled = true)
+            } else {
+                ThemeButton(stringResource(R.string.lesson_practise), onPractise, Modifier.testTag("lesson-practise"), icon = AppIcons.Mic, filled = true)
+            }
         }
     }
 }
@@ -283,3 +325,6 @@ fun LessonScreen(topic: Topic, letters: String, hears: List<Hear>, learned: Bool
     val clip = rememberClip()
     LessonContent(topic, letters, hears, learned, onHear = { clip.play(it.sound, it.fromMs, it.untilMs) }, onPractise = onPractise, onBack = onBack, onCount = onCount)
 }
+
+/** The steps of a lesson, by name: what the rule is, spotting it, seeing and hearing it, and saying it (which is its exercise). */
+private val LESSON_STEPS = listOf(R.string.lesson_step_what, R.string.lesson_step_spot, R.string.lesson_step_hear, R.string.lesson_step_say)

@@ -25,6 +25,10 @@
         <item quantity="one">Get %1$d recording ready</item>
         <item quantity="other">Get all %1$d ready</item>
     </plurals>
+    <plurals name="try_all_again">
+        <item quantity="one">Try %1$d failed recording again</item>
+        <item quantity="other">Try all %1$d failed again</item>
+    </plurals>
     <string name="get">Get ready</string>
     <string name="queued">Waiting its turn</string>
     <string name="surah_chip">%1$d · %2$s</string>
@@ -187,15 +191,18 @@
     <string name="pin_default">Pin %1$d</string>
     <string name="pin_add">Pin this verse</string>
     <string name="collections_title">Collections</string>
-    <string name="collection_later">To look into</string>
-    <string name="collection_later_note">For a verse you have a question about, to study later.</string>
+    <string name="collection_later">For later</string>
+    <string name="later_save">Save this verse for later</string>
+    <string name="later_saved">Saved for later</string>
+    <string name="later_open">See them with their words</string>
+    <string name="collection_later_note">A verse to come back to: one you have a question about, or mean to study. It stays until you take it off.</string>
     <string name="collection_new">New collection</string>
     <string name="collection_add">Create it with this verse</string>
     <string name="collection_empty">Nothing kept here yet. Hold a verse, or tap its number, to keep it.</string>
     <string name="collection_take_out">Take out</string>
     <string name="collection_delete">Delete collection</string>
     <string name="collection_delete_body">The collection goes; the verses themselves are not touched.</string>
-    <string name="saved_hint">Hold a verse, or tap its number, to leave a pin on it or keep it in a collection.</string>
+    <string name="saved_hint">On a verse, the pin leaves a pin on it, the flag saves it for later, and the bookmark keeps it in a collection.</string>
     <string name="menu">Menu</string>
     <string name="search">Search</string>
     <string name="search_hint">Surah, verse or words</string>
@@ -206,6 +213,16 @@
     <string name="search_in_verses">In the verses</string>
     <string name="appearance">Appearance</string>
     <string name="reading">Reading</string>
+    <string name="reading_settings">Reading settings</string>
+    <string name="to_dark">Dark page</string>
+    <string name="to_light">Light page</string>
+    <string name="verse_place">%1$s, verse %2$d of %3$d</string>
+    <string name="verse_place_short">Verse %1$d of %2$d</string>
+    <string name="verse_go_title">Go to a verse</string>
+    <string name="verse_go_in">%1$s, %2$d verses</string>
+    <string name="verse_go">Go to %1$d</string>
+    <string name="verse_before">The verse before</string>
+    <string name="verse_after">The verse after</string>
     <string name="appearance_auto">Auto</string>
     <string name="appearance_light">Light</string>
     <string name="appearance_dark">Dark</string>
@@ -247,7 +264,8 @@
     <string name="tajweed_lam_shamsiyyah">The l of “al-” before a sun letter is not said: the letter after it is doubled instead.</string>
     <string name="tajweed_hamzat_wasl">The joining alif is said only when a recitation begins with it, and is passed over when run into.</string>
     <string name="tajweed_silent">Letters the mushaf writes and the reciter does not say, marked with a small circle.</string>
-    <string name="tab_stats">Stats</string>
+    <string name="tab_stats">Progress</string>
+    <string name="settings">Settings</string>
     <string name="minutes">%1$d min</string>
     <string name="hours">%1$d h</string>
     <string name="hours_minutes">%1$d h %2$d min</string>
@@ -260,6 +278,9 @@
         <item quantity="other">%1$d days in a row</item>
     </plurals>
     <string name="stats_heard">Heard so far</string>
+    <string name="stars_heard">heard to its end</string>
+    <string name="stars_has">has a recitation</string>
+    <string name="stars_none">not yet</string>
     <string name="stats_verses_heard">%1$d of %2$d verses</string>
     <string name="stats_surahs_heard">%1$d of %2$d surahs heard in full</string>
     <string name="stats_recordings">Recordings</string>
@@ -469,13 +490,38 @@
         <item quantity="one">%1$d couldn\'t be got ready</item>
         <item quantity="other">%1$d couldn\'t be got ready</item>
     </plurals>
-    <string name="streak_today_done">Today counts. It grows again tomorrow.</string>
-    <string name="streak_today_left">A verse recited today, or a minute of listening, keeps it growing.</string>
-    <string name="streak_none">Recite a verse, or listen for a minute, and it sprouts.</string>
+    <string name="streak_today_done">Today counts, and it is gilded.</string>
+    <string name="streak_today_left">A verse recited today, or a minute of listening, gilds it and keeps the run.</string>
+    <string name="streak_none">Recite a verse, or listen for a minute, and it begins.</string>
     <plurals name="streak_best">
         <item quantity="one">Longest so far: %1$d day</item>
         <item quantity="other">Longest so far: %1$d days</item>
     </plurals>
+    <!-- The widget on the home screen -->
+    <string name="widget_streak_name">Days in a row</string>
+    <string name="widget_streak_about">The days in a row you recited or listened, as an ornament that grows with them and is gilded each day.</string>
+    <plurals name="widget_days">
+        <item quantity="one">day in a row</item>
+        <item quantity="other">days in a row</item>
+    </plurals>
+    <string name="widget_days_sample">days in a row</string>
+    <string name="widget_today_done">Today counts.</string>
+    <string name="widget_today_left">Recite or listen today to gild it.</string>
+    <string name="widget_none">Recite or listen today and it begins.</string>
+    <string name="practice_exercises">Exercises</string>
+    <string name="lesson_step_what">What it is</string>
+    <string name="lesson_step_spot">Spot it</string>
+    <string name="lesson_step_hear">See and hear it</string>
+    <string name="lesson_step_say">Say it</string>
+    <string name="lesson_next">Next: %1$s</string>
+    <string name="lesson_back">Back</string>
+    <string name="practice_how">How a rule comes to count as learned</string>
+    <string name="practice_recite_short">Any verse, corrected word by word.</string>
+    <string name="practice_weak_short">The verses you were last corrected in.</string>
+    <string name="practice_stops_short">How a word\'s end is said when you stop on it.</string>
+    <string name="practice_madd_short">Hold two, four or six counts.</string>
+    <string name="practice_spot_short">Say which rule is in a word.</string>
+    <string name="practice_echo_short">Say a word after the reciter.</string>
     <string name="practice_drills_title">Tajweed drills</string>
     <string name="practice_drills_body">Pick a rule. You recite short verses that have it, one after another, and are told about that rule alone.</string>
     <string name="practice_weak_title">Your weak spots</string>
@@ -758,7 +804,7 @@
     <string name="reminder_channel">Daily reciting reminder</string>
     <string name="reminder_title">Today\'s recitation</string>
     <string name="reminder_left">%1$d of %2$d verses recited today.</string>
-    <string name="reminder_plain">Recite a verse today and your plant keeps growing.</string>
+    <string name="reminder_plain">Recite a verse today to gild the day and keep your run.</string>
     <string name="reminder_due">Verses back to go over: %1$d.</string>
     <string name="lesson_again">Do again</string>
     <string name="practice_again_how">A rule you learned comes back to be done again after three days, then a week, three weeks, and every two months after that.</string>

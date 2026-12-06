@@ -110,10 +110,16 @@ class AdhkarTest {
     @Config(qualifiers = "en-rUS-w411dp-h891dp-420dpi")
     fun theAdhkarHaveAPageOfTheirOwnToReadThemFrom() {
         var read = false
-        show("en-day-adhkar-page") { Home(ADHKAR_TAB) { modifier -> AdhkarTab(onRead = { read = true }, modifier = modifier) } }
+        var opened = 0
+        val all = adhkar()
+        show("en-day-adhkar-page") { Home(ADHKAR_TAB) { modifier -> AdhkarTab(onRead = { read = true }, modifier = modifier, adhkar = all, onOpen = { opened = it }) } }
         compose.onNodeWithText("Morning Adhkar · 26 adhkar").assertIsDisplayed()
         compose.onNodeWithText("Read").performClick()
         assertTrue(read)
+        // Under that are the adhkar themselves, each by how it begins, under how many times it is said: a press opens the page at it.
+        compose.onNodeWithTag("dhikr-0").assertIsDisplayed()
+        compose.onNodeWithTag("dhikr-2").performClick()
+        assertEquals(3, opened)
         // No video is added for them, and no recording is listed with them.
         assertEquals(0, compose.onAllNodesWithText("Add a video").fetchSemanticsNodes().size)
         assertEquals(0, compose.onAllNodesWithText("Recordings").fetchSemanticsNodes().size)

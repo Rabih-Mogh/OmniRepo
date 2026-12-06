@@ -1,5 +1,6 @@
 package app.recitation
 
+import app.recitation.core.MORNING_ADHKAR
 import android.app.Application
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -316,6 +317,9 @@ class AppModel(app: Application) : AndroidViewModel(app) {
         startVerse = verse.verse - 1
         openSurah(verse.surah)
     }
+
+    /** The morning adhkar, as the app carries them; none if they can't be read. */
+    suspend fun adhkar(): List<Verse> = runCatching { quran.surah(MORNING_ADHKAR) }.getOrDefault(emptyList())
 
     /** The verse to open the surah now opening at, asked for once by its screen. */
     fun takeStartVerse(): Int? = startVerse.also { startVerse = null }

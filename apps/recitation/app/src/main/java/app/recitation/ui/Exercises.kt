@@ -1,5 +1,10 @@
 package app.recitation.ui
 
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.saveable.rememberSaveable
 import android.Manifest
 import android.content.pm.PackageManager
 import android.media.MediaPlayer
@@ -162,78 +167,116 @@ fun TajweedExercises(
     onSpot: () -> Unit,
     onEcho: () -> Unit,
     day: LocalDate = LocalDate.now(),
+    onRecite: () -> Unit = {},
 ) {
     val colors = MaterialTheme.colorScheme
     val tajweed = LocalTajweed.current
-    // The lessons' card and the card of weak spots beside it, which name the rules, are in the language
-    // chosen for teaching, the rules by their names in it. The first has the switch that changes it.
+    // The lessons and the weak spots, which name the rules, are in the language chosen for
+    // teaching, the rules by their names in it. The lessons' heading has the switch that changes it.
     Taught {
-        ExerciseCard(AppIcons.Book, stringResource(R.string.practice_learn_title), stringResource(R.string.practice_learn_body), trailing = { TeachSwitch() }) {
-            Text(
-                stringResource(R.string.practice_learned, RULE_TOPICS.count { tally.learned(it) }, RULE_TOPICS.size), Modifier.testTag("learned-count"),
-                style = MaterialTheme.typography.labelLarge, color = colors.primary,
-            )
-            // What the count counts: an exercise that went well, not a lesson that was opened.
-            Text(stringResource(R.string.practice_learned_how, Drills.needed(Drills.GOES), Drills.GOES), Modifier.testTag("learned-how"), style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
-            // And what happens to a rule once it is ticked: it comes back.
-            if (RULE_TOPICS.any { tally.learned(it) }) Text(stringResource(R.string.practice_again_how), style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
-            // The rules in the order a learner meets them, each by its own name with the dot of its colour.
-            Column {
-                for (topic in RULE_TOPICS) {
-                    val learned = tally.learned(topic)
-                    Row(
-                        Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).clickable(role = Role.Button) { onLesson(topic, "") }.padding(horizontal = 4.dp, vertical = 11.dp).testTag("lesson-${topic.name}"),
-                        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp),
-                    ) {
-                        Box(Modifier.size(12.dp).background(tajweed.ink(topic.rule()!!.family), CircleShape))
-                        Text(topic.named(), Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
-                        // Ticked once learned; until then, the best its exercise has gone. One that has come back says so beside its tick.
-                        if (learned && tally.again(topic, "", day)) Text(stringResource(R.string.lesson_again), Modifier.testTag("again-${topic.name}"), style = MaterialTheme.typography.labelLarge, color = LocalHighlight.current)
-                        if (learned) Icon(AppIcons.Check, stringResource(R.string.lesson_learned), Modifier.size(20.dp), tint = colors.primary)
-                        else tally.best(topic)?.let { (sound, of) -> Text(stringResource(R.string.score, sound, of), Modifier.testTag("best-${topic.name}"), style = MaterialTheme.typography.labelLarge, color = colors.onSurfaceVariant) }
-                        Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, Modifier.size(20.dp), tint = colors.outline)
-                    }
-                }
-            }
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(stringResource(R.string.practice_learn_title), Modifier.weight(1f).semantics { heading() }, style = MaterialTheme.typography.titleLarge)
+            CompositionLocalProvider(LocalContentColor provides colors.onSurfaceVariant) { TeachSwitch() }
         }
-        val due = tally.due(day).size
-        val waiting = tally.later.size - due
-        ExerciseCard(AppIcons.Retry, stringResource(R.string.practice_weak_title), stringResource(if (tally.open.isEmpty() && tally.later.isEmpty()) R.string.practice_weak_none else R.string.practice_weak_body)) {
-            // What was put right comes back: how many are back today, how many are still waiting, and why.
-            if (due > 0) Text(stringResource(R.string.practice_weak_due, due), Modifier.testTag("weak-due"), style = MaterialTheme.typography.bodyMedium, color = LocalHighlight.current)
-            if (waiting > 0) Text(stringResource(R.string.practice_weak_later, waiting), Modifier.testTag("weak-later"), style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant)
-            if (tally.later.isNotEmpty()) Text(stringResource(R.string.practice_weak_how), style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
-            if (tally.open.isNotEmpty() || due > 0) {
-                // Where the reader is corrected most, with how often.
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    for ((topic, count) in tally.weakest.take(4)) {
-                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                            Box(Modifier.size(10.dp).background(topic.rule()?.let { tajweed.ink(it.family) } ?: colors.error, CircleShape))
-                            Text(if (topic == Topic.LETTERS) stringResource(R.string.practice_pairs_title) else topic.named(), style = MaterialTheme.typography.bodyMedium)
-                            Text(stringResource(R.string.number, count), style = MaterialTheme.typography.labelLarge, color = colors.onSurfaceVariant)
+        Text(
+            stringResource(R.string.practice_learned, RULE_TOPICS.count { tally.learned(it) }, RULE_TOPICS.size), Modifier.testTag("learned-count"),
+            style = MaterialTheme.typography.labelLarge, color = colors.primary,
+        )
+        // The rules in the order a learner meets them, two to a row, each by its own name with the dot of its colour.
+        Column {
+            for (pair in RULE_TOPICS.chunked(2)) {
+                Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                    for (topic in pair) {
+                        val learned = tally.learned(topic)
+                        Column(Modifier.weight(1f)) {
+                            Row(
+                                Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).clickable(role = Role.Button) { onLesson(topic, "") }.padding(vertical = 11.dp).testTag("lesson-${topic.name}"),
+                                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            ) {
+                                Box(Modifier.size(10.dp).background(tajweed.ink(topic.rule()!!.family), CircleShape))
+                                Text(topic.named(), Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium, maxLines = 2)
+                                // Gilded once learned; until then, the best its exercise has gone. One that has come back says so.
+                                if (learned && tally.again(topic, "", day)) Text(stringResource(R.string.lesson_again), Modifier.testTag("again-${topic.name}"), style = MaterialTheme.typography.labelMedium, color = gilding())
+                                if (learned) Icon(AppIcons.Check, stringResource(R.string.lesson_learned), Modifier.size(18.dp), tint = gilding())
+                                else tally.best(topic)?.let { (sound, of) -> Text(stringResource(R.string.score, sound, of), Modifier.testTag("best-${topic.name}"), style = MaterialTheme.typography.labelMedium, color = colors.onSurfaceVariant) }
+                            }
+                            HorizontalDivider(color = colors.outlineVariant)
                         }
                     }
+                    if (pair.size == 1) Spacer(Modifier.weight(1f))
                 }
-                ThemeButton(stringResource(R.string.practice_weak_go), onWeak, Modifier.fillMaxWidth().testTag("weak-go"), icon = AppIcons.Mic, filled = true)
+            }
+        }
+        // What the count counts, and what happens to a rule once it is learned: said when asked for, not all the time.
+        var how by rememberSaveable { mutableStateOf(false) }
+        TextButton(onClick = { how = !how }, Modifier.testTag("learned-how-open")) { Text(stringResource(R.string.practice_how)) }
+        if (how) {
+            Text(stringResource(R.string.practice_learn_body), style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
+            Text(stringResource(R.string.practice_learned_how, Drills.needed(Drills.GOES), Drills.GOES), Modifier.testTag("learned-how"), style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
+            Text(stringResource(R.string.practice_again_how), style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
+        }
+        HorizontalDivider(Modifier.padding(vertical = 4.dp), color = colors.outlineVariant)
+
+        // Every exercise, two to a row: its name, a line on what it is, and a press starts it.
+        Text(stringResource(R.string.practice_exercises), Modifier.semantics { heading() }, style = MaterialTheme.typography.titleLarge)
+        val due = tally.due(day).size
+        val waiting = tally.later.size - due
+        val toGoOver = tally.open.isNotEmpty() || due > 0
+        Row(Modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            PracticeTile(stringResource(R.string.practice_recite_title), stringResource(R.string.practice_recite_short), Modifier.weight(1f).fillMaxHeight().testTag("recite-go"), onClick = onRecite)
+            PracticeTile(
+                stringResource(R.string.practice_weak_title), stringResource(if (toGoOver) R.string.practice_weak_short else R.string.practice_weak_none), Modifier.weight(1f).fillMaxHeight().testTag("weak-go"),
+                enabled = toGoOver, onClick = onWeak,
+            )
+        }
+        // What was put right comes back: how many are back today, how many are still waiting, and where the reader is corrected most.
+        if (due > 0) Text(stringResource(R.string.practice_weak_due, due), Modifier.testTag("weak-due"), style = MaterialTheme.typography.bodyMedium, color = gilding())
+        if (waiting > 0) Text(stringResource(R.string.practice_weak_later, waiting), Modifier.testTag("weak-later"), style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant)
+        if (toGoOver) {
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                for ((topic, count) in tally.weakest.take(4)) {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Box(Modifier.size(10.dp).background(topic.rule()?.let { tajweed.ink(it.family) } ?: colors.error, CircleShape))
+                        Text(if (topic == Topic.LETTERS) stringResource(R.string.practice_pairs_title) else topic.named(), style = MaterialTheme.typography.bodyMedium)
+                        Text(stringResource(R.string.number, count), style = MaterialTheme.typography.labelLarge, color = colors.onSurfaceVariant)
+                    }
+                }
             }
         }
     }
-    ExerciseCard(AppIcons.Meanings, stringResource(R.string.practice_pairs_title), stringResource(R.string.practice_pairs_body)) {
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            for (pair in Drills.PAIRS) Choice(Topic.LETTERS.named(pair), null, Modifier.testTag("pair-$pair"), arabic = true, ticked = tally.learned(Topic.LETTERS, pair)) { onLesson(Topic.LETTERS, pair) }
+    Row(Modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        PracticeTile(stringResource(R.string.practice_stops_title), stringResource(R.string.practice_stops_short), Modifier.weight(1f).fillMaxHeight().testTag("stops-go")) { onLesson(Topic.STOP, "") }
+        PracticeTile(stringResource(R.string.practice_madd_title), stringResource(R.string.practice_madd_short), Modifier.weight(1f).fillMaxHeight().testTag("madd-go"), onClick = onMadd)
+    }
+    Row(Modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        PracticeTile(stringResource(R.string.practice_spot_title), stringResource(R.string.practice_spot_short), Modifier.weight(1f).fillMaxHeight().testTag("spot-go"), onClick = onSpot)
+        PracticeTile(
+            stringResource(R.string.practice_echo_title), stringResource(if (canEcho) R.string.practice_echo_short else R.string.practice_echo_none), Modifier.weight(1f).fillMaxHeight().testTag("echo-go"),
+            enabled = canEcho, onClick = onEcho,
+        )
+    }
+    // Letters made close to each other: each pair is an exercise of its own.
+    Text(stringResource(R.string.practice_pairs_title), Modifier.padding(top = 4.dp).semantics { heading() }, style = MaterialTheme.typography.titleMedium)
+    Text(stringResource(R.string.practice_pairs_body), style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        for (pair in Drills.PAIRS) Choice(Topic.LETTERS.named(pair), null, Modifier.testTag("pair-$pair"), arabic = true, ticked = tally.learned(Topic.LETTERS, pair)) { onLesson(Topic.LETTERS, pair) }
+    }
+}
+
+/** One exercise of the Practise tab, as a tile: its name, a line on what it is, and at its end what it has to show ([trailing]). A press starts it. */
+@Composable
+fun PracticeTile(title: String, body: String, modifier: Modifier = Modifier, enabled: Boolean = true, trailing: String? = null, onClick: () -> Unit) {
+    val colors = MaterialTheme.colorScheme
+    Column(
+        modifier.clip(RoundedCornerShape(16.dp)).border(1.dp, colors.outlineVariant, RoundedCornerShape(16.dp)).clickable(enabled = enabled, role = Role.Button, onClick = onClick)
+            .padding(horizontal = 14.dp, vertical = 12.dp),
+        verticalArrangement = Arrangement.spacedBy(3.dp),
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(title, Modifier.weight(1f), style = MaterialTheme.typography.titleSmall, color = if (enabled) colors.onSurface else colors.onSurfaceVariant)
+            if (trailing != null) Text(trailing, style = MaterialTheme.typography.labelMedium, color = colors.primary)
         }
-    }
-    ExerciseCard(AppIcons.Pause, stringResource(R.string.practice_stops_title), stringResource(R.string.practice_stops_body)) {
-        ThemeButton(stringResource(R.string.practice_start), { onLesson(Topic.STOP, "") }, Modifier.fillMaxWidth().testTag("stops-go"), icon = AppIcons.Book)
-    }
-    ExerciseCard(AppIcons.Steady, stringResource(R.string.practice_madd_title), stringResource(R.string.practice_madd_body)) {
-        ThemeButton(stringResource(R.string.practice_start), onMadd, Modifier.fillMaxWidth().testTag("madd-go"), icon = AppIcons.Mic)
-    }
-    ExerciseCard(AppIcons.Search, stringResource(R.string.practice_spot_title), stringResource(R.string.practice_spot_body)) {
-        ThemeButton(stringResource(R.string.practice_start), onSpot, Modifier.fillMaxWidth().testTag("spot-go"), icon = AppIcons.Play)
-    }
-    ExerciseCard(AppIcons.Ear, stringResource(R.string.practice_echo_title), stringResource(if (canEcho) R.string.practice_echo_body else R.string.practice_echo_none)) {
-        if (canEcho) ThemeButton(stringResource(R.string.practice_start), onEcho, Modifier.fillMaxWidth().testTag("echo-go"), icon = AppIcons.Play)
+        Text(body, style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
     }
 }
 

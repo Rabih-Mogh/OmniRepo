@@ -2,6 +2,7 @@ package app.recitation.data
 
 import android.content.Context
 import app.recitation.core.SURAHS
+import app.recitation.widget.StreakWidgets
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -95,8 +96,11 @@ class Summary(
     }
 }
 
-/** Keeps [Listening] in a small file on the phone, added to while a recitation plays. */
-class Stats(private val file: File, private val today: () -> LocalDate = LocalDate::now) {
+/**
+ * Keeps [Listening] in a small file on the phone, added to while a recitation plays.
+ * [grew] is called when today begins to count towards the run of days.
+ */
+class Stats(private val file: File, private val grew: () -> Unit = {}, private val today: () -> LocalDate = LocalDate::now) {
 
     private val _listening = MutableStateFlow(load())
     val listening: StateFlow<Listening> = _listening.asStateFlow()
@@ -109,6 +113,7 @@ class Stats(private val file: File, private val today: () -> LocalDate = LocalDa
         val heard = now.heard[surah].orEmpty() + verses.map { it + 1 }.filter { it in 1..(SURAHS.getOrNull(surah - 1)?.verses ?: 0) }
         _listening.value = Listening(now.days + (day to (now.days[day] ?: 0L) + ms), now.heard + (surah to heard), now.recited)
         save()
+        if (!now.counts(day) && _listening.value.counts(day)) grew()
     }
 
     /** Notes a verse recited to the phone today; [sound] if nothing in it was corrected. */
@@ -119,6 +124,8 @@ class Stats(private val file: File, private val today: () -> LocalDate = LocalDa
         val before = now.recited[day] ?: Recited()
         _listening.value = Listening(now.days, now.heard, now.recited + (day to Recited(before.verses + 1, before.sound + if (sound) 1 else 0)))
         save()
+        // The widget shows the day's target met as well as the day counting.
+        grew()
     }
 
     private fun load(): Listening = if (!file.exists()) Listening() else try {
@@ -173,7 +180,11 @@ class Stats(private val file: File, private val today: () -> LocalDate = LocalDa
         @Volatile private var instance: Stats? = null
 
         fun get(context: Context): Stats =
-            instance ?: synchronized(this) { instance ?: Stats(File(context.applicationContext.filesDir, "stats.json")).also { instance = it } }
+            instance ?: synchronized(this) {
+                val app = context.applicationContext
+                // The widget on the home screen, if there is one, grows with the ornament in the app.
+                instance ?: Stats(File(app.filesDir, "stats.json"), grew = { runCatching { StreakWidgets.refresh(app) } }).also { instance = it }
+            }
     }
 }
 
