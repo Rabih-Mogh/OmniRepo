@@ -20,6 +20,11 @@ resists being switched off, loosened or uninstalled.
   Nothing else is closed for showing its name: app stores, chats and web pages stay open.
   If a blocked app is installed, Safeguard asks Android to remove it the moment it lands,
   and Android's own prompt for installing one from a file is closed.
+- **The first page says how things stand**: a band that is deep green when Safeguard is
+  watching and locked, plain when it is watching and not locked, and red only when it
+  isn't watching; in amber on it, how many changes are waiting and how long the soonest
+  has left. Under it, today's use of each limit as figures and a bar, then how much is
+  on each blocked list.
 - **Out of sight like a password**: the blocked apps, websites and words are counted on
   the first page but not named. Their pages show them only after the phone's own lock is
   entered (fingerprint or face where set up, or its PIN, pattern or password), and they
@@ -29,8 +34,9 @@ resists being switched off, loosened or uninstalled.
   (`example.com` also covers `m.example.com`).
 - **Blocked words**: a browser page that shows one of them, in its address or its text, is closed.
 - **Taking a block off is slow on purpose**, locked or not. Asking for an app, a website
-  or a word to come off its list opens a page that has a sentence typed out by hand and
-  holds its answer back for 30 seconds, with **Keep it blocked** as the big button. After
+  or a word to come off its list opens a page, amber like everything that waits, where a
+  sentence is typed out by hand over the sentence itself and the answer is held back for
+  30 seconds, drawn as a ring that empties, with **Keep it blocked** as the big button. After
   that the entry stays blocked for the whole **waiting period** (an hour to a week; a day
   to start with) and only then comes off; until it does, one tap keeps it. Shortening the
   waiting period waits out the period in force, so it can't be cut down first. Only an
@@ -39,18 +45,23 @@ resists being switched off, loosened or uninstalled.
 - **Locking**: unlocked, every other change is immediate. Locked:
   - adding a block or making a limit stricter is still immediate;
   - loosening a limit, removing one or unlocking also waits out the waiting period.
-    Changes that are waiting are listed with the time left and can be withdrawn;
+    Changes that are waiting are listed on the **Waiting** page, reached from the first
+    page, with the time left, and can be withdrawn;
   - the settings pages that could switch Safeguard off, stop it or uninstall it are closed.
-- **Light**: the release APK is about 1.3 MB. It has no account, no ads and no analytics.
+- **The screen over what was closed** is deep green in light and dark alike, with the
+  app's shield, whose tick draws itself once as the screen appears. When what was closed
+  opens again by itself it says when, largest: a time for closed hours, "Tomorrow" when
+  the day's minutes are used up.
+- **Light**: the release APK is about 1.4 MB. It has no account, no ads and no analytics.
 - **English and Arabic**: the app follows the phone's language.
 - **Updates itself** from this repo. See [Updates](#updates).
 
 ## Setting up
 
-Install `apk/safeguard-release.apk` and open the app. Its first page lists the others, one
-for each kind of rule: **Time limits**, **Blocked apps**, **Blocked websites**, **Blocked
-words**, **Locking** and **Setup**. Open **Setup**, which is red until everything on it is
-switched on, and work down its cards. Each one has a button that opens the right settings page.
+Install `apk/safeguard-release.apk` and open the app. Until Safeguard is watching, the band
+at the top of its first page is red and has a **Finish setup** button. Setup is three
+numbered steps with how many are done; the first that is still off stands open with a
+button that opens the right settings page, and the others open when tapped.
 
 1. **Accessibility**: switch Safeguard on under the phone's Accessibility settings. This is
    what lets it see which app is in front. On Android 13 and later the phone may say the
@@ -60,8 +71,9 @@ switched on, and work down its cards. Each one has a button that opens the right
    is switched off again.
 3. **Updates**: allow Safeguard to install its own updates, so an update never needs a
    settings page that a locked Safeguard keeps closed.
-4. Set the limits and lists the way you want them on their pages, then open **Locking**,
-   choose the waiting period, and tap **Lock**.
+4. Set the limits and lists the way you want them: a limit opens from the first page,
+   **Change limits** adds one, and the three counts under **Blocked** open the lists. Then
+   open **Locking**, choose the waiting period, and tap **Lock**.
 
 ## How it works, and its limits
 

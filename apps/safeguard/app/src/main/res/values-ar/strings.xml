@@ -11,9 +11,6 @@
     <!-- The first page, which lists the others -->
     <string name="back">رجوع</string>
     <string name="none_yet">لا شيء بعد</string>
-    <string name="waiting_list">قيد الانتظار: %1$s</string>
-    <string name="rules_title">القواعد</string>
-    <string name="protection_title">الحماية</string>
     <plurals name="entries">
         <item quantity="zero">لا عناصر</item>
         <item quantity="one">عنصر واحد</item>
@@ -33,22 +30,18 @@
     <!-- Setting up -->
     <string name="setup_title">الإعداد</string>
     <string name="setup_missing">ما زال يحتاج إلى تشغيل: %1$s</string>
-    <string name="setup_done">كل ما يحتاج إليه الهاتف مشغَّل.</string>
-    <string name="setup_watch">تسهيلات الاستخدام</string>
+    <string name="setup_done">المفاتيح الثلاثة مشغَّلة</string>
     <string name="setup_admin">مشرف الجهاز</string>
     <string name="setup_installs">التحديثات</string>
     <string name="watch_on_title">«الحارس» يراقب</string>
     <string name="admin_on_title">لا يمكن إلغاء تثبيت «الحارس»</string>
     <string name="installs_on_title">«الحارس» يستطيع تثبيت تحديثاته</string>
-    <string name="watch_off_title">«الحارس» لا يراقب</string>
-    <string name="watch_off_body">لن يُغلق شيء إلى أن يُشغَّل «الحارس» من إعدادات تسهيلات الاستخدام في الهاتف. إذا قال الهاتف إن الإعداد مقيَّد، فافتح صفحة معلومات التطبيق، واضغط على النقاط الثلاث في الأعلى واختر «السماح بالإعدادات المقيَّدة»، ثم حاول مجدداً.</string>
+    <string name="watch_off_body">لن يُغلق شيء إلى أن يُشغَّل «الحارس» من إعدادات تسهيلات الاستخدام في الهاتف.</string>
     <string name="watch_open">فتح إعدادات تسهيلات الاستخدام</string>
     <string name="watch_info">فتح صفحة معلومات التطبيق</string>
-    <string name="admin_off_title">يمكن إلغاء تثبيت «الحارس»</string>
     <string name="admin_off_body">تطبيق مشرف الجهاز لا يمكن إلغاء تثبيته قبل إيقاف هذه الصفة، و«الحارس» المقفل يُبقي تلك الصفحة مغلقة.</string>
     <string name="admin_allow">اجعله تطبيق مشرف الجهاز</string>
     <string name="admin_stop">إيقاف صفة مشرف الجهاز</string>
-    <string name="installs_off_title">التحديثات تحتاج إلى إعداد</string>
     <string name="installs_off_body">اسمح لـ«الحارس» بتثبيت تحديثاته الآن. بعد قفله تُغلق صفحة هذا الإعداد كغيرها من الصفحات المتعلقة به.</string>
     <string name="installs_allow">السماح بالتحديثات</string>
 
@@ -62,7 +55,6 @@
     <string name="lock_on_title">مقفل</string>
     <string name="lock_on_body">الإضافة إلى القوائم تسري فوراً. أما حذف شيء منها أو تخفيف حدّ أو فتح القفل فيستغرق %1$s من وقت طلبك.</string>
     <string name="unlock_ask">طلب فتح القفل</string>
-    <string name="wait_change">مدة الانتظار: %1$s</string>
     <string name="wait_title">مدة الانتظار</string>
     <string name="wait_about">المدة التي يستغرقها حذف تطبيق أو موقع أو كلمة من قائمة محظورة، سواء كان «الحارس» مقفلاً أم لا، والمدة التي ينتظرها أي تخفيف آخر وهو مقفل. المدة الأطول تبدأ فوراً، والأقصر تنتظر انقضاء مدتك الحالية.</string>
     <string name="cancel">إلغاء</string>
@@ -90,7 +82,7 @@
     <string name="left_m">%1$d د</string>
     <string name="left_soon">أقل من دقيقة</string>
     <string name="withdraw">سحب الطلب</string>
-    <string name="queued">يسري هذا بعد %1$s. تجده إلى ذلك الحين في صفحة «القفل»، ويمكنك سحبه.</string>
+    <string name="queued">يسري هذا بعد %1$s. تجده إلى ذلك الحين تحت «قيد الانتظار» في الصفحة الأولى، ويمكنك سحبه.</string>
     <string name="change_unlock">فتح قفل «الحارس»</string>
     <string name="change_drop_site">إيقاف حظر %1$s</string>
     <string name="change_drop_keyword">إيقاف حظر الكلمة «%1$s»</string>
@@ -127,7 +119,6 @@
     <string name="limit_to">إلى %1$s</string>
     <string name="limit_locked_note">«الحارس» مقفل: حفظ أي شيء أخفّ من الحالي يستغرق %1$s.</string>
     <string name="save">حفظ</string>
-    <string name="remove">إزالة</string>
     <string name="remove_item">إزالة %1$s</string>
     <string name="done">تم</string>
     <string name="search">بحث</string>
@@ -136,7 +127,7 @@
 
     <!-- The lists -->
     <string name="apps_title">التطبيقات المحظورة</string>
-    <string name="apps_about">لا يمكن فتحها. وإذا ثُبّت أحدها، يطلب «الحارس» من أندرويد إزالته فور وصوله. أما متاجر التطبيقات وكل ما يكتفي بعرض اسمه فتبقى كما هي. اختر تطبيقات موجودة على الهاتف، أو اكتب اسم تطبيق غير موجود، مثل TikTok.</string>
+    <string name="apps_about">لا يمكن فتحها، وتُزال إذا ثُبّتت.</string>
     <string name="removing">%1$s في قائمة التطبيقات المحظورة. «الحارس» يطلب من أندرويد إزالته.</string>
     <string name="apps_choose">اختيار من هذا الهاتف</string>
     <string name="apps_hint">اسم التطبيق</string>
@@ -149,16 +140,16 @@
     <string name="keywords_hint">كلمة أو عبارة</string>
 
     <!-- Taking an entry off a blocked list, which is slow on purpose -->
-    <string name="removal_note">حذف عنصر يستغرق %1$s من وقت طلبك، سواء كان «الحارس» مقفلاً أم لا، ويبقى محظوراً إلى ذلك الحين. ما أُضيف خطأً يُحذف فوراً خلال دقائقه الخمس الأولى.</string>
-    <string name="fresh_note">أُضيف للتو: ما زال حذفه فورياً</string>
+    <string name="removal_note">حذف عنصر يستغرق %1$s، ويبقى محظوراً إلى ذلك الحين.</string>
+    <string name="fresh_note">أُضيف للتو</string>
     <string name="leaving_in">يُحذف بعد %1$s</string>
     <string name="keep">إبقاء</string>
     <string name="removal_page">الحذف من القائمة</string>
     <string name="removal_title">إيقاف حظر «%1$s»؟</string>
     <string name="removal_body">يستغرق حذفه %1$s من الآن، ويبقى محظوراً إلى ذلك الحين. يمكنك إبقاؤه بنقرة واحدة في أي وقت قبل ذلك.</string>
-    <string name="removal_type">للمتابعة، اكتب هذه الجملة</string>
+    <string name="removal_type">اكتب هذه الجملة</string>
     <string name="removal_phrase">قررت إيقاف حظر هذا</string>
-    <string name="removal_pause">انتظر %1$d ث</string>
+    <string name="removal_pause">إيقاف الحظر بعد %1$d ث</string>
     <string name="removal_confirm">إيقاف الحظر</string>
     <string name="removal_keep">إبقاء الحظر</string>
 
@@ -200,4 +191,60 @@
     <string name="update_channel">تحديثات التطبيق</string>
     <string name="update_notice_installing">جارٍ تثبيت التحديث…</string>
     <string name="update_notice_ready">تم تنزيل التحديث. افتح التطبيق لتثبيته.</string>
+
+    <!-- The first page as it stands, Waiting, and the rest of the redesign -->
+    <string name="today_title">اليوم</string>
+    <string name="blocked_title">المحظور</string>
+    <string name="limits_change">تعديل الحدود</string>
+    <string name="tile_apps">تطبيقات</string>
+    <string name="tile_sites">مواقع</string>
+    <string name="tile_words">كلمات</string>
+    <string name="number">%1$d</string>
+    <string name="state_off_title">لا يراقب</string>
+    <string name="state_off_body">لن يُغلق شيء إلى أن تشغّله</string>
+    <string name="state_locked_title">يراقب وهو مقفل</string>
+    <string name="state_locked_body">أي تخفيف يستغرق %1$s</string>
+    <string name="state_open_title">يراقب وهو غير مقفل</string>
+    <string name="state_open_body">يمكن تخفيف الحدود فوراً</string>
+    <string name="setup_finish">أكمل الإعداد، %1$d من %2$d</string>
+    <string name="setup_progress">%1$d من %2$d مشغَّلة</string>
+    <string name="setup_on">مشغَّل</string>
+    <string name="setup_off">متوقف</string>
+    <string name="step_watch">السماح لـ«الحارس» بالمراقبة</string>
+    <string name="step_watch_hint">شغّله من تسهيلات الاستخدام</string>
+    <string name="step_admin">منع إلغاء تثبيته</string>
+    <string name="step_installs">السماح له بتحديث نفسه</string>
+    <string name="step_installs_hint">الآن أسهل منه بعد القفل</string>
+    <string name="watch_help">المفتاح غير متاح؟</string>
+    <string name="watch_restricted">إذا قال الهاتف إن الإعداد مقيَّد، فافتح صفحة معلومات التطبيق، واضغط على النقاط الثلاث في الأعلى واختر «السماح بالإعدادات المقيَّدة»، ثم حاول مجدداً.</string>
+    <string name="waiting_next">أقربها بعد %1$s</string>
+    <string name="waiting_about">التغييرات التي تخفّف شيئاً تنتظر هنا قبل أن تسري. إلى ذلك الحين لم يتغير شيء، ويمكن سحب أيٍّ منها.</string>
+    <string name="waiting_none">لا شيء ينتظر.</string>
+    <string name="unlock_in">يُفتح القفل بعد %1$s</string>
+    <string name="wait_shorter">تصبح %1$s بعد %2$s</string>
+    <string name="stop_hours">%1$d س</string>
+    <string name="stop_days">%1$d ي</string>
+    <string name="limit_spent">%1$d من %2$d د</string>
+    <string name="limit_closed_until">مغلق حتى %1$s</string>
+    <string name="limit_closed_always">مغلق في كل الأوقات</string>
+    <string name="limit_delete">حذف هذا الحدّ</string>
+    <string name="apps_detail">إذا ثُبّت أحدها، يطلب «الحارس» من أندرويد إزالته فور وصوله. أما متاجر التطبيقات وكل ما يكتفي بعرض اسمه فتبقى كما هي. اختر تطبيقات موجودة على الهاتف، أو اكتب اسم تطبيق غير موجود، مثل TikTok.</string>
+    <string name="how_it_works">كيف يعمل</string>
+    <string name="how_less">إخفاء الشرح</string>
+    <string name="undo">تراجع</string>
+    <string name="take_off">حذف</string>
+    <string name="removal_wrong">ليست هذه الجملة. اكتبها كما هي.</string>
+    <string name="opens_at">يُفتح %1$s مجدداً الساعة</string>
+    <string name="opens_on">يُفتح %1$s مجدداً يوم %2$s الساعة</string>
+    <string name="opens_again">يُفتح %1$s مجدداً</string>
+    <string name="tomorrow">غداً</string>
+    <string name="why_spent_short">انتهت دقائق اليوم الـ%1$d.</string>
+    <plurals name="waiting_count">
+        <item quantity="zero">لا تغييرات تنتظر</item>
+        <item quantity="one">تغيير واحد ينتظر</item>
+        <item quantity="two">تغييران ينتظران</item>
+        <item quantity="few">%1$d تغييرات تنتظر</item>
+        <item quantity="many">%1$d تغييراً ينتظر</item>
+        <item quantity="other">%1$d تغيير ينتظر</item>
+    </plurals>
 </resources>

@@ -11,9 +11,6 @@
     <!-- The first page, which lists the others -->
     <string name="back">Back</string>
     <string name="none_yet">None yet</string>
-    <string name="waiting_list">Waiting: %1$s</string>
-    <string name="rules_title">Rules</string>
-    <string name="protection_title">Protection</string>
     <plurals name="entries">
         <item quantity="one">%1$d entry</item>
         <item quantity="other">%1$d entries</item>
@@ -29,22 +26,18 @@
     <!-- Setting up -->
     <string name="setup_title">Setup</string>
     <string name="setup_missing">Still to switch on: %1$s</string>
-    <string name="setup_done">Everything the phone needs is switched on.</string>
-    <string name="setup_watch">Accessibility</string>
+    <string name="setup_done">All three switches are on</string>
     <string name="setup_admin">Device admin</string>
     <string name="setup_installs">Updates</string>
     <string name="watch_on_title">Safeguard is watching</string>
     <string name="admin_on_title">Safeguard can\'t be uninstalled</string>
     <string name="installs_on_title">Safeguard can install its updates</string>
-    <string name="watch_off_title">Safeguard isn\'t watching</string>
-    <string name="watch_off_body">Nothing is closed until Safeguard is switched on under the phone\'s Accessibility settings. If the phone says the setting is restricted, open the app\'s info page, tap the three dots at the top and choose Allow restricted settings, then try again.</string>
+    <string name="watch_off_body">Nothing is closed until Safeguard is switched on under the phone\'s Accessibility settings.</string>
     <string name="watch_open">Open Accessibility settings</string>
     <string name="watch_info">Open the app\'s info page</string>
-    <string name="admin_off_title">Safeguard can be uninstalled</string>
     <string name="admin_off_body">A device admin app can\'t be uninstalled until that is switched off again, and a locked Safeguard keeps that page closed.</string>
     <string name="admin_allow">Make it a device admin app</string>
     <string name="admin_stop">Stop being a device admin app</string>
-    <string name="installs_off_title">Updates need a setting</string>
     <string name="installs_off_body">Allow Safeguard to install its own updates now. Once it is locked, that settings page is closed like the others about it.</string>
     <string name="installs_allow">Allow updates</string>
 
@@ -58,7 +51,6 @@
     <string name="lock_on_title">Locked</string>
     <string name="lock_on_body">Adding to the lists is immediate. Taking anything off, loosening a limit or unlocking takes %1$s from when you ask.</string>
     <string name="unlock_ask">Ask to unlock</string>
-    <string name="wait_change">Waiting period: %1$s</string>
     <string name="wait_title">Waiting period</string>
     <string name="wait_about">How long it takes to take an app, a website or a word off a blocked list, locked or not, and, while Safeguard is locked, to loosen anything else. A longer period starts at once; a shorter one waits out the period you have now.</string>
     <string name="cancel">Cancel</string>
@@ -78,7 +70,7 @@
     <string name="left_m">%1$d min</string>
     <string name="left_soon">less than a minute</string>
     <string name="withdraw">Withdraw</string>
-    <string name="queued">This takes effect in %1$s. Until then it is listed under Locking, and you can withdraw it.</string>
+    <string name="queued">This takes effect in %1$s. Until then it is listed under Waiting on the first page, and you can withdraw it.</string>
     <string name="change_unlock">Unlock Safeguard</string>
     <string name="change_drop_site">Stop blocking %1$s</string>
     <string name="change_drop_keyword">Stop blocking the word “%1$s”</string>
@@ -115,7 +107,6 @@
     <string name="limit_to">To %1$s</string>
     <string name="limit_locked_note">Safeguard is locked: saving anything looser than now takes %1$s.</string>
     <string name="save">Save</string>
-    <string name="remove">Remove</string>
     <string name="remove_item">Remove %1$s</string>
     <string name="done">Done</string>
     <string name="search">Search</string>
@@ -124,7 +115,7 @@
 
     <!-- The lists -->
     <string name="apps_title">Blocked apps</string>
-    <string name="apps_about">These can\'t be opened. If one is installed, Safeguard asks Android to remove it as soon as it arrives. App stores, and anything else that only shows its name, are left alone. Choose apps on the phone, or type the name of one that isn\'t, like TikTok.</string>
+    <string name="apps_about">These can\'t be opened, and are removed if they are installed.</string>
     <string name="removing">%1$s is on your list of blocked apps. Safeguard is asking Android to remove it.</string>
     <string name="apps_choose">Choose from this phone</string>
     <string name="apps_hint">App name</string>
@@ -137,16 +128,16 @@
     <string name="keywords_hint">Word or phrase</string>
 
     <!-- Taking an entry off a blocked list, which is slow on purpose -->
-    <string name="removal_note">Taking an entry off takes %1$s from when you ask, locked or not, and it stays blocked until then. One added by mistake comes off at once for its first five minutes.</string>
-    <string name="fresh_note">Just added: it can still come off at once</string>
+    <string name="removal_note">Taking one off takes %1$s, and it stays blocked until then.</string>
+    <string name="fresh_note">Added just now</string>
     <string name="leaving_in">Comes off in %1$s</string>
     <string name="keep">Keep</string>
     <string name="removal_page">Take off the list</string>
     <string name="removal_title">Stop blocking “%1$s”?</string>
     <string name="removal_body">Taking it off takes %1$s from now, and it stays blocked until then. You can keep it with one tap at any time before.</string>
-    <string name="removal_type">To go on, type this sentence</string>
+    <string name="removal_type">Type this sentence</string>
     <string name="removal_phrase">I have decided to stop blocking this</string>
-    <string name="removal_pause">Wait %1$d s</string>
+    <string name="removal_pause">Stop blocking in %1$d s</string>
     <string name="removal_confirm">Stop blocking</string>
     <string name="removal_keep">Keep it blocked</string>
 
@@ -188,4 +179,56 @@
     <string name="update_channel">App updates</string>
     <string name="update_notice_installing">Installing the update…</string>
     <string name="update_notice_ready">The update is downloaded. Open the app to install it.</string>
+
+    <!-- The first page as it stands, Waiting, and the rest of the redesign -->
+    <string name="today_title">Today</string>
+    <string name="blocked_title">Blocked</string>
+    <string name="limits_change">Change limits</string>
+    <string name="tile_apps">Apps</string>
+    <string name="tile_sites">Websites</string>
+    <string name="tile_words">Words</string>
+    <string name="number">%1$d</string>
+    <string name="state_off_title">Not watching</string>
+    <string name="state_off_body">Nothing is closed until you switch it on</string>
+    <string name="state_locked_title">Watching and locked</string>
+    <string name="state_locked_body">Loosening anything takes %1$s</string>
+    <string name="state_open_title">Watching, not locked</string>
+    <string name="state_open_body">Limits can be loosened at once</string>
+    <string name="setup_finish">Finish setup, %1$d of %2$d</string>
+    <string name="setup_progress">%1$d of %2$d switched on</string>
+    <string name="setup_on">On</string>
+    <string name="setup_off">Off</string>
+    <string name="step_watch">Let Safeguard watch</string>
+    <string name="step_watch_hint">Switch it on under Accessibility</string>
+    <string name="step_admin">Stop it being uninstalled</string>
+    <string name="step_installs">Let it update itself</string>
+    <string name="step_installs_hint">Easier now than once it is locked</string>
+    <string name="watch_help">The switch is greyed out?</string>
+    <string name="watch_restricted">If the phone says the setting is restricted, open the app\'s info page, tap the three dots at the top and choose Allow restricted settings, then try again.</string>
+    <string name="waiting_next">next in %1$s</string>
+    <string name="waiting_about">Changes that loosen something wait here before they take effect. Until then nothing has changed, and each can be withdrawn.</string>
+    <string name="waiting_none">Nothing is waiting.</string>
+    <string name="unlock_in">Unlocks in %1$s</string>
+    <string name="wait_shorter">Becomes %1$s in %2$s</string>
+    <string name="stop_hours">%1$d h</string>
+    <string name="stop_days">%1$d d</string>
+    <string name="limit_spent">%1$d of %2$d min</string>
+    <string name="limit_closed_until">Closed until %1$s</string>
+    <string name="limit_closed_always">Closed at all hours</string>
+    <string name="limit_delete">Delete this limit</string>
+    <string name="apps_detail">If one is installed, Safeguard asks Android to remove it as soon as it arrives. App stores, and anything else that only shows its name, are left alone. Choose apps on the phone, or type the name of one that isn\'t, like TikTok.</string>
+    <string name="how_it_works">How it works</string>
+    <string name="how_less">Show less</string>
+    <string name="undo">Undo</string>
+    <string name="take_off">Take off</string>
+    <string name="removal_wrong">That isn\'t the sentence. Type it as it is written.</string>
+    <string name="opens_at">%1$s opens again at</string>
+    <string name="opens_on">%1$s opens again on %2$s at</string>
+    <string name="opens_again">%1$s opens again</string>
+    <string name="tomorrow">Tomorrow</string>
+    <string name="why_spent_short">Today\'s %1$d minutes are used up.</string>
+    <plurals name="waiting_count">
+        <item quantity="one">%1$d change waiting</item>
+        <item quantity="other">%1$d changes waiting</item>
+    </plurals>
 </resources>
