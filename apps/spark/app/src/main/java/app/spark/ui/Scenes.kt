@@ -62,9 +62,8 @@ import kotlin.math.ceil
 import kotlin.math.cos
 import kotlin.math.sin
 
-// A scene is chalk on a dark board whatever the app's theme, so its colours are always these.
-private val Board = Color(0xFF14141C)
-private val Chalk = Color(0xFFECECF1)
+// A scene is chalk on the board whatever the app's theme, so its colours are always these.
+private val Board = Ink
 private val Lit = Color(0xFFFFF3B0)
 
 private fun Tint.colour(): Color = when (this) {
@@ -122,7 +121,8 @@ fun SceneView(scene: Scene, modifier: Modifier = Modifier) {
                 .fillMaxWidth()
                 .aspectRatio((Scene.WIDE / Scene.TALL).toFloat())
                 .clip(RoundedCornerShape(14.dp))
-                .background(Board)
+                // On the board already, it needs no board of its own.
+                .background(if (LocalBoard.current) Color.Transparent else Board)
                 .clickable(onClickLabel = again) { run++ },
         ) {
             Canvas(Modifier.fillMaxSize()) {

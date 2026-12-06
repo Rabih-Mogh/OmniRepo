@@ -1,4 +1,4 @@
 <resources>
     <!-- What shows for a moment before the first screen is drawn; the same as the theme's background. -->
-    <color name="window">#FFFBFBFC</color>
+    <color name="window">#FFF3F4F8</color>
 </resources>

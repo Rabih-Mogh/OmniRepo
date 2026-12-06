@@ -5,12 +5,6 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.safeDrawingPadding
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
-import androidx.compose.ui.Modifier
 import app.spark.data.Library
 import app.spark.data.Store
 import app.spark.data.Writer
@@ -29,12 +23,7 @@ class MainActivity : ComponentActivity() {
         Sounds.open(this)
         // The volume keys set how loud the app's sounds are, whether or not one is playing.
         volumeControlStream = AudioManager.STREAM_MUSIC
-        setContent {
-            SparkTheme {
-                Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
-                    Box(Modifier.safeDrawingPadding()) { App() }
-                }
-            }
-        }
+        // The app colours the whole window itself, edge to edge, and keeps clear of the phone's own bars.
+        setContent { SparkTheme { App() } }
     }
 }

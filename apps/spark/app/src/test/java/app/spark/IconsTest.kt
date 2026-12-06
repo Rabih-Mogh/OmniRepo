@@ -47,8 +47,9 @@ class IconsTest {
     val compose = createComposeRule()
 
     private val icons = listOf(
-        AppIcons.Home, AppIcons.Books, AppIcons.Person, AppIcons.Sliders, AppIcons.Bolt, AppIcons.HeartOutline, AppIcons.Heart,
-        AppIcons.Less, AppIcons.More, AppIcons.Close, AppIcons.Check, AppIcons.Back, AppIcons.Replay,
+        AppIcons.Reels, AppIcons.Books, AppIcons.Person, AppIcons.ReelsFilled, AppIcons.BooksFilled, AppIcons.PersonFilled, AppIcons.Spark,
+        AppIcons.HeartOutline, AppIcons.Heart, AppIcons.Less, AppIcons.More, AppIcons.Sliders, AppIcons.Down,
+        AppIcons.Close, AppIcons.Check, AppIcons.Back, AppIcons.Replay,
     )
 
     private fun draw() = compose.setContent {
@@ -59,7 +60,7 @@ class IconsTest {
                     for (size in listOf(22, 40)) {
                         for (row in icons.chunked(7)) {
                             Row(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
-                                for (icon in row) Icon(icon, icon.name, Modifier.size(size.dp), tint = if (icon == AppIcons.Bolt) Amber.ink else MaterialTheme.colorScheme.onSurface)
+                                for (icon in row) Icon(icon, icon.name, Modifier.size(size.dp), tint = if (icon == AppIcons.Spark) Amber.ink else MaterialTheme.colorScheme.onSurface)
                             }
                         }
                     }

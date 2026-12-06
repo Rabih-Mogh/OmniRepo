@@ -9,29 +9,29 @@
     <group
         android:pivotX="54"
         android:pivotY="54"
-        android:scaleX="0.68"
-        android:scaleY="0.68">
+        android:scaleX="0.7"
+        android:scaleY="0.7">
         <!-- The threads from tip to tip: one cell in a network -->
         <path
             android:pathData="M86.91,73 L54,92 M54,92 L21.09,73 M21.09,73 L21.09,35 M21.09,35 L54,16 M54,16 L86.91,35 M86.91,35 L86.91,73"
-            android:strokeColor="#8CFFFFFF"
+            android:strokeColor="#99FFFFFF"
             android:strokeLineCap="round"
-            android:strokeWidth="2.5" />
+            android:strokeWidth="3.4" />
         <!-- The cell's six arms, each ending in a tip -->
         <path
-            android:pathData="M64.39,60 L86.91,73 M54,74 L54,92 M43.61,60 L21.09,73 M43.61,48 L21.09,35 M54,34 L54,16 M64.39,48 L86.91,35"
+            android:pathData="M66.12,61 L86.91,73 M54,78 L54,92 M41.88,61 L21.09,73 M41.88,47 L21.09,35 M54,30 L54,16 M66.12,47 L86.91,35"
             android:strokeColor="#FFFFFFFF"
             android:strokeLineCap="round"
-            android:strokeWidth="4.2" />
+            android:strokeWidth="5.2" />
         <path
             android:fillColor="#FFFFFFFF"
-            android:pathData="M82.51,73 a4.4,4.4 0 1,0 8.8,0 a4.4,4.4 0 1,0 -8.8,0 Z M49.6,92 a4.4,4.4 0 1,0 8.8,0 a4.4,4.4 0 1,0 -8.8,0 Z M16.69,73 a4.4,4.4 0 1,0 8.8,0 a4.4,4.4 0 1,0 -8.8,0 Z M16.69,35 a4.4,4.4 0 1,0 8.8,0 a4.4,4.4 0 1,0 -8.8,0 Z M49.6,16 a4.4,4.4 0 1,0 8.8,0 a4.4,4.4 0 1,0 -8.8,0 Z M82.51,35 a4.4,4.4 0 1,0 8.8,0 a4.4,4.4 0 1,0 -8.8,0 Z" />
+            android:pathData="M81.71,73 a5.2,5.2 0 1,0 10.4,0 a5.2,5.2 0 1,0 -10.4,0 Z M48.8,92 a5.2,5.2 0 1,0 10.4,0 a5.2,5.2 0 1,0 -10.4,0 Z M15.89,73 a5.2,5.2 0 1,0 10.4,0 a5.2,5.2 0 1,0 -10.4,0 Z M15.89,35 a5.2,5.2 0 1,0 10.4,0 a5.2,5.2 0 1,0 -10.4,0 Z M48.8,16 a5.2,5.2 0 1,0 10.4,0 a5.2,5.2 0 1,0 -10.4,0 Z M81.71,35 a5.2,5.2 0 1,0 10.4,0 a5.2,5.2 0 1,0 -10.4,0 Z" />
         <!-- The spark where the cell's body would be -->
         <group
             android:pivotX="54"
             android:pivotY="54"
-            android:scaleX="0.58"
-            android:scaleY="0.58">
+            android:scaleX="0.72"
+            android:scaleY="0.72">
             <path
                 android:fillColor="#FFFFFFFF"
                 android:pathData="M54,22 C56,42 66,52 86,54 C66,56 56,66 54,86 C52,66 42,56 22,54 C42,52 52,42 54,22 Z" />

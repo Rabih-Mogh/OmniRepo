@@ -13,6 +13,8 @@ import androidx.compose.ui.test.performSemanticsAction
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import app.spark.core.Packs
 import app.spark.data.Store
+import app.spark.ui.BoardTheme
+import app.spark.ui.Ink
 import app.spark.ui.LessonScreen
 import app.spark.ui.SparkTheme
 import com.github.takahirom.roborazzi.captureRoboImage
@@ -38,12 +40,15 @@ class LessonTest {
     private var score: Store.Score? = null
     private var closed = false
 
+    // On the board, as the app shows it.
     private fun open() = compose.setContent {
         SparkTheme {
-            androidx.compose.material3.Surface {
-                LessonScreen(lesson) {
-                    score = it
-                    closed = true
+            BoardTheme(lesson.topic) {
+                androidx.compose.material3.Surface(color = Ink) {
+                    LessonScreen(lesson) {
+                        score = it
+                        closed = true
+                    }
                 }
             }
         }

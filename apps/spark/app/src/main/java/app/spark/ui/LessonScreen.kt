@@ -31,6 +31,12 @@ import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.width
+import androidx.compose.ui.draw.drawBehind
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -71,6 +77,7 @@ import app.spark.R
 import app.spark.core.Chime
 import app.spark.core.Lesson
 import app.spark.core.Picture
+import app.spark.core.Scene
 import app.spark.core.Step
 import app.spark.data.Store
 import kotlin.random.Random
@@ -80,10 +87,18 @@ import kotlinx.coroutines.launch
  * A lesson, a step at a time. Each step that asks for something is marked once, on the
  * first answer, and then explains itself. The first step is the exception: it asks before
  * anything has been taught, so it is a guess, said to be one, and isn't marked. [onDone]
- * is given the score at the end, or null when the lesson is closed before it.
+ * is given the score at the end, or null when the lesson is closed before it. The last
+ * page sums up: [takeaway], the sentence to keep, the week so far, and [next], a lesson to
+ * go on to.
  */
 @Composable
-fun LessonScreen(lesson: Lesson, onDone: (Store.Score?) -> Unit) {
+fun LessonScreen(
+    lesson: Lesson,
+    takeaway: String? = null,
+    next: Lesson? = null,
+    onNext: (Lesson) -> Unit = {},
+    onDone: (Store.Score?) -> Unit,
+) {
     var at by remember(lesson) { mutableIntStateOf(0) }
     val marks = remember(lesson) { mutableStateListOf<Boolean>() }
     val steps = lesson.steps
@@ -98,7 +113,11 @@ fun LessonScreen(lesson: Lesson, onDone: (Store.Score?) -> Unit) {
             )
         }
         if (at >= steps.size) {
-            Finished(lesson, marks) { onDone(Store.Score(marks.count { it }, marks.size)) }
+            val score = Store.Score(marks.count { it }, marks.size)
+            Finished(lesson, marks, takeaway, next, onNext = {
+                onDone(score)
+                onNext(it)
+            }) { onDone(score) }
         } else {
             // A step keeps nothing from the one before it.
             key(at) {
@@ -221,10 +240,10 @@ private fun StepPage(lesson: Lesson, index: Int, last: Boolean, run: Int, next: 
             Spacer(Modifier.weight(1f))
             when {
                 marked && mark == null && step !is Step.Explore ->
-                    Button(onClick = { mark = check() }, enabled = ready) { Text(stringResource(R.string.lesson_check)) }
+                    SparkButton(onClick = { mark = check() }, enabled = ready) { Text(stringResource(R.string.lesson_check)) }
 
                 // An explore step is answered on the picture: the way on opens when the curve is through the dot.
-                else -> Button(onClick = {
+                else -> SparkButton(onClick = {
                     // The page turns with a breath of air; the last one ends on the lesson's own chime.
                     if (!last) feel.hear(Chime.SLIDE)
                     next(if (guess) null else mark)
@@ -248,6 +267,17 @@ private fun Question(step: Step) {
 private fun PictureView(picture: Picture, compact: Boolean, modifier: Modifier = Modifier, color: Color = MaterialTheme.colorScheme.surfaceContainer) {
     val drawn = remember { Animatable(0f) }
     LaunchedEffect(Unit) { drawn.animateTo(1f, tween(1400, easing = LinearEasing)) }
+    // A film is played straight on the board, with no card between them.
+    val film = picture.visual as? Scene
+    if (film != null) {
+        Column(modifier.fillMaxWidth(), Arrangement.spacedBy(6.dp)) {
+            SceneView(film)
+            picture.caption?.let {
+                Text(it, Modifier.fillMaxWidth(), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
+            }
+        }
+        return
+    }
     Surface(modifier.fillMaxWidth(), shape = RoundedCornerShape(20.dp), color = color) {
         Column(Modifier.padding(if (compact) 14.dp else 18.dp), Arrangement.spacedBy(8.dp)) {
             VisualView(picture.visual, drawn.value, MaterialTheme.colorScheme.onSurface, MaterialTheme.colorScheme.primary, compact = compact)
@@ -573,15 +603,68 @@ private fun ExploreStep(step: Step.Explore, marked: Boolean, onHit: (Boolean) ->
     if (step.target == null) Text(step.why, style = MaterialTheme.typography.bodyMedium, color = scheme.onSurfaceVariant)
 }
 
+/**
+ * The end of a lesson: what it was and how it went, the sentence to keep, the week with
+ * today's mark landing on it, and a lesson to go on to.
+ */
 @Composable
-private fun Finished(lesson: Lesson, marks: List<Boolean>, onBack: () -> Unit) {
+private fun Finished(lesson: Lesson, marks: List<Boolean>, takeaway: String?, next: Lesson?, onNext: (Lesson) -> Unit, onBack: () -> Unit) {
     val feel = rememberFeel()
     LaunchedEffect(Unit) { feel(Chime.FINISH) }
-    Column(Modifier.fillMaxSize(), Arrangement.spacedBy(14.dp, Alignment.CenterVertically), Alignment.CenterHorizontally) {
-        Icon(AppIcons.Check, null, Modifier.size(56.dp), tint = Right.ink)
-        Text(stringResource(R.string.lesson_done_title), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
-        Text(lesson.title, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        if (marks.isNotEmpty()) Text(stringResource(R.string.lesson_done_score, marks.count { it }, marks.size), style = MaterialTheme.typography.bodyLarge)
-        Button(onClick = onBack) { Text(stringResource(R.string.lesson_done_back)) }
+    val faint = MaterialTheme.colorScheme.onSurfaceVariant
+    val glow = MaterialTheme.colorScheme.primary
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(top = 20.dp, bottom = 12.dp)) {
+        // Lessons are in English whatever the phone's language, so what is quoted from one reads from the left.
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+            Icon(AppIcons.Check, null, Modifier.size(18.dp), tint = Right.ink)
+            Text(stringResource(R.string.lesson_done_title), style = MaterialTheme.typography.labelLarge, color = Right.ink)
+        }
+        CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+            Text(lesson.title, Modifier.fillMaxWidth().padding(top = 6.dp), style = MaterialTheme.typography.headlineSmall)
+        }
+        if (marks.isNotEmpty()) {
+            Text(stringResource(R.string.lesson_done_score, marks.count { it }, marks.size), Modifier.padding(top = 4.dp), style = MaterialTheme.typography.bodyLarge, color = faint)
+        }
+        takeaway?.let {
+            CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+                Text(
+                    it,
+                    Modifier.fillMaxWidth().padding(top = 18.dp).drawBehind { drawRect(glow, size = androidx.compose.ui.geometry.Size(2.5.dp.toPx(), size.height)) }.padding(start = 12.dp, top = 2.dp, bottom = 2.dp),
+                    style = MaterialTheme.typography.titleMedium,
+                    color = glow,
+                )
+            }
+        }
+
+        Text(stringResource(R.string.you_week), Modifier.padding(top = 26.dp, bottom = 8.dp), style = MaterialTheme.typography.labelLarge, color = faint)
+        // The lesson just finished counts for today: its mark is the one thing that moves here.
+        WeekStrip(Store.kept.collectAsStateWithLifecycle().value.days.learned(Store.today(), Store.kept.value.goal, lessonsLeft = true), Store.today(), land = true)
+
+        next?.let {
+            Text(stringResource(R.string.lesson_next), Modifier.padding(top = 26.dp, bottom = 8.dp), style = MaterialTheme.typography.labelLarge, color = faint)
+            Surface(onClick = { onNext(it) }, shape = RoundedCornerShape(16.dp), color = MaterialTheme.colorScheme.surfaceContainer) {
+                Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min).padding(12.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
+                    Box(Modifier.width(5.dp).fillMaxHeight().clip(RoundedCornerShape(50)).background(look(it.topic).glow))
+                    CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+                        Column(Modifier.weight(1f)) {
+                            Text(it.title, style = MaterialTheme.typography.titleSmall)
+                            Text(it.summary, style = MaterialTheme.typography.bodySmall, color = faint)
+                        }
+                    }
+                }
+            }
+        }
+
+        Spacer(Modifier.weight(1f).heightIn(min = 24.dp))
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            if (next != null) {
+                TextButton(onClick = onBack) { Text(stringResource(R.string.lesson_done_back)) }
+                Spacer(Modifier.weight(1f))
+                SparkButton(onClick = { onNext(next) }) { Text(stringResource(R.string.lesson_next_take)) }
+            } else {
+                Spacer(Modifier.weight(1f))
+                SparkButton(onClick = onBack) { Text(stringResource(R.string.lesson_done_back)) }
+            }
+        }
     }
 }

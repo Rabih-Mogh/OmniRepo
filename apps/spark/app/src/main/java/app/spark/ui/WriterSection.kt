@@ -4,7 +4,12 @@ import android.net.Uri
 import android.text.format.DateUtils
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -26,6 +31,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.stringResource
@@ -58,14 +64,17 @@ fun WriterSection() {
     val faint = MaterialTheme.colorScheme.onSurfaceVariant
 
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text(stringResource(R.string.writer_title), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+        Text(stringResource(R.string.writer_title), style = MaterialTheme.typography.titleMedium)
         Text(stringResource(R.string.writer_about), style = note, color = faint)
 
         val saved = key
         if (saved == null) {
             var text by rememberSaveable { mutableStateOf("") }
-            Text(stringResource(R.string.writer_steps), style = note)
-            OutlinedButton(onClick = { noBrowser = !openPage(context, Uri.parse(KEYS)) }) { Text(stringResource(R.string.writer_open)) }
+            // Three things to do, in order.
+            Step(1, stringResource(R.string.writer_step_1))
+            OutlinedButton(onClick = { noBrowser = !openPage(context, Uri.parse(KEYS)) }, Modifier.padding(start = 34.dp)) { Text(stringResource(R.string.writer_open)) }
+            Step(2, stringResource(R.string.writer_step_2))
+            Step(3, stringResource(R.string.writer_step_3))
             if (noBrowser) Text(stringResource(R.string.wishes_send_failed), style = note, color = faint)
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 // A key is letters and digits from the left, whatever the phone's language, and nothing for a keyboard to learn.
@@ -79,7 +88,7 @@ fun WriterSection() {
                         keyboardOptions = KeyboardOptions(autoCorrectEnabled = false, keyboardType = KeyboardType.Password),
                     )
                 }
-                Button(onClick = { Writer.key(context, text) }, enabled = text.isNotBlank()) { Text(stringResource(R.string.writer_key_save)) }
+                SparkButton(onClick = { Writer.key(context, text) }, enabled = text.isNotBlank()) { Text(stringResource(R.string.writer_key_save)) }
             }
         } else {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -87,12 +96,12 @@ fun WriterSection() {
                 TextButton(onClick = { Writer.key(context, "") }) { Text(stringResource(R.string.writer_key_remove)) }
             }
             val written = remember(state) { Writer.written(context) }
-            Button(onClick = { Writer.start(context, quiet = false) }, enabled = state !is Writer.State.Working && !written) {
+            SparkButton(onClick = { Writer.start(context, quiet = false) }, enabled = state !is Writer.State.Working && !written) {
                 Text(stringResource(R.string.writer_now))
             }
             // While it works, a bar says how far along it is; while Google is asked about a key, that something is happening.
             (state as? Writer.State.Working)?.let { WriterProgress(it) }
-            if (state == Writer.State.Checking) LinearProgressIndicator(Modifier.fillMaxWidth())
+            if (state == Writer.State.Checking) LinearProgressIndicator(Modifier.fillMaxWidth(), color = Amber.ink)
             val says = when (val now = state) {
                 Writer.State.Idle -> stringResource(if (written) R.string.writer_written else R.string.writer_waiting)
                 Writer.State.Checking -> stringResource(R.string.writer_checking)
@@ -117,20 +126,30 @@ fun WriterSection() {
                 }
             }
         }
-        Text(stringResource(R.string.writer_privacy), style = note, color = faint)
+    }
+}
+
+/** One of the things to do to get a key, with its number. */
+@Composable
+private fun Step(number: Int, text: String) {
+    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        Box(Modifier.size(22.dp).border(1.5.dp, MaterialTheme.colorScheme.onSurface, CircleShape), Alignment.Center) {
+            Text(String.format("%d", number), style = MaterialTheme.typography.labelMedium)
+        }
+        Text(text, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
     }
 }
 
 /** How far along the writing of a pack is: a bar, what is being done, and how long it has taken. It keeps itself up to date. */
 @Composable
-fun WriterProgress(working: Writer.State.Working, modifier: Modifier = Modifier, title: String? = null) {
+fun WriterProgress(working: Writer.State.Working, modifier: Modifier = Modifier, title: String? = null, color: Color = Amber.ink) {
     val now by produceState(Writer.clock(), working) {
         while (true) {
             value = Writer.clock()
             delay(250)
         }
     }
-    WriterBar(working.stage, now - working.since, now - working.began, modifier, title)
+    WriterBar(working.stage, now - working.since, now - working.began, modifier, title, color)
 }
 
 /**
@@ -139,7 +158,7 @@ fun WriterProgress(working: Writer.State.Working, modifier: Modifier = Modifier,
  * the stage's name.
  */
 @Composable
-fun WriterBar(stage: Pace.Stage, waited: Long, whole: Long, modifier: Modifier = Modifier, title: String? = null) {
+fun WriterBar(stage: Pace.Stage, waited: Long, whole: Long, modifier: Modifier = Modifier, title: String? = null, color: Color = Amber.ink) {
     val share by animateFloatAsState(Pace.share(stage, waited).toFloat(), tween(400), label = "writer")
     val doing = title ?: stringResource(
         when (stage) {
@@ -154,7 +173,7 @@ fun WriterBar(stage: Pace.Stage, waited: Long, whole: Long, modifier: Modifier =
     val percent = (Pace.share(stage, waited) * 100).toInt()
     val far = stringResource(R.string.writer_progress, percent, DateUtils.formatElapsedTime(whole / 1000))
     Column(modifier.semantics(mergeDescendants = true) {}, Arrangement.spacedBy(6.dp)) {
-        LinearProgressIndicator(progress = { share }, Modifier.fillMaxWidth())
+        LinearProgressIndicator(progress = { share }, Modifier.fillMaxWidth(), color = color, trackColor = MaterialTheme.colorScheme.surfaceContainerHighest)
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(doing, Modifier.weight(1f), style = MaterialTheme.typography.labelLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Text(far, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)

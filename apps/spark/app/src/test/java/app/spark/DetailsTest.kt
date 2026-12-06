@@ -72,6 +72,8 @@ class DetailsTest {
         Library.load(context)
         Store.today = { LocalDate.parse("2026-11-28").toEpochDay() }
         Store.load(context)
+        // The same day for the writer, so that it doesn't take the starter reels for old ones and set about writing.
+        Writer.today = { LocalDate.parse("2026-11-28") }
         Writer.load(context)
     }
 
