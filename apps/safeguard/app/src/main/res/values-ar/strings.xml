@@ -25,7 +25,7 @@
 
     <!-- What is blocked is kept out of sight like a password -->
     <string name="hidden_title">مخفية</string>
-    <string name="hidden_body">ما تحظره يبقى مخفياً ككلمة المرور. استخدم بصمة الإصبع أو الوجه أو رمز PIN أو النقش أو كلمة مرور الهاتف لرؤية العناصر أو حذف أحدها. يمكنك إضافة المزيد من دون ذلك.</string>
+    <string name="hidden_body">ما تحظره يبقى مخفياً ككلمة المرور. استخدم بصمة الإصبع أو الوجه أو رمز PIN أو النقش أو كلمة مرور الهاتف لرؤية العناصر أو طلب حذف أحدها. يمكنك إضافة المزيد من دون ذلك.</string>
     <string name="show">إظهار</string>
     <string name="hide">إخفاء</string>
     <string name="show_prompt">إظهار ما حظرته</string>
@@ -55,7 +55,7 @@
     <!-- Locking -->
     <string name="lock_page">القفل</string>
     <string name="lock_off_title">غير مقفل</string>
-    <string name="lock_off_body">كل تغيير يسري فوراً، ويمكن إيقاف «الحارس» أو إزالته. اقفله حين تصبح الحدود والقوائم كما تريد.</string>
+    <string name="lock_off_body">حذف تطبيق أو موقع أو كلمة من قائمة محظورة ينتظر مدة الانتظار، وكذلك تقصير هذه المدة. كل تغيير آخر يسري فوراً، ويمكن إيقاف «الحارس» أو إزالته. اقفله حين تصبح الحدود والقوائم كما تريد.</string>
     <string name="lock">قفل</string>
     <string name="lock_confirm_title">قفل «الحارس»؟</string>
     <string name="lock_confirm_body">بعد القفل، حذف أي شيء من القوائم أو تخفيف حدّ أو فتح القفل أو إيقاف «الحارس» أو إزالته يستغرق %1$s من وقت طلبك.</string>
@@ -64,7 +64,7 @@
     <string name="unlock_ask">طلب فتح القفل</string>
     <string name="wait_change">مدة الانتظار: %1$s</string>
     <string name="wait_title">مدة الانتظار</string>
-    <string name="wait_about">المدة التي ينتظرها أي تغيير يخفّف شيئاً و«الحارس» مقفل. المدة الأطول تبدأ فوراً، والأقصر تنتظر انقضاء مدتك الحالية.</string>
+    <string name="wait_about">المدة التي يستغرقها حذف تطبيق أو موقع أو كلمة من قائمة محظورة، سواء كان «الحارس» مقفلاً أم لا، والمدة التي ينتظرها أي تخفيف آخر وهو مقفل. المدة الأطول تبدأ فوراً، والأقصر تنتظر انقضاء مدتك الحالية.</string>
     <string name="cancel">إلغاء</string>
     <plurals name="hours">
         <item quantity="zero">%1$d ساعة</item>
@@ -90,7 +90,7 @@
     <string name="left_m">%1$d د</string>
     <string name="left_soon">أقل من دقيقة</string>
     <string name="withdraw">سحب الطلب</string>
-    <string name="queued">يسري هذا بعد %1$s. تجده إلى ذلك الحين في صفحة «القفل»، ويمكنك سحبه من هناك.</string>
+    <string name="queued">يسري هذا بعد %1$s. تجده إلى ذلك الحين في صفحة «القفل»، ويمكنك سحبه.</string>
     <string name="change_unlock">فتح قفل «الحارس»</string>
     <string name="change_drop_site">إيقاف حظر %1$s</string>
     <string name="change_drop_keyword">إيقاف حظر الكلمة «%1$s»</string>
@@ -147,6 +147,20 @@
     <string name="keywords_title">الكلمات المحظورة</string>
     <string name="keywords_about">تُغلق صفحة المتصفح التي تظهر فيها إحدى هذه الكلمات، في عنوانها أو في نصها.</string>
     <string name="keywords_hint">كلمة أو عبارة</string>
+
+    <!-- Taking an entry off a blocked list, which is slow on purpose -->
+    <string name="removal_note">حذف عنصر يستغرق %1$s من وقت طلبك، سواء كان «الحارس» مقفلاً أم لا، ويبقى محظوراً إلى ذلك الحين. ما أُضيف خطأً يُحذف فوراً خلال دقائقه الخمس الأولى.</string>
+    <string name="fresh_note">أُضيف للتو: ما زال حذفه فورياً</string>
+    <string name="leaving_in">يُحذف بعد %1$s</string>
+    <string name="keep">إبقاء</string>
+    <string name="removal_page">الحذف من القائمة</string>
+    <string name="removal_title">إيقاف حظر «%1$s»؟</string>
+    <string name="removal_body">يستغرق حذفه %1$s من الآن، ويبقى محظوراً إلى ذلك الحين. يمكنك إبقاؤه بنقرة واحدة في أي وقت قبل ذلك.</string>
+    <string name="removal_type">للمتابعة، اكتب هذه الجملة</string>
+    <string name="removal_phrase">قررت إيقاف حظر هذا</string>
+    <string name="removal_pause">انتظر %1$d ث</string>
+    <string name="removal_confirm">إيقاف الحظر</string>
+    <string name="removal_keep">إبقاء الحظر</string>
 
     <!-- The screen that comes up over what was closed -->
     <string name="block_title">أغلقه «الحارس»</string>

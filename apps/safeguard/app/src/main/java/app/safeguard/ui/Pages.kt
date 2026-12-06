@@ -46,7 +46,6 @@ import app.safeguard.R
 import app.safeguard.core.Book
 import app.safeguard.core.Change
 import app.safeguard.core.Limit
-import app.safeguard.core.Listed
 import app.safeguard.data.Store
 import app.safeguard.guard.Admin
 
@@ -89,13 +88,12 @@ internal fun LimitsPage(limits: List<Limit>, today: Map<String, Long>, onOpen: (
 
 /** The blocked apps. They go by name, so one that isn't on the phone can be blocked as well as one that is. */
 @Composable
-internal fun AppsPage(apps: Set<String>, leaving: Set<String>, sight: Sight, ask: (Change) -> Unit, onBack: () -> Unit) {
+internal fun AppsPage(shelf: Shelf, sight: Sight, onBack: () -> Unit) {
     var choosing by remember { mutableStateOf(false) }
     var ticked by remember { mutableStateOf(emptySet<String>()) }
     ListPage(
         stringResource(R.string.apps_title), stringResource(R.string.apps_about), stringResource(R.string.apps_hint), Glyph.APPS,
-        items = apps, leaving = leaving, sight = sight, clean = { it.trim().ifEmpty { null } },
-        onAdd = { ask(Change.Add(Listed.APP, it)) }, onDrop = { ask(Change.Drop(Listed.APP, it)) }, onBack = onBack,
+        shelf = shelf, sight = sight, clean = { it.trim().ifEmpty { null } }, onBack = onBack,
     ) {
         OutlinedButton(onClick = { choosing = true }) {
             Sign(Glyph.APPS, size = 18.dp)
@@ -108,14 +106,14 @@ internal fun AppsPage(apps: Set<String>, leaving: Set<String>, sight: Sight, ask
             chosen = ticked,
             onChange = { ticked = it },
             onClose = {
-                ticked.forEach { ask(Change.Add(Listed.APP, it)) }
+                ticked.forEach(shelf.add)
                 ticked = emptySet()
                 choosing = false
             },
             title = stringResource(R.string.apps_choose),
             byName = true,
             // Out of sight, the picker doesn't give away which apps are already blocked.
-            fixed = if (sight.hidden) emptySet() else apps,
+            fixed = if (sight.hidden) emptySet() else shelf.items,
         )
     }
 }
@@ -123,8 +121,10 @@ internal fun AppsPage(apps: Set<String>, leaving: Set<String>, sight: Sight, ask
 /**
  * A page holding a list of short entries, with a box to add one. The entries are kept out
  * of sight like a password: until the phone's lock is entered only their number is shown,
- * though more can be added. In sight, each has a button that takes it off; one that is
- * waiting to come off ([leaving]) is struck through until it does. [more] goes under the box.
+ * though more can be added. In sight, each has a button that asks for it to come off, which
+ * is made slow on purpose (see [RemovalPage]) and then takes the waiting period; one that
+ * is waiting is struck through, with the time it has left and a way to keep it. Only an
+ * entry added a moment ago comes off at once. [more] goes under the box.
  */
 @Composable
 internal fun ListPage(
@@ -132,28 +132,44 @@ internal fun ListPage(
     about: String,
     hint: String,
     glyph: Glyph,
-    items: Set<String>,
-    leaving: Set<String>,
+    shelf: Shelf,
     sight: Sight,
     clean: (String) -> String?,
-    onAdd: (String) -> Unit,
-    onDrop: (String) -> Unit,
     onBack: () -> Unit,
     error: String? = null,
     more: @Composable () -> Unit = {},
 ) {
+    val context = LocalContext.current
+    val items = shelf.items
     var entry by rememberSaveable { mutableStateOf("") }
     var wrong by remember { mutableStateOf(false) }
+    // The entry being asked to come off, while its dialog is up. Out of sight, nothing is.
+    var removing by remember { mutableStateOf<String?>(null) }
+    if (sight.hidden) removing = null
     val add = {
         val value = clean(entry)
         if (value == null) {
             wrong = entry.isNotBlank()
         } else {
-            onAdd(value)
+            shelf.add(value)
             entry = ""
         }
     }
     val colors = MaterialTheme.colorScheme
+
+    // Asking for an entry to come off has the screen to itself.
+    removing?.takeIf { it in items && it !in shelf.leaving }?.let { item ->
+        RemovalPage(
+            item = item,
+            wait = shelf.wait,
+            onConfirm = {
+                shelf.drop(item)
+                removing = null
+            },
+            onKeep = { removing = null },
+        )
+        return
+    }
 
     PageFrame(title, onBack) {
         About(about)
@@ -216,15 +232,34 @@ internal fun ListPage(
                     Column {
                         items.forEachIndexed { index, item ->
                             if (index > 0) HorizontalDivider(color = colors.outlineVariant.copy(alpha = 0.5f))
+                            val left = shelf.leaving[item]
                             Row(Modifier.padding(start = 16.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                                Text(
-                                    item, Modifier.weight(1f),
-                                    textDecoration = if (item in leaving) TextDecoration.LineThrough else null,
-                                    color = if (item in leaving) colors.onSurfaceVariant else LocalContentColor.current,
-                                )
-                                val remove = stringResource(R.string.remove_item, item)
-                                IconButton(onClick = { onDrop(item) }, modifier = Modifier.semantics { contentDescription = remove }) {
-                                    Sign(Glyph.CLOSE, size = 18.dp, tint = colors.onSurfaceVariant)
+                                Column(Modifier.weight(1f).padding(vertical = 6.dp)) {
+                                    Text(
+                                        item,
+                                        textDecoration = if (left != null) TextDecoration.LineThrough else null,
+                                        color = if (left != null) colors.onSurfaceVariant else LocalContentColor.current,
+                                    )
+                                    when {
+                                        left != null -> Text(
+                                            stringResource(R.string.leaving_in, Words.left(context, left)),
+                                            style = MaterialTheme.typography.bodySmall, color = colors.tertiary,
+                                        )
+                                        item in shelf.fresh -> Text(
+                                            stringResource(R.string.fresh_note),
+                                            style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant,
+                                        )
+                                    }
+                                }
+                                if (left != null) {
+                                    TextButton(onClick = { shelf.keep(item) }) { Text(stringResource(R.string.keep)) }
+                                } else {
+                                    val remove = stringResource(R.string.remove_item, item)
+                                    IconButton(
+                                        // Just added, it comes off at once; after that, only the slow way.
+                                        onClick = { if (item in shelf.fresh) shelf.drop(item) else removing = item },
+                                        modifier = Modifier.semantics { contentDescription = remove },
+                                    ) { Sign(Glyph.CLOSE, size = 18.dp, tint = colors.onSurfaceVariant) }
                                 }
                             }
                         }
@@ -232,6 +267,7 @@ internal fun ListPage(
                 }
             }
         }
+        About(stringResource(R.string.removal_note, shelf.wait))
     }
 }
 

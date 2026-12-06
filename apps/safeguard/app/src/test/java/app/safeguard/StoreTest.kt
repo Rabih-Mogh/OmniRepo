@@ -21,7 +21,9 @@ import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.robolectric.shadows.ShadowSystemClock
 import java.time.DayOfWeek
+import java.time.Duration
 
 /** What the app keeps on the phone: the rules, the changes that are waiting, and the day's use. */
 @RunWith(AndroidJUnit4::class)
@@ -43,8 +45,9 @@ class StoreTest {
     @Test
     fun `rules and a waiting change are still there when the app starts again`() {
         Store.ask(app, Change.Add(Listed.SITE, "reddit.com"))
+        ShadowSystemClock.advanceBy(Duration.ofMinutes(6))
         Store.ask(app, Change.Lock)
-        Store.ask(app, Change.Drop(Listed.SITE, "reddit.com"))
+        assertTrue(Store.ask(app, Change.Drop(Listed.SITE, "reddit.com")))
         val before = Store.book.value
         assertTrue(before.rules.locked)
         assertEquals(setOf("reddit.com"), before.rules.sites)
@@ -52,6 +55,33 @@ class StoreTest {
 
         Store.load(app)
         assertEquals(before, Store.book.value)
+    }
+
+    @Test
+    fun `unlocked, an entry still waits to come off, unless it was only just added`() {
+        assertFalse(Store.ask(app, Change.Add(Listed.APP, "TikTok")))
+        assertFalse(Store.ask(app, Change.Add(Listed.KEYWORD, "the")))
+        // What was only just added is remembered as such across a restart of the app.
+        Store.load(app)
+        assertEquals(2, Store.book.value.fresh.size)
+        assertFalse(Store.ask(app, Change.Drop(Listed.KEYWORD, "the")))
+        assertTrue(Store.book.value.rules.keywords.isEmpty())
+
+        ShadowSystemClock.advanceBy(Duration.ofMinutes(6))
+        Store.tick(app)
+        assertTrue(Store.book.value.fresh.isEmpty())
+        assertTrue(Store.ask(app, Change.Drop(Listed.APP, "TikTok")))
+        assertEquals(setOf("TikTok"), Store.book.value.rules.apps)
+
+        ShadowSystemClock.advanceBy(Duration.ofHours(23))
+        Store.tick(app)
+        assertEquals(setOf("TikTok"), Store.book.value.rules.apps)
+        ShadowSystemClock.advanceBy(Duration.ofHours(1))
+        Store.tick(app)
+        assertTrue(Store.book.value.rules.apps.isEmpty())
+        Store.load(app)
+        assertTrue(Store.book.value.rules.apps.isEmpty())
+        assertTrue(Store.book.value.pending.isEmpty())
     }
 
     @Test

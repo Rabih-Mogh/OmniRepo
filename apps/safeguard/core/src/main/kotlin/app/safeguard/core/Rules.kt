@@ -64,11 +64,18 @@ data class Rules(
     val keywords: Set<String> = emptySet(),
     /** Names of blocked apps, which are neither opened nor installed; they need not be on the phone. */
     val apps: Set<String> = emptySet(),
-    /** How long a change that loosens anything waits while [locked]. */
+    /** How long taking an entry off a blocked list waits, and, while [locked], any other change that loosens anything. */
     val waitHours: Int = 24,
     /** Locked, the rules can only be made stricter at once, and the app guards itself. */
     val locked: Boolean = false,
-)
+) {
+    /** The entries of one of the blocked lists. */
+    fun listed(list: Listed): Set<String> = when (list) {
+        Listed.SITE -> sites
+        Listed.KEYWORD -> keywords
+        Listed.APP -> apps
+    }
+}
 
 /** What a new install starts with. */
 object Presets {

@@ -38,12 +38,23 @@ sealed interface Change {
         Unlock -> rules.copy(locked = false)
     }
 
-    /** Whether this lets through anything [rules] holds back. Such a change waits while the rules are locked. */
+    /** Whether this lets through anything [rules] holds back. */
     fun loosens(rules: Rules): Boolean = when (this) {
         is Add, Lock -> false
         is Drop, is DropLimit, Unlock -> true
         is PutLimit -> rules.limits.firstOrNull { it.id == limit.id }?.let { !limit.asStrictAs(it) } ?: false
         is Wait -> hours < rules.waitHours
+    }
+
+    /**
+     * Whether this has to wait its turn. Taking an entry off a blocked list always does:
+     * that is the moment the list is there for. So does shortening the wait, or it could be
+     * cut down first. Anything else that loosens the rules waits only while they are locked.
+     */
+    fun waits(rules: Rules): Boolean = when (this) {
+        is Drop -> true
+        is Wait -> hours < rules.waitHours
+        else -> rules.locked && loosens(rules)
     }
 }
 
@@ -69,16 +80,33 @@ data class Pending(val change: Change, val left: Long, val seen: Stamp) {
     }
 }
 
-/** The rules in force, and the changes waiting to loosen them. */
-data class Book(val rules: Rules = Rules(), val pending: List<Pending> = emptyList()) {
+/**
+ * The rules in force, the changes waiting to loosen them ([pending]), and the entries that
+ * were put on a blocked list a moment ago ([fresh]): each of those is the adding of one,
+ * with what is left of the time in which it can still be taken back at once.
+ */
+data class Book(val rules: Rules = Rules(), val pending: List<Pending> = emptyList(), val fresh: List<Pending> = emptyList()) {
 
-    /** Takes up [change]: at once if the rules aren't locked or it only tightens them, after the wait otherwise. */
+    /** Takes up [change]: after the wait if it is one that [waits][Change.waits], at once otherwise. */
     fun ask(change: Change, now: Stamp): Book {
-        if (!rules.locked || !change.loosens(rules)) {
-            // A limit made stricter drops a looser version of it that was waiting: that one
+        if (change is Change.Drop) {
+            if (change.value !in rules.listed(change.list)) return this
+            // An entry that has only just been added is a slip more often than a change of
+            // heart, and comes off without the wait.
+            val added = Change.Add(change.list, change.value)
+            if (fresh.any { it.change == added }) return Book(change.on(rules), pending, fresh.filterNot { it.change == added })
+        }
+        if (!change.waits(rules)) {
+            // A change that tightens withdraws its looser opposite that was waiting: that one
             // was drawn up without this change, and would undo it on arriving.
-            val still = if (change is Change.PutLimit) pending.filterNot { it.change.limitId() == change.limit.id } else pending
-            return Book(change.on(rules), still)
+            val still = when (change) {
+                is Change.PutLimit -> pending.filterNot { it.change.limitId() == change.limit.id }
+                is Change.Add -> pending.filterNot { it.change == Change.Drop(change.list, change.value) }
+                is Change.Wait -> pending.filterNot { it.change is Change.Wait }
+                else -> pending
+            }
+            val new = change is Change.Add && change.value !in rules.listed(change.list)
+            return Book(change.on(rules), still, if (new) fresh + Pending(change, GRACE, now) else fresh)
         }
         if (pending.any { it.change == change }) return this
         val others = pending.filterNot { change.replaces(it.change) }
@@ -87,16 +115,24 @@ data class Book(val rules: Rules = Rules(), val pending: List<Pending> = emptyLi
 
     fun cancel(change: Change): Book = copy(pending = pending.filterNot { it.change == change })
 
-    /** The book at [now]: waits that have run out are applied. Once the rules are unlocked nothing waits. */
+    /**
+     * The book at [now]: waits that have run out are applied, and so is whatever no longer
+     * has to wait, the rules having been unlocked since it was asked for.
+     */
     fun at(now: Stamp): Book {
-        if (pending.isEmpty()) return this
+        if (pending.isEmpty() && fresh.isEmpty()) return this
         var rules = rules
         val still = ArrayList<Pending>()
         for (p in pending) {
             val q = p.at(now)
-            if (q.left <= 0 || !rules.locked) rules = q.change.on(rules) else still += q
+            if (q.left <= 0 || !q.change.waits(rules)) rules = q.change.on(rules) else still += q
         }
-        return Book(rules, still)
+        return Book(rules, still, fresh.map { it.at(now) }.filter { it.left > 0 })
+    }
+
+    companion object {
+        /** How long a new entry can still be taken back at once, in milliseconds. */
+        const val GRACE = 5 * 60_000L
     }
 }
 
