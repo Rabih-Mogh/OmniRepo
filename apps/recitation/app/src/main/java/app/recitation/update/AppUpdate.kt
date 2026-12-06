@@ -1,5 +1,6 @@
 package app.recitation.update
 
+import app.recitation.widget.StreakWidgets
 import android.app.PendingIntent
 import android.content.BroadcastReceiver
 import android.content.Context
@@ -470,6 +471,8 @@ class UpdateReceiver : BroadcastReceiver() {
         if (intent.action == Intent.ACTION_MY_PACKAGE_REPLACED) {
             AppUpdate.cleanUp(context)
             UpdateNotice.clear(context)
+            // The new version draws the widget on the home screen its own way, and sets its wake at the start of the day again.
+            runCatching { StreakWidgets.refresh(context) }
             return
         }
         val sessionId = intent.getIntExtra(PackageInstaller.EXTRA_SESSION_ID, -1)

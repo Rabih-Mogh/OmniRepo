@@ -143,16 +143,19 @@ class PracticeAndSignsTest {
             if (topic != Topic.LETTERS) assertNotNull("$topic", lesson.spot)
         }
         show("en-day-lesson-what") { LessonContent(Topic.IQLAB, "", emptyList(), learned = false, onHear = {}, onPractise = {}, onBack = {}) }
-        compose.onNodeWithText("What it is").assertIsDisplayed()
+        // The first step is what it is; the next, how to spot it.
+        compose.onNodeWithTag("lesson-what").assertIsDisplayed()
+        compose.onNodeWithTag("lesson-next").performClick()
         compose.onNodeWithText("How to spot it without colours").assertIsDisplayed()
-        compose.onNodeWithText("Only one letter brings it about", substring = true).assertIsDisplayed()
+        compose.onNodeWithTag("lesson-spot").assertIsDisplayed()
     }
 
     @Test
     @Config(qualifiers = "ar-w411dp-h1400dp-420dpi")
     fun inArabicTooALessonOpensWithWhatItIs() {
         show("ar-day-lesson-what") { LessonContent(Topic.IDGHAM, "", emptyList(), learned = false, onHear = {}, onPractise = {}, onBack = {}) }
-        compose.onNodeWithText("ما هو").assertIsDisplayed()
+        compose.onNodeWithTag("lesson-what").assertIsDisplayed()
+        compose.onNodeWithTag("lesson-next").performClick()
         compose.onNodeWithText("كيف تعرفه في المصحف بلا ألوان").assertIsDisplayed()
     }
 

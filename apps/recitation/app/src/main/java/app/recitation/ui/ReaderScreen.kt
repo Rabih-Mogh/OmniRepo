@@ -1,5 +1,9 @@
 package app.recitation.ui
 
+import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.runtime.rememberCoroutineScope
 import app.recitation.data.ReadingOf
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.TextButton
@@ -351,6 +355,24 @@ fun ReaderContent(
             }
         }
     }
+    // Where a word is in the saying again of its passage, -1..1 (see [wave]). For the first
+    // moment after he goes back the wave sweeps back over the passage from its end, the way
+    // he went: how far it has come over this word is given below zero. After that a word said
+    // the second time is given one, the one being said a half, and one yet to be said nought.
+    val refill = remember(index) {
+        { word: Int ->
+            val gone = back
+            if (gone == null || word !in gone.block) 0f else {
+                val ms = position()
+                val running = (ms - gone.atMs) / THREAD_BACK_MS
+                if (running < 1f) -(running * gone.block.count() - (gone.block.last - word)).coerceIn(0f, 1f)
+                else {
+                    val at = index?.at(ms) ?: -1
+                    if (at < 0 || word < at) 1f else if (word == at) 0.5f else 0f
+                }
+            }
+        }
+    }
     // Where each verse's first word is among all the surah's words, whether or not there is a recording.
     val firsts = remember(reading) { IntArray(reading.verses.size).also { var n = 0; for (v in it.indices) { it[v] = n; n += reading.verses[v].words.size } } }
     // Reciting to the phone: the word the reader is heard to be at is the one the page follows.
@@ -584,6 +606,24 @@ fun ReaderContent(
     if (picking && onSurah != null) {
         SurahPicker(onPick = { picking = false; if (it != reading.surah) onSurah(it) }, onDismiss = { picking = false }, current = reading.surah)
     }
+    // Where in the surah the page is, in the bar: the verse being recited, or failing a recitation the one at the top of the page.
+    val topVerse by remember(list) { derivedStateOf { list.firstVisibleItemIndex - above } }
+    val verseAt = (if (currentVerse >= 0) currentVerse else topVerse).coerceIn(0, (reading.verses.size - 1).coerceAtLeast(0))
+    // It is also the way to another verse: a tap opens the verses' numbers. The page goes to the
+    // one chosen, and the recitation with it where that verse has been heard.
+    var navigating by remember { mutableStateOf(false) }
+    val jumps = rememberCoroutineScope()
+    if (navigating) {
+        VerseNavigatorDialog(
+            surahName(surah), reading.verses.size, verseAt, marks.pins, marks.later,
+            onGo = { verse ->
+                navigating = false
+                if (index?.startOfVerse(verse) != null) seekToVerse(verse) else follow = false
+                jumps.launch { list.scrollToItem(verse + above) }
+            },
+            onDismiss = { navigating = false },
+        )
+    }
     SidePanel(
         open = menu, onClose = { menu = false }, title = stringResource(R.string.reading), fromEnd = true, tag = "reader-menu",
         panel = {
@@ -633,27 +673,46 @@ fun ReaderContent(
                         Row(Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
                             IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.back)) }
                             val onBanner = LocalBanner.current.content
-                            // The surah's name is also the way to another surah: a tap opens the list of them.
-                            Column(
-                                Modifier.weight(1f).then(
+                            Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
+                                // The surah's name is also the way to another surah: a tap opens the list of them.
+                                Row(
                                     if (onSurah == null) Modifier else Modifier.clip(RoundedCornerShape(12.dp))
                                         .clickable(role = Role.Button, onClickLabel = stringResource(R.string.choose_surah)) { picking = true }.testTag("surah-switch"),
-                                ),
-                                horizontalAlignment = Alignment.CenterHorizontally,
-                            ) {
-                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
                                     SurahTitle(surah, 24.sp, onBanner, Modifier.testTag("surah-title"), withWord = true)
                                     if (onSurah != null) Icon(Icons.Filled.ArrowDropDown, null, Modifier.size(20.dp), tint = LocalBanner.current.quiet)
                                 }
-                                Text(
-                                    // Under the Arabic name: the surah's number, its Latin spelling, how long it is.
-                                    if (arabic) verses else stringResource(R.string.name_and_verses, if (inPassages(surah.number)) surah.latin else stringResource(R.string.surah_chip, surah.number, surah.latin), verses),
-                                    style = MaterialTheme.typography.bodySmall, color = LocalBanner.current.quiet,
-                                )
+                                if (inPassages(surah.number) || reading.verses.isEmpty()) {
+                                    // (The adhkar are not numbered: under their name is the name again in Latin letters, and how many they are.)
+                                    Text(if (arabic) verses else stringResource(R.string.name_and_verses, surah.latin, verses), style = MaterialTheme.typography.bodySmall, color = LocalBanner.current.quiet)
+                                } else {
+                                    // Under the name: which verse of how many the page is at, and the way to another.
+                                    Row(
+                                        Modifier.clip(RoundedCornerShape(12.dp)).clickable(role = Role.Button, onClickLabel = stringResource(R.string.verse_go_title)) { navigating = true }
+                                            .padding(horizontal = 6.dp).testTag("verse-switch"),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                    ) {
+                                        Text(
+                                            if (arabic) stringResource(R.string.verse_place_short, verseAt + 1, reading.verses.size) else stringResource(R.string.verse_place, surah.latin, verseAt + 1, reading.verses.size),
+                                            style = MaterialTheme.typography.bodySmall, color = LocalBanner.current.quiet, maxLines = 1,
+                                        )
+                                        Icon(Icons.Filled.ArrowDropDown, null, Modifier.size(16.dp), tint = LocalBanner.current.quiet)
+                                    }
+                                }
                             }
                             // What is being done to other surahs meanwhile: out of the player's way, up here.
                             DoingChip(size = 26.dp, apartFrom = reading.surah)
-                            IconButton(onClick = { menu = true }) { Icon(AppIcons.Menu, stringResource(R.string.menu)) }
+                            // Light or dark at one press, without opening anything: the page is read by day and by night.
+                            val dark = MaterialTheme.colorScheme.background.luminance() < 0.5f
+                            IconButton(onClick = { onAppearance(if (dark) Appearance.LIGHT else Appearance.DARK) }) {
+                                Icon(if (dark) AppIcons.Sun else AppIcons.Moon, stringResource(if (dark) R.string.to_light else R.string.to_dark))
+                            }
+                            // What belongs to reading: the size of the text, the meanings, the colours, which verses.
+                            val settings = stringResource(R.string.reading_settings)
+                            IconButton(onClick = { menu = true }, Modifier.semantics { contentDescription = settings }) {
+                                Text("Aa", style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold), color = onBanner, modifier = Modifier.clearAndSetSemantics { })
+                            }
                         }
                     }
                 },
@@ -699,7 +758,7 @@ fun ReaderContent(
                             color = MaterialTheme.colorScheme.onErrorContainer, style = MaterialTheme.typography.bodyMedium,
                         )
                     }
-                    Verses(if (barStays) 0.dp else top, with(LocalDensity.current) { place.top.toDp() }, reading, index, list, current, currentVerse, index?.timing(said), index?.ends(said) ?: Int.MAX_VALUE, position, showMeanings, textScale, hand, tajweed, marks, onMark, place, { fade.value }, { drift.value }, wash, translated, { translated = it; taps++ },
+                    Verses(if (barStays) 0.dp else top, with(LocalDensity.current) { place.top.toDp() }, reading, index, list, current, currentVerse, index?.timing(said), index?.ends(said) ?: Int.MAX_VALUE, position, showMeanings, textScale, hand, tajweed, marks, onMark, place, { fade.value }, { drift.value }, wash, refill, translated, { translated = it; taps++ },
                         recital = recital, firsts = firsts,
                         // Reciting from a verse outside the verses chosen to be recited takes the whole surah again.
                         onPlayFrom = { verse ->
@@ -838,6 +897,7 @@ private fun Verses(
     fade: () -> Float,
     drift: () -> Float,
     wash: (Int) -> Float,
+    refill: (Int) -> Float,
     translated: Int?,
     onTranslate: (Int) -> Unit,
     recital: PageRecital?,
@@ -890,10 +950,12 @@ private fun Verses(
                     onForget = { recital?.onForget(v + 1) },
                     pins = marks.pins[v].orEmpty(),
                     saved = v in marks.saved,
+                    later = v in marks.later,
                     onMark = { onMark(v) },
                     showTranslation = translated == v,
                     onPlaced = { w, tile -> place.placed(first + w, tile) },
                     wash = { w -> wash(first + w) },
+                    refill = { w -> refill(first + w) },
                     // A dhikr is told by where it is reported, not by a number: it has none.
                     reference = if (passages) listOf(surahName(surahOf(reading.surah) ?: SURAHS[0]), verse.source).filter { it.isNotEmpty() }.joinToString(" · ") else verseName(VerseRef(reading.surah, v + 1)),
                     // What a dhikr has in place of a verse's number: how often it is said.
@@ -985,10 +1047,12 @@ private fun VerseBlock(
     onForget: () -> Unit,
     pins: List<String>,
     saved: Boolean,
+    later: Boolean,
     onMark: () -> Unit,
     showTranslation: Boolean,
     onPlaced: (Int, LayoutCoordinates) -> Unit,
     wash: (Int) -> Float,
+    refill: (Int) -> Float,
     reference: String,
     onPlayFrom: (() -> Unit)?,
     onOnly: (() -> Unit)?,
@@ -1040,6 +1104,13 @@ private fun VerseBlock(
                 if (onPlayFrom != null) VerseButton(AppIcons.Play, stringResource(if (dhikr != null) R.string.dhikr_play_from else R.string.verse_play_from), onClick = onPlayFrom)
                 // The verse's exegesis, in the one the reader has chosen (or the choosing of one).
                 LocalExplain.current?.let { explain -> VerseButton(AppIcons.Exegesis, stringResource(R.string.verse_exegesis, number)) { explain(number) } }
+                // Saving it for later is one press, on a mark of its own: a flag, gold once the verse is saved.
+                LocalSaveLater.current?.takeIf { dhikr == null }?.let { save ->
+                    VerseButton(
+                        if (later) AppIcons.Flag else AppIcons.FlagOutline, stringResource(if (later) R.string.later_saved else R.string.later_save),
+                        tint = if (later) gilding() else MaterialTheme.colorScheme.onSurfaceVariant,
+                    ) { save(number, !later) }
+                }
                 VerseButton(
                     if (saved) AppIcons.Bookmark else AppIcons.BookmarkOutline,
                     stringResource(if (saved) R.string.saved_mark else R.string.marks_open),
@@ -1155,6 +1226,7 @@ private fun VerseBlock(
                         reachDown = { if (w >= lastRowStarts && !under) WORDS_TO_NEXT_RULE - RULE_MARGIN else 0.dp },
                         onPlaced = { onPlaced(w, it) },
                         wash = { wash(w) },
+                        refill = { refill(w) },
                         // A marked word shows what to go over in it; any other, the verse's translation.
                         onClick = { if (result != null && !result.sound) picked = w else onWord(w) },
                         onLongClick = onMark,
@@ -1275,31 +1347,51 @@ private const val STIFFNESS = 8f
 internal fun readingTime(translation: String): Long = (3_000L + 70L * translation.length).coerceIn(6_000L, 25_000L)
 
 /**
- * A stream along the foot of a word's block, flowing back the way the words are read
- * from: for a passage the reciter is saying again. Two swells, one over the other, the
- * nearer the slower. [left] is where the block stands in its row, so the swells run on
- * from one block to the next; [ms] is where the recitation is, which is what moves them;
- * [bottom] is the block's foot. [path] is the tile's own, used afresh each time.
+ * A wave along the foot of a word's block, flowing back the way the words are read from:
+ * for a passage the reciter is saying again. Two swells, one over the other, the nearer the
+ * slower. [left] is where the block stands in its row, so the swells run on from one block
+ * to the next; [ms] is where the recitation is, which is what moves them; [bottom] is the
+ * block's foot. [path] is the tile's own, used afresh each time.
+ *
+ * [filled] says where the block is in the saying again. Below zero the wave is still
+ * sweeping back over the passage, the way he went: it has come this far over the block
+ * from the side reading ends at, with a crest at its head. At zero the word is yet to be
+ * said the second time, and the wave runs at its full height. Above zero the word is being
+ * said again (half) or has been (one): the water under it settles, lower and fainter, so
+ * the wave is seen to be used up as he goes.
  */
-private fun DrawScope.stream(path: Path, color: Color, strength: Float, left: Float, ms: Int, bottom: Float) {
-    val back = if (layoutDirection == LayoutDirection.Rtl) 1f else -1f
+private fun DrawScope.wave(path: Path, color: Color, strength: Float, filled: Float, left: Float, ms: Int, bottom: Float) {
+    val rtl = layoutDirection == LayoutDirection.Rtl
+    val back = if (rtl) 1f else -1f
     val turn = ms / STREAM_MS * 2 * PI.toFloat()
     val step = 2.dp.toPx()
+    // How far over the block the sweep has come, and where its head is. Reading ends at the left in Arabic.
+    val sweeping = filled < 0f
+    val reach = if (sweeping) -filled * size.width else size.width
+    if (reach <= 0f) return
+    val from = if (sweeping && !rtl) size.width - reach else 0f
+    val until = if (sweeping && rtl) reach else size.width
+    val head = if (rtl) until else from
+    val crest = 26.dp.toPx()
+    // Water that has been said over lies lower and fainter.
+    val settled = if (filled >= 1f) 0.35f else if (filled > 0f) 0.65f else 1f
     for (layer in 0..1) {
         val long = (if (layer == 0) 64.dp else 44.dp).toPx()
-        val deep = (if (layer == 0) 12.dp else 7.dp).toPx()
-        val swell = (if (layer == 0) 3.2.dp else 2.4.dp).toPx()
+        val deep = (if (layer == 0) 12.dp else 7.dp).toPx() * (0.55f + 0.45f * settled)
+        val swell = (if (layer == 0) 3.2.dp else 2.4.dp).toPx() * settled
         path.rewind()
-        path.moveTo(0f, bottom)
-        var x = 0f
+        path.moveTo(from, bottom)
+        var x = from
         while (true) {
-            path.lineTo(x, bottom - deep + swell * sin((left + x) / long * 2 * PI.toFloat() - back * turn * (1f + 0.5f * layer) + 2.1f * layer))
-            if (x >= size.width) break
-            x = minOf(x + step, size.width)
+            // At the head of the sweep the water stands up: a crest, that falls away behind it.
+            val lift = if (sweeping && reach < size.width) 1f + 1.1f * kotlin.math.exp(-((x - head) / crest) * ((x - head) / crest)) else 1f
+            path.lineTo(x, bottom - deep * lift + swell * lift * sin((left + x) / long * 2 * PI.toFloat() - back * turn * (1f + 0.5f * layer) + 2.1f * layer))
+            if (x >= until) break
+            x = minOf(x + step, until)
         }
-        path.lineTo(size.width, bottom)
+        path.lineTo(until, bottom)
         path.close()
-        drawPath(path, color.copy(alpha = (if (layer == 0) 0.15f else 0.24f) * strength))
+        drawPath(path, color.copy(alpha = (if (layer == 0) 0.15f else 0.24f) * strength * (0.6f + 0.4f * settled)))
     }
 }
 
@@ -1359,6 +1451,7 @@ private fun WordTile(
     reachDown: () -> Dp,
     onPlaced: (LayoutCoordinates) -> Unit,
     wash: () -> Float,
+    refill: () -> Float,
     onClick: () -> Unit,
     onLongClick: () -> Unit,
 ) {
@@ -1418,9 +1511,11 @@ private fun WordTile(
                 },
             )
             // A passage being said again: its blocks tinted, more faintly than the word being
-            // uttered, and a stream flowing back along their foot. Read as it is drawn, so
-            // nothing is laid out again while it flows. Where the block stands in its row is
-            // kept, so the stream runs on unbroken from one block to the next.
+            // uttered, and a wave along their foot. It sweeps back over them as he goes back,
+            // flows back the way he went while he says them again, and settles under each word
+            // once it has been said the second time. Read as it is drawn, so nothing is laid
+            // out again while it flows. Where the block stands in its row is kept, so the wave
+            // runs on unbroken from one block to the next.
             .onPlaced { left = it.positionInParent().x }
             .drawBehind {
                 val strength = wash()
@@ -1428,7 +1523,7 @@ private fun WordTile(
                     val up = reachUp().toPx()
                     val tall = size.height + up + reachDown().toPx()
                     drawRect(colors.primary.copy(alpha = 0.07f * strength), Offset(0f, -up), Size(size.width, tall))
-                    stream(water, colors.primary, strength, left, position(), tall - up)
+                    wave(water, colors.primary, strength, refill(), left, position(), tall - up)
                 }
             }
             .combinedClickable(
@@ -1821,7 +1916,11 @@ private val UNHEARD = Color(0xFF8C8C8C).copy(alpha = 0.5f)
 /** How long the stream under a passage said again takes to come up and to fade, and how long one of its swells takes to pass a place, in ms. */
 private const val STREAM_IN_MS = 300f
 private const val STREAM_OUT_MS = 400f
+/** How long the swells of the wave take to run their own length, in ms of recitation. */
 private const val STREAM_MS = 1_800f
+
+/** How long the wave takes to sweep back over a passage the reciter goes back to say again, in ms. */
+private const val THREAD_BACK_MS = 400f
 
 /** How wide the bead on the play line is. */
 private val BEAD = 12.dp
@@ -1846,8 +1945,8 @@ private fun hand(script: Script, indopak: FontFamily?): Hand = when (script) {
     Script.EVERYDAY -> Hand(script, QuranFont, 26.sp, 46.sp)
 }
 
-/** What marks the verses of the open surah: the names of the pins on each verse (counted from 0), and the verses kept in a collection. */
-class VerseMarks(val pins: Map<Int, List<String>> = emptyMap(), val saved: Set<Int> = emptySet())
+/** What marks the verses of the open surah: the names of the pins on each verse (counted from 0), the verses kept in a collection the reader named, and the verses saved for later. */
+class VerseMarks(val pins: Map<Int, List<String>> = emptyMap(), val saved: Set<Int> = emptySet(), val later: Set<Int> = emptySet())
 
 /** Smaller, the size as a percentage, larger. */
 @Composable

@@ -1,5 +1,9 @@
 package app.recitation.ui
 
+import app.recitation.data.Verse
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.foundation.border
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.background
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.clickable
@@ -195,14 +199,16 @@ fun HomeContent(
             working = workingOn?.onSurah(surah.number), onClick = { onSurah(surah.number) },
         )
     }
-    // The menu's panel comes in beside the page when its button is pressed, pushing the page
-    // aside; its cross, a tap on the page, or Back closes it.
-    var menuOpen by rememberSaveable { mutableStateOf(false) }
-    SidePanel(open = menuOpen, onClose = { menuOpen = false }, title = stringResource(R.string.app_name), panel = { menu() }) {
+    // What belongs to the whole app (light or dark, what a page is made of, the version) is a page of its own, gone into from the band.
+    var settings by rememberSaveable { mutableStateOf(false) }
+    if (settings) {
+        SettingsPage(onBack = { settings = false }) { menu() }
+        return
+    }
     Column(Modifier.fillMaxSize()) {
-        TitleBand(query, onQuery, onMenu = { menuOpen = true }, streak = streak)
-        // The Quran's page is its surahs and the playlists its recitations come from: one or the other, chosen at its top.
-        if (query == null && (tab == 0 || tab == 1)) QuranViews(playlists = tab == 1, onChoose = { onTab(if (it) 1 else 0) })
+        TitleBand(query, onQuery, onSettings = { settings = true }, streak = streak)
+        // The Quran's page is its surahs, the playlists its recitations come from, and what was saved of it: one of the three, chosen at its top.
+        if (query == null && tab in QURAN_TABS) QuranViews(tab, onTab)
         if (query != null) {
             SearchResults(query, hits, onSurah, onVerse, Modifier.weight(1f)) { surah -> row(surah) }
         } else if (tab == 0) {
@@ -233,17 +239,16 @@ fun HomeContent(
             BottomBand {
                 Row(Modifier.fillMaxWidth()) {
                     // The Quran's tab is its surahs or its playlists, whichever was last on show.
-                    BottomTab(stringResource(R.string.tab_quran), AppIcons.Book, selected = tab == 0 || tab == 1, onClick = { if (tab != 0 && tab != 1) onTab(0) }, modifier = Modifier.weight(1f))
+                    // The Quran's tab is its surahs, its playlists or what was saved, whichever was last on show.
+                    BottomTab(stringResource(R.string.tab_quran), AppIcons.Book, selected = tab in QURAN_TABS, onClick = { if (tab !in QURAN_TABS) onTab(0) }, modifier = Modifier.weight(1f))
                     BottomTab(stringResource(R.string.tab_adhkar), AppIcons.Morning, selected = tab == ADHKAR_TAB, onClick = { onTab(ADHKAR_TAB) }, modifier = Modifier.weight(1f))
-                    BottomTab(stringResource(R.string.tab_saved), AppIcons.Bookmark, selected = tab == 2, onClick = { onTab(2) }, modifier = Modifier.weight(1f))
-                    BottomTab(stringResource(R.string.tab_stats), AppIcons.Stats, selected = tab == 3, onClick = { onTab(3) }, modifier = Modifier.weight(1f))
-                    BottomTab(stringResource(R.string.tab_practice), AppIcons.Mic, selected = tab == 4, onClick = { onTab(4) }, modifier = Modifier.weight(1f))
+                    BottomTab(stringResource(R.string.tab_practice), AppIcons.Mic, selected = tab == PRACTICE_TAB, onClick = { onTab(PRACTICE_TAB) }, modifier = Modifier.weight(1f))
+                    BottomTab(stringResource(R.string.tab_stats), AppIcons.Stats, selected = tab == PROGRESS_TAB, onClick = { onTab(PROGRESS_TAB) }, modifier = Modifier.weight(1f))
                 }
             }
         } else {
             Spacer(Modifier.windowInsetsPadding(WindowInsets.navigationBars))
         }
-    }
     }
 }
 
@@ -253,24 +258,33 @@ const val ADHKAR_TAB = 5
 /** The Practise tab's number. */
 const val PRACTICE_TAB = 4
 
-/** The switch at the top of the Quran's page: its surahs, or the playlists its recitations come from. */
+/** The Progress tab's number: the run of days, and what has been heard and recited. */
+const val PROGRESS_TAB = 3
+
+/** The Quran's page: its surahs (0), its playlists (1), and what was saved of it (2). */
+val QURAN_TABS = 0..2
+
+/** The three lists of the Quran's page, as words at its top with a line under the one showing: its surahs, its playlists, what was saved. */
 @Composable
-private fun QuranViews(playlists: Boolean, onChoose: (playlists: Boolean) -> Unit) {
+private fun QuranViews(tab: Int, onChoose: (Int) -> Unit) {
     val colors = MaterialTheme.colorScheme
-    Row(Modifier.fillMaxWidth().padding(start = 16.dp, top = 12.dp, end = 16.dp, bottom = 4.dp)) {
-        Row(Modifier.clip(CircleShape).background(colors.surfaceContainerHigh).padding(4.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-            for ((isPlaylists, label, icon) in listOf(Triple(false, R.string.view_surahs, AppIcons.Book), Triple(true, R.string.tab_playlists, AppIcons.Playlists))) {
-                val chosen = isPlaylists == playlists
-                Row(
-                    Modifier.clip(CircleShape).background(if (chosen) colors.primary else Color.Transparent)
-                        .selectable(selected = chosen, role = Role.Tab) { onChoose(isPlaylists) }.padding(horizontal = 16.dp, vertical = 8.dp),
-                    verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp),
+    Column(Modifier.fillMaxWidth().padding(top = 8.dp)) {
+        Row(Modifier.padding(horizontal = 12.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            for ((which, label) in listOf(0 to R.string.view_surahs, 1 to R.string.tab_playlists, 2 to R.string.tab_saved)) {
+                val chosen = which == tab
+                Column(
+                    Modifier.clip(RoundedCornerShape(12.dp)).selectable(selected = chosen, role = Role.Tab) { onChoose(which) }.padding(horizontal = 10.dp).testTag("quran-view-$which"),
+                    horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
-                    Icon(icon, null, Modifier.size(18.dp), tint = if (chosen) colors.onPrimary else colors.onSurfaceVariant)
-                    Text(stringResource(label), style = MaterialTheme.typography.labelLarge, color = if (chosen) colors.onPrimary else colors.onSurfaceVariant)
+                    Text(
+                        stringResource(label), Modifier.padding(top = 10.dp, bottom = 8.dp),
+                        style = MaterialTheme.typography.titleSmall.copy(fontWeight = if (chosen) FontWeight.Bold else FontWeight.Normal), color = if (chosen) colors.onSurface else colors.onSurfaceVariant,
+                    )
+                    Box(Modifier.height(3.dp).width(36.dp).clip(CircleShape).background(if (chosen) colors.primary else Color.Transparent))
                 }
             }
         }
+        HorizontalDivider(Modifier.padding(horizontal = 20.dp), thickness = 1.dp, color = colors.outlineVariant)
     }
 }
 
@@ -281,27 +295,46 @@ private fun QuranViews(playlists: Boolean, onChoose: (playlists: Boolean) -> Uni
  * be made to follow that well enough, and recordings were taken out of it.)
  */
 @Composable
-fun AdhkarTab(onRead: () -> Unit, modifier: Modifier = Modifier) {
+fun AdhkarTab(onRead: () -> Unit, modifier: Modifier = Modifier, adhkar: List<Verse> = emptyList(), onOpen: (Int) -> Unit = {}) {
     val text = surahOf(MORNING_ADHKAR) ?: return
     val colors = MaterialTheme.colorScheme
     val arabic = LocalConfiguration.current.locales[0].language == "ar"
-    LazyColumn(modifier.fillMaxWidth(), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    LazyColumn(modifier.fillMaxWidth().testTag("adhkar"), contentPadding = PaddingValues(horizontal = 20.dp, vertical = 16.dp)) {
+        // Their name, what they are, and the way to read them from the first.
         item {
-            Card(shape = RoundedCornerShape(28.dp), colors = CardDefaults.cardColors(containerColor = colors.surfaceContainerLow)) {
-                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Box(Modifier.size(56.dp).clip(RoundedCornerShape(18.dp)).background(colors.primaryContainer), contentAlignment = Alignment.Center) {
-                            Icon(AppIcons.Morning, null, Modifier.size(28.dp), tint = colors.onPrimaryContainer)
-                        }
-                        Spacer(Modifier.width(14.dp))
-                        Column(Modifier.weight(1f)) {
-                            SurahTitle(text, 34.sp, colors.primary)
-                            Text(if (arabic) lengthOf(text) else stringResource(R.string.name_and_verses, text.latin, lengthOf(text)), style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
-                        }
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        SurahTitle(text, 34.sp, colors.primary)
+                        Text(if (arabic) lengthOf(text) else stringResource(R.string.name_and_verses, text.latin, lengthOf(text)), style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
                     }
-                    Text(stringResource(R.string.adhkar_hint), style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant)
-                    ThemeButton(stringResource(R.string.adhkar_read), onRead, Modifier.fillMaxWidth(), icon = AppIcons.Book, filled = true)
+                    ThemeButton(stringResource(R.string.adhkar_read), onRead, icon = AppIcons.Book, filled = true)
                 }
+                Text(stringResource(R.string.adhkar_hint), style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant)
+                HorizontalDivider(thickness = 1.dp, color = colors.outlineVariant)
+            }
+        }
+        // Then the adhkar themselves, each by how it begins, under how many times it is said: a press opens the page at it.
+        itemsIndexed(adhkar) { i, dhikr ->
+            Column(Modifier.fillMaxWidth().clickable(role = Role.Button) { onOpen(i + 1) }.testTag("dhikr-$i")) {
+                Row(Modifier.padding(top = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                    if (dhikr.times.isNotEmpty()) {
+                        Text(
+                            dhikr.times, Modifier.clip(CircleShape).border(1.dp, colors.primary, CircleShape).padding(horizontal = 10.dp, vertical = 3.dp),
+                            style = MaterialTheme.typography.labelMedium, color = colors.primary, maxLines = 1,
+                        )
+                    }
+                    Spacer(Modifier.weight(1f))
+                    Text(dhikr.source, style = MaterialTheme.typography.labelSmall, color = colors.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
+                // Arabic runs from the right, whatever the phone's language.
+                CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
+                    Text(
+                        dhikr.words.take(7).joinToString(" ") { it.arabic } + if (dhikr.words.size > 7) " …" else "",
+                        Modifier.fillMaxWidth().padding(top = 6.dp, bottom = 12.dp), fontFamily = QuranFont, fontSize = 21.sp, lineHeight = 38.sp, color = colors.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                    )
+                }
+                HorizontalDivider(thickness = 1.dp, color = colors.outlineVariant)
             }
         }
     }
@@ -640,6 +673,12 @@ fun AddPlaylistDialog(
     )
 }
 
+/**
+ * Whether [track] is one whose sound is on the phone but whose listening went wrong: it can
+ * be played, and is in no line to be listened to again until that is asked for.
+ */
+internal fun stuck(track: Track): Boolean = track.error != null && track.canPlay && !track.ready && !track.wanted && track.surah > 0
+
 /** One playlist: its recordings, which surah each is, and getting them ready to read along with. */
 @Composable
 fun RecordingsContent(
@@ -666,6 +705,8 @@ fun RecordingsContent(
     var removing by remember { mutableStateOf(false) }
     // The ones to get: whose sound isn't on the phone. One that is there is played, and listened to as it plays.
     val waiting = playlist.tracks.filter { !it.canPlay && !it.wanted && it.surah > 0 }
+    // The ones whose sound is here but couldn't be listened to: they play, so nothing asks for them again unless the reader does.
+    val stuck = playlist.tracks.filter(::stuck)
     // Which of them are shown: all, those ready, those waiting their turn, or those with something to put right.
     var showing by rememberSaveable(playlist.url) { mutableStateOf(Shown.ALL) }
     val shown = playlist.tracks.filter { showing.holds(it) }
@@ -703,6 +744,10 @@ fun RecordingsContent(
                             if (waiting.isNotEmpty()) {
                                 ThemeButton(pluralStringResource(R.plurals.get_all, waiting.size, waiting.size), { onGet(waiting) }, icon = AppIcons.Download, filled = true)
                             }
+                        }
+                        // All that went wrong in the listening, tried again in one go.
+                        if (stuck.isNotEmpty()) {
+                            ThemeButton(pluralStringResource(R.plurals.try_all_again, stuck.size, stuck.size), { onGet(stuck) }, Modifier.testTag("try-all-again"), icon = AppIcons.Retry)
                         }
                         ShareBar(playlist.tracks)
                     }
@@ -879,6 +924,8 @@ private fun RecordingRow(
                 Icon(AppIcons.Warning, null, Modifier.size(16.dp), tint = colors.error)
                 Text(wrongSays, style = MaterialTheme.typography.bodySmall, color = colors.error)
             }
+            // Its sound is here, so the button at the row's end plays it: trying the listening again is asked for here, in words.
+            if (stuck(track) && !listening) ThemeButton(stringResource(R.string.try_again), onGet, Modifier.testTag("try-again"), icon = AppIcons.Retry)
         }
         Spacer(Modifier.width(6.dp))
         when {

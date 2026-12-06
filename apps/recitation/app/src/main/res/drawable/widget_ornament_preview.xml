@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The ornament after a week of days in a row, gilded: what the widget shows in the list of widgets, before it is placed. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="96dp" android:height="96dp" android:viewportWidth="100" android:viewportHeight="100">
+    <path android:fillColor="#FFFFC24A" android:strokeColor="#FFFFFFFF" android:strokeWidth="1.6" android:strokeLineJoin="round" android:pathData="M55.36,37.07 Q67.02,31.90 63.78,16.74 Q50.76,25.16 55.36,37.07 Z M62.93,44.64 Q74.84,49.24 83.26,36.22 Q68.10,32.98 62.93,44.64 Z M62.93,55.36 Q68.10,67.02 83.26,63.78 Q74.84,50.76 62.93,55.36 Z M55.36,62.93 Q50.76,74.84 63.78,83.26 Q67.02,68.10 55.36,62.93 Z M44.64,62.93 Q32.98,68.10 36.22,83.26 Q49.24,74.84 44.64,62.93 Z M37.07,55.36 Q25.16,50.76 16.74,63.78 Q31.90,67.02 37.07,55.36 Z M37.07,44.64 Q31.90,32.98 16.74,36.22 Q25.16,49.24 37.07,44.64 Z M44.64,37.07 Q49.24,25.16 36.22,16.74 Q32.98,31.90 44.64,37.07 Z" />
+    <path android:fillColor="#FFFFC24A" android:fillType="evenOdd" android:strokeColor="#FFFFFFFF" android:strokeWidth="1.6" android:strokeLineJoin="round" android:pathData="M50.00,26.00 L57.03,33.03 L66.97,33.03 L66.97,42.97 L74.00,50.00 L66.97,57.03 L66.97,66.97 L57.03,66.97 L50.00,74.00 L42.97,66.97 L33.03,66.97 L33.03,57.03 L26.00,50.00 L33.03,42.97 L33.03,33.03 L42.97,33.03 Z M39.50,50.00 a10.50,10.50 0 1 0 21.00,0 a10.50,10.50 0 1 0 -21.00,0 Z" />
+    <path android:fillColor="#FFFFFFFF" android:pathData="M50,44.8 L55.2,50 L50,55.2 L44.8,50 Z" />
+</vector>

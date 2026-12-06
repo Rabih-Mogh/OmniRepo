@@ -1,8 +1,7 @@
 package app.recitation.ui
 
+import android.graphics.Paint
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -29,13 +28,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.drawscope.DrawScope
-import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
+import androidx.compose.ui.graphics.nativeCanvas
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
@@ -52,72 +49,115 @@ import kotlin.math.cos
 import kotlin.math.sin
 
 /**
- * The days in a row that counted, as a plant: a day on which a verse was recited to the
- * phone, or a minute listened, is a day of growth. It is a seed in the soil before the
- * first day, a sprout on the first, and grows a pair of leaves at a time (at three days,
- * at a week), flowers at a fortnight and bears fruit at a month. On a day that doesn't
- * count yet it is grey and its leaves hang; a day missed, and it is a seed again.
+ * The days in a row that counted, as an ornament from the margin of a mushaf, which grows
+ * with them: a day on which a verse was recited to the phone, or a minute listened, adds
+ * to it. It is the calligrapher's dot before the first day and has a band round it on the
+ * first; at three days it is the eight-pointed star a verse's number is written in; petals
+ * come from between the star's points at a week, a ring of pearls at a fortnight, and
+ * finials on its points at a month. On a day that counts it is gilded ([gilded]): filled
+ * with [gold], its line in [ink]. Until then it is drawn and not gilded, in [quiet] line;
+ * a day missed, and it is the dot again. Small ([flat]) it is its shapes alone, with no
+ * line round them: gold if gilded, [quiet] if not.
  */
 @Composable
-fun Plant(
+fun Shamsa(
     days: Int,
-    watered: Boolean,
+    gilded: Boolean,
     modifier: Modifier = Modifier,
-    leaf: Color = MaterialTheme.colorScheme.primary,
-    bloom: Color = LocalHighlight.current,
-    soil: Color = MaterialTheme.colorScheme.outline,
+    ink: Color = MaterialTheme.colorScheme.primary,
+    gold: Color = gilding(),
+    quiet: Color = MaterialTheme.colorScheme.outline,
+    flat: Boolean = false,
 ) {
-    Canvas(modifier) {
-        val w = size.width
-        val h = size.height
-        val ground = h * 0.9f
-        drawArc(soil, 180f, 180f, useCenter = true, topLeft = Offset(w * 0.2f, ground - h * 0.08f), size = Size(w * 0.6f, h * 0.16f))
-        val stage = stageOf(days)
-        if (stage == 0) {
-            drawCircle(soil, w * 0.05f, Offset(w / 2, ground - h * 0.12f))
-            return@Canvas
-        }
-        val ink = if (watered) leaf else soil
-        // The stem: from the soil up, leaning a little, taller with every stage.
-        val foot = Offset(w / 2, ground - h * 0.06f)
-        val top = Offset(w / 2 + w * 0.04f, foot.y - h * floatArrayOf(0f, 0.22f, 0.38f, 0.52f, 0.6f, 0.66f)[stage])
-        val bend = Offset(w / 2 - w * 0.06f, (foot.y + top.y) / 2)
-        fun along(t: Float) = Offset(
-            (1 - t) * (1 - t) * foot.x + 2 * (1 - t) * t * bend.x + t * t * top.x,
-            (1 - t) * (1 - t) * foot.y + 2 * (1 - t) * t * bend.y + t * t * top.y,
-        )
-        drawPath(Path().apply { moveTo(foot.x, foot.y); quadraticTo(bend.x, bend.y, top.x, top.y) }, ink, style = Stroke(w * 0.05f, cap = StrokeCap.Round))
-        // Leaves in pairs up the stem, the lower the larger; they hang on a day not yet listened on.
-        val pairs = intArrayOf(0, 1, 2, 3, 3, 4)[stage]
-        val spread = if (watered) 58f else 112f
-        for (i in 0 until pairs) {
-            val at = along((i + 0.7f) / (pairs + 0.4f))
-            val length = w * (0.3f - 0.03f * i) * if (stage == 1) 0.8f else 1f
-            leaf(ink, at, -spread, length)
-            leaf(ink, at, spread, length)
-        }
-        if (stage < 4) {
-            // Still growing: a young leaf at the tip.
-            leaf(ink, top, if (watered) 8f else 40f, w * 0.2f)
+    val inkArgb = ink.toArgb()
+    val goldArgb = gold.toArgb()
+    val quietArgb = quiet.toArgb()
+    Canvas(modifier) { drawIntoCanvas { drawShamsa(it.nativeCanvas, size.width, size.height, days, gilded, inkArgb, goldArgb, quietArgb, flat) } }
+}
+
+/**
+ * The gold a day that counted is gilded with on a page of the app: deep on the white page,
+ * bright on the black. Only what the reader did is in it.
+ */
+@Composable
+fun gilding(): Color = if (MaterialTheme.colorScheme.background.luminance() < 0.5f) Color(0xFFFFB627) else Color(0xFFC8870A)
+
+/** The same gold on one of the app's bars, which are dark by day as well as by night. */
+val BandGold = Color(0xFFFFC24A)
+
+/**
+ * The ornament itself, in the middle of [w] by [h] on [canvas]: drawn by the same code on
+ * a page of the app and in the widget on the home screen, which has no page to draw on.
+ * The colours are ARGB. Its measures are in hundredths of its size.
+ */
+internal fun drawShamsa(canvas: android.graphics.Canvas, w: Float, h: Float, days: Int, gilded: Boolean, ink: Int, gold: Int, quiet: Int, flat: Boolean = false) {
+    val stage = stageOf(days)
+    // While it is young it is drawn larger, so that the first days are not a speck: it still grows outwards with every stage.
+    val u = minOf(w, h) / 100f * floatArrayOf(1.7f, 1.7f, 1.4f, 1.2f, 1.1f, 1f)[stage]
+    val cx = w / 2
+    val cy = h / 2
+    val fill = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL }
+    val line = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = 1.6f * minOf(w, h) / 100f; strokeJoin = Paint.Join.ROUND }
+    // A part of it: gilded, it is gold with a line of ink round it; not yet, the line alone. Small, the shape alone.
+    fun part(path: android.graphics.Path) {
+        if (flat) {
+            canvas.drawPath(path, fill.apply { color = if (gilded) gold else quiet })
         } else {
-            // In flower: five petals round a heart.
-            for (k in 0 until 5) {
-                val a = Math.toRadians(k * 72.0 - 90).toFloat()
-                drawCircle(if (watered) bloom else soil, w * 0.075f, Offset(top.x + cos(a) * w * 0.085f, top.y + sin(a) * w * 0.085f))
-            }
-            drawCircle(ink, w * 0.045f, top)
+            if (gilded) canvas.drawPath(path, fill.apply { color = gold })
+            canvas.drawPath(path, line.apply { color = if (gilded) ink else quiet })
         }
-        // In fruit: one under each of the upper leaves.
-        if (stage == 5) {
-            for ((t, side) in listOf(0.5f to -1f, 0.68f to 1f, 0.82f to -1f)) {
-                val at = along(t)
-                drawCircle(if (watered) bloom else soil, w * 0.05f, Offset(at.x + side * w * 0.2f, at.y + h * 0.05f))
-            }
+    }
+    // From the outside in, so that each ring sits on the one outside it.
+    if (stage >= 5) for (k in 0 until 8) part(petal(cx, cy, k * 45f, 38f * u, 49f * u, 0.34f))
+    if (stage >= 4) {
+        for (k in 0 until 16) {
+            val a = Math.toRadians(k * 22.5 + 11.25).toFloat()
+            canvas.drawCircle(cx + sin(a) * 40f * u, cy - cos(a) * 40f * u, 1.8f * u, fill.apply { color = if (gilded) gold else quiet })
         }
+    }
+    if (stage >= 3) for (k in 0 until 8) part(petal(cx, cy, k * 45f + 22.5f, 14f * u, 36f * u, 0.4f))
+    // The heart: the star with a round window in it, or before the star a band; and in it the dot.
+    val window = (if (flat) 8.5f else 10.5f) * u
+    if (stage >= 2) {
+        part(star(cx, cy, 24f * u).apply { fillType = android.graphics.Path.FillType.EVEN_ODD; addCircle(cx, cy, window, android.graphics.Path.Direction.CW) })
+    } else if (stage == 1) {
+        part(android.graphics.Path().apply {
+            fillType = android.graphics.Path.FillType.EVEN_ODD
+            addCircle(cx, cy, 14.5f * u, android.graphics.Path.Direction.CW)
+            addCircle(cx, cy, window, android.graphics.Path.Direction.CW)
+        })
+    }
+    val dot = (if (stage >= 1) 5.2f else 7.5f) * u
+    canvas.drawPath(
+        android.graphics.Path().apply { moveTo(cx, cy - dot); lineTo(cx + dot, cy); lineTo(cx, cy + dot); lineTo(cx - dot, cy); close() },
+        fill.apply { color = if (!gilded) quiet else if (flat) gold else ink },
+    )
+}
+
+/**
+ * A day of the week as a verse's end is marked, [size] across and centred on ([cx], [cy]):
+ * one that counted ([done]) is the star, gilded; one whose target of verses was recited
+ * ([met]) has a window in it with the dot inside; one that didn't count is a ring, today's
+ * the heavier and in [ink].
+ */
+internal fun drawDayMark(canvas: android.graphics.Canvas, cx: Float, cy: Float, size: Float, done: Boolean, today: Boolean, met: Boolean, ink: Int, gold: Int, quiet: Int) {
+    val fill = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL; color = gold }
+    if (done) {
+        val mark = star(cx, cy, size * 0.46f)
+        if (met) {
+            mark.fillType = android.graphics.Path.FillType.EVEN_ODD
+            mark.addCircle(cx, cy, size * 0.2f, android.graphics.Path.Direction.CW)
+            val dot = size * 0.105f
+            mark.moveTo(cx, cy - dot); mark.lineTo(cx + dot, cy); mark.lineTo(cx, cy + dot); mark.lineTo(cx - dot, cy); mark.close()
+        }
+        canvas.drawPath(mark, fill)
+    } else {
+        val width = size * if (today) 0.085f else 0.05f
+        canvas.drawCircle(cx, cy, size * 0.34f - width / 2, Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = width; color = if (today) ink else quiet })
     }
 }
 
-/** How far grown the plant is after [days] in a row, 0 (a seed) to 5 (in fruit). */
+/** How far grown the ornament is after [days] in a row, 0 (the dot) to 5 (with its finials). */
 internal fun stageOf(days: Int): Int = when {
     days <= 0 -> 0
     days < 3 -> 1
@@ -127,25 +167,44 @@ internal fun stageOf(days: Int): Int = when {
     else -> 5
 }
 
-/** A leaf from [base], [turned] degrees from straight up (to the right if positive), [length] long. */
-private fun DrawScope.leaf(color: Color, base: Offset, turned: Float, length: Float) {
+/** The eight-pointed star, two squares laid across each other, its points [radius] from ([cx], [cy]) and one of them straight up. */
+private fun star(cx: Float, cy: Float, radius: Float): android.graphics.Path {
+    val notch = radius * (cos(Math.toRadians(45.0)) / cos(Math.toRadians(22.5))).toFloat()
+    return android.graphics.Path().apply {
+        for (k in 0 until 16) {
+            val a = Math.toRadians(k * 22.5).toFloat()
+            val r = if (k % 2 == 0) radius else notch
+            val x = cx + sin(a) * r
+            val y = cy - cos(a) * r
+            if (k == 0) moveTo(x, y) else lineTo(x, y)
+        }
+        close()
+    }
+}
+
+/** A petal drawn to a point, from [from] to [to] out from ([cx], [cy]) along [turned] degrees from straight up; [fat] is its width against its length. */
+private fun petal(cx: Float, cy: Float, turned: Float, from: Float, to: Float, fat: Float): android.graphics.Path {
     val a = Math.toRadians(turned.toDouble()).toFloat()
-    val tip = Offset(base.x + sin(a) * length, base.y - cos(a) * length)
-    val middle = Offset((base.x + tip.x) / 2, (base.y + tip.y) / 2)
-    val across = Offset(cos(a) * length * 0.3f, sin(a) * length * 0.3f)
-    drawPath(
-        Path().apply {
-            moveTo(base.x, base.y)
-            quadraticTo(middle.x + across.x, middle.y + across.y, tip.x, tip.y)
-            quadraticTo(middle.x - across.x, middle.y - across.y, base.x, base.y)
-            close()
-        },
-        color,
-    )
+    val outX = sin(a)
+    val outY = -cos(a)
+    val acrossX = cos(a)
+    val acrossY = sin(a)
+    val length = to - from
+    val baseX = cx + outX * from
+    val baseY = cy + outY * from
+    // Widest a little below its middle.
+    val midX = baseX + outX * length * 0.42f
+    val midY = baseY + outY * length * 0.42f
+    return android.graphics.Path().apply {
+        moveTo(baseX, baseY)
+        quadTo(midX + acrossX * length * fat, midY + acrossY * length * fat, cx + outX * to, cy + outY * to)
+        quadTo(midX - acrossX * length * fat, midY - acrossY * length * fat, baseX, baseY)
+        close()
+    }
 }
 
 /**
- * The run of days in the first screen's top bar: the plant, small, and the number of days.
+ * The run of days in the first screen's top bar: the ornament, small, and the number of days.
  * A tap opens the whole of it.
  */
 @Composable
@@ -158,7 +217,7 @@ fun StreakChip(summary: Summary, modifier: Modifier = Modifier) {
             .testTag("streak").clearAndSetSemantics { contentDescription = says },
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(2.dp),
     ) {
-        Plant(summary.streak, summary.todayDone, Modifier.size(28.dp), leaf = band.content, bloom = band.accent, soil = band.quiet)
+        Shamsa(summary.streak, summary.todayDone, Modifier.size(28.dp), ink = band.content, gold = BandGold, quiet = band.content.faded(0.5f, band.background), flat = true)
         Text(stringResource(R.string.number, summary.streak), style = MaterialTheme.typography.labelLarge, color = if (summary.todayDone) band.content else band.quiet)
     }
     if (open) {
@@ -179,10 +238,10 @@ fun StreakCard(summary: Summary, modifier: Modifier = Modifier) {
 }
 
 /**
- * The whole of it: the plant as it stands, how many days in a row, what today still asks
- * for, the longest run so far, how many verses were recited today (against the day's
- * target, if there is one), and the last seven days, each a dot that is filled if it
- * counted, and ringed in the highlight colour if its target of verses was recited.
+ * The whole of it: the ornament as it stands, how many days in a row, what today still
+ * asks for, the longest run so far, how many verses were recited today (against the day's
+ * target, if there is one), and the last seven days, each marked as a verse's end is: a
+ * gilded star if it counted, with the dot at its heart if its target of verses was recited.
  */
 @Composable
 private fun Streak(summary: Summary) {
@@ -190,7 +249,7 @@ private fun Streak(summary: Summary) {
     val locale = LocalConfiguration.current.locales[0]
     Column(Modifier.fillMaxWidth().testTag("streak-card"), verticalArrangement = Arrangement.spacedBy(14.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Plant(summary.streak, summary.todayDone, Modifier.size(104.dp))
+            Shamsa(summary.streak, summary.todayDone, Modifier.size(104.dp))
             Spacer(Modifier.width(12.dp))
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text(pluralStringResource(R.plurals.stats_streak, summary.streak, summary.streak), style = MaterialTheme.typography.titleLarge, color = colors.primary)
@@ -210,20 +269,16 @@ private fun Streak(summary: Summary) {
             }
         }
         Recited(summary)
+        val ink = colors.primary.toArgb()
+        val gold = gilding().toArgb()
+        val quiet = colors.outline.toArgb()
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
             for ((i, day) in summary.week.withIndex()) {
                 val done = summary.counted(i)
                 val today = i == summary.week.lastIndex
                 Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Box(
-                        Modifier.size(DAY).clip(CircleShape)
-                            .then(if (done) Modifier.background(colors.primary) else Modifier.border(if (today) 2.dp else 1.dp, if (today) colors.primary else colors.outlineVariant, CircleShape))
-                            // The day's verses were all recited: a ring of the highlight colour round it.
-                            .then(if (summary.met(i)) Modifier.border(3.dp, LocalHighlight.current, CircleShape) else Modifier),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        if (done) Canvas(Modifier.size(DAY * 0.6f)) { leaf(colors.onPrimary, Offset(size.width / 2, size.height * 0.95f), 0f, size.height * 0.9f) }
-                    }
+                    val met = summary.met(i)
+                    Canvas(Modifier.size(DAY)) { drawIntoCanvas { drawDayMark(it.nativeCanvas, size.width / 2, size.height / 2, size.minDimension, done, today, met, ink, gold, quiet) } }
                     Text(
                         day.first.dayOfWeek.getDisplayName(TextStyle.NARROW, locale), style = MaterialTheme.typography.labelSmall,
                         color = if (today) colors.primary else colors.onSurfaceVariant,

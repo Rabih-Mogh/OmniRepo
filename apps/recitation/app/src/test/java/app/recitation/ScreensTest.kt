@@ -47,6 +47,7 @@ import android.view.View
 import androidx.core.graphics.Insets
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.assertContentDescriptionEquals
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertHasClickAction
@@ -159,7 +160,7 @@ import app.recitation.ui.RecordingsContent
 import app.recitation.ui.RecordingStats
 import app.recitation.ui.SavedStats
 import app.recitation.ui.SavedTab
-import app.recitation.ui.Plant
+import app.recitation.ui.Shamsa
 import app.recitation.ui.StatsTab
 import app.recitation.ui.stageOf
 import app.recitation.ui.Choosing
@@ -271,9 +272,11 @@ class ScreensTest {
     }
 
     @Composable
-    private fun Reader(positionMs: Int, meanings: Boolean = true, clarity: Float = 0.9f, verses: List<Verse> = fatihah, playing: Boolean = true) = ReaderContent(
+    private fun Reader(
+        positionMs: Int, meanings: Boolean = true, clarity: Float = 0.9f, verses: List<Verse> = fatihah, playing: Boolean = true, onAppearance: (Appearance) -> Unit = {},
+    ) = ReaderContent(
         reading = Reading(1, verses, track, timings(verses, clarity)), showMeanings = meanings, playing = playing,
-        position = { positionMs }, duration = 74_000, onBack = {}, onMeanings = {}, onPlayPause = {}, onSeek = {},
+        position = { positionMs }, duration = 74_000, onBack = {}, onMeanings = {}, onPlayPause = {}, onSeek = {}, onAppearance = onAppearance,
     )
 
     @Composable
@@ -365,10 +368,11 @@ class ScreensTest {
             )
         }
         compose.onNodeWithText("Practise").assertIsDisplayed()
-        compose.onNodeWithText("Recite and be corrected").assertIsDisplayed()
-        // The voice is trained under its condition, and without any melody being taught.
-        compose.onNodeWithText("Choose a verse").performClick()
+        // Reciting a verse and being corrected is the first of the exercises, a tile like the rest.
+        compose.onNodeWithText("Recite and be corrected").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithTag("recite-go").performScrollTo().performClick()
         assertTrue(recite)
+        // The voice is trained under its condition, and without any melody being taught.
         // The voice exercises come after the tajweed ones, further down the tab.
         compose.onNodeWithText("Tajweed comes first", substring = true).performScrollTo().assertIsDisplayed()
         compose.onNodeWithText("14.2 s").performScrollTo().assertIsDisplayed()
@@ -454,8 +458,10 @@ class ScreensTest {
         // A lesson for each rule, by the rule's own name with the dot of its colour, ticked once it is learned; and one for each pair of letters.
         compose.onNodeWithTag("lesson-IKHFA").assertIsDisplayed()
         compose.onNodeWithText("2 of 10 learned").assertIsDisplayed()
-        // What the count counts is said under it, and a rule not yet learned shows the best its exercise has gone.
-        compose.onNodeWithText("A rule is ticked once 6 of the 8 verses of its exercise are sound in one sitting.", substring = true).assertIsDisplayed()
+        // What the count counts is said when asked for, and a rule not yet learned shows the best its exercise has gone.
+        compose.onNodeWithTag("learned-how").assertDoesNotExist()
+        compose.onNodeWithTag("learned-how-open").performScrollTo().performClick()
+        compose.onNodeWithText("A rule is ticked once 6 of the 8 verses of its exercise are sound in one sitting.", substring = true).performScrollTo().assertIsDisplayed()
         compose.onNodeWithTag("best-IKHFA", useUnmergedTree = true).assertTextEquals("5/8")
         compose.onNodeWithTag("best-GHUNNAH", useUnmergedTree = true).assertDoesNotExist()
         compose.onNodeWithTag("lesson-QALQALAH").performClick()
@@ -494,11 +500,11 @@ class ScreensTest {
         val arabic = context.createConfigurationContext(android.content.res.Configuration(context.resources.configuration).apply { setLocale(java.util.Locale("ar")) })
         compose.onNodeWithTag("learned-count").assertTextEquals(arabic.getString(R.string.practice_learned, 1, 10))
         assertTrue(compose.onNodeWithTag("teach-switch").fetchSemanticsNode().boundsInRoot.left < compose.onNodeWithText("تعلَّم التجويد").fetchSemanticsNode().boundsInRoot.left)
-        // So does the card of weak spots next to it, which names the rules too.
-        compose.onNodeWithText(arabic.getString(R.string.practice_weak_title)).assertIsDisplayed()
-        // The other cards stay in the phone's language.
-        compose.onNodeWithText("Recite and be corrected").assertIsDisplayed()
-        compose.onNodeWithText(context.getString(R.string.practice_pairs_title)).assertIsDisplayed()
+        // So do the first two exercises under it, the second of which names the rules too.
+        compose.onNodeWithText(arabic.getString(R.string.practice_weak_title)).performScrollTo().assertIsDisplayed()
+        // The rest stays in the phone's language.
+        compose.onNodeWithText(context.getString(R.string.practice_stops_title)).performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText(context.getString(R.string.practice_pairs_title)).performScrollTo().assertIsDisplayed()
         compose.onRoot().captureRoboImage("build/screens/en-day-practise-in-arabic.png")
         compose.onNodeWithTag("teach-switch").assertTextEquals("English").performClick()
         assertEquals("en", language)
@@ -514,7 +520,8 @@ class ScreensTest {
             Hear("مِن قَبْلِ", File("a.m4a"), 12_000, 14_000, Case(app.recitation.core.Rule.IKHFA, "مِن", "ن", "ق", heavy = true)),
             Hear("أَنتُمْ", File("a.m4a"), 40_000, 41_500, Case(app.recitation.core.Rule.IKHFA, "أَنتُمْ", "ن", "ت", stopped = true)),
         )
-        show("en-day-lesson") { LessonContent(Topic.IKHFA, "", hears, learned = true, onHear = { heard = it }, onPractise = { practise = true }, onBack = {}) }
+        // The lesson's third step, seeing and hearing it.
+        show("en-day-lesson") { LessonContent(Topic.IKHFA, "", hears, learned = true, onHear = { heard = it }, onPractise = { practise = true }, onBack = {}, startStep = 2) }
         // The rule in pictures comes first: the mouth as it is made, beside the mouth of a clear nun, and the example laid out in time.
         val pictureAt = compose.onNodeWithTag("rule-picture").fetchSemanticsNode().boundsInRoot.top
         assertEquals(2, compose.onAllNodesWithTag("mouth").fetchSemanticsNodes().size)
@@ -528,12 +535,9 @@ class ScreensTest {
         // Then the reciter's voice, before anything is said about the rule.
         val hearAt = compose.onAllNodesWithTag("lesson-hear").onFirst().fetchSemanticsNode().boundsInRoot.top
         assertTrue(pictureAt < hearAt)
-        assertTrue(hearAt < compose.onNodeWithText("When").fetchSemanticsNode().boundsInRoot.top)
-        // Then when it comes, how it is said, and the slip most often made.
-        compose.onNodeWithText("fifteen letters", substring = true).assertIsDisplayed()
-        compose.onNodeWithText("When").assertIsDisplayed()
-        compose.onNodeWithText("shape the mouth for the letter that follows", substring = true).assertIsDisplayed()
-        compose.onNodeWithText("The common slip").assertIsDisplayed()
+        // Then how it is said, and the slip most often made.
+        compose.onNodeWithText("shape the mouth for the letter that follows", substring = true).performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("The common slip").performScrollTo().assertIsDisplayed()
         compose.onNodeWithContentDescription("Learned").assertIsDisplayed()
         // Words from the reader's own recordings that show it, each played at a tap. Nothing is said of them before that.
         compose.onNodeWithTag("lesson-case").assertDoesNotExist()
@@ -549,8 +553,18 @@ class ScreensTest {
             "«أَنتُمْ»: its nun comes before ت, one of the fifteen letters of ikhfa. The nun is hidden: two counts in the nose, with the tongue kept off the gum.",
         )
         compose.onRoot().captureRoboImage("build/screens/en-day-lesson-case.png")
+        // After the third step comes saying it: the rule's exercise.
         compose.onNodeWithTag("lesson-practise").performClick()
         assertTrue(practise)
+        // The first step says what the rule is and when it comes; the steps are gone between from the top, or by Next and Back.
+        compose.onNodeWithTag("lesson-step-0").performClick()
+        compose.onNodeWithTag("lesson-what").assertIsDisplayed()
+        compose.onNodeWithText("When").assertIsDisplayed()
+        compose.onNodeWithTag("lesson-next").performClick()
+        compose.onNodeWithTag("lesson-spot").assertIsDisplayed()
+        compose.onNodeWithTag("lesson-examples").assertExists()
+        compose.onNodeWithTag("lesson-back").performClick()
+        compose.onNodeWithTag("lesson-what").assertIsDisplayed()
     }
 
     @Test
@@ -611,7 +625,8 @@ class ScreensTest {
     @Config(qualifiers = "ar-w411dp-h2300dp-night-420dpi")
     fun aLessonByNightInArabic() {
         var counted = false
-        show("ar-night-lesson") { LessonContent(Topic.MADD_LAZIM, "", emptyList(), learned = false, onHear = {}, onPractise = {}, onBack = {}, onCount = { counted = true }) }
+        // Its third step: how it looks, sounds and is said.
+        show("ar-night-lesson") { LessonContent(Topic.MADD_LAZIM, "", emptyList(), learned = false, onHear = {}, onPractise = {}, onBack = {}, onCount = { counted = true }, startStep = 2) }
         compose.onNodeWithText("ستّ حركات دائماً", substring = true).assertIsDisplayed()
         // A madd is laid out in its counts, and can be counted aloud from its lesson.
         compose.onNodeWithTag("strip").assertIsDisplayed()
@@ -634,10 +649,13 @@ class ScreensTest {
         assertEquals("ar", language)
         // Now the lesson is in Arabic, laid out from the right, and the switch offers English.
         compose.onNodeWithText("متى").assertIsDisplayed()
-        compose.onNodeWithText("انطق ميماً مكان النون", substring = true).assertIsDisplayed()
         compose.onNodeWithText("When").assertDoesNotExist()
         assertTrue(compose.onNodeWithTag("teach-switch").fetchSemanticsNode().boundsInRoot.left < compose.onNodeWithText("متى").fetchSemanticsNode().boundsInRoot.left)
         compose.onRoot().captureRoboImage("build/screens/en-day-lesson-in-arabic.png")
+        // So is how it is said, on the lesson's third step.
+        compose.onNodeWithTag("lesson-step-2").performClick()
+        compose.onNodeWithText("انطق ميماً مكان النون", substring = true).performScrollTo().assertIsDisplayed()
+        compose.onNodeWithTag("lesson-step-0").performClick()
         compose.onNodeWithTag("teach-switch").assertTextEquals("English").performClick()
         assertEquals("en", language)
         compose.onNodeWithText("When").assertIsDisplayed()
@@ -710,7 +728,7 @@ class ScreensTest {
     @Test
     @Config(qualifiers = "en-rUS-w411dp-h1500dp-420dpi")
     fun twoLettersMadeCloseTogetherAreTaughtSideBySide() {
-        show("en-day-lesson-pair") { LessonContent(Topic.LETTERS, "قك", emptyList(), learned = false, onHear = {}, onPractise = {}, onBack = {}) }
+        show("en-day-lesson-pair") { LessonContent(Topic.LETTERS, "قك", emptyList(), learned = false, onHear = {}, onPractise = {}, onBack = {}, startStep = 2) }
         // The two mouths side by side, each with its letter; then where each is made, and how they differ.
         assertEquals(2, compose.onAllNodesWithTag("mouth").fetchSemanticsNodes().size)
         compose.onNodeWithText("Very back of the tongue").assertIsDisplayed()
@@ -1079,7 +1097,7 @@ class ScreensTest {
         // No microphone beside the verses: the phone finds the verse by itself.
         compose.onAllNodesWithTag("verse-mic-open").assertCountEquals(0)
         compose.onNodeWithTag("recite-bar").assertDoesNotExist()
-        compose.onNodeWithContentDescription("Menu").performClick()
+        compose.onNodeWithContentDescription("Reading settings").performClick()
         compose.waitForIdle()
         compose.onRoot().captureRoboImage("build/screens/en-day-reader-menu-recite.png")
         compose.onNodeWithText("Recite to the phone").assertIsDisplayed()
@@ -1093,7 +1111,7 @@ class ScreensTest {
     @Config(qualifiers = "en-rUS-w411dp-h891dp-420dpi")
     fun whereRecitingIsNotOfferedTheMenuHasNoneOfIt() {
         compose.setContent { RecitationTheme { PageRecited(null) } }
-        compose.onNodeWithContentDescription("Menu").performClick()
+        compose.onNodeWithContentDescription("Reading settings").performClick()
         compose.onNodeWithTag("recite-to-phone").assertDoesNotExist()
     }
 
@@ -1350,7 +1368,7 @@ class ScreensTest {
         show("en-day-reader-no-meanings") { Reader(7_500, meanings = false, playing = false) }
         compose.onNodeWithText("of the universe").assertDoesNotExist()
         // Showing them again is in the surah's menu, with the text size and the script.
-        compose.onNodeWithContentDescription("Menu").assertIsDisplayed()
+        compose.onNodeWithContentDescription("Reading settings").assertIsDisplayed()
         compose.onNodeWithContentDescription("Word meanings").assertDoesNotExist()
         // The verse's translation is still a tap away.
         compose.onNodeWithText("رَبِّ", useUnmergedTree = true).performClick()
@@ -1404,12 +1422,12 @@ class ScreensTest {
             )
         }
         compose.onNodeWithContentDescription("Back").assertIsNotDisplayed()
-        compose.onNodeWithContentDescription("Menu").assertIsNotDisplayed()
+        compose.onNodeWithContentDescription("Reading settings").assertIsNotDisplayed()
         playing = false
         compose.waitForIdle()
         compose.onRoot().captureRoboImage("build/screens/en-day-reader-paused.png")
         compose.onNodeWithContentDescription("Back").assertIsDisplayed()
-        compose.onNodeWithContentDescription("Menu").assertIsDisplayed()
+        compose.onNodeWithContentDescription("Reading settings").assertIsDisplayed()
     }
 
     @Test
@@ -1457,8 +1475,9 @@ class ScreensTest {
         // Meanings are English, so they're off when the phone is in Arabic.
         show("ar-night-reader") { Reader(12_400, meanings = false, playing = false) }
         compose.onNodeWithTag("surah-title").assertIsDisplayed().assertContentDescriptionEquals("سورة الفاتحة")
-        // Numbers follow the phone's language too.
-        compose.onNodeWithText("٧ آيات").assertIsDisplayed()
+        // Under the name is which verse of how many the page is at, which is also the way to another verse. Numbers follow the phone's language too.
+        compose.onNodeWithTag("verse-switch").assertIsDisplayed()
+        assertTrue(compose.onAllNodes(hasText("من ٥", substring = true), useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty())
         compose.onNodeWithContentDescription("الآية ٤").assertIsDisplayed()
     }
 
@@ -1612,7 +1631,7 @@ class ScreensTest {
         compose.onNodeWithContentDescription("Play").assertIsDisplayed()
         compose.onNodeWithContentDescription("Verses 2 – 4").assertIsDisplayed()
         // Choosing them is in the surah's menu, which says which are chosen; from there the chooser opens.
-        compose.onNodeWithContentDescription("Menu").performClick()
+        compose.onNodeWithContentDescription("Reading settings").performClick()
         compose.waitForIdle()
         compose.onRoot().captureRoboImage("build/screens/en-day-reader-menu-range.png")
         compose.onNodeWithText("2 – 4").assertIsDisplayed()
@@ -1655,7 +1674,7 @@ class ScreensTest {
             }
         }
         compose.waitForIdle()
-        compose.onNodeWithContentDescription("Menu").assertIsDisplayed()
+        compose.onNodeWithContentDescription("Reading settings").assertIsDisplayed()
         val before = wordHeight()
         scale = 1.5f
         compose.waitForIdle()
@@ -2200,8 +2219,9 @@ class ScreensTest {
         // A pin left without a name gets one.
         compose.onNodeWithContentDescription("Pin this verse").performClick()
         assertTrue(added == "Pin 3")
-        // The collection that is always there, for questions to study later.
-        compose.onNodeWithText("To look into").assertIsDisplayed().performClick()
+        // Saving for later is a switch of its own, apart from the pins and the collections.
+        compose.onNodeWithText("For later").assertIsDisplayed()
+        compose.onNodeWithText("Save this verse for later").performScrollTo().performClick()
         assertTrue(keeping?.first?.id == Marks.LATER && keeping?.second == true)
     }
 
@@ -2209,7 +2229,7 @@ class ScreensTest {
     @Config(qualifiers = "ar-w411dp-h891dp-night-420dpi")
     fun aVersesPinsAndCollectionsInArabic() {
         show("ar-night-verse-marks") { Column(Modifier.padding(24.dp)) { VerseMarksContent(VerseRef(1, 2), pinned, kept, MarkActions()) } }
-        compose.onNodeWithText("للبحث والسؤال").assertIsDisplayed()
+        compose.onNodeWithText("لوقتٍ لاحق").assertIsDisplayed()
         compose.onNodeWithText("البقرة · الآية ٢٥٥").assertIsDisplayed()
     }
 
@@ -2243,7 +2263,7 @@ class ScreensTest {
                 text = { fatihahInEveryScript[it.verse - 1] }, onBack = {}, onVerse = { opened = it }, onRemove = { removed = it }, onDelete = {},
             )
         }
-        compose.onNodeWithText("To look into").assertIsDisplayed()
+        compose.onNodeWithText("For later").assertIsDisplayed()
         compose.onNodeWithText("It is You we worship and You we ask for help.").assertIsDisplayed()
         compose.onNodeWithText("الفاتحة · Al-Fatihah · verse 5").performClick()
         assertTrue(opened == VerseRef(1, 5))
@@ -2255,18 +2275,19 @@ class ScreensTest {
 
     @Test
     @Config(qualifiers = "en-rUS-w411dp-h891dp-420dpi")
-    fun theTitleBandHasTheNameAMenuButtonAndASearchButton() {
+    fun theTitleBandHasTheNameTheSettingsButtonAndASearchButton() {
         var searching: String? = null
         show("en-day-title-band") {
             HomeContent(0, {}, emptyList(), null, StatusActions(), recited = setOf(1), onSurah = {}, onOpen = {}, onAdd = {}, onQuery = { searching = it })
         }
         compose.onNodeWithText("Tilawah").assertIsDisplayed()
-        compose.onNodeWithContentDescription("Menu").assertIsDisplayed()
-        // The name is at the left, right beside the menu button.
+        compose.onNodeWithContentDescription("Settings").assertIsDisplayed()
+        // The name is first, at the left; the settings and the search are at the far end, the search last.
         val name = compose.onNodeWithText("Tilawah").fetchSemanticsNode().boundsInRoot
-        val menu = compose.onNodeWithContentDescription("Menu").fetchSemanticsNode().boundsInRoot
-        assertTrue(name.left >= menu.right && name.left - menu.right < 60f)
-        // No emblem and no second line: the band is the name between its two buttons.
+        val settings = compose.onNodeWithContentDescription("Settings").fetchSemanticsNode().boundsInRoot
+        val search = compose.onNodeWithContentDescription("Search").fetchSemanticsNode().boundsInRoot
+        assertTrue(name.left < 80f && settings.left > name.right && search.left >= settings.right)
+        // No emblem and no second line: the band is the name and its buttons.
         compose.onNodeWithText("Read the Quran word by word, and follow a recitation as you listen.").assertDoesNotExist()
         compose.onNodeWithContentDescription("Search").performClick()
         assertTrue(searching == "")
@@ -2274,7 +2295,7 @@ class ScreensTest {
 
     @Test
     @Config(qualifiers = "en-rUS-w411dp-h891dp-night-420dpi")
-    fun theMenuButtonOpensTheMenu() {
+    fun theSettingsButtonOpensTheSettingsAsAPage() {
         var appearance: Appearance? = null
         var opened: Kind? = null
         val chosen = mapOf(Kind.SCRIPT to Pack.of(Script.MADINAH), Kind.MEANINGS to Pack.ENGLISH, Kind.TRANSLATION to Pack.SAHEEH, Kind.EXEGESIS to null)
@@ -2287,9 +2308,9 @@ class ScreensTest {
                 }
             }
         }
-        compose.onNodeWithContentDescription("Menu").performClick()
+        compose.onNodeWithContentDescription("Settings").performClick()
         compose.waitForIdle()
-        compose.onRoot().captureRoboImage("build/screens/en-night-menu.png")
+        compose.onRoot().captureRoboImage("build/screens/en-night-settings.png")
         // What belongs to the whole app is here: how it looks, and its version.
         compose.onNodeWithText("Read the Quran word by word, and follow a recitation as you listen.").assertIsDisplayed()
         compose.onNodeWithText("Dark").performClick()
@@ -2303,15 +2324,15 @@ class ScreensTest {
         // What is turned to while reading is in a surah's own menu, not here as well.
         compose.onNodeWithText("Word meanings").assertDoesNotExist()
         compose.onNodeWithText("Text size").assertDoesNotExist()
-        // The panel stands beside the page, which has gone aside by the panel's width: nothing of it lies under the panel.
-        val panel = compose.onNodeWithTag("menu").fetchSemanticsNode().boundsInRoot
-        val button = compose.onNodeWithContentDescription("Menu").fetchSemanticsNode().boundsInRoot
-        assertTrue("panel $panel, the page's menu button $button", panel.left <= 1f && button.left >= panel.right)
-        // Its cross closes it, and the page comes back.
-        compose.onNodeWithContentDescription("Close").performClick()
+        // It is a page of its own, under its name: the first screen's tabs are not on it.
+        compose.onNodeWithTag("settings").assertIsDisplayed()
+        compose.onNodeWithText("Settings").assertIsDisplayed()
+        compose.onNodeWithText("Practise").assertDoesNotExist()
+        // Its arrow leaves it, and the first screen comes back.
+        compose.onNodeWithContentDescription("Back").performClick()
         compose.waitForIdle()
-        compose.onNodeWithTag("menu").assertDoesNotExist()
-        assertTrue(compose.onNodeWithContentDescription("Menu").fetchSemanticsNode().boundsInRoot.left < 40f)
+        compose.onNodeWithTag("settings").assertDoesNotExist()
+        compose.onNodeWithContentDescription("Settings").assertIsDisplayed()
     }
 
     @Composable
@@ -2430,14 +2451,26 @@ class ScreensTest {
 
     @Test
     @Config(qualifiers = "en-rUS-w411dp-h891dp-420dpi")
-    fun theSurahsTitleIsInTheMiddleOfItsBar() {
-        show("en-day-reader-bar") { Reader(7_500, playing = false) }
-        val page = compose.onRoot().fetchSemanticsNode().boundsInRoot
+    fun theSurahsBarHasItsNameWhereThePageIsAndLightOrDark() {
+        var appearance: Appearance? = null
+        show("en-day-reader-bar") { Reader(7_500, playing = false, onAppearance = { appearance = it }) }
+        // Back at one end; the surah's name, and under it which verse the page is at; light or dark and the reading's settings at the other end.
+        val back = compose.onNodeWithContentDescription("Back").fetchSemanticsNode().boundsInRoot
         val title = compose.onNodeWithTag("surah-title").fetchSemanticsNode().boundsInRoot
-        assertTrue(abs(title.center.x - page.center.x) < 2f)
-        // Back at one end, the menu at the other, and nothing else on the bar.
-        compose.onNodeWithContentDescription("Back").assertIsDisplayed()
-        compose.onNodeWithContentDescription("Menu").assertIsDisplayed()
+        val dark = compose.onNodeWithContentDescription("Dark page").fetchSemanticsNode().boundsInRoot
+        val settings = compose.onNodeWithContentDescription("Reading settings").fetchSemanticsNode().boundsInRoot
+        assertTrue(title.left > back.right && title.right < dark.left && settings.left >= dark.right)
+        assertTrue(compose.onAllNodes(hasText("of 5", substring = true), useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty())
+        // One press turns the page dark.
+        compose.onNodeWithContentDescription("Dark page").performClick()
+        assertEquals(Appearance.DARK, appearance)
+        // The verse it is at opens the verses' numbers, to go to another.
+        compose.onNodeWithTag("verse-switch").performClick()
+        compose.waitForIdle()
+        compose.onNodeWithTag("verse-navigator").assertIsDisplayed()
+        compose.onNodeWithText("Go to a verse").assertIsDisplayed()
+        compose.onNodeWithText("Cancel").performClick()
+        compose.waitForIdle()
         compose.onNodeWithContentDescription("Text size").assertDoesNotExist()
     }
 
@@ -2728,10 +2761,10 @@ class ScreensTest {
                 )
             }
         }
-        val button = compose.onNodeWithContentDescription("Menu").fetchSemanticsNode().boundsInRoot
+        val button = compose.onNodeWithContentDescription("Reading settings").fetchSemanticsNode().boundsInRoot
         val screen = compose.onRoot().fetchSemanticsNode().boundsInRoot
         assertTrue(button.right > screen.right - 40f)
-        compose.onNodeWithContentDescription("Menu").performClick()
+        compose.onNodeWithContentDescription("Reading settings").performClick()
         compose.waitForIdle()
         compose.onRoot().captureRoboImage("build/screens/en-day-reader-menu.png")
         // A panel the height of the screen at the right edge, not a small menu under the button.
@@ -2753,7 +2786,7 @@ class ScreensTest {
                 )
             }
         }
-        compose.onNodeWithContentDescription("Menu").performClick()
+        compose.onNodeWithContentDescription("Reading settings").performClick()
         compose.waitForIdle()
         compose.onNodeWithText("Appearance").performScrollTo().assertIsDisplayed()
         compose.onNodeWithText("Dark").performScrollTo().performClick()
@@ -2773,7 +2806,7 @@ class ScreensTest {
                 )
             }
         }
-        compose.onNodeWithContentDescription("القائمة").performClick()
+        compose.onNodeWithContentDescription("إعدادات القراءة").performClick()
         compose.waitForIdle()
         compose.onRoot().captureRoboImage("build/screens/ar-night-reader-menu.png")
         val panel = compose.onNodeWithTag("reader-menu").fetchSemanticsNode().boundsInRoot
@@ -2815,8 +2848,10 @@ class ScreensTest {
                 RecitationTheme(dark) { Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) { Ruled(0, reading = reading, moving = { at }) } }
             }
         }
-        // All the words gone back over are marked, with a stream flowing back under them, until he has said
-        // them again (at 6 s). It goes by where the recitation is, not by the phone's clock: 150 ms after he went back (at 5.2 s), then 350, 550 and 750.
+        // All the words gone back over are marked, with a wave along their foot, until he has said them again (at 6 s).
+        // The wave sweeps back over them the way he went, with a crest at its head, then flows back while he says them
+        // again and settles under each word once it has been said the second time. It goes by where the recitation is,
+        // not by the phone's clock: 150 ms after he went back (at 5.2 s), then 350, 550 and 750.
         for (ms in listOf(150, 350, 550, 750)) {
             at = 5_200 + ms
             compose.waitForIdle()
@@ -2887,12 +2922,17 @@ class ScreensTest {
     @Composable
     private fun StatsOnHome(space: Space?) = HomeContent(
         3, {}, emptyList(), null, StatusActions(), recited = setOf(1), onSurah = {}, onOpen = {}, onAdd = {},
-        stats = { modifier -> StatsTab(week, RecordingStats(12, 114, 9 * 3_600_000L + 20 * 60_000L), SavedStats(2, 3, 17), space, modifier) },
+        stats = { modifier ->
+            StatsTab(
+                week, RecordingStats(12, 114, 9 * 3_600_000L + 20 * 60_000L), SavedStats(2, 3, 17), space, modifier,
+                map = app.recitation.ui.SurahMap(heard = setOf(1, 112), has = setOf(1, 2, 3, 18, 36, 67, 112, 113, 114)),
+            )
+        },
     )
 
     @Test
     @Config(qualifiers = "en-rUS-w411dp-h891dp-420dpi")
-    fun theDaysListenedOnInARowAreAPlantInTheTopBar() {
+    fun theDaysInARowAreAnOrnamentInTheTopBar() {
         show("en-day-streak-chip") {
             HomeContent(0, {}, listOf(playlist), null, StatusActions(), recited = setOf(1), onSurah = {}, onOpen = {}, onAdd = {}, streak = week)
         }
@@ -2902,23 +2942,23 @@ class ScreensTest {
         compose.waitForIdle()
         compose.onAllNodes(isRoot()).onLast().captureRoboImage("build/screens/en-day-streak.png")
         compose.onNodeWithText("3 days in a row").assertIsDisplayed()
-        compose.onNodeWithText("Today counts. It grows again tomorrow.").assertIsDisplayed()
+        compose.onNodeWithText("Today counts, and it is gilded.").assertIsDisplayed()
     }
 
     @Test
     @Config(qualifiers = "en-rUS-w411dp-h891dp-420dpi")
-    fun thePlantGrowsWithTheRunAndHangsUntilTodayIsListenedOn() {
-        // A seed, a sprout, a pair of leaves at a time, in flower at a fortnight, in fruit at a month.
+    fun theOrnamentGrowsWithTheRunAndIsGildedOnceTodayCounts() {
+        // The dot, a band round it, the star at three days, petals at a week, pearls at a fortnight, finials at a month.
         assertEquals(listOf(0, 1, 1, 2, 2, 3, 3, 4, 4, 5, 5), listOf(0, 1, 2, 3, 6, 7, 13, 14, 29, 30, 365).map(::stageOf))
         compose.setContent {
             RecitationTheme {
                 Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
                     Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        for (watered in listOf(true, false)) {
+                        for (flat in listOf(false, true)) for (gilded in listOf(true, false)) {
                             Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                                 for (days in listOf(0, 1, 3, 7, 14, 30)) {
                                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                        Plant(days, watered, Modifier.size(58.dp))
+                                        Shamsa(days, gilded, Modifier.size(if (flat) 28.dp else 58.dp), flat = flat)
                                         Text("$days", style = MaterialTheme.typography.labelMedium)
                                     }
                                 }
@@ -2929,20 +2969,20 @@ class ScreensTest {
             }
         }
         compose.waitForIdle()
-        compose.onRoot().captureRoboImage("build/screens/en-day-plants.png")
+        compose.onRoot().captureRoboImage("build/screens/en-day-ornaments.png")
     }
 
     @Test
     @Config(qualifiers = "en-rUS-w411dp-h891dp-420dpi")
     fun theStatsTab() {
         show("en-day-stats") { StatsOnHome(Space(1_240_000_000, 34_331_256, 0, 21_400_000)) }
-        compose.onNodeWithText("Stats").assertIsDisplayed()
-        compose.onNodeWithText("24 min").assertIsDisplayed()
-        compose.onNodeWithText("2 h 33 min").assertIsDisplayed()
+        compose.onNodeWithText("Progress").assertIsDisplayed()
         compose.onNodeWithText("3 days in a row").assertIsDisplayed()
-        // What was recited to the phone has a section too; the rest is further down the page.
         compose.onNodeWithText("Verses recited today: 0").assertIsDisplayed()
-        for (further in listOf("152 of 6236 verses", "2 of 114 surahs heard in full", "12 of 114")) {
+        // Under the run, the whole Quran at a glance: a star for each surah, read out as how many were heard to the end.
+        compose.onNodeWithTag("surah-stars").assertIsDisplayed().assertContentDescriptionEquals("2 of 114 surahs heard in full")
+        // The figures are further down the page: listening, reciting, what the phone holds.
+        for (further in listOf("152 of 6236 verses", "24 min", "2 h 33 min", "12 of 114")) {
             compose.onNodeWithTag("stats").performScrollToNode(androidx.compose.ui.test.hasText(further))
             compose.onNodeWithText(further).assertIsDisplayed()
         }
@@ -2952,7 +2992,7 @@ class ScreensTest {
     @Config(qualifiers = "ar-rLB-w411dp-h891dp-night-420dpi")
     fun theStatsTabInArabicByNight() {
         show("ar-night-stats") { StatsOnHome(null) }
-        compose.onNodeWithText("إحصاءات").assertIsDisplayed()
+        compose.onNodeWithText("التقدّم").assertIsDisplayed()
         compose.onNodeWithText("٣ أيام على التوالي").assertIsDisplayed()
     }
 
@@ -3098,7 +3138,7 @@ class ScreensTest {
     fun inArabicOnItsSideTheReaderStillRunsFromTheRight() {
         show("ar-night-reader-on-its-side") { Reader(7_500, meanings = false, playing = false) }
         val back = compose.onNodeWithContentDescription("رجوع").fetchSemanticsNode().boundsInRoot
-        val menu = compose.onNodeWithContentDescription("القائمة").fetchSemanticsNode().boundsInRoot
+        val menu = compose.onNodeWithContentDescription("إعدادات القراءة").fetchSemanticsNode().boundsInRoot
         assertTrue("back $back, menu $menu", back.left > menu.right)
     }
 }

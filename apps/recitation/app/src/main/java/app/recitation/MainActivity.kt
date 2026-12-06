@@ -1,5 +1,6 @@
 package app.recitation
 
+import app.recitation.widget.StreakWidgets
 import android.content.Intent
 import android.content.res.Configuration
 import android.graphics.Color
@@ -43,6 +44,8 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge(statusBarStyle = clear, navigationBarStyle = clear)
         // The daily reminder, if it is on, is set again for the time chosen: the clock or its zone may have changed.
         runCatching { Reminder.set(applicationContext) }
+        // The widget on the home screen, if there is one, as things stand now.
+        runCatching { StreakWidgets.refresh(applicationContext) }
         if (savedInstanceState == null) shared(intent)
         setContent {
             val arabic = LocalConfiguration.current.locales[0].language == "ar"

@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Seven days, five of them counted: for the widget in the list of widgets, before it is placed. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="148dp" android:height="16dp" android:viewportWidth="148" android:viewportHeight="16">
+    <path android:fillColor="#FFFFC24A" android:pathData="M8.00,0.64 L10.16,2.80 L13.20,2.80 L13.20,5.84 L15.36,8.00 L13.20,10.16 L13.20,13.20 L10.16,13.20 L8.00,15.36 L5.84,13.20 L2.80,13.20 L2.80,10.16 L0.64,8.00 L2.80,5.84 L2.80,2.80 L5.84,2.80 Z M30.00,0.64 L32.16,2.80 L35.20,2.80 L35.20,5.84 L37.36,8.00 L35.20,10.16 L35.20,13.20 L32.16,13.20 L30.00,15.36 L27.84,13.20 L24.80,13.20 L24.80,10.16 L22.64,8.00 L24.80,5.84 L24.80,2.80 L27.84,2.80 Z M74.00,0.64 L76.16,2.80 L79.20,2.80 L79.20,5.84 L81.36,8.00 L79.20,10.16 L79.20,13.20 L76.16,13.20 L74.00,15.36 L71.84,13.20 L68.80,13.20 L68.80,10.16 L66.64,8.00 L68.80,5.84 L68.80,2.80 L71.84,2.80 Z M96.00,0.64 L98.16,2.80 L101.20,2.80 L101.20,5.84 L103.36,8.00 L101.20,10.16 L101.20,13.20 L98.16,13.20 L96.00,15.36 L93.84,13.20 L90.80,13.20 L90.80,10.16 L88.64,8.00 L90.80,5.84 L90.80,2.80 L93.84,2.80 Z M118.00,0.64 L120.16,2.80 L123.20,2.80 L123.20,5.84 L125.36,8.00 L123.20,10.16 L123.20,13.20 L120.16,13.20 L118.00,15.36 L115.84,13.20 L112.80,13.20 L112.80,10.16 L110.64,8.00 L112.80,5.84 L112.80,2.80 L115.84,2.80 Z" />
+    <path android:strokeColor="#FF86AEB7" android:strokeWidth="0.8" android:pathData="M46.96,8.00 a5.04,5.04 0 1 0 10.08,0 a5.04,5.04 0 1 0 -10.08,0 Z" />
+    <path android:strokeColor="#FFFFFFFF" android:strokeWidth="1.36" android:pathData="M135.24,8.00 a4.76,4.76 0 1 0 9.52,0 a4.76,4.76 0 1 0 -9.52,0 Z" />
+</vector>

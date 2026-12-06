@@ -1,5 +1,10 @@
 package app.recitation.ui
 
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.aspectRatio
 import android.text.format.Formatter
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Arrangement
@@ -65,13 +70,27 @@ fun timeSpent(ms: Long): String {
  * app takes on the phone ([space]; null while it is being measured).
  */
 @Composable
-fun StatsTab(summary: Summary, recordings: RecordingStats, saved: SavedStats, space: Space?, modifier: Modifier = Modifier) {
+fun StatsTab(summary: Summary, recordings: RecordingStats, saved: SavedStats, space: Space?, modifier: Modifier = Modifier, map: SurahMap = SurahMap()) {
     val colors = MaterialTheme.colorScheme
     val context = LocalContext.current
     val allVerses = SURAHS.sumOf { it.verses }
     LazyColumn(modifier.fillMaxWidth().testTag("stats"), contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        // The days listened on in a row, as a plant that grows with them.
+        // The days listened on in a row, as an ornament that grows with them.
         item { StreakCard(summary, Modifier.fillMaxWidth()) }
+        // Then the whole Quran at a glance, before the figures.
+        item {
+            Section(stringResource(R.string.stats_heard)) {
+                // The whole Quran at a glance: a star for each surah, gilded once it has been heard to its end.
+                SurahStars(map, Modifier.fillMaxWidth().padding(bottom = 12.dp))
+                Text(stringResource(R.string.stats_verses_heard, summary.versesHeard, allVerses), style = MaterialTheme.typography.titleMedium)
+                LinearProgressIndicator(
+                    progress = { summary.versesHeard.toFloat() / allVerses },
+                    modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
+                    color = colors.primary, trackColor = colors.surfaceContainerHighest, drawStopIndicator = {},
+                )
+                Text(stringResource(R.string.stats_surahs_heard, summary.surahsHeard, SURAHS.size), style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant)
+            }
+        }
         item {
             Section(stringResource(R.string.stats_listening)) {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -96,17 +115,6 @@ fun StatsTab(summary: Summary, recordings: RecordingStats, saved: SavedStats, sp
                         style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant,
                     )
                 }
-            }
-        }
-        item {
-            Section(stringResource(R.string.stats_heard)) {
-                Text(stringResource(R.string.stats_verses_heard, summary.versesHeard, allVerses), style = MaterialTheme.typography.titleMedium)
-                LinearProgressIndicator(
-                    progress = { summary.versesHeard.toFloat() / allVerses },
-                    modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
-                    color = colors.primary, trackColor = colors.surfaceContainerHighest, drawStopIndicator = {},
-                )
-                Text(stringResource(R.string.stats_surahs_heard, summary.surahsHeard, SURAHS.size), style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant)
             }
         }
         item {
@@ -213,5 +221,68 @@ private fun WeekBars(week: List<Pair<LocalDate, Long>>, modifier: Modifier = Mod
                 )
             }
         }
+    }
+}
+
+/** Which surahs have been heard to their end ([heard]), and which have a recitation on the phone ([has]), by number. */
+class SurahMap(val heard: Set<Int> = emptySet(), val has: Set<Int> = emptySet())
+
+/**
+ * The 114 surahs as stars, twelve to a row, in the Quran's order from the side reading
+ * starts at: gilded where the surah has been heard to its end, drawn in the app's colour
+ * where it has a recitation on the phone, and faint where it has neither. Under them, what
+ * the three look like, in words.
+ */
+@Composable
+fun SurahStars(map: SurahMap, modifier: Modifier = Modifier) {
+    val colors = MaterialTheme.colorScheme
+    val gold = gilding()
+    val says = stringResource(R.string.stats_surahs_heard, map.heard.size, SURAHS.size)
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Canvas(Modifier.fillMaxWidth().aspectRatio(12f / 10f).testTag("surah-stars").clearAndSetSemantics { contentDescription = says }) {
+            val cell = size.width / 12
+            val rtl = layoutDirection == LayoutDirection.Rtl
+            for (n in 1..SURAHS.size) {
+                val column = (n - 1) % 12
+                val x = (if (rtl) 11 - column else column) * cell + cell / 2
+                val y = ((n - 1) / 12) * cell + cell / 2
+                val star = eightPointed(x, y, cell * 0.36f)
+                when {
+                    n in map.heard -> drawPath(star, gold)
+                    n in map.has -> drawPath(star, colors.primary, style = Stroke(1.4.dp.toPx(), join = StrokeJoin.Round))
+                    else -> drawPath(star, colors.outlineVariant, style = Stroke(1.dp.toPx(), join = StrokeJoin.Round))
+                }
+            }
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
+            for ((kind, label) in listOf(0 to R.string.stars_heard, 1 to R.string.stars_has, 2 to R.string.stars_none)) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Canvas(Modifier.size(14.dp)) {
+                        val star = eightPointed(size.width / 2, size.height / 2, size.width * 0.48f)
+                        when (kind) {
+                            0 -> drawPath(star, gold)
+                            1 -> drawPath(star, colors.primary, style = Stroke(1.4.dp.toPx(), join = StrokeJoin.Round))
+                            else -> drawPath(star, colors.outlineVariant, style = Stroke(1.dp.toPx(), join = StrokeJoin.Round))
+                        }
+                    }
+                    Text(stringResource(label), style = MaterialTheme.typography.labelSmall, color = colors.onSurfaceVariant)
+                }
+            }
+        }
+    }
+}
+
+/** The eight-pointed star a verse's number is written in, its points [radius] from ([cx], [cy]). */
+private fun eightPointed(cx: Float, cy: Float, radius: Float): androidx.compose.ui.graphics.Path {
+    val notch = radius * (kotlin.math.cos(Math.toRadians(45.0)) / kotlin.math.cos(Math.toRadians(22.5))).toFloat()
+    return androidx.compose.ui.graphics.Path().apply {
+        for (k in 0 until 16) {
+            val a = Math.toRadians(k * 22.5).toFloat()
+            val r = if (k % 2 == 0) radius else notch
+            val x = cx + kotlin.math.sin(a) * r
+            val y = cy - kotlin.math.cos(a) * r
+            if (k == 0) moveTo(x, y) else lineTo(x, y)
+        }
+        close()
     }
 }

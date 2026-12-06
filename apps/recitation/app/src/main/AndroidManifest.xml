@@ -94,6 +94,23 @@
             android:authorities="${applicationId}.onnxruntime_telemetry_initializer"
             tools:node="remove" />
 
+        <!-- The widget for the home screen: the days in a row, as the ornament. It is drawn again when the
+             clock, its zone or the phone's language changes, as well as when Android asks. -->
+        <receiver
+            android:name=".widget.StreakWidget"
+            android:exported="true"
+            android:label="@string/widget_streak_name">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+                <action android:name="android.intent.action.TIME_SET" />
+                <action android:name="android.intent.action.TIMEZONE_CHANGED" />
+                <action android:name="android.intent.action.LOCALE_CHANGED" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_streak_info" />
+        </receiver>
+
         <receiver
             android:name=".update.UpdateReceiver"
             android:exported="false">

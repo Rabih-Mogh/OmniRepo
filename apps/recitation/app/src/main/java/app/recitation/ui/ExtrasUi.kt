@@ -76,6 +76,9 @@ val LocalChoosing = staticCompositionLocalOf<Choosing?> { null }
 /** Opens the exegesis of a verse of the surah being read, by its number; null where there is none to open. */
 val LocalExplain = staticCompositionLocalOf<((verse: Int) -> Unit)?> { null }
 
+/** Saving a verse of the open surah for later, or taking it off: its number (from 1), and whether it is to be saved. Null where verses aren't kept (the adhkar). */
+val LocalSaveLater = staticCompositionLocalOf<((verse: Int, on: Boolean) -> Unit)?> { null }
+
 /** Where a thing to choose stands: with the app, on the phone, on its way, or still to be fetched. */
 sealed interface PackState {
     data object InApp : PackState

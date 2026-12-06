@@ -6,6 +6,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
@@ -294,7 +295,10 @@ class DailyTest {
             StatsTab(week(), RecordingStats(12, 114, 9 * 3_600_000L), SavedStats(2, 3, 17), null)
         }
         compose.onNodeWithText("Recited today: 3 of 5 verses").assertIsDisplayed()
+        // The figures are further down the page now, under the map of the surahs.
+        compose.onNodeWithTag("stats").performScrollToNode(androidx.compose.ui.test.hasTestTag("stats-recited"))
         compose.onNodeWithTag("stats-recited").assertIsDisplayed()
+        compose.onNodeWithTag("stats").performScrollToNode(androidx.compose.ui.test.hasText("Nothing to correct in 18 of the 23 verses recited in the last 7 days."))
         compose.onNodeWithText("Nothing to correct in 18 of the 23 verses recited in the last 7 days.").assertIsDisplayed()
     }
 

@@ -51,14 +51,14 @@ they are not made paler, and the colours of the rules on them stay as they are.
 
 ## How it works
 
-The band at the top of the first screen has the menu button, the app's name beside it
-("Tilawah" in English, «التلاوة» in Arabic), and the search button
-at the far end:
+The band at the top of the first screen has the app's name ("Tilawah" in English,
+«التلاوة» in Arabic) and, at the far end, the run of days, the settings button and the
+search button:
 
-- **Menu** (the three lines) opens a panel beside the page: the whole page slides aside
-  by the panel's width and the panel comes in behind it, so nothing lies over anything.
-  A cross at its head closes it, as do a tap on what is left of the page and Back. It
-  holds what belongs to the whole app: a switch between light and dark (or **Auto**,
+- **Settings** (the sliders, beside the search button) opens a page of its own, left by its
+  arrow or by Back. (Until 1.109 this was a menu button with three lines, which opened a
+  panel beside the page; a page says better that it is the app's settings, and leaves the
+  first screen's band to the app's name.) It holds what belongs to the whole app: a switch between light and dark (or **Auto**,
   which follows the phone, as the app does until one is chosen), what every surah's
   **page** is made of (its script, the language of the words' meanings, the translation
   and the exegesis: see [What the page is made of](#what-the-page-is-made-of-script-word-meanings-translation-exegesis)),
@@ -78,10 +78,14 @@ at the far end:
   translation. Words are searched in the surahs already on the phone. Tapping a result
   opens the surah, at the verse found.
 
-Below it are five tabs, at the bottom: Quran, Adhkar, Saved, Stats and Practise.
+Below it are four tabs, at the bottom: Quran, Adhkar, Practise and Progress. (There were
+five until 1.109: Saved had a tab of its own, and Progress was called Stats.)
 
-**Quran** has a switch at its top: **Surahs** or **Playlists**, the playlists being where
-the Quran's recitations come from (see below). Surahs lists the 114 surahs, under a card that offers to **move to last read**: the
+**Quran** has three lists, named at its top with a line under the one showing: **Surahs**,
+**Playlists** (where the Quran's recitations come from, see below) and **Saved** (the
+pins, the verses saved for later and the collections, see
+[Pins and collections](#pins-and-collections)). The adhkar are never among them: they have
+their own tab. Surahs lists the 114 surahs, under a card that offers to **move to last read**: the
 surah and verse where the last recitation was left. Tap one to read it, whether or not a recitation of it has
 been downloaded; a play mark shows the ones that have. The bar at the bottom of a surah
 says how its recitation stands (none in the playlists, not downloaded, downloading,
@@ -90,30 +94,48 @@ first time a surah is opened, and the app fetches the rest quietly while it is o
 the whole Quran ends up readable without a connection.
 
 **Adhkar** is the morning adhkar's own page (see [The morning adhkar](#the-morning-adhkar)):
-a card to read them from.
-
-**Saved** lists the pins and the collections (see [Pins and collections](#pins-and-collections)).
+their name with a **Read** button, and under it the adhkar themselves, each by how it
+begins, under how many times it is said and where it is reported. A press on one opens
+the page at it.
 
 **Practise** is where the reader's own voice comes in: **Recite and be corrected** (see
 [Reciting to the phone](#reciting-to-the-phone)) and **Train your voice** (see
 [Training the voice](#training-the-voice)).
 
-**The days in a row that counted are a plant.** A day counts once a verse has been
-recited to the phone on it, or a minute listened to. (At first only listening counted,
-so the habit the app rewarded was hearing, not reciting.) The plant is a seed in
-the soil before the first day and a sprout on it; it grows a pair of leaves at three days
-and another at a week, flowers at a fortnight and bears fruit at a month. On a day that
-doesn't count yet it is grey and its leaves hang; a day missed, and it is a seed again.
-It stands small in the first screen's top bar with the number of days, and a tap opens
-the whole of it: what today still asks for, the longest run so far, how many verses were
-recited today, and the last seven days, each a dot that is filled if it counted. The
-same card heads the Stats tab.
+**The days in a row that counted are an ornament that is gilded.** A day counts once a
+verse has been recited to the phone on it, or a minute listened to. (At first only
+listening counted, so the habit the app rewarded was hearing, not reciting.) Until 1.109
+the run was a plant, as any habit app might draw; it is now drawn from what only a mushaf
+has, its illumination, which is called gilding (تذهيب). The ornament is the calligrapher's
+dot before the first day and has a band round it on the first; at three days it is the
+eight-pointed star the app writes a verse's number in; petals come from between the star's
+points at a week, a ring of pearls at a fortnight, and finials on its points at a month.
+On a day that counts it is gilded: filled with gold, its line in the app's teal. Until
+then it is drawn and not gilded, in grey line; a day missed, and it is the dot again. Gold
+is used for nothing else on that card, so it always means something the reader did. It
+stands small in the first screen's top bar with the number of days (as its shapes alone:
+line would not show at that size), and a tap opens the whole of it: what today still asks
+for, the longest run so far, how many verses were recited today, and the last seven days,
+each marked as a verse's end is: a gilded star if it counted, with the dot at its heart if
+its target of verses was recited, and a ring if it didn't. The same card heads the Stats
+tab (`Shamsa`, `drawShamsa` and `drawDayMark` in `ui/Streak.kt`).
+
+**The ornament can be put on the home screen.** The app has a widget, "Days in a row", in
+the phone's list of widgets: the ornament, the number of days, and under them the last
+seven days marked as on the card. Made wide, it also says whether today counts yet; made
+one row high, it is the ornament beside the number. A tap opens the app. It is in the colours of the app's top bar, light or dark
+as the app is set. It is drawn again when a day begins to count and with every verse
+recited, when the app is opened, at the start of each day (by an alarm that doesn't wake
+the phone), when the clock, its zone or the phone's language changes, and every six hours
+besides (`widget/StreakWidget.kt`). The ornament is drawn by the same code in the app and
+in the widget. The widget has been drawn and tested on the
+Mac only, not yet placed on a phone's home screen.
 
 **A day has a target of verses to recite.** Five until another is chosen (none, 3, 5, 10
 or 20). Every verse recited to the phone counts, wherever it is recited: on the Practise
 tab, in an exercise, or down a page. The card shows the day's count against the target
-as a bar, and a day whose target was met has a ring of the highlight colour round its
-dot. The Practise tab opens on a card for today: the same bar, how many verses put right
+as a bar, and a day whose target was met has the dot at the heart of its star. The
+Practise tab opens on a card for today: the same bar, how many verses put right
 earlier have come back to be recited again, and how many rules learned are to be done
 again (see [Tajweed lessons and exercises](#tajweed-lessons-and-exercises)).
 **Target and reminder** on that card sets the target and a daily reminder: a
@@ -123,7 +145,10 @@ that doesn't count yet. It is off until turned on, and a tap on it opens the Pra
 tab. Android runs it when it suits the phone, so it can come some minutes late
 (`prepare/Reminder.kt`).
 
-**Stats** shows what has been listened to: the time today, over the last seven days (as
+**Progress** opens with the run of days, and under it the whole Quran at a glance: a star
+for each of the 114 surahs, twelve to a row, gilded where the surah has been heard to its
+end, drawn in the app's colour where it has a recitation on the phone, and faint where it
+has neither (`SurahStars` in `ui/StatsScreen.kt`). Under the stars it shows what has been listened to: the time today, over the last seven days (as
 bars, a day each) and in all; how many verses were recited to the phone today, over the
 seven days and in all, and in how many of the week's there was nothing to correct;
 how many days in a row; how many of the Quran's 6,236
@@ -978,9 +1003,15 @@ What to expect of it, and what not:
 
 ### Tajweed lessons and exercises
 
-**The app teaches before it tests.** The Practise tab opens on the lessons: the ten rules
-in the order a learner meets them, each by its own name with the dot of its colour, and
-a tick on the ones learned. A lesson (`ui/Lessons.kt`) opens with **What it is**, the
+**The app teaches before it tests.** The Practise tab opens on the day's reciting and then
+the lessons: the ten rules in the order a learner meets them, two to a row, each by its
+own name with the dot of its colour, and a tick on the ones learned. Under them every
+exercise is a tile (its name, a line on what it is, and a press starts it): reciting any
+verse, the weak spots, stopping on a word, counting a madd, spotting a rule, echoing the
+reciter; then the pairs of letters, and the three voice exercises as tiles of their own.
+How a rule comes to count as learned is said when asked for, under the rules, where it
+used to stand in full on the tab. (Until 1.109 each of these was a card with a paragraph
+and a button, nine in a column.) A lesson (`ui/Lessons.kt`) opens with **What it is**, the
 rule in two or three plain sentences, and **How to spot it without colours**: what in the
 mushaf's own writing tells that the rule applies (a ن with no sukun sign, a tanween whose
 marks are offset, the small م, a shadda on the next word's first letter, the madd sign and
@@ -990,7 +1021,11 @@ reciter does it; says when the rule comes (the letters that bring it about), how
 said (where the tongue and lips are, what goes through the nose, how many counts), and
 the slip most often made with it; and shows words of the Quran that have it, the letters
 it falls on in its colour. Only then comes **Practise it**, which opens the rule's
-exercise. A pair of letters has a lesson too (the two mouths side by side, where each
+exercise. Since 1.116 a lesson is taken a step at a time, where it was one long page: the
+steps are named across its top (**What it is**, with when it comes; **Spot it**, with the
+words that show it; **See and hear it**, with the pictures, the reciter's voice, how it is
+said and the common slip; and **Say it**, which is the exercise), the ones gone through
+gilded, and are gone between by a press on one or by **Next** and **Back**. A pair of letters has a lesson too (the two mouths side by side, where each
 letter is made, and how they differ), and so has stopping on a word.
 
 **What the count of rules learned counts.** "2 of 10 learned" counts exercises that went
@@ -1210,12 +1245,13 @@ exercises, and are said to be.
 
 Hold a verse, or tap its number, to open its pins and collections.
 
-Beside each verse's number, on its rule, are three small buttons. The triangle recites
+Beside each verse's number, on its rule, are four small buttons. The triangle recites
 from that verse: the recitation goes to its start and plays (it is there only when the
 surah has a recording and the verse's start is known, exactly or by the quick look; if
 the verse lies outside the verses chosen to be recited, the whole surah is chosen again).
-The bookmark opens the verse's pins and collections, and is filled once the verse is kept
-in a collection. The three dots open the rest: recite this verse only, show or hide its
+The flag saves the verse for later at one press, and is gold once it is saved; pressed
+again it takes the verse off. The bookmark opens all three ways a verse is kept (below),
+and is filled once the verse is in a collection. The three dots open the rest: recite this verse only, show or hide its
 translation, copy the verse, and share it. Copied or shared, a verse is its Arabic text,
 its translation under it, and where it is from.
 
@@ -1223,18 +1259,39 @@ its translation under it, and where it is from.
   is called "Pin 1", "Pin 2", …) and sits on exactly one verse: putting it on another
   verse moves it there. Make as many pins as there are places to keep. A pinned verse
   shows the pin's name on the rule above it.
-- **A collection** is a named set of verses to come back to; a verse can be in several,
-  and shows a bookmark on its rule. One collection is there from the start and can't be
-  deleted: **To look into**, for a verse one has a question about, to study later.
-- The **Saved** tab lists every pin with the verse it is on, and every collection. Tapping
-  a pin, or a verse inside a collection, opens its surah at that verse; if a recitation
-  of the surah is loaded, it is moved to that verse and waits for play.
+- **For later** is a verse to come back to: one there is a question about, or that is to
+  be studied. It is one press on the verse's flag, and stays until it is taken off.
+  (Until 1.109 this was a collection called "To look into", reached through the list of
+  collections like any other; it is the same set of verses, told apart now by a mark and a
+  colour of its own, since saving for later is what is done most and in passing.)
+- **A collection** is a set of verses the reader names; a verse can be in several, and
+  shows a bookmark on its rule.
+- **Saved**, the third list of the Quran's page, has the three apart, each under its mark:
+  every pin with the verse it is on, every verse saved for later by itself, and every
+  collection. Tapping a pin, a verse saved for later, or a verse inside a collection opens
+  its surah at that verse; if a recitation of the surah is loaded, it is moved to that
+  verse and waits for play.
 - They are kept in a file on the phone and nowhere else.
+
+### The bar over a surah
+
+The bar over an open surah has the way back; the surah's name in its calligraphy, which is
+also the way to another surah (a tap opens the list of them); and under the name which
+verse of how many the page is at ("Al-Baqarah, verse 255 of 286"), which is also the way
+to another verse: a tap opens the **verse navigator**, a number stepped one at a time or
+dragged along a line as long as the surah, with the pins and the verses saved for later
+in that surah a tap away. The page goes to the verse chosen, and the recitation with it
+where that verse has been heard (`ui/VerseNavigator.kt`). Until 1.109 a verse was gone to
+only by searching for its numbers or by saying it. At the bar's far end are a moon (a sun,
+by night) that turns the page dark or light at one press, and **Aa**, which opens what
+belongs to reading: which verses to recite, reciting to the phone, the meanings, the text's
+size, light or dark, the tajweed colours, and what the page is made of. (Until 1.109 that
+button was three lines, like the first screen's menu.)
 
 ### What the page is made of: script, word meanings, translation, exegesis
 
 Four things about a surah's page are the reader's to choose, each from its own list: in
-the first screen's menu under **The page**, and in a surah's own menu without leaving it.
+the app's settings under **The page**, and in a surah's own settings (**Aa**) without leaving it.
 A row for each says what is chosen now; a tap opens the list.
 
 | | What there is to choose | What comes without a download |
@@ -1400,10 +1457,16 @@ out of turn, because it is being played there, the words are still placed once t
 so over a passage said again they stand still until it has passed.
 
 While the reciter is saying a passage again, all the words he went back over are marked,
-in a way of their own: their blocks are faintly tinted and a stream flows back along
+in a way of their own: their blocks are faintly tinted and a wave flows back along
 their foot, the way he went, in two swells that run on unbroken from block to block. It
 is there from the moment he goes back until he has said the passage again and goes on
-past it, and the word being uttered is lit on top of it as ever. It goes by where the
+past it, and the word being uttered is lit on top of it as ever. Since 1.116 the wave
+also says which way he went and how far he has got: as he goes back it sweeps back over
+the words from the passage's end, with a crest at its head, where before it came up under
+all of them at once; and under each word he has said the second time the water settles,
+lower and fainter, so the wave is seen to be used up as he goes (`wave` in
+`ui/ReaderScreen.kt`). (A gold thread with the words "said again" on the verse's rule was
+tried in its place and taken out again the same day: Rabih wanted the wave.) It goes by where the
 recitation is, not by the phone's clock, so it shows whatever the phone does with
 animations, stands still when the recitation is paused, and is there again when that
 place is gone back to.
@@ -1538,6 +1601,17 @@ as the app runs. Playback is given the same way out (`setEnableDecoderFallback`)
 decoder comes next is tested; that this is what was failing on that phone is a reading of
 the report's one word, not something seen: if a recording still fails, the line in
 brackets under it (or **Copy a report**) says which decoder, with what code, and where.
+
+Rabih's phone then showed what kept those surahs failed: 34 of a playlist's 114 said
+"Something went wrong: CodecException" with nothing after it, which is how versions before
+the decoder's code was written down said it. They had failed long ago and had never been
+tried since. A recording whose sound is on the phone can be played, so the button at its
+row's end is Play, and the round Try again was only ever shown for one with no sound; in
+its menu there was no way to ask either. (Playing one does take the listening up again,
+which nothing on the screen said.) Now such a row has **Try again** in words under what
+went wrong, and the card at the top of the playlist has **Try all N failed again**, which
+puts them all in line in one press (`stuck` in `ui/LibraryScreens.kt`). Whether they come
+through with the other decoder is not known until that phone has tried.
 
 ### The speech model
 

@@ -1,5 +1,7 @@
 package app.recitation.ui
 
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.IntrinsicSize
 import android.Manifest
 import android.content.pm.PackageManager
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -132,44 +134,22 @@ fun PracticeTab(
     val colors = MaterialTheme.colorScheme
     Column(modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         if (summary != null) TodayCard(summary, tally.due(day).size, RULE_TOPICS.count { tally.again(it, "", day) }, onDaily, Modifier.fillMaxWidth())
-        Card(colors = CardDefaults.cardColors(containerColor = colors.surfaceContainerLow)) {
-            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(AppIcons.Mic, null, Modifier.size(24.dp), tint = colors.primary)
-                    Spacer(Modifier.width(10.dp))
-                    Text(stringResource(R.string.practice_recite_title), Modifier.semantics { heading() }, style = MaterialTheme.typography.titleMedium)
+        // The lessons, then every exercise as a tile; reciting any verse is the first of them.
+        TajweedExercises(tally, canEcho, onLesson, onWeak, onMadd, onSpot, onEcho, day, onRecite = onRecite)
+        HorizontalDivider(Modifier.padding(vertical = 4.dp), color = colors.outlineVariant)
+        // Training the voice: its three exercises as tiles too, each with the best it has gone.
+        Text(stringResource(R.string.voice_title), Modifier.semantics { heading() }, style = MaterialTheme.typography.titleLarge)
+        for (pair in Exercise.entries.chunked(2)) {
+            Row(Modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                for (exercise in pair) {
+                    val best = bests[exercise] ?: 0f
+                    PracticeTile(stringResource(exercise.title), stringResource(exercise.line), Modifier.weight(1f).fillMaxHeight(), trailing = if (best > 0f) shown(exercise, best) else null) { onExercise(exercise) }
                 }
-                Text(stringResource(R.string.practice_recite_body), style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant)
-                ThemeButton(stringResource(R.string.practice_recite_go), onRecite, Modifier.fillMaxWidth(), icon = AppIcons.Mic, filled = true)
+                if (pair.size == 1) Spacer(Modifier.weight(1f))
             }
         }
-        TajweedExercises(tally, canEcho, onLesson, onWeak, onMadd, onSpot, onEcho, day)
-        Card(colors = CardDefaults.cardColors(containerColor = colors.surfaceContainerLow)) {
-            Column(Modifier.padding(vertical = 16.dp)) {
-                Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Text(stringResource(R.string.voice_title), Modifier.semantics { heading() }, style = MaterialTheme.typography.titleMedium)
-                    Text(stringResource(R.string.voice_hadith), style = MaterialTheme.typography.bodyMedium)
-                    Text(stringResource(R.string.voice_condition), style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
-                }
-                Spacer(Modifier.height(8.dp))
-                for (exercise in Exercise.entries) {
-                    HorizontalDivider(Modifier.padding(horizontal = 16.dp), color = colors.outlineVariant)
-                    Row(
-                        Modifier.fillMaxWidth().clickable(role = Role.Button) { onExercise(exercise) }.padding(horizontal = 16.dp, vertical = 12.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Icon(exercise.icon, null, Modifier.size(24.dp), tint = colors.primary)
-                        Spacer(Modifier.width(14.dp))
-                        Column(Modifier.weight(1f)) {
-                            Text(stringResource(exercise.title), style = MaterialTheme.typography.bodyLarge)
-                            Text(stringResource(exercise.line), style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
-                        }
-                        val best = bests[exercise] ?: 0f
-                        if (best > 0f) Text(shown(exercise, best), style = MaterialTheme.typography.labelLarge, color = colors.primary)
-                    }
-                }
-            }
-        }
+        Text(stringResource(R.string.voice_hadith), style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
+        Text(stringResource(R.string.voice_condition), style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
         Text(stringResource(R.string.voice_sources), style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
         Text(stringResource(R.string.voice_health), style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
     }
