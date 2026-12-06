@@ -93,4 +93,30 @@ class DaysTest {
         assertEquals(7, d.streakOn(109))
         assertEquals(8, day(d, 109, reels = 3).streakOn(109))
     }
+
+    @Test
+    fun `the week shows which days counted, which was let go, and that today is still open`() {
+        // A streak of three ending yesterday, with the day before the first of them unknown. Today is the fifth day of its week.
+        val three = Days(day = 99, streak = 3, kept = 99)
+        assertEquals(
+            listOf(Days.Mark.MISSED, Days.Mark.KEPT, Days.Mark.KEPT, Days.Mark.KEPT, Days.Mark.OPEN, Days.Mark.AHEAD, Days.Mark.AHEAD),
+            three.week(today = 100, first = 4),
+        )
+        // Once today counts it is kept too.
+        val four = three.watched(100, goal = 3, lessonsLeft = false).watched(100, 3, false).watched(100, 3, false)
+        assertEquals(Days.Mark.KEPT, four.week(100, 4)[4])
+        assertEquals(4, four.week(100, 4).count { it == Days.Mark.KEPT })
+
+        // A day missed and let go sits inside the run as a rest, and the run reaches one day further back.
+        val rested = Days(day = 100, streak = 3, kept = 100, rested = 98)
+        assertEquals(
+            listOf(Days.Mark.KEPT, Days.Mark.KEPT, Days.Mark.REST, Days.Mark.KEPT, Days.Mark.KEPT, Days.Mark.AHEAD, Days.Mark.AHEAD).drop(1),
+            rested.week(100, 4).drop(1),
+        )
+        assertEquals(Days.Mark.KEPT, rested.week(100, 4)[1])
+
+        // A streak that has lapsed leaves nothing behind it, and a new install has an open today.
+        assertEquals(listOf(Days.Mark.MISSED, Days.Mark.MISSED, Days.Mark.OPEN), Days(day = 90, streak = 5, kept = 90).week(100, 2).take(3))
+        assertEquals(Days.Mark.OPEN, Days().week(100, 0).first())
+    }
 }

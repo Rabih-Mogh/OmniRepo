@@ -79,13 +79,14 @@ fun FeedScreen(
     LifecycleEventEffect(Lifecycle.Event.ON_START) { feed.resume() }
     LifecycleEventEffect(Lifecycle.Event.ON_STOP) { feed.pause() }
 
-    // The whole page is the reel's: the streak and the day's count are on the tabs along the foot.
-    Column(Modifier.fillMaxSize().padding(start = 8.dp, end = 8.dp, top = 8.dp)) {
+    // The whole page is the reel's, edge to edge.
+    Column(Modifier.fillMaxSize()) {
         // New reels being written, however that was started, are seen from the feed they are for.
         val writing = Writer.state.collectAsStateWithLifecycle().value as? Writer.State.Working
-        writing?.let { WriterProgress(it, Modifier.padding(start = 12.dp, end = 12.dp, bottom = 8.dp), title = stringResource(R.string.writer_feed)) }
+        writing?.let { WriterProgress(it, Modifier.padding(start = 20.dp, end = 20.dp, top = 10.dp, bottom = 8.dp), title = stringResource(R.string.writer_feed), color = Amber.fill) }
 
-        VerticalPager(pager, Modifier.weight(1f).fillMaxWidth().padding(bottom = 8.dp), pageSpacing = 10.dp) { index ->
+        Box(Modifier.weight(1f).fillMaxWidth()) {
+        VerticalPager(pager, Modifier.fillMaxSize()) { index ->
             when (val page = feed.pages.getOrNull(index)) {
                 is FeedState.Page.Show -> {
                     val reel = page.reel
@@ -119,6 +120,34 @@ fun FeedScreen(
                 null -> Unit
             }
         }
+        // Where the day stands, in the reel's corner: the streak and how many of today's reels are watched.
+        DayChip(kept, Modifier.align(Alignment.TopEnd).padding(top = 22.dp, end = 14.dp), onYou)
+        }
+    }
+}
+
+@Composable
+private fun DayChip(kept: Store.Kept, modifier: Modifier, onClick: () -> Unit) {
+    val today = Store.today()
+    val label = stringResource(R.string.feed_you)
+    Row(
+        modifier
+            .clip(RoundedCornerShape(50))
+            .clickable(onClick = onClick)
+            .semantics { contentDescription = label }
+            .padding(horizontal = 8.dp, vertical = 6.dp),
+        Arrangement.spacedBy(5.dp),
+        Alignment.CenterVertically,
+    ) {
+        Icon(AppIcons.Spark, null, Modifier.size(14.dp), tint = Amber.fill)
+        Text(String.format("%d", kept.days.streakOn(today)), color = Amber.fill, style = MaterialTheme.typography.labelLarge)
+        Text(
+            stringResource(R.string.feed_progress, minOf(kept.days.on(today).reels, kept.goal), kept.goal),
+            Modifier.padding(start = 3.dp),
+            color = Amber.fill,
+            style = MaterialTheme.typography.labelLarge,
+        )
+        if (kept.days.metOn(today)) Icon(AppIcons.Check, null, Modifier.size(14.dp), tint = Amber.fill)
     }
 }
 
@@ -130,7 +159,7 @@ private fun DonePage(kept: Store.Kept, onLesson: (Lesson) -> Unit) {
     val left = kept.goal - days.reels
     val lesson = if (days.lesson) null else FeedState.suggested()
     Card {
-        Icon(AppIcons.Bolt, null, Modifier.size(56.dp), tint = Amber.ink)
+        Icon(AppIcons.Spark, null, Modifier.size(52.dp), tint = Amber.fill)
         when {
             kept.days.metOn(today) -> {
                 Title(stringResource(R.string.done_title))
@@ -138,7 +167,7 @@ private fun DonePage(kept: Store.Kept, onLesson: (Lesson) -> Unit) {
                 Text(
                     stringResource(R.string.you_streak) + ": " + streak(kept.days.streakOn(today)),
                     style = MaterialTheme.typography.titleMedium,
-                    color = MaterialTheme.colorScheme.primary,
+                    color = Amber.fill,
                 )
             }
 
@@ -150,7 +179,7 @@ private fun DonePage(kept: Store.Kept, onLesson: (Lesson) -> Unit) {
             else -> {
                 Title(stringResource(R.string.done_lesson_title))
                 Body(stringResource(R.string.done_lesson_body))
-                lesson?.let { Button(onClick = { onLesson(it) }) { Text(stringResource(R.string.done_lesson_button)) } }
+                lesson?.let { SparkButton(onClick = { onLesson(it) }) { Text(stringResource(R.string.done_lesson_button)) } }
             }
         }
     }
@@ -172,10 +201,7 @@ fun streak(days: Int): String = pluralStringResource(R.plurals.days, days, days)
 
 @Composable
 private fun Card(content: @Composable () -> Unit) {
-    Box(
-        Modifier.fillMaxSize().clip(RoundedCornerShape(28.dp)).background(MaterialTheme.colorScheme.surfaceContainer).padding(28.dp),
-        Alignment.Center,
-    ) {
+    Box(Modifier.fillMaxSize().padding(32.dp), Alignment.Center) {
         Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(14.dp)) { content() }
     }
 }

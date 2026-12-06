@@ -58,8 +58,8 @@ class FitTest {
         var reel by mutableStateOf(reels.first())
         compose.setContent {
             SparkTheme {
-                // The room the feed leaves a reel: the gaps above and below it, and the tabs along the foot.
-                Box(Modifier.fillMaxSize().padding(start = 8.dp, end = 8.dp, top = 8.dp, bottom = 60.dp)) {
+                // The room the feed leaves a reel: the whole page but the tabs along its foot.
+                Box(Modifier.fillMaxSize().padding(bottom = 52.dp)) {
                     key(reel.id) { ReelPage(reel, active = true, played = true, liked = false, lessonDone = reel.lesson?.let { false }, {}, {}, {}, {}, {}) }
                 }
             }

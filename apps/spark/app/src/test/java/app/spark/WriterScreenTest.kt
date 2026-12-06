@@ -87,7 +87,7 @@ class WriterScreenTest {
     fun `a key is asked for with the steps to get one, then tried and kept`() {
         compose.onNodeWithText("Reels written on this phone").assertIsDisplayed()
         compose.onNodeWithText("Open Google AI Studio").assertIsDisplayed()
-        compose.onNodeWithText("3. Copy the key and paste it here.", substring = true).assertIsDisplayed()
+        compose.onNodeWithText("Copy the key and paste it here.").assertIsDisplayed()
         compose.onNodeWithText("Save").assertIsNotEnabled()
         picture("en-writer-key")
 

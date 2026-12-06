@@ -6,7 +6,16 @@
 
     <!-- The first screen -->
     <string name="welcome_title">What do you want to learn?</string>
-    <string name="welcome_body">Spark shows you short reels, learns which ones hold your attention, and turns the best into lessons you do, not just read. Write anything you\'d like to learn about. You can change the list at any time.</string>
+    <string name="welcome_body">Short reels that teach, and lessons you do by hand. Pick a few subjects to start with, or write your own. You can change the list at any time.</string>
+    <string-array name="suggestions">
+        <item>How AI learns</item>
+        <item>Probability</item>
+        <item>Why we forget</item>
+        <item>Space</item>
+        <item>Money and growth</item>
+        <item>Better decisions</item>
+        <item>How the body works</item>
+    </string-array>
     <string name="welcome_start">Start</string>
     <string name="wish_hint">A subject, a question, a skill</string>
     <string name="add">Add</string>
@@ -26,7 +35,9 @@
     <string name="tab_feed">Feed</string>
     <string name="tab_library">Library</string>
     <string name="tab_you">You</string>
-    <string name="tab_options">Options</string>
+    <string name="settings_title">Settings</string>
+    <string name="fold_sent">What is sent, and to whom</string>
+    <string name="fold_packs">Published packs and wish list</string>
 
     <!-- The feed -->
     <string name="reel_reveal">Show the answer</string>
@@ -51,7 +62,7 @@
         <item quantity="other">%1$d more reels complete today\'s goal.</item>
     </plurals>
     <string name="end_title">That\'s everything for now</string>
-    <string name="end_body">Spark can write new reels itself, with a free key from Google. Set it up on the screen behind the streak, where you can also say what you want to learn.</string>
+    <string name="end_body">Spark can write new reels itself, with a free key from Google. Set it up in Settings, on the tab about you, where you can also say what you want to learn.</string>
     <string name="end_body_key">More reels are written tomorrow. Tell Spark what you want to learn, and it will be in them.</string>
     <string name="end_wishes">What I want to learn</string>
 
@@ -104,7 +115,9 @@
     <!-- Reels written on the phone -->
     <string name="writer_title">Reels written on this phone</string>
     <string name="writer_about">With a free key from Google, the app writes new reels and lessons for you with Google\'s Gemini. It asks only when your feed is running out or is more than a week old, and at most once a day.</string>
-    <string name="writer_steps">1. Open Google AI Studio and sign in with a Google account.\n2. Accept its terms. A key is made for you; if you see none, tap Create API key.\n3. Copy the key and paste it here.</string>
+    <string name="writer_step_1">Open Google AI Studio and sign in with a Google account.</string>
+    <string name="writer_step_2">Accept its terms. A key is made for you; if you see none, tap Create API key.</string>
+    <string name="writer_step_3">Copy the key and paste it here.</string>
     <string name="writer_open">Open Google AI Studio</string>
     <string name="writer_key_hint">Paste the key</string>
     <string name="writer_key_save">Save</string>
@@ -133,7 +146,7 @@
     <string name="writer_failed_empty">What came back broke too many rules to use. Try again.</string>
     <string name="writer_failed_other">Google answered with an error:</string>
     <string name="writer_privacy">The key stays on this phone and goes only to Google. Each request tells Google what you want to learn and which subjects have held you. On the free plan, Google may use what is sent to improve its products. Photographs are fetched from Wikipedia, which is told only which article each belongs to.</string>
-    <string name="taste_title">What Spark has learned</string>
+    <string name="taste_title">What holds you</string>
     <string name="taste_about">How much each subject has held your attention so far. This is what orders your feed.</string>
     <string name="taste_empty">Watch a few reels first.</string>
     <string name="lessons_todo">Lessons to take</string>
@@ -141,9 +154,12 @@
     <string name="lessons_done">Lessons finished</string>
     <string name="liked_title">Reels you liked</string>
     <string name="liked_none">Tap the heart on a reel and it is kept here to go back to.</string>
-    <string name="you_seen">reels seen</string>
-    <string name="you_learned">lessons finished</string>
-    <string name="you_liked">reels liked</string>
+    <string name="you_week">This week</string>
+    <string name="you_totals">So far: reels seen %1$d, lessons finished %2$d, reels liked %3$d.</string>
+    <string name="asked_title">You asked</string>
+    <string name="asked_none">Ask about a reel from its three dots, and the question and its answer are kept here.</string>
+    <string name="lesson_next">Next</string>
+    <string name="lesson_next_take">Take it</string>
 
     <!-- About one reel -->
     <string name="about_title">About this reel</string>
@@ -169,7 +185,7 @@
     <string name="about_lesson_again">Take it again</string>
     <string name="ask_title">Ask about this reel</string>
     <string name="ask_about">Your question goes to Gemini with the reel, using your key. The answers are kept here.</string>
-    <string name="ask_about_no_key">With a Gemini key (see Options) a question is answered here. Without one, it can go on your list, so a coming reel answers it.</string>
+    <string name="ask_about_no_key">With a Gemini key (see Settings) a question is answered here. Without one, it can go on your list, so a coming reel answers it.</string>
     <string name="ask_hint">What would you like to know?</string>
     <string name="ask_send">Ask</string>
     <string name="ask_wish">Add to what I want to learn</string>

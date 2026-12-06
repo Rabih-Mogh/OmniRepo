@@ -18,7 +18,7 @@ key of your own for Google's Gemini.
   behind the whole page, darkened so the words stay easy to read, drifting slowly
   closer as the reel plays. 30 of the 40 starter reels have one. It is fetched the first
   time the reel is shown; without the network the reel has its plain colours.
-- **About a reel**: the **⋯** button on a reel opens a page about it.
+- **About a reel**: the **⋯** button on a reel raises a sheet about it.
   - **When it was made and by what**: the day, and whether it came with the app, was
     written on this phone (and by which model) or came from the published packs.
   - **Its subject and its sources**: the topic and tags, a news story's source, and the
@@ -29,20 +29,25 @@ key of your own for Google's Gemini.
   - **Ask about it**: type a question. With a key, Gemini answers it on the page, given
     the reel and what you asked about it before, and the answers are kept with the
     reel. Without a key, the question can go on your list of things to learn.
-- **Four tabs** along the foot of the app.
-  - **Feed**: the reels, with the whole page to themselves.
-  - **Library**: the lessons still to take, the ones finished with their scores, and
-    the reels you liked, each of which opens on a page of its own.
-  - **You**: the streak and the day, how many reels and lessons you have got through,
-    your list of things to learn, and what the app has learned of your taste. The tab
-    itself shows the streak and today's count.
-  - **Options**: the daily goal, sounds, the Gemini key and its writer, the published
-    packs, and the app's version.
-- **Photographs**: a reel or a lesson's step about something that can be photographed can
-  show the picture at the head of its English Wikipedia article. The pack names the
-  article and the app looks the picture up, so no address in a pack is ever trusted. Only
-  pictures Wikipedia marks as free to reuse are offered, each is shown whole over a line
-  saying where it is from, and a tap on that line opens the article.
+- **Three tabs** along the foot of the app.
+  - **Feed**: the reels, edge to edge, with the streak and the day's count in the
+    corner of the reel.
+  - **Library**: the lessons still to take, the ones finished with their scores, the
+    reels you liked as small cards that open on a page of their own, and the questions
+    you asked with their answers.
+  - **You**: the streak with the week laid out day by day, where today stands, one bar
+    showing which subjects hold you, and your list of things to learn. The sliders at
+    its head open **Settings**: the daily goal, sounds, the Gemini key and its writer,
+    and, folded away, what is sent to whom, the published packs, and the app's version.
+- **One board**: the reels, the lessons and the scenes all sit on the same dark board,
+  whatever the phone is set to, each in its subject's colour. The pages around them are
+  light or dark as the phone is. One colour, the amber of the spark in the app's icon,
+  marks the button that moves things on, the streak, and how far along something is.
+  A reel's hook and a lesson's question are set in a headline face, Bricolage Grotesque.
+- **Things that open, open from where you tapped**: a lesson grows out of the page
+  beneath it, the page about a reel rises over the reel as a sheet, and the tabs fade
+  into one another. A reel's lines come into view where they stand, so the drawing above
+  them is the one thing moving.
 - **A feed that learns**: how long you stay on a reel, a like, opening its lesson, and
   **Not for me** all move what comes next. See [How the feed is ordered](#how-the-feed-is-ordered).
 - **Lessons**: five to eight steps each. Besides reading, a step can ask you to pick an
@@ -53,6 +58,8 @@ key of your own for Google's Gemini.
     nothing has been taught yet, it is called a guess, isn't counted in the score, and a
     miss is shown the answer, not told it is wrong. The questions after it are marked,
     and are meant to be answerable from what the lesson has shown by then.
+  - **A last page that sums up**: the sentence to keep, the week with today's mark
+    landing on it, and the next lesson to take.
   - **Your answer against the right one**: a guess on the slider stays where you put it
     while the answer travels out from it to where it belongs; things put in order move to
     their right places, still wearing the numbers you gave them; a wrong pick shakes and
@@ -82,7 +89,7 @@ key of your own for Google's Gemini.
 - **New reels when you need them**: about 15 reels and 2 lessons, a few of them news from
   the last few days, written on the phone when the feed is running out or has gone old.
   While they are written a bar says how far along the work is, on the feed and in
-  **Options**.
+  **Settings**.
   See [Where the reels come from](#where-the-reels-come-from).
 - **Little sounds**: what you do is marked with a chime and a tap of vibration, and what
   the page does by itself with a quieter sound alone.
@@ -99,7 +106,7 @@ key of your own for Google's Gemini.
 
   The app makes the sounds itself, so no sound file ships with it. They play at the media
   volume, keep quiet while the phone is on silent or vibrate, and can be turned off in
-  **Options**.
+  **Settings**.
 - **English and Arabic**: the app follows the phone's language. The reels and lessons
   themselves are in English for now.
 - **Light**: no account in the app, no ads, no analytics. What it learns about you stays
@@ -168,7 +175,7 @@ hundred characters of a pack and no video is stored or fetched.
 
 ### Written on the phone
 
-In **Options**, **Reels written on this phone** takes a Gemini API key. The app
+In **Settings**, **Reels written on this phone** takes a Gemini API key. The app
 shows the steps: open [Google AI Studio](https://aistudio.google.com/api-keys), sign in,
 accept its terms, copy the key, paste it. The key is free and needs no subscription.
 
@@ -252,10 +259,11 @@ spark/
 ├── core/      Pure Kotlin/JVM: the pack format and its checker, formulas, scenes and how each frame of one is worked out, the feed's ordering, the day's goal and the streak, the sounds, how full the writer's bar is (unit-tested)
 ├── app/       Android app (Kotlin, Jetpack Compose, Material 3)
 │   ├── data/    The library of packs (starter, fetched and written here), the writer that asks Gemini, questions asked about a reel, the news feeds, the pictures from Wikipedia, and what is remembered about the user
-│   ├── ui/      The four tabs, the feed and its reels, the page about a reel, the lesson screen, drawing the pictures and playing the scenes, the first screen, playing the sounds
+│   ├── ui/      The three tabs, the feed and its reels, the page about a reel, the lesson screen, drawing the pictures and playing the scenes, the first screen, playing the sounds
 │   ├── update/  The self-updater
 │   └── src/main/assets/starter.json  The starter pack
-└── content/   GENERATE.md: how to write, check and publish a pack
+├── content/   GENERATE.md: how to write, check and publish a pack
+└── licenses/  The licence of the headline typeface
 ```
 
 ## Build & install
@@ -265,7 +273,7 @@ Requirements: Android Studio (Ladybug or newer) or the Android SDK with platform
 ```bash
 cd apps/spark
 ./gradlew :core:test              # the pack reader, formulas, scenes frame by frame and what makes one unplayable, the feed's ordering, the goal and streak, the sounds' shape, the writer's bar, what a model is asked (no Android SDK needed)
-./gradlew :app:testDebugUnitTest  # the feed walked through, the four tabs, the page about a reel and a question asked on it, a lesson taken, every picture of the starter lessons drawn, every starter scene played half way and to its end, a photograph looked up on a stand-in for Wikipedia and shown, fetching packs from a stand-in server, a pack written with a stand-in for Google, the news feeds read, storage, when the sounds play, every starter reel on a small phone, the updater, every icon drawn, and the screens in English and Arabic (pictures in app/build/screens)
+./gradlew :app:testDebugUnitTest  # the feed walked through, the three tabs and the settings, the sheet about a reel and a question asked on it, a lesson taken, every picture of the starter lessons drawn, every starter scene played half way and to its end, a photograph looked up on a stand-in for Wikipedia and shown, fetching packs from a stand-in server, a pack written with a stand-in for Google, the news feeds read, storage, when the sounds play, every starter reel on a small phone, the updater, every icon drawn, and the screens in English and Arabic (pictures in app/build/screens)
 ./gradlew :app:assembleDebug      # → app/build/outputs/apk/debug/app-debug.apk
 adb install app/build/outputs/apk/debug/app-debug.apk
 ```
@@ -288,7 +296,7 @@ from the left in either language.
 The app updates itself from this repo. Each time it opens it looks for a newer build, and
 a pop-up offers it with an **Update** button when there is one. **Later** closes the pop-up
 for now. The version and a **Check for updates** button, which brings the pop-up back, are
-at the bottom of **Options**.
+at the bottom of **Settings**.
 
 - The download is checked against the published SHA-256 before Android installs it.
 - The download carries on when the screen turns off or you leave the app, and shows its
@@ -321,3 +329,10 @@ at the bottom of **Options**.
 | `POST_NOTIFICATIONS` | An update's download progress (Android 13+) |
 
 A news reel's source link, the line under a photograph, the sources on the page about a reel and **Send the list** open in the phone's browser.
+
+## Typeface
+
+Headlines are set in [Bricolage Grotesque](https://github.com/ateliertriay/bricolage),
+under the SIL Open Font License 1.1 ([licenses/BricolageGrotesque-OFL.txt](licenses/BricolageGrotesque-OFL.txt)).
+The app carries one weight of it, bold, cut down to Latin letters (about 50 KB).
+Everything else, and all Arabic, is in the phone's own typeface.

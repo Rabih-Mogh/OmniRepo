@@ -1,110 +1,128 @@
 package app.spark.ui
 
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Shapes
 import androidx.compose.material3.Typography
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.Font
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.spark.R
 
+/** The few pigments everything is mixed from. */
+val Ink = Color(0xFF15142B)
+val Chalk = Color(0xFFF3F4F8)
+val Indigo = Color(0xFF4338B8)
+private val Mist = Color(0xFF8E90A6)
+
 // Every role is set: anything left out falls back to Material's purple baseline.
-// Plain greys with no tint for every surface, near-black for words, and one colour, indigo, for
-// what can be tapped and what is picked. The reels bring the rest of the colour.
+// The pages around the learning are quiet: chalk-white with ink for words and for what is picked.
 private val Day = lightColorScheme(
-    primary = Color(0xFF4F46E5),
-    onPrimary = Color(0xFFFFFFFF),
-    primaryContainer = Color(0xFFE4E2FF),
-    onPrimaryContainer = Color(0xFF17125E),
-    inversePrimary = Color(0xFFB4AEFF),
-    secondary = Color(0xFF55555F),
+    primary = Ink,
+    onPrimary = Chalk,
+    primaryContainer = Color(0xFFE4E6F0),
+    onPrimaryContainer = Ink,
+    inversePrimary = Chalk,
+    secondary = Color(0xFF5B5D78),
     onSecondary = Color(0xFFFFFFFF),
-    secondaryContainer = Color(0xFFE4E2FF),
-    onSecondaryContainer = Color(0xFF17125E),
-    tertiary = Color(0xFFB45309),
+    secondaryContainer = Ink,
+    onSecondaryContainer = Chalk,
+    tertiary = Indigo,
     onTertiary = Color(0xFFFFFFFF),
-    tertiaryContainer = Color(0xFFFFE8C2),
-    onTertiaryContainer = Color(0xFF3D1D00),
-    background = Color(0xFFFBFBFC),
-    onBackground = Color(0xFF17171A),
-    surface = Color(0xFFFBFBFC),
-    onSurface = Color(0xFF17171A),
-    surfaceVariant = Color(0xFFEDEDF0),
-    onSurfaceVariant = Color(0xFF5C5C66),
-    surfaceTint = Color(0xFF17171A),
-    inverseSurface = Color(0xFF2A2A30),
-    inverseOnSurface = Color(0xFFF3F3F6),
-    error = Color(0xFFC0271F),
+    tertiaryContainer = Color(0xFFE3E1FF),
+    onTertiaryContainer = Color(0xFF17125E),
+    background = Chalk,
+    onBackground = Ink,
+    surface = Chalk,
+    onSurface = Ink,
+    surfaceVariant = Color(0xFFE4E6F0),
+    onSurfaceVariant = Color(0xFF5B5D78),
+    surfaceTint = Ink,
+    inverseSurface = Ink,
+    inverseOnSurface = Chalk,
+    error = Color(0xFFB3261E),
     onError = Color(0xFFFFFFFF),
     errorContainer = Color(0xFFFFE0DC),
     onErrorContainer = Color(0xFF5A0E0A),
-    outline = Color(0xFF8C8C97),
-    outlineVariant = Color(0xFFDCDCE2),
+    outline = Mist,
+    outlineVariant = Color(0xFFD5D8E4),
     scrim = Color(0xFF000000),
     surfaceBright = Color(0xFFFFFFFF),
-    surfaceDim = Color(0xFFDEDEE3),
+    surfaceDim = Color(0xFFDDDFEA),
     surfaceContainerLowest = Color(0xFFFFFFFF),
-    surfaceContainerLow = Color(0xFFF6F6F8),
-    surfaceContainer = Color(0xFFF0F0F3),
-    surfaceContainerHigh = Color(0xFFE9E9ED),
-    surfaceContainerHighest = Color(0xFFE2E2E7),
+    surfaceContainerLow = Color(0xFFFFFFFF),
+    surfaceContainer = Color(0xFFFFFFFF),
+    surfaceContainerHigh = Color(0xFFE4E6F0),
+    surfaceContainerHighest = Color(0xFFDDDFEA),
 )
 
 private val Night = darkColorScheme(
-    primary = Color(0xFFB4AEFF),
-    onPrimary = Color(0xFF1E1880),
-    primaryContainer = Color(0xFF372FA6),
-    onPrimaryContainer = Color(0xFFE4E2FF),
-    inversePrimary = Color(0xFF4F46E5),
-    secondary = Color(0xFFC6C6D0),
-    onSecondary = Color(0xFF2A2A30),
-    secondaryContainer = Color(0xFF2E2A66),
-    onSecondaryContainer = Color(0xFFE4E2FF),
-    tertiary = Color(0xFFFFC53D),
-    onTertiary = Color(0xFF3D2A00),
-    tertiaryContainer = Color(0xFF5A3A00),
-    onTertiaryContainer = Color(0xFFFFE8C2),
-    background = Color(0xFF0F0F12),
-    onBackground = Color(0xFFEDEDF1),
-    surface = Color(0xFF0F0F12),
-    onSurface = Color(0xFFEDEDF1),
-    surfaceVariant = Color(0xFF2A2A31),
-    onSurfaceVariant = Color(0xFFA8A8B3),
-    surfaceTint = Color(0xFFEDEDF1),
-    inverseSurface = Color(0xFFEDEDF1),
-    inverseOnSurface = Color(0xFF2A2A30),
+    primary = Chalk,
+    onPrimary = Ink,
+    primaryContainer = Color(0xFF302F58),
+    onPrimaryContainer = Chalk,
+    inversePrimary = Ink,
+    secondary = Color(0xFFC9CADB),
+    onSecondary = Ink,
+    secondaryContainer = Chalk,
+    onSecondaryContainer = Ink,
+    tertiary = Color(0xFFB4AEFF),
+    onTertiary = Color(0xFF1E1880),
+    tertiaryContainer = Color(0xFF372FA6),
+    onTertiaryContainer = Color(0xFFE4E2FF),
+    background = Ink,
+    onBackground = Chalk,
+    surface = Ink,
+    onSurface = Chalk,
+    surfaceVariant = Color(0xFF27264A),
+    onSurfaceVariant = Color(0xFFA9ABC2),
+    surfaceTint = Chalk,
+    inverseSurface = Chalk,
+    inverseOnSurface = Ink,
     error = Color(0xFFFFB4AB),
     onError = Color(0xFF690005),
-    errorContainer = Color(0xFF7D1A14),
+    errorContainer = Color(0xFF4A1F2A),
     onErrorContainer = Color(0xFFFFDAD6),
-    outline = Color(0xFF70707C),
-    outlineVariant = Color(0xFF34343C),
+    outline = Color(0xFF6E6F8C),
+    outlineVariant = Color(0xFF34335A),
     scrim = Color(0xFF000000),
-    surfaceBright = Color(0xFF34343C),
-    surfaceDim = Color(0xFF0F0F12),
-    surfaceContainerLowest = Color(0xFF0A0A0C),
-    surfaceContainerLow = Color(0xFF16161A),
-    surfaceContainer = Color(0xFF1B1B20),
-    surfaceContainerHigh = Color(0xFF24242A),
-    surfaceContainerHighest = Color(0xFF2E2E35),
+    surfaceBright = Color(0xFF34335A),
+    surfaceDim = Ink,
+    surfaceContainerLowest = Color(0xFF100F22),
+    surfaceContainerLow = Color(0xFF1B1A36),
+    surfaceContainer = Color(0xFF1E1D3A),
+    surfaceContainerHigh = Color(0xFF27264A),
+    surfaceContainerHighest = Color(0xFF302F58),
 )
 
-// The phone's own typeface, set a little tighter than Material's: headings closer and heavier, and
-// running text without the wide letter-spacing that makes a page look dated.
+// Headlines, a reel's hook and a lesson's question are set in a face with some character.
+// Everything else is the phone's own. Only its bold weight ships, cut down to Latin letters.
+private val Display = FontFamily(Font(R.font.bricolage_bold, FontWeight.Bold))
+
 private val Type = Typography().run {
     copy(
-        displayMedium = displayMedium.copy(fontWeight = FontWeight.Bold, letterSpacing = (-1).sp),
-        displaySmall = displaySmall.copy(fontWeight = FontWeight.Bold, letterSpacing = (-0.6).sp),
-        headlineMedium = headlineMedium.copy(fontWeight = FontWeight.Bold, letterSpacing = (-0.5).sp),
-        headlineSmall = headlineSmall.copy(fontWeight = FontWeight.Bold, letterSpacing = (-0.4).sp),
-        titleLarge = titleLarge.copy(fontWeight = FontWeight.SemiBold, letterSpacing = (-0.3).sp),
+        displayMedium = displayMedium.copy(fontFamily = Display, fontWeight = FontWeight.Bold, letterSpacing = (-1).sp),
+        displaySmall = displaySmall.copy(fontFamily = Display, fontWeight = FontWeight.Bold, letterSpacing = (-0.6).sp),
+        headlineMedium = headlineMedium.copy(fontFamily = Display, fontWeight = FontWeight.Bold, letterSpacing = (-0.5).sp, lineHeight = 32.sp),
+        headlineSmall = headlineSmall.copy(fontFamily = Display, fontWeight = FontWeight.Bold, letterSpacing = (-0.4).sp, lineHeight = 28.sp),
+        titleLarge = titleLarge.copy(fontFamily = Display, fontWeight = FontWeight.Bold, letterSpacing = (-0.3).sp, lineHeight = 26.sp),
         titleMedium = titleMedium.copy(fontWeight = FontWeight.SemiBold, letterSpacing = (-0.1).sp),
         titleSmall = titleSmall.copy(fontWeight = FontWeight.SemiBold, letterSpacing = 0.sp),
         bodyLarge = bodyLarge.copy(letterSpacing = 0.sp),
@@ -125,31 +143,76 @@ private val Corners = Shapes(
     extraLarge = RoundedCornerShape(28.dp),
 )
 
-/** Light or dark as the phone is set. */
+/** Whether what is being drawn is on the board: the dark ground the reels, lessons and scenes share. */
+val LocalBoard = staticCompositionLocalOf { false }
+
+/** The pages around the learning: light or dark as the phone is set. */
 @Composable
 fun SparkTheme(content: @Composable () -> Unit) {
     MaterialTheme(colorScheme = if (isSystemInDarkTheme()) Night else Day, typography = Type, shapes = Corners, content = content)
 }
 
-/** The amber of the app's own mark, the bolt: the streak, and nothing else. */
+/**
+ * The board: where everything is learned. It is dark whatever the phone is set to, and
+ * what is picked or lit on it takes the colour of [topic], the subject in hand, or chalk
+ * where there is no one subject.
+ */
+@Composable
+fun BoardTheme(topic: String?, content: @Composable () -> Unit) {
+    val glow = topic?.let { look(it).glow } ?: Chalk
+    val scheme = remember(topic) {
+        Night.copy(
+            primary = glow,
+            onPrimary = Ink,
+            primaryContainer = lerp(Ink, glow, 0.22f),
+            onPrimaryContainer = Chalk,
+            secondaryContainer = lerp(Ink, glow, 0.28f),
+            onSecondaryContainer = Chalk,
+            surfaceTint = glow,
+        )
+    }
+    MaterialTheme(colorScheme = scheme, typography = Type, shapes = Corners) {
+        CompositionLocalProvider(LocalBoard provides true, LocalContentColor provides Chalk, content = content)
+    }
+}
+
+/** The app's one signal colour, the amber of its spark: the main button, the streak, how far along something is. */
 object Amber {
-    val ink: Color @Composable get() = if (isSystemInDarkTheme()) Color(0xFFFFC53D) else Color(0xFFF59E0B)
+    val fill = Color(0xFFFFB627)
+
+    /** Words and icons on [fill]. */
+    val on = Color(0xFF2A1D00)
+
+    /** Amber as a mark on the page itself, a shade deeper where the page is light. */
+    val ink: Color @Composable get() = if (isSystemInDarkTheme() || LocalBoard.current) fill else Color(0xFFF59E0B)
+}
+
+/** The one button on a page that moves things on: amber, wherever it is. */
+@Composable
+fun SparkButton(onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true, content: @Composable RowScope.() -> Unit) {
+    Button(
+        onClick,
+        modifier,
+        enabled,
+        colors = ButtonDefaults.buttonColors(containerColor = Amber.fill, contentColor = Amber.on),
+        content = content,
+    )
 }
 
 /** The green of a right answer: the text, and the box it sits in. */
 object Right {
-    val ink: Color @Composable get() = if (isSystemInDarkTheme()) Color(0xFF8BD99A) else Color(0xFF1E6B34)
-    val box: Color @Composable get() = if (isSystemInDarkTheme()) Color(0xFF1B3D25) else Color(0xFFD3F0D8)
+    val ink: Color @Composable get() = if (isSystemInDarkTheme() || LocalBoard.current) Color(0xFF83D6A0) else Color(0xFF1E6B34)
+    val box: Color @Composable get() = if (isSystemInDarkTheme() || LocalBoard.current) Color(0xFF1C3B34) else Color(0xFFD3F0D8)
 }
 
-/** A subject's colours on a reel, which is always dark: the top of its background, and what is lit against it. */
+/** A subject's colours on the board: the wash at the top of its reels, and what is lit against the dark. The lit ones are the chalks the scenes draw with. */
 data class Look(val deep: Color, val glow: Color)
 
 fun look(topic: String): Look = when (topic) {
-    "maths" -> Look(Color(0xFF2A2F92), Color(0xFFAEB7FF))
-    "science" -> Look(Color(0xFF0B5F58), Color(0xFF7FE5D5))
-    "computing" -> Look(Color(0xFF5B2A9E), Color(0xFFD3B2FF))
-    "ideas" -> Look(Color(0xFF9B3612), Color(0xFFFFC08C))
+    "maths" -> Look(Indigo, Color(0xFFA9B4FF))
+    "science" -> Look(Color(0xFF0F6E5C), Color(0xFF5CD0B3))
+    "computing" -> Look(Color(0xFF6B3FB5), Color(0xFFB189D9))
+    "ideas" -> Look(Color(0xFF8A3A12), Color(0xFFF0AC5F))
     // A subject the app wasn't built knowing gets a colour of its own, the same one every time.
     else -> ((topic.hashCode() % 360 + 360) % 360).toFloat().let { Look(Color.hsv(it, 0.65f, 0.5f), Color.hsv(it, 0.35f, 1f)) }
 }

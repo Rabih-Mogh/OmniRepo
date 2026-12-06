@@ -1,18 +1,35 @@
 package app.spark.ui
 
+import android.app.Activity
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.Crossfade
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -21,6 +38,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
@@ -30,41 +48,47 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.core.view.WindowCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.spark.R
 import app.spark.core.Chime
+import app.spark.core.Lesson
 import app.spark.core.Reel
 import app.spark.data.Library
 import app.spark.data.Store
 import app.spark.data.Writer
 import kotlinx.coroutines.launch
 
-/** The app's four places, along its foot. */
-enum class Tab(val icon: ImageVector, val title: Int) {
-    FEED(AppIcons.Home, R.string.tab_feed),
-    LIBRARY(AppIcons.Books, R.string.tab_library),
-    YOU(AppIcons.Person, R.string.tab_you),
-    OPTIONS(AppIcons.Sliders, R.string.tab_options),
+/** The app's three places, along its foot: each in outline, and filled for the one you are in. */
+enum class Tab(val icon: ImageVector, val picked: ImageVector, val title: Int) {
+    FEED(AppIcons.Reels, AppIcons.ReelsFilled, R.string.tab_feed),
+    LIBRARY(AppIcons.Books, AppIcons.BooksFilled, R.string.tab_library),
+    YOU(AppIcons.Person, AppIcons.PersonFilled, R.string.tab_you),
 }
 
-/** What is open over the tabs: a lesson, a reel's details, or one reel from the library. */
+/** What is open over the tabs: a lesson, one reel from the library, the settings, or, as a sheet over any of them, a reel's details. */
 private sealed interface Over {
     data class Learn(val lesson: String) : Over
-    data class About(val reel: String) : Over
     data class Watch(val reel: String) : Over
+    data object Settings : Over
+    data class About(val reel: String) : Over
 }
 
-/** The whole app: the first screen once, then the four tabs, with a lesson or a reel opened over them. */
+/**
+ * The whole app: the first screen once, then the three tabs, with a lesson, a reel or the
+ * settings opened over them. The feed and the lessons are on the board, dark edge to edge
+ * whatever the phone is set to; the pages around them are light or dark as the phone is.
+ */
 @Composable
 fun App() {
     val context = LocalContext.current
@@ -87,10 +111,6 @@ fun App() {
     val low = remember(kept.seen.size, kept.goal, shelf) { Writer.needed() }
     LaunchedEffect(low) { if (low) Writer.start(context, quiet = true) }
     LaunchedEffect(shelf) { if (shelf.reels.isNotEmpty()) Store.keepOnly(shelf.reels.keys, shelf.lessons.keys) }
-    // Back closes what is open, then returns to the feed, then leaves the app.
-    BackHandler(kept.welcomed && (over.isNotEmpty() || tab != Tab.FEED)) {
-        if (over.isNotEmpty()) over.removeAt(over.lastIndex) else tab = Tab.FEED
-    }
 
     // The day's goal is marked once, at the moment it is reached, not each time the app opens after it.
     val feel = rememberFeel()
@@ -115,97 +135,163 @@ fun App() {
     }
     fun close() {
         if (over.isNotEmpty()) over.removeAt(over.lastIndex)
+        if (over.isEmpty() && tab == Tab.FEED) feed.resume()
+    }
+    // Back closes what is open, then returns to the feed, then leaves the app.
+    BackHandler(kept.welcomed && (over.isNotEmpty() || tab != Tab.FEED)) {
+        if (over.isNotEmpty()) close() else tab = Tab.FEED
     }
 
-    val top = over.lastOrNull()
-    val lesson = (top as? Over.Learn)?.let { shelf.lessons[it.lesson] }
-    val about = (top as? Over.About)?.let { shelf.reels[it.reel] }
-    val watch = (top as? Over.Watch)?.let { shelf.reels[it.reel] }
-    when {
-        !kept.welcomed -> Welcome(kept)
-        lesson != null -> LessonScreen(lesson) { score ->
-            score?.let { Store.finished(lesson, it, FeedState.lessonsLeft()) }
-            close()
+    // A sheet lies over whatever page is beneath it; the page is the last thing opened that isn't a sheet.
+    val sheet = (over.lastOrNull() as? Over.About)?.let { shelf.reels[it.reel] }
+    val page = over.lastOrNull { it !is Over.About }.takeIf { kept.welcomed }
+    val board = kept.welcomed && (page is Over.Learn || page is Over.Watch || (page == null && tab == Tab.FEED))
+
+    // The bars at the top and foot of the phone take the colour of the page, and their icons the opposite.
+    val dark = board || isSystemInDarkTheme()
+    val view = LocalView.current
+    SideEffect {
+        (view.context as? Activity)?.window?.let { window ->
+            WindowCompat.getInsetsController(window, view).apply {
+                isAppearanceLightStatusBars = !dark
+                isAppearanceLightNavigationBars = !dark
+            }
         }
+    }
 
-        about != null -> ReelDetails(
-            about,
-            shelf.origins[about.id],
-            kept,
-            lesson = about.lesson?.let(shelf.lessons::get),
-            onBack = ::close,
-            onLesson = {
-                close()
-                open(Over.Learn(it.id))
-            },
-        )
+    Box(Modifier.fillMaxSize().background(if (board) Ink else MaterialTheme.colorScheme.background).safeDrawingPadding()) {
+        if (!kept.welcomed) {
+            Welcome(kept)
+        } else {
+            // Opening something answers the tap that opened it: it grows out of the page beneath.
+            AnimatedContent(
+                page,
+                transitionSpec = { (fadeIn(tween(240)) + scaleIn(tween(240), initialScale = 0.95f)) togetherWith fadeOut(tween(140)) },
+                label = "page",
+            ) { now ->
+                when (now) {
+                    is Over.Learn -> shelf.lessons[now.lesson]?.let { lesson ->
+                        val teaser = shelf.reels.values.firstOrNull { it.lesson == lesson.id }
+                        BoardTheme(lesson.topic) {
+                            LessonScreen(
+                                lesson,
+                                takeaway = teaser?.takeaway,
+                                // What to take next: the lesson suggested once this one is counted as done.
+                                next = FeedState.suggested()?.takeIf { it.id != lesson.id },
+                                onNext = {
+                                    close()
+                                    open(Over.Learn(it.id))
+                                },
+                            ) { score ->
+                                score?.let { Store.finished(lesson, it, FeedState.lessonsLeft()) }
+                                close()
+                            }
+                        }
+                    }
 
-        watch != null -> ReelViewer(watch, kept, shelf, onBack = ::close, onLesson = { open(Over.Learn(it.id)) }, onAbout = { open(Over.About(watch.id)) })
+                    is Over.Watch -> shelf.reels[now.reel]?.let { reel ->
+                        BoardTheme(reel.topic) {
+                            ReelViewer(reel, kept, shelf, onBack = ::close, onLesson = { open(Over.Learn(it.id)) }, onAbout = { open(Over.About(reel.id)) })
+                        }
+                    }
 
-        else -> Column(Modifier.fillMaxSize()) {
-            Box(Modifier.weight(1f)) {
-                when (tab) {
-                    Tab.FEED -> FeedScreen(
-                        feed, pager, shelf, kept,
-                        onLesson = { open(Over.Learn(it.id)) },
-                        onYou = {
-                            feed.pause()
-                            tab = Tab.YOU
-                        },
-                        onAbout = { open(Over.About(it.id)) },
-                    )
-
-                    Tab.LIBRARY -> LibraryScreen(kept, shelf, onLesson = { open(Over.Learn(it.id)) }, onReel = { open(Over.Watch(it.id)) })
-                    Tab.YOU -> YouScreen(kept, shelf)
-                    Tab.OPTIONS -> OptionsScreen(kept, shelf)
+                    Over.Settings -> SettingsScreen(kept, shelf, onBack = ::close)
+                    is Over.About, null -> Tabs(tab, kept, shelf, feed, pager, onTab = {
+                        if (tab == Tab.FEED && it != Tab.FEED) feed.pause()
+                        tab = it
+                    }, open = ::open)
                 }
             }
-            Tabs(tab, kept) {
-                if (tab == Tab.FEED && it != Tab.FEED) feed.pause()
-                tab = it
+
+            // A reel's details rise over the reel as a sheet, and a tap outside it sends it back down.
+            var last by remember { mutableStateOf<Reel?>(null) }
+            if (sheet != null) last = sheet
+            AnimatedVisibility(sheet != null, enter = fadeIn(tween(200)), exit = fadeOut(tween(200))) {
+                Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.5f)).clickable(remember { MutableInteractionSource() }, indication = null, onClick = ::close))
+            }
+            AnimatedVisibility(
+                sheet != null,
+                Modifier.align(Alignment.BottomCenter),
+                enter = slideInVertically(tween(260)) { it },
+                exit = slideOutVertically(tween(200)) { it },
+            ) {
+                last?.let { reel ->
+                    BoardTheme(reel.topic) {
+                        Surface(Modifier.fillMaxWidth().fillMaxHeight(0.86f), shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp), color = MaterialTheme.colorScheme.surfaceContainer) {
+                            ReelDetails(
+                                reel,
+                                shelf.origins[reel.id],
+                                kept,
+                                lesson = reel.lesson?.let(shelf.lessons::get),
+                                onBack = ::close,
+                                onLesson = {
+                                    close()
+                                    open(Over.Learn(it.id))
+                                },
+                            )
+                        }
+                    }
+                }
             }
         }
     }
 }
 
+/** The three tabs and the bar along their foot. The feed is on the board, and so is its bar. */
+@Composable
+private fun Tabs(
+    tab: Tab,
+    kept: Store.Kept,
+    shelf: Library.Shelf,
+    feed: FeedState,
+    pager: androidx.compose.foundation.pager.PagerState,
+    onTab: (Tab) -> Unit,
+    open: (Over) -> Unit,
+) {
+    Column(Modifier.fillMaxSize()) {
+        Crossfade(tab, Modifier.weight(1f), tween(160), label = "tab") { now ->
+            when (now) {
+                Tab.FEED -> BoardTheme(null) {
+                    FeedScreen(feed, pager, shelf, kept, onLesson = { open(Over.Learn(it.id)) }, onYou = { onTab(Tab.YOU) }, onAbout = { open(Over.About(it.id)) })
+                }
+
+                Tab.LIBRARY -> LibraryScreen(kept, shelf, onLesson = { open(Over.Learn(it.id)) }, onReel = { open(Over.Watch(it.id)) }, onAbout = { open(Over.About(it.id)) })
+                Tab.YOU -> YouScreen(kept, shelf, onSettings = { open(Over.Settings) })
+            }
+        }
+        TabBar(tab, onBoard = tab == Tab.FEED, onTab)
+    }
+}
+
 /**
- * The bar along the foot of the app: its four places, the one you are in picked out. The
- * tab about you is also where the day stands: the streak beside its flame, and how many of
- * today's reels are watched.
+ * The bar along the foot of the app: its three places, the one you are in filled in. It is
+ * part of the page, not a slab on it: the page's own colour under a hairline.
  */
 @Composable
-private fun Tabs(now: Tab, kept: Store.Kept, onPick: (Tab) -> Unit) {
-    val today = Store.today()
-    // Part of the page, not a slab on it: the page's own colour under a hairline.
-    Column(Modifier.background(MaterialTheme.colorScheme.background)) {
-        HorizontalDivider(thickness = 1.dp, color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f))
+private fun TabBar(now: Tab, onBoard: Boolean, onPick: (Tab) -> Unit) {
+    val scheme = MaterialTheme.colorScheme
+    Column(Modifier.background(if (onBoard) Ink else scheme.background)) {
+        HorizontalDivider(thickness = 1.dp, color = if (onBoard) Color(0xFF2A2950) else scheme.outlineVariant.copy(alpha = 0.7f))
         Row(Modifier.fillMaxWidth().height(51.dp)) {
             for (tab in Tab.entries) {
                 val picked = tab == now
-                val colour = if (picked) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
-                val name = stringResource(tab.title)
-                val says = if (tab == Tab.YOU) stringResource(R.string.feed_you) else name
+                val colour = when {
+                    onBoard -> if (picked) Amber.fill else Color(0xFF8E90A6)
+                    else -> if (picked) scheme.onSurface else scheme.onSurfaceVariant
+                }
                 Column(
-                    Modifier.weight(1f).fillMaxSize().selectable(picked, role = Role.Tab) { onPick(tab) }.semantics { contentDescription = says },
+                    Modifier.weight(1f).fillMaxSize().selectable(picked, role = Role.Tab) { onPick(tab) },
                     Arrangement.Center,
                     Alignment.CenterHorizontally,
                 ) {
-                    if (tab == Tab.YOU) {
-                        Row(horizontalArrangement = Arrangement.spacedBy(3.dp), verticalAlignment = Alignment.CenterVertically) {
-                            Icon(AppIcons.Bolt, null, Modifier.size(20.dp), tint = Amber.ink)
-                            Text(String.format("%d", kept.days.streakOn(today)), color = colour, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
-                            if (kept.days.metOn(today)) Icon(AppIcons.Check, null, Modifier.size(14.dp), tint = Right.ink)
-                        }
-                        Text(
-                            stringResource(R.string.feed_progress, minOf(kept.days.on(today).reels, kept.goal), kept.goal),
-                            color = colour,
-                            style = MaterialTheme.typography.labelMedium,
-                            maxLines = 1,
-                        )
-                    } else {
-                        Icon(tab.icon, null, Modifier.size(22.dp), tint = colour)
-                        Text(name, color = colour, style = MaterialTheme.typography.labelMedium, maxLines = 1)
-                    }
+                    Icon(if (picked) tab.picked else tab.icon, null, Modifier.size(22.dp), tint = colour)
+                    Text(
+                        stringResource(tab.title),
+                        color = colour,
+                        style = MaterialTheme.typography.labelMedium,
+                        fontWeight = if (picked) FontWeight.SemiBold else FontWeight.Normal,
+                        maxLines = 1,
+                    )
                 }
             }
         }
@@ -214,29 +300,27 @@ private fun Tabs(now: Tab, kept: Store.Kept, onPick: (Tab) -> Unit) {
 
 /** One reel from the library, on a page of its own, played again from its start. */
 @Composable
-private fun ReelViewer(reel: Reel, kept: Store.Kept, shelf: Library.Shelf, onBack: () -> Unit, onLesson: (app.spark.core.Lesson) -> Unit, onAbout: () -> Unit) {
+private fun ReelViewer(reel: Reel, kept: Store.Kept, shelf: Library.Shelf, onBack: () -> Unit, onLesson: (Lesson) -> Unit, onAbout: () -> Unit) {
     val context = LocalContext.current
     val lesson = reel.lesson?.let(shelf.lessons::get)
-    Column(Modifier.fillMaxSize().padding(horizontal = 8.dp)) {
-        Row(Modifier.padding(vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
-            IconButton(onClick = onBack) { Icon(AppIcons.Back, stringResource(R.string.back)) }
-            Text(stringResource(R.string.liked_title), style = MaterialTheme.typography.titleMedium)
-        }
-        Box(Modifier.weight(1f).padding(bottom = 8.dp)) {
-            ReelPage(
-                reel = reel,
-                active = true,
-                played = false,
-                liked = reel.id in kept.liked,
-                lessonDone = lesson?.let { it.id in kept.lessons },
-                onPlayed = {},
-                onLike = { Store.like(reel, reel.id !in kept.liked) },
-                // Not for me, said of a reel gone back to, closes it.
-                onLess = onBack,
-                onLesson = { lesson?.let(onLesson) },
-                onSource = { reel.source?.let { openPage(context, android.net.Uri.parse(it.url)) } },
-                onMore = onAbout,
-            )
+    Box(Modifier.fillMaxSize()) {
+        ReelPage(
+            reel = reel,
+            active = true,
+            played = false,
+            liked = reel.id in kept.liked,
+            lessonDone = lesson?.let { it.id in kept.lessons },
+            onPlayed = {},
+            onLike = { Store.like(reel, reel.id !in kept.liked) },
+            // Not for me, said of a reel gone back to, closes it.
+            onLess = onBack,
+            onLesson = { lesson?.let(onLesson) },
+            onSource = { reel.source?.let { openPage(context, android.net.Uri.parse(it.url)) } },
+            onMore = onAbout,
+        )
+        // The way back, where the feed has the day's count.
+        IconButton(onClick = onBack, Modifier.align(Alignment.TopEnd).padding(top = 14.dp, end = 8.dp)) {
+            Icon(AppIcons.Close, stringResource(R.string.back), tint = Chalk)
         }
     }
 }

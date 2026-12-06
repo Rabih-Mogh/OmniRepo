@@ -1,7 +1,10 @@
 package app.spark.ui
 
 import android.net.Uri
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -37,6 +40,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.stringResource
@@ -113,16 +117,20 @@ fun ReelDetails(reel: Reel, origin: Library.Origin?, kept: Store.Kept, lesson: L
         verticalArrangement = Arrangement.spacedBy(18.dp),
     ) {
         item {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                IconButton(onClick = onBack) { Icon(AppIcons.Back, stringResource(R.string.back)) }
-                Text(stringResource(R.string.about_title), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+            // The sheet's handle, its name, and the way to send it back down.
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                Box(Modifier.padding(top = 4.dp).size(36.dp, 4.dp).clip(RoundedCornerShape(50)).background(MaterialTheme.colorScheme.outlineVariant))
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Text(stringResource(R.string.about_title), Modifier.weight(1f), style = MaterialTheme.typography.titleLarge)
+                    IconButton(onClick = onBack) { Icon(AppIcons.Close, stringResource(R.string.close)) }
+                }
             }
         }
 
         item {
             // The reel's own words are in English whatever the phone's language.
             CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
-                Surface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(18.dp), color = MaterialTheme.colorScheme.surfaceContainer) {
+                Surface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(18.dp), color = MaterialTheme.colorScheme.surfaceContainerHigh) {
                     Column(Modifier.padding(16.dp), Arrangement.spacedBy(6.dp)) {
                         Text(reel.hook, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
                         Text(reel.takeaway, style = MaterialTheme.typography.bodyMedium, color = faint)
@@ -223,7 +231,7 @@ fun ReelDetails(reel: Reel, origin: Library.Origin?, kept: Store.Kept, lesson: L
         items(asked, key = { it.question + it.day + it.answer.hashCode() }) { one ->
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text(one.question, style = MaterialTheme.typography.titleSmall)
-                Surface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(14.dp), color = MaterialTheme.colorScheme.surfaceContainerLow) {
+                Surface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(14.dp), color = MaterialTheme.colorScheme.surfaceContainerHigh) {
                     Text(one.answer, Modifier.padding(12.dp), style = MaterialTheme.typography.bodyMedium)
                 }
             }
@@ -241,11 +249,11 @@ fun ReelDetails(reel: Reel, origin: Library.Origin?, kept: Store.Kept, lesson: L
                     keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send),
                     keyboardActions = KeyboardActions(onSend = { ask() }),
                 )
-                Button(onClick = ::ask, enabled = question.isNotBlank() && !asking) {
+                SparkButton(onClick = ::ask, enabled = question.isNotBlank() && !asking) {
                     Text(stringResource(if (keyed) R.string.ask_send else R.string.ask_wish))
                 }
                 if (asking) {
-                    LinearProgressIndicator(Modifier.fillMaxWidth())
+                    LinearProgressIndicator(Modifier.fillMaxWidth(), color = Amber.fill)
                     Text(stringResource(R.string.ask_waiting), style = MaterialTheme.typography.bodyMedium, color = faint)
                 }
                 if (wished) Text(stringResource(R.string.ask_wished), style = MaterialTheme.typography.bodyMedium, color = faint)

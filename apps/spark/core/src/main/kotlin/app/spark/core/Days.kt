@@ -31,6 +31,34 @@ data class Days(
 
     fun metOn(today: Long): Boolean = met == today
 
+    /** How a day of the week stands: it counted, it was missed and let go, it is today and still open, it was missed, or it hasn't come. */
+    enum class Mark { KEPT, REST, OPEN, MISSED, AHEAD }
+
+    /**
+     * The seven days of the week [today] is in, the first of them [first] days before it,
+     * each as it stands. Only the days of the streak that is still alive are remembered, so
+     * a day before it shows as missed.
+     */
+    fun week(today: Long, first: Int): List<Mark> {
+        // The days of the living streak, walked back from the last one that counted.
+        val kept = HashSet<Long>()
+        var day = this.kept
+        while (streakOn(today) > 0 && kept.size < streak) {
+            if (day != rested) kept += day
+            day--
+        }
+        return (0 until 7).map { i ->
+            val d = today - first + i
+            when {
+                d > today -> Mark.AHEAD
+                d in kept -> Mark.KEPT
+                d == today -> Mark.OPEN
+                d == rested && d > day -> Mark.REST
+                else -> Mark.MISSED
+            }
+        }
+    }
+
     fun watched(today: Long, goal: Int, lessonsLeft: Boolean): Days =
         on(today).let { it.copy(reels = it.reels + 1) }.settle(today, goal, lessonsLeft)
 

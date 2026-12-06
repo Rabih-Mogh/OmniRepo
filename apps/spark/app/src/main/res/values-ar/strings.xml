@@ -5,7 +5,7 @@
 
     <!-- The first screen -->
     <string name="welcome_title">ماذا تريد أن تتعلّم؟</string>
-    <string name="welcome_body">يعرض لك «شرارة» مقاطع قصيرة، ويتعلّم أيّها يشدّ انتباهك، ويحوّل أفضلها إلى دروس تمارسها ولا تكتفي بقراءتها. اكتب كل ما تودّ أن تتعلّمه. يمكنك تغيير القائمة في أي وقت.</string>
+    <string name="welcome_body">مقاطع قصيرة تعلّمك، ودروس تؤدّيها بيدك. اختر بضعة مواضيع لتبدأ بها، أو اكتب ما تريد. يمكنك تغيير القائمة متى شئت.</string>
     <string name="welcome_start">ابدأ</string>
     <string name="wish_hint">موضوع، سؤال، مهارة</string>
     <string name="add">إضافة</string>
@@ -47,7 +47,7 @@
         <item quantity="other">%1$d مقطع آخر يُكمل هدف اليوم.</item>
     </plurals>
     <string name="end_title">هذا كل شيء الآن</string>
-    <string name="end_body">يستطيع «شرارة» أن يكتب مقاطع جديدة بنفسه، بمفتاح مجاني من Google. أعدّه من الشاشة التي خلف سلسلة الأيام، وهناك أيضاً تقول ما تريد أن تتعلّمه.</string>
+    <string name="end_body">يستطيع «شرارة» أن يكتب مقاطع جديدة بنفسه، بمفتاح مجاني من Google. أعدّه من الإعدادات في صفحتك، وهناك أيضاً تقول ما تريد أن تتعلّمه.</string>
     <string name="end_body_key">تُكتب مقاطع أخرى غداً. أخبر «شرارة» بما تريد أن تتعلّمه، وسيأتي فيها.</string>
     <string name="end_wishes">ما أريد أن أتعلّمه</string>
 
@@ -74,15 +74,29 @@
     <string name="tab_feed">المقاطع</string>
     <string name="tab_library">المكتبة</string>
     <string name="tab_you">أنت</string>
-    <string name="tab_options">الخيارات</string>
+    <string name="settings_title">الإعدادات</string>
+    <string name="fold_sent">ما الذي يُرسل، وإلى من</string>
+    <string name="fold_packs">الدفعات المنشورة وقائمة ما أريد</string>
+    <string name="you_week">هذا الأسبوع</string>
+    <string name="you_totals">حتى الآن: مقاطع شاهدتها %1$d، دروس أنهيتها %2$d، مقاطع أعجبتك %3$d.</string>
+    <string name="asked_title">أسئلتك</string>
+    <string name="asked_none">اسأل عن مقطع من نقاطه الثلاث، فيُحفظ السؤال وجوابه هنا.</string>
+    <string name="lesson_next">التالي</string>
+    <string name="lesson_next_take">خذه</string>
+    <string-array name="suggestions">
+        <item>كيف يتعلّم الذكاء الاصطناعي</item>
+        <item>الاحتمالات</item>
+        <item>لماذا ننسى</item>
+        <item>الفضاء</item>
+        <item>المال والنمو</item>
+        <item>قرارات أفضل</item>
+        <item>كيف يعمل الجسم</item>
+    </string-array>
     <string name="lessons_todo">دروس لم تأخذها</string>
     <string name="lessons_todo_none">أخذت كل الدروس المتاحة. تأتي دروس جديدة مع المقاطع الجديدة.</string>
     <string name="lessons_done">دروس أنهيتها</string>
     <string name="liked_title">مقاطع أعجبتك</string>
     <string name="liked_none">اضغط القلب على مقطع فيُحفظ هنا لتعود إليه.</string>
-    <string name="you_seen">مقاطع شاهدتها</string>
-    <string name="you_learned">دروس أنهيتها</string>
-    <string name="you_liked">مقاطع أعجبتك</string>
     <string name="about_title">عن هذا المقطع</string>
     <string name="lean_more">المزيد من مثله</string>
     <string name="lean_fewer">أقل من مثله</string>
@@ -106,7 +120,7 @@
     <string name="about_lesson_again">خذه مرة أخرى</string>
     <string name="ask_title">اسأل عن هذا المقطع</string>
     <string name="ask_about">يذهب سؤالك إلى Gemini مع المقطع، بمفتاحك. تُحفظ الأجوبة هنا.</string>
-    <string name="ask_about_no_key">بمفتاح Gemini (انظر الخيارات) يُجاب السؤال هنا. ومن دونه يمكن أن يُضاف إلى قائمتك ليجيب عنه مقطع قادم.</string>
+    <string name="ask_about_no_key">بمفتاح Gemini (انظر الإعدادات) يُجاب السؤال هنا. ومن دونه يمكن أن يُضاف إلى قائمتك ليجيب عنه مقطع قادم.</string>
     <string name="ask_hint">ماذا تريد أن تعرف؟</string>
     <string name="ask_send">اسأل</string>
     <string name="ask_wish">أضِف إلى ما أريد أن أتعلّمه</string>
@@ -147,7 +161,9 @@
     <!-- Reels written on the phone -->
     <string name="writer_title">مقاطع تُكتب على هذا الهاتف</string>
     <string name="writer_about">بمفتاح مجاني من Google يكتب التطبيق لك مقاطع ودروساً جديدة بنموذج Gemini. لا يطلب ذلك إلا حين توشك مقاطعك على النفاد أو يمضي عليها أكثر من أسبوع، ومرة واحدة في اليوم على الأكثر.</string>
-    <string name="writer_steps">١. افتح Google AI Studio وسجّل الدخول بحساب Google.\n٢. اقبل شروطه. يُنشأ لك مفتاح؛ وإن لم ترَ مفتاحاً فاضغط Create API key.\n٣. انسخ المفتاح والصقه هنا.</string>
+    <string name="writer_step_1">افتح Google AI Studio وسجّل الدخول بحساب Google.</string>
+    <string name="writer_step_2">اقبل شروطه. يُنشأ لك مفتاح؛ وإن لم ترَ مفتاحاً فاضغط Create API key.</string>
+    <string name="writer_step_3">انسخ المفتاح والصقه هنا.</string>
     <string name="writer_open">افتح Google AI Studio</string>
     <string name="writer_key_hint">الصق المفتاح</string>
     <string name="writer_key_save">حفظ</string>
@@ -176,7 +192,7 @@
     <string name="writer_failed_empty">ما وصل خالف قواعد كثيرة فلا يصلح. حاول مرة أخرى.</string>
     <string name="writer_failed_other">ردّ Google بخطأ:</string>
     <string name="writer_privacy">يبقى المفتاح على هذا الهاتف ولا يُرسل إلا إلى Google. يخبر كل طلب Google بما تريد تعلّمه وبالمواضيع التي شدّت انتباهك. في الخطة المجانية قد يستخدم Google ما يُرسل لتحسين منتجاته. تُجلب الصور من ويكيبيديا، ولا يُذكر لها إلا اسم المقالة التي تنتمي إليها كل صورة.</string>
-    <string name="taste_title">ما تعلّمه «شرارة»</string>
+    <string name="taste_title">ما يشدّ انتباهك</string>
     <string name="taste_about">مقدار ما شدّ كل موضوع انتباهك حتى الآن. بهذا تُرتَّب مقاطعك.</string>
     <string name="taste_empty">شاهد بضعة مقاطع أولاً.</string>
     <string name="lessons_score">%1$d/%2$d</string>

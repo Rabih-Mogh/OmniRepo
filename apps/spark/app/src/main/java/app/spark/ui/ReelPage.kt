@@ -5,6 +5,7 @@ import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
@@ -40,11 +41,14 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.SubcomposeLayout
 import androidx.compose.ui.platform.LocalContext
@@ -64,8 +68,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-private val Ink = Color(0xFFFFFFFF)
-private val Night = Color(0xFF0F0F14)
+// What is written on the board.
+private val Lit = Chalk
 
 /**
  * One reel, filling the page. Its hook, its beats and its takeaway come up one after
@@ -138,7 +142,8 @@ fun ReelPage(
 
     // The reels are in English whatever the phone's language, so they always read from the left.
     CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
-        Box(Modifier.fillMaxSize().clip(RoundedCornerShape(28.dp)).background(Brush.verticalGradient(listOf(look.deep, Night)))) {
+        // The board, with the subject's colour washed over its top.
+        Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(lerp(Ink, look.deep, 0.6f), Ink)))) {
         if (behind != null) {
             Image(
                 behind,
@@ -152,7 +157,7 @@ fun ReelPage(
                 contentScale = ContentScale.Crop,
             )
             // The subject's colour over the top of the picture and night over its foot, where most of the words are.
-            Box(Modifier.fillMaxSize().graphicsLayer { alpha = arrived.value }.background(Brush.verticalGradient(listOf(look.deep.copy(alpha = 0.66f), Night.copy(alpha = 0.88f)))))
+            Box(Modifier.fillMaxSize().graphicsLayer { alpha = arrived.value }.background(Brush.verticalGradient(listOf(lerp(Ink, look.deep, 0.5f).copy(alpha = 0.7f), Ink.copy(alpha = 0.9f)))))
         }
         Column(
             Modifier
@@ -171,15 +176,15 @@ fun ReelPage(
                 starts.forEachIndexed { i, start ->
                     val end = starts.getOrElse(i + 1) { 1f }
                     val filled = ((p - start) / (end - start)).coerceIn(0f, 1f)
-                    Box(Modifier.weight(1f).height(3.dp).clip(RoundedCornerShape(50)).background(Ink.copy(alpha = 0.25f))) {
-                        Box(Modifier.fillMaxWidth(filled).height(3.dp).background(Ink))
+                    Box(Modifier.weight(1f).height(3.dp).clip(RoundedCornerShape(50)).background(Lit.copy(alpha = 0.25f))) {
+                        Box(Modifier.fillMaxWidth(filled).height(3.dp).background(Lit))
                     }
                 }
             }
             Row(Modifier.padding(top = 14.dp), Arrangement.spacedBy(10.dp), Alignment.CenterVertically) {
                 Text(
                     topicName(reel.topic),
-                    Modifier.clip(RoundedCornerShape(50)).background(look.glow.copy(alpha = 0.2f)).padding(horizontal = 12.dp, vertical = 5.dp),
+                    Modifier.border(1.dp, look.glow.copy(alpha = 0.8f), RoundedCornerShape(50)).padding(horizontal = 11.dp, vertical = 4.dp),
                     color = look.glow,
                     style = MaterialTheme.typography.labelLarge,
                 )
@@ -188,7 +193,7 @@ fun ReelPage(
                     Kind.PUZZLE -> stringResource(R.string.kind_puzzle)
                     Kind.IDEA -> null
                 }
-                kind?.let { Text(it, color = Ink.copy(alpha = 0.7f), style = MaterialTheme.typography.labelLarge) }
+                kind?.let { Text(it, color = Lit.copy(alpha = 0.7f), style = MaterialTheme.typography.labelLarge) }
             }
 
             // What the reel says, at its usual size or set smaller.
@@ -198,15 +203,16 @@ fun ReelPage(
                     Arrangement.spacedBy(if (compact) 9.dp else 14.dp),
                 ) {
                     reel.visual?.let {
-                        VisualView(it, (p * total / 1600f).coerceIn(0f, 1f), Ink, look.glow, Modifier.padding(bottom = if (compact) 0.dp else 6.dp), compact)
+                        VisualView(it, (p * total / 1600f).coerceIn(0f, 1f), Lit, look.glow, Modifier.padding(bottom = if (compact) 0.dp else 6.dp), compact)
                     }
-                    Text(reel.hook, color = Ink, style = if (compact) MaterialTheme.typography.titleLarge else MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+                    Text(reel.hook, color = Lit, style = if (compact) MaterialTheme.typography.titleLarge else MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
                     reel.beats.forEachIndexed { i, beat ->
                         val a = shown(i + 1)
                         Text(
                             beat,
-                            Modifier.graphicsLayer { alpha = a; translationY = (1f - a) * 12.dp.toPx() },
-                            color = Ink.copy(alpha = 0.92f),
+                            // A line arrives by coming into view where it stands. The drawing above is what moves.
+                            Modifier.graphicsLayer { alpha = a },
+                            color = Lit.copy(alpha = 0.92f),
                             style = if (compact) MaterialTheme.typography.bodyMedium else MaterialTheme.typography.bodyLarge,
                         )
                     }
@@ -215,11 +221,11 @@ fun ReelPage(
                         Text(
                             reel.takeaway,
                             Modifier
-                                .graphicsLayer { alpha = a; translationY = (1f - a) * 12.dp.toPx() }
+                                .graphicsLayer { alpha = a }
                                 .fillMaxWidth()
-                                .clip(RoundedCornerShape(16.dp))
-                                .background(look.glow.copy(alpha = 0.16f))
-                                .padding(if (compact) 10.dp else 14.dp),
+                                // The sentence to keep, marked off by a rule down its side in the subject's colour.
+                                .drawBehind { drawRect(look.glow, size = Size(2.5.dp.toPx(), size.height)) }
+                                .padding(start = 12.dp, top = 2.dp, bottom = 2.dp),
                             color = look.glow,
                             style = if (compact) MaterialTheme.typography.titleSmall else MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.SemiBold,
@@ -240,7 +246,7 @@ fun ReelPage(
                         Text(
                             stringResource(R.string.reel_source, it.title),
                             Modifier.clickable(onClick = onSource).padding(vertical = 4.dp),
-                            color = Ink.copy(alpha = 0.7f),
+                            color = Lit.copy(alpha = 0.7f),
                             style = MaterialTheme.typography.labelLarge,
                             textDecoration = TextDecoration.Underline,
                         )
@@ -270,20 +276,20 @@ fun ReelPage(
                     Icon(
                         if (liked) AppIcons.Heart else AppIcons.HeartOutline,
                         stringResource(if (liked) R.string.reel_liked else R.string.reel_like),
-                        tint = if (liked) look.glow else Ink,
+                        tint = if (liked) look.glow else Lit,
                     )
                 }
                 IconButton(onClick = {
                     feel(Chime.POP)
                     onLess()
-                }) { Icon(AppIcons.Less, stringResource(R.string.reel_less), tint = Ink.copy(alpha = 0.8f)) }
-                IconButton(onClick = onMore) { Icon(AppIcons.More, stringResource(R.string.reel_more), tint = Ink.copy(alpha = 0.8f)) }
+                }) { Icon(AppIcons.Less, stringResource(R.string.reel_less), tint = Lit.copy(alpha = 0.8f)) }
+                IconButton(onClick = onMore) { Icon(AppIcons.More, stringResource(R.string.reel_more), tint = Lit.copy(alpha = 0.8f)) }
                 Spacer(Modifier.weight(1f))
                 if (lessonDone != null) {
                     Button(onClick = {
                         feel(Chime.TAP)
                         onLesson()
-                    }, colors = ButtonDefaults.buttonColors(containerColor = look.glow, contentColor = Night)) {
+                    }, colors = ButtonDefaults.buttonColors(containerColor = Amber.fill, contentColor = Amber.on)) {
                         if (lessonDone) {
                             Icon(AppIcons.Check, null, Modifier.padding(end = 6.dp).width(18.dp))
                         }
