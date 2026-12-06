@@ -76,3 +76,9 @@ I would like a cup of coffee, please.
 It's nice to meet you.
 What time does the meeting start?
 I'm going to the store this afternoon.
+
+## Passages
+Every morning I walk to the station, buy a cup of coffee, and wait for the train. It is usually on time, but today it was late, so I called the office to let them know.
+My brother lives in a small town near the river. We visit him three or four times a year, and the weather is always better there than it is in the city.
+Thank you for coming to the meeting this afternoon. First I would like to go through the numbers from last month, and then we can talk about the plans for the summer.
+When I was a child, I thought that learning another language would be easy. Now I know that it takes practice every day, and that the hardest part is the sound of it.

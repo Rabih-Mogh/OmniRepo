@@ -47,6 +47,7 @@ fun SetupScreen(vm: PracticeViewModel) {
         verticalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterVertically),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
+        Glyph("θ")
         Text("Accent Coach", style = MaterialTheme.typography.headlineLarge, color = MaterialTheme.colorScheme.primary)
         Text(
             "Say a sentence and see the sounds you made, next to how a native American speaker says them. " +

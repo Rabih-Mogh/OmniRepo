@@ -5,7 +5,8 @@ every word in a word list, for the words people add themselves.
 The words come from the system's word list (/usr/share/dict/words, Webster's Second,
 in the public domain) and their phonemes from espeak-ng (en-us), spelt in the
 recogniser's own symbols like the sentences'. Each line is a word, a tab, and its
-phonemes with spaces between; the lines are sorted, so the app can stop reading at the
+phonemes with spaces between, the vowel of the stressed syllable of a longer word
+carrying espeak-ng's mark (ˈ); the lines are sorted, so the app can stop reading at the
 first word past the one it is looking for. Needs espeak-ng on the PATH.
 
     python3 tools/make_dictionary.py [word list]
@@ -16,27 +17,11 @@ import sys
 import tempfile
 from pathlib import Path
 
-from make_sentences import MARKS, SPLIT, VOCAB
+from make_sentences import VOCAB, VOWELS, tokenize_stressed
 
 ROOT = Path(__file__).resolve().parent.parent
 OUT = ROOT / "app/src/main/assets/dictionary.txt"
 WORDS = Path("/usr/share/dict/words")
-
-
-def tokenize(ipa, vocab, max_len):
-    """The word's phonemes, or None if espeak wrote a symbol the recogniser doesn't have."""
-    s = "".join(c for c in ipa if c not in MARKS)
-    out, i = [], 0
-    while i < len(s):
-        for n in range(min(max_len, len(s) - i), 0, -1):
-            # Don't take a match that would leave a length mark on its own ("ju" + "ː").
-            if s[i:i + n] in vocab and s[i + n:i + n + 1] != "ː":
-                out.append(s[i:i + n])
-                i += n
-                break
-        else:
-            return None
-    return [p for t in out for p in SPLIT.get(t, [t])]
 
 
 def main():
@@ -59,8 +44,11 @@ def main():
     lines, left_out = [], 0
     for word, ipa in zip(words, said):
         # "(fr)" and the like mark a word espeak said in another language's voice.
-        phonemes = None if "(" in ipa else tokenize(ipa.strip(), vocab, max_len)
-        if phonemes:
+        told = None if "(" in ipa else tokenize_stressed(ipa.strip(), vocab, max_len, strict=True)
+        if told and told[0]:
+            phonemes, stresses = told
+            if stresses and sum(p[0] in VOWELS for p in phonemes) > 1:
+                phonemes[stresses[0]] = "ˈ" + phonemes[stresses[0]]
             lines.append(f"{word}\t{' '.join(phonemes)}\n")
         else:
             left_out += 1

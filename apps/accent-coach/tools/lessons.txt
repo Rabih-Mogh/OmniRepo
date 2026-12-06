@@ -7,6 +7,13 @@
 # slip:  the slip most often made with it
 # words: words with the sound, said one at a time
 # pairs: pairs of words that differ only in the sound (first word has it); optional
+#
+# A lesson can be on several sounds or runs of sounds: write them after the title with
+# commas between, the sounds of a run with spaces between ("s t ɹ, s p ɹ"). A fourth
+# part, "start" or "end", has them judged only there in a word.
+# "### <name>" starts a group of lessons, listed under that heading.
+
+### Consonants
 
 ## th | TH as in think | θ
 made: Put the tip of your tongue lightly between your teeth, or against the edge of the top ones, and blow. The air keeps flowing over the tongue; nothing stops it. Your voice is off: a hand on your throat feels no buzz.
@@ -24,7 +31,7 @@ pairs: then/den, they/day, breathe/breeze
 made: Pull your tongue back and up, with its sides against your upper back teeth, and round your lips a little. The tip touches nothing. The sound is held and smooth, and after a vowel (car, more) it is still said.
 slip: Letting the tip tap or trill against the roof of the mouth, making it in the throat, or leaving it out after a vowel. If the tip touches anything, it isn't the American R.
 words: red, right, sorry, very, car, more
-pairs: right/light, red/led, pray/play
+pairs: right/light, rock/lock, pray/play
 
 ## l | L as in light | l
 made: Press the tip of your tongue on the ridge behind your top teeth and let your voice flow round the sides of the tongue. At the end of a word (feel, full) the back of the tongue also lifts, which makes the L darker; the tip still goes up.
@@ -44,6 +51,54 @@ slip: Letting the top teeth touch the bottom lip, which gives "v" (vater for wat
 words: we, water, window, away, always, twelve
 pairs: west/vest, wet/vet, wine/vine
 
+## p | P as in pen | p
+made: Close both lips, let the air build up behind them, then let it burst out. Your voice is off, and at the start of a word the burst comes with a puff of air: a hand in front of your mouth feels it.
+slip: Turning the voice on, which gives "b" (pen as "ben", park as "bark"), or letting it out with no puff, which sounds like "b" to an American ear.
+words: pen, paper, people, happy, stop, cup
+pairs: pat/bat, pear/bear, pie/buy
+
+## ch | CH as in chair | tʃ
+made: Start as for "t", with the tip of your tongue on the ridge behind your top teeth, and let go into "sh" with your lips pushed forward. It is one quick sound, and your voice is off.
+slip: Leaving out the stop at the start, which gives "sh" (chair as "share", watch as "wash").
+words: chair, cheese, teacher, kitchen, much, lunch
+pairs: chip/ship, cheap/sheep, watch/wash
+
+## j | J as in job | dʒ
+made: The same movement as CH, with your voice on: start as for "d" and let go into a buzzing "zh". At the end of a word (age, bridge) the buzz carries on to the end.
+slip: Leaving the voice off, which gives "ch" (joke as "choke"), leaving out the stop, which gives the soft "zh" of French, or saying "y" (job as "yob").
+words: job, just, enjoy, age, large, bridge
+pairs: joke/choke, jeep/cheap, gin/chin
+
+## sh | SH as in she | ʃ
+made: Push your lips forward a little and pull your tongue back from the "s" place, so that the air rushes over its wide middle. Your voice is off. It is the sound for telling someone to be quiet.
+slip: Keeping the tongue forward and the lips flat, which gives "s" (she as "see", ship as "sip").
+words: she, shop, fish, wash, station, sure
+pairs: she/see, ship/sip, shoe/sue
+
+## z | Z as in zoo | z
+made: Exactly as for "s", the tongue just behind the top teeth and the air hissing over it, but with your voice on: a hand on your throat feels the buzz. The spelling is often S: is, was, please, busy, and most plurals.
+slip: Leaving the voice off, so that it stays an "s" (zoo as "sue", eyes as "ice"), above all at the end of a word.
+words: zoo, easy, busy, is, was, please
+pairs: zoo/sue, zip/sip, eyes/ice
+
+## ng | NG as in sing | ŋ
+made: Lift the back of your tongue against the soft roof of your mouth, as for "g", but let the air and your voice out through your nose. Hold it there; the tip of the tongue stays down.
+slip: Lifting the tip instead, which gives "n" (sing as "sin"), or letting go into a hard "g" or "k" at the end (sing-g).
+words: sing, long, thing, morning, young, bring
+pairs: sing/sin, thing/thin, wing/win
+
+## h | H as in house | h
+made: Just breath. Open your mouth in the shape of the vowel that comes next and let air out before your voice starts. Nothing in the mouth or throat narrows.
+slip: Scraping it at the back of the mouth, as in the Spanish J or the German "ach", or dropping it (house as "ouse").
+words: house, happy, hello, behind, who, help, how, hot, ahead
+
+## flap-t | The American T in water | ɾ
+made: Between two vowels, when the second is unstressed, Americans don't make a full T. The tip of the tongue flicks once against the ridge behind the top teeth, with the voice on, and it sounds like a very quick "d": water as "wadder", city as "siddy".
+slip: A crisp T with a puff of air (wa-ter), which sounds careful or British, or a rolled R.
+words: water, better, city, little, butter, later, pretty, meeting, bottle
+
+### Vowels
+
 ## short-i | Short i as in sit | ɪ
 made: A short, relaxed vowel. Your tongue is a little lower than for "ee", your lips are loose and your jaw drops slightly. It is over quickly.
 slip: Smiling and tensing, which turns it into the long "ee" (sit as "seat", ship as "sheep").
@@ -55,6 +110,12 @@ made: Spread your lips as if smiling, with your tongue high and forward and its 
 slip: Saying it short and relaxed, which turns it into the short i (seat as "sit", leave as "live").
 words: see, green, leave, please, people, teacher
 pairs: seat/sit, sheep/ship, heat/hit
+
+## bed | The vowel in bed | ɛ
+made: A short "eh" with your mouth half open and your lips relaxed. Your tongue is in the middle of its height: lower than for the short i, higher than for the vowel in cat.
+slip: Opening too far, which gives the cat vowel (bed as "bad"), or closing too far, which gives the short i (set as "sit").
+words: bed, red, ten, friend, said, many
+pairs: bed/bad, pen/pan, set/sit
 
 ## cat | The vowel in cat | æ
 made: Drop your jaw and spread your lips, with your tongue low and pushed forward, its tip behind your bottom teeth. It sits between "eh" and "ah", and is longer than you'd expect.
@@ -68,6 +129,35 @@ slip: Opening wide, which gives "ah" (cup as "cop"), or rounding the lips into a
 words: cup, lunch, mother, come, enough, Sunday
 pairs: cup/cop, luck/lock, cut/cat
 
+## hot | The vowel in hot | ɑː
+made: Open your mouth wide, as for the doctor, with your tongue low and far back and your lips not rounded: "ah". Americans say it for most short O spellings: hot, stop, job.
+slip: Rounding the lips into an "o" because of the spelling, as in British English, or not opening enough, which gives the cup vowel (hot as "hut").
+words: hot, stop, job, clock, father, body
+pairs: hot/hut, cot/cut, lock/luck
+
+## short-oo | Short oo as in book | ʊ
+made: A short, relaxed vowel. Your lips are only loosely rounded and your tongue is a little lower and further forward than for the long oo. It is over quickly.
+slip: Rounding tightly and holding it, which turns it into the long oo (full as "fool", look as "Luke").
+words: book, good, look, put, woman, could
+pairs: full/fool, pull/pool, look/Luke
+
+## long-oo | Long oo as in food | uː
+made: Round your lips into a small tight circle, with the back of your tongue high, and hold the sound.
+slip: Saying it short with loose lips, which turns it into the short oo (fool as "full", pool as "pull").
+words: food, blue, school, two, move, soon
+pairs: fool/full, pool/pull, Luke/look
+
+## bird | The vowel in bird | ɜː
+made: This vowel is an R held as a vowel. Pull your tongue back and up as for the American R, round your lips a little, and keep it there for the whole sound: there is no separate vowel before the R. Bird, word, girl, work and learn all have it, whatever the spelling.
+slip: Saying the vowel the spelling shows and then an R (bird as "beerd", work as "work" with an "o"), or leaving the R out.
+words: bird, word, girl, work, learn, first
+pairs: bird/bed, work/walk, hurt/hot
+
+## schwa | The weak "uh" in sofa | ə
+made: The commonest vowel in English, and the laziest: a very short "uh" with the mouth barely open and nothing tensed. It is what most vowels turn into in a syllable that isn't stressed, whatever letter is written: the A of sofa, the O of lemon, the first O of today.
+slip: Giving the written vowel its full value (today as "too-day", police as "poh-lice"). Stressed syllables only stand out when the others are weak.
+words: sofa, problem, support, tonight, lemon, today, police, second, banana
+
 ## ay | The glide in day | eɪ
 made: Two vowels run together. Start at "eh" with your mouth half open, then close your jaw and lift your tongue towards "ee". The first part is the longer one.
 slip: Holding one flat "e" and never gliding (late as "let").
@@ -80,18 +170,20 @@ slip: Holding one flat "o" with the lips still, or opening it into "aw" (note as
 words: go, home, phone, slow, window, open
 pairs: note/not, hope/hop, coat/cot
 
-## flap-t | The American T in water | ɾ
-made: Between two vowels, when the second is unstressed, Americans don't make a full T. The tip of the tongue flicks once against the ridge behind the top teeth, with the voice on, and it sounds like a very quick "d": water as "wadder", city as "siddy".
-slip: A crisp T with a puff of air (wa-ter), which sounds careful or British, or a rolled R.
-words: water, better, city, little, butter, later, pretty, meeting, bottle
+### Endings and consonants together
 
-## ng | NG as in sing | ŋ
-made: Lift the back of your tongue against the soft roof of your mouth, as for "g", but let the air and your voice out through your nose. Hold it there; the tip of the tongue stays down.
-slip: Lifting the tip instead, which gives "n" (sing as "sin"), or letting go into a hard "g" or "k" at the end (sing-g).
-words: sing, long, thing, morning, young, bring
-pairs: sing/sin, thing/thin, wing/win
+## voiced-ends | Voiced endings | b, d, ɡ, v, z | end
+made: A word that ends in B, D, G, V or Z keeps the voice on to its very end: a hand on your throat feels the buzz until the sound stops. The vowel before it is also held longer than before P, T, K, F or S, and that length is much of what a native ear goes by.
+slip: Switching the voice off for the last sound, so that bed becomes "bet", bag becomes "back" and have becomes "haf". Many languages do this to every last consonant.
+words: bad, dog, job, love, is, food
+pairs: bed/bet, bag/back, cab/cap
 
-## h | H as in house | h
-made: Just breath. Open your mouth in the shape of the vowel that comes next and let air out before your voice starts. Nothing in the mouth or throat narrows.
-slip: Scraping it at the back of the mouth, as in the Spanish J or the German "ach", or dropping it (house as "ouse").
-words: house, happy, hello, behind, who, help, how, hot, ahead
+## start-clusters | Consonants together at the start | s t ɹ, s p ɹ, s k ɹ, s p l, s t, s p, s k | start
+made: English starts words with two or three consonants and no vowel between them: stop, speak, street, spring. Go straight from the hiss of the S into the next consonant, and from that into the R or L, keeping the voice off until the vowel.
+slip: Putting a short vowel in front (street as "es-treet") or between the consonants (as "sit-reet"). Either adds a syllable the word doesn't have.
+words: stop, speak, school, sky, street, strong, spring, screen, split
+
+## end-clusters | Consonants together at the end | s k t, k s t, s t s, s k s, n θ, l d, n d z, l p t, k s θ | end
+made: Words also end in two or three consonants: asked, next, tests, months. Say each one, lightly, and stop on the last: no vowel follows it. It helps to say the word slowly at first, feeling the tongue move from one place to the next.
+slip: Leaving one out (asked as "ast", next as "nex") or adding a vowel after the last or between them (as "ask-ed").
+words: asked, next, tests, desks, month, world, hands, helped, sixth

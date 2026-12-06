@@ -110,7 +110,8 @@
      "ɾ",
      "iə",
      "θ"
-    ]
+    ],
+    "stress": 1
    }
   ]
  },
@@ -137,7 +138,8 @@
      "ə",
      "ɹ",
      "z"
-    ]
+    ],
+    "stress": 2
    },
    {
     "text": "were",
@@ -170,7 +172,8 @@
      "z",
      "d",
      "eɪ"
-    ]
+    ],
+    "stress": 1
    }
   ]
  },
@@ -218,7 +221,8 @@
      "θ",
      "d",
      "eɪ"
-    ]
+    ],
+    "stress": 1
    },
    {
     "text": "breakfast.",
@@ -231,7 +235,8 @@
      "ə",
      "s",
      "t"
-    ]
+    ],
+    "stress": 2
    }
   ]
  },
@@ -256,7 +261,8 @@
      "ə",
      "ɹ",
      "ɹ"
-    ]
+    ],
+    "stress": 1
    },
    {
     "text": "is",
@@ -273,7 +279,8 @@
      "ɾ",
      "ə",
      "ɹ"
-    ]
+    ],
+    "stress": 1
    },
    {
     "text": "than",
@@ -344,7 +351,8 @@
      "aʊ",
      "n",
      "d"
-    ]
+    ],
+    "stress": 3
    },
    {
     "text": "the",
@@ -362,7 +370,8 @@
      "n",
      "ə",
      "ɹ"
-    ]
+    ],
+    "stress": 1
    }
   ]
  },
@@ -409,7 +418,8 @@
      "ɛ",
      "ɹ",
      "i"
-    ]
+    ],
+    "stress": 1
    },
    {
     "text": "early.",
@@ -417,7 +427,8 @@
      "ɜː",
      "l",
      "i"
-    ]
+    ],
+    "stress": 0
    }
   ]
  },
@@ -433,7 +444,8 @@
      "ɔː",
      "ɹ",
      "i"
-    ]
+    ],
+    "stress": 1
    },
    {
     "text": "wrote",
@@ -456,7 +468,8 @@
      "iə",
      "l",
      "i"
-    ]
+    ],
+    "stress": 1
    },
    {
     "text": "short",
@@ -476,7 +489,8 @@
      "ɔː",
      "ɹ",
      "t"
-    ]
+    ],
+    "stress": 3
    }
   ]
  },
@@ -509,7 +523,8 @@
      "t",
      "ə",
      "ɹ"
-    ]
+    ],
+    "stress": 0
    },
    {
     "text": "the",
@@ -558,7 +573,8 @@
      "ə",
      "ɹ",
      "ɹ"
-    ]
+    ],
+    "stress": 0
    },
    {
     "text": "arrived",
@@ -569,7 +585,8 @@
      "aɪ",
      "v",
      "d"
-    ]
+    ],
+    "stress": 3
    },
    {
     "text": "on",
@@ -586,7 +603,8 @@
      "z",
      "d",
      "eɪ"
-    ]
+    ],
+    "stress": 1
    },
    {
     "text": "morning.",
@@ -597,7 +615,8 @@
      "n",
      "ɪ",
      "ŋ"
-    ]
+    ],
+    "stress": 1
    }
   ]
  },
@@ -614,7 +633,8 @@
      "ɾ",
      "ə",
      "l"
-    ]
+    ],
+    "stress": 1
    },
    {
     "text": "Lily",
@@ -623,7 +643,8 @@
      "ɪ",
      "l",
      "i"
-    ]
+    ],
+    "stress": 1
    },
    {
     "text": "likes",
@@ -641,7 +662,8 @@
      "ɛ",
      "l",
      "oʊ"
-    ]
+    ],
+    "stress": 1
    },
    {
     "text": "lemons.",
@@ -652,7 +674,8 @@
      "ə",
      "n",
      "z"
-    ]
+    ],
+    "stress": 1
    }
   ]
  },
@@ -693,7 +716,8 @@
      "ɾ",
      "ə",
      "l"
-    ]
+    ],
+    "stress": 1
    },
    {
     "text": "with",
@@ -782,7 +806,8 @@
      "p",
      "ə",
      "l"
-    ]
+    ],
+    "stress": 1
    }
   ]
  },
@@ -798,7 +823,8 @@
      "uː",
      "s",
      "i"
-    ]
+    ],
+    "stress": 1
    },
    {
     "text": "will",
@@ -831,7 +857,8 @@
      "ɾ",
      "ə",
      "ɹ"
-    ]
+    ],
+    "stress": 1
    }
   ]
  },
@@ -857,7 +884,8 @@
      "ɾ",
      "ᵻ",
      "d"
-    ]
+    ],
+    "stress": 1
    },
    {
     "text": "a",
@@ -872,7 +900,8 @@
      "ɛ",
      "ɹ",
      "i"
-    ]
+    ],
+    "stress": 1
    },
    {
     "text": "wide",
@@ -889,7 +918,8 @@
      "æ",
      "l",
      "i"
-    ]
+    ],
+    "stress": 1
    }
   ]
  },
@@ -907,7 +937,8 @@
      "t",
      "ə",
      "ɹ"
-    ]
+    ],
+    "stress": 1
    },
    {
     "text": "waved",
@@ -1002,7 +1033,8 @@
      "n",
      "d",
      "oʊ"
-    ]
+    ],
+    "stress": 1
    },
    {
     "text": "open?",
@@ -1011,7 +1043,8 @@
      "p",
      "ə",
      "n"
-    ]
+    ],
+    "stress": 0
    }
   ]
  },
@@ -1051,7 +1084,8 @@
      "ɛ",
      "ɹ",
      "i"
-    ]
+    ],
+    "stress": 1
    },
    {
     "text": "wary",
@@ -1060,7 +1094,8 @@
      "ɛ",
      "ɹ",
      "i"
-    ]
+    ],
+    "stress": 1
    },
    {
     "text": "of",
@@ -1084,7 +1119,8 @@
      "l",
      "ɪ",
      "dʒ"
-    ]
+    ],
+    "stress": 1
    }
   ]
  },
@@ -1184,7 +1220,8 @@
      "n",
      "ɪ",
      "t"
-    ]
+    ],
+    "stress": 1
    }
   ]
  },
@@ -1561,7 +1598,8 @@
      "ð",
      "ə",
      "ɹ"
-    ]
+    ],
+    "stress": 2
    },
    {
     "text": "lost",
@@ -1605,7 +1643,8 @@
      "n",
      "d",
      "eɪ"
-    ]
+    ],
+    "stress": 1
    }
   ]
  },
@@ -1706,7 +1745,8 @@
      "ɔ",
      "f",
      "i"
-    ]
+    ],
+    "stress": 1
    },
    {
     "text": "from",
@@ -1908,7 +1948,8 @@
      "n",
      "d",
      "oʊ"
-    ]
+    ],
+    "stress": 1
    },
    {
     "text": "slowly.",
@@ -1918,7 +1959,8 @@
      "oʊ",
      "l",
      "i"
-    ]
+    ],
+    "stress": 2
    }
   ]
  },
@@ -2066,7 +2108,8 @@
      "ɾ",
      "ə",
      "l"
-    ]
+    ],
+    "stress": 1
    },
    {
     "text": "water",
@@ -2077,7 +2120,8 @@
      "ə",
      "ɹ",
      "ɹ"
-    ]
+    ],
+    "stress": 1
    },
    {
     "text": "in",
@@ -2101,7 +2145,8 @@
      "ɾ",
      "ə",
      "l"
-    ]
+    ],
+    "stress": 1
    }
   ]
  },
@@ -2125,7 +2170,8 @@
      "ð",
      "ə",
      "ɹ"
-    ]
+    ],
+    "stress": 1
    },
    {
     "text": "get",
@@ -2149,7 +2195,8 @@
      "ɾ",
      "ə",
      "ɹ"
-    ]
+    ],
+    "stress": 1
    },
    {
     "text": "city",
@@ -2158,7 +2205,8 @@
      "ɪ",
      "ɾ",
      "i"
-    ]
+    ],
+    "stress": 1
    },
    {
     "text": "map.",
@@ -2183,7 +2231,8 @@
      "ɾ",
      "ə",
      "ɹ"
-    ]
+    ],
+    "stress": 1
    },
    {
     "text": "bought",
@@ -2222,7 +2271,8 @@
      "ɾ",
      "ə",
      "ɹ"
-    ]
+    ],
+    "stress": 1
    }
   ]
  },
@@ -2253,7 +2303,8 @@
      "ɪ",
      "ɾ",
      "i"
-    ]
+    ],
+    "stress": 2
    },
    {
     "text": "little",
@@ -2263,7 +2314,8 @@
      "ɾ",
      "ə",
      "l"
-    ]
+    ],
+    "stress": 1
    },
    {
     "text": "kitty.",
@@ -2272,7 +2324,8 @@
      "ɪ",
      "ɾ",
      "i"
-    ]
+    ],
+    "stress": 1
    }
   ]
  },
@@ -2620,7 +2673,8 @@
      "ŋ",
      "ɪ",
      "ŋ"
-    ]
+    ],
+    "stress": 1
    }
   ]
  },
@@ -2660,7 +2714,8 @@
      "ŋ",
      "ɪ",
      "ŋ"
-    ]
+    ],
+    "stress": 2
    },
    {
     "text": "something.",
@@ -2671,7 +2726,8 @@
      "θ",
      "ɪ",
      "ŋ"
-    ]
+    ],
+    "stress": 1
    }
   ]
  },
@@ -2687,7 +2743,8 @@
      "æ",
      "ɹ",
      "i"
-    ]
+    ],
+    "stress": 1
    },
    {
     "text": "hopes",
@@ -2728,7 +2785,8 @@
      "ɪ",
      "d",
      "eɪ"
-    ]
+    ],
+    "stress": 1
    }
   ]
  },
@@ -2791,7 +2849,8 @@
      "ʃ",
      "ə",
      "n"
-    ]
+    ],
+    "stress": 2
    },
    {
     "text": "is?",
@@ -2857,7 +2916,8 @@
      "ɔ",
      "f",
      "i"
-    ]
+    ],
+    "stress": 1
    },
    {
     "text": "please.",
@@ -2879,7 +2939,8 @@
     "text": "It's",
     "phonemes": [
      "ɪ",
-     "ts"
+     "t",
+     "s"
     ]
    },
    {
@@ -2958,7 +3019,8 @@
      "ɾ",
      "ɪ",
      "ŋ"
-    ]
+    ],
+    "stress": 1
    },
    {
     "text": "start?",
@@ -3035,6 +3097,1141 @@
      "n",
      "uː",
      "n"
+    ],
+    "stress": 6
+   }
+  ]
+ },
+ {
+  "id": "s052",
+  "focus": "Passages",
+  "text": "Every morning I walk to the station, buy a cup of coffee, and wait for the train. It is usually on time, but today it was late, so I called the office to let them know.",
+  "words": [
+   {
+    "text": "Every",
+    "phonemes": [
+     "ɛ",
+     "v",
+     "ɹ",
+     "i"
+    ],
+    "stress": 0
+   },
+   {
+    "text": "morning",
+    "phonemes": [
+     "m",
+     "ɔː",
+     "ɹ",
+     "n",
+     "ɪ",
+     "ŋ"
+    ],
+    "stress": 1
+   },
+   {
+    "text": "I",
+    "phonemes": [
+     "aɪ"
+    ]
+   },
+   {
+    "text": "walk",
+    "phonemes": [
+     "w",
+     "ɔː",
+     "k"
+    ]
+   },
+   {
+    "text": "to",
+    "phonemes": [
+     "t",
+     "ə"
+    ]
+   },
+   {
+    "text": "the",
+    "phonemes": [
+     "ð",
+     "ə"
+    ]
+   },
+   {
+    "text": "station,",
+    "phonemes": [
+     "s",
+     "t",
+     "eɪ",
+     "ʃ",
+     "ə",
+     "n"
+    ],
+    "stress": 2
+   },
+   {
+    "text": "buy",
+    "phonemes": [
+     "b",
+     "aɪ"
+    ]
+   },
+   {
+    "text": "a",
+    "phonemes": [
+     "ɐ"
+    ]
+   },
+   {
+    "text": "cup",
+    "phonemes": [
+     "k",
+     "ʌ",
+     "p"
+    ]
+   },
+   {
+    "text": "of",
+    "phonemes": [
+     "ʌ",
+     "v"
+    ]
+   },
+   {
+    "text": "coffee,",
+    "phonemes": [
+     "k",
+     "ɔ",
+     "f",
+     "i"
+    ],
+    "stress": 1
+   },
+   {
+    "text": "and",
+    "phonemes": [
+     "æ",
+     "n",
+     "d"
+    ]
+   },
+   {
+    "text": "wait",
+    "phonemes": [
+     "w",
+     "eɪ",
+     "t"
+    ]
+   },
+   {
+    "text": "for",
+    "phonemes": [
+     "f",
+     "ə",
+     "ɹ"
+    ]
+   },
+   {
+    "text": "the",
+    "phonemes": [
+     "ð",
+     "ə"
+    ]
+   },
+   {
+    "text": "train.",
+    "phonemes": [
+     "t",
+     "ɹ",
+     "eɪ",
+     "n"
+    ]
+   },
+   {
+    "text": "It",
+    "phonemes": [
+     "ɪ",
+     "ɾ"
+    ]
+   },
+   {
+    "text": "is",
+    "phonemes": [
+     "ɪ",
+     "z"
+    ]
+   },
+   {
+    "text": "usually",
+    "phonemes": [
+     "j",
+     "uː",
+     "ʒ",
+     "uː",
+     "ə",
+     "l",
+     "i"
+    ],
+    "stress": 1
+   },
+   {
+    "text": "on",
+    "phonemes": [
+     "ɔ",
+     "n"
+    ]
+   },
+   {
+    "text": "time,",
+    "phonemes": [
+     "t",
+     "aɪ",
+     "m"
+    ]
+   },
+   {
+    "text": "but",
+    "phonemes": [
+     "b",
+     "ʌ",
+     "t"
+    ]
+   },
+   {
+    "text": "today",
+    "phonemes": [
+     "t",
+     "ə",
+     "d",
+     "eɪ"
+    ],
+    "stress": 3
+   },
+   {
+    "text": "it",
+    "phonemes": [
+     "ɪ",
+     "t"
+    ]
+   },
+   {
+    "text": "was",
+    "phonemes": [
+     "w",
+     "ʌ",
+     "z"
+    ]
+   },
+   {
+    "text": "late,",
+    "phonemes": [
+     "l",
+     "eɪ",
+     "t"
+    ]
+   },
+   {
+    "text": "so",
+    "phonemes": [
+     "s",
+     "oʊ"
+    ]
+   },
+   {
+    "text": "I",
+    "phonemes": [
+     "aɪ"
+    ]
+   },
+   {
+    "text": "called",
+    "phonemes": [
+     "k",
+     "ɔː",
+     "l",
+     "d"
+    ]
+   },
+   {
+    "text": "the",
+    "phonemes": [
+     "ð",
+     "ɪ"
+    ]
+   },
+   {
+    "text": "office",
+    "phonemes": [
+     "ɑː",
+     "f",
+     "ɪ",
+     "s"
+    ],
+    "stress": 0
+   },
+   {
+    "text": "to",
+    "phonemes": [
+     "t",
+     "ə"
+    ]
+   },
+   {
+    "text": "let",
+    "phonemes": [
+     "l",
+     "ɛ",
+     "t"
+    ]
+   },
+   {
+    "text": "them",
+    "phonemes": [
+     "ð",
+     "ɛ",
+     "m"
+    ]
+   },
+   {
+    "text": "know.",
+    "phonemes": [
+     "n",
+     "oʊ"
+    ]
+   }
+  ]
+ },
+ {
+  "id": "s053",
+  "focus": "Passages",
+  "text": "My brother lives in a small town near the river. We visit him three or four times a year, and the weather is always better there than it is in the city.",
+  "words": [
+   {
+    "text": "My",
+    "phonemes": [
+     "m",
+     "aɪ"
+    ]
+   },
+   {
+    "text": "brother",
+    "phonemes": [
+     "b",
+     "ɹ",
+     "ʌ",
+     "ð",
+     "ə",
+     "ɹ"
+    ],
+    "stress": 2
+   },
+   {
+    "text": "lives",
+    "phonemes": [
+     "l",
+     "aɪ",
+     "v",
+     "z"
+    ]
+   },
+   {
+    "text": "in",
+    "phonemes": [
+     "ɪ",
+     "n"
+    ]
+   },
+   {
+    "text": "a",
+    "phonemes": [
+     "ɐ"
+    ]
+   },
+   {
+    "text": "small",
+    "phonemes": [
+     "s",
+     "m",
+     "ɔː",
+     "l"
+    ]
+   },
+   {
+    "text": "town",
+    "phonemes": [
+     "t",
+     "aʊ",
+     "n"
+    ]
+   },
+   {
+    "text": "near",
+    "phonemes": [
+     "n",
+     "ɪ",
+     "ɹ"
+    ]
+   },
+   {
+    "text": "the",
+    "phonemes": [
+     "ð",
+     "ə"
+    ]
+   },
+   {
+    "text": "river.",
+    "phonemes": [
+     "ɹ",
+     "ɪ",
+     "v",
+     "ə",
+     "ɹ"
+    ],
+    "stress": 1
+   },
+   {
+    "text": "We",
+    "phonemes": [
+     "w",
+     "iː"
+    ]
+   },
+   {
+    "text": "visit",
+    "phonemes": [
+     "v",
+     "ɪ",
+     "z",
+     "ɪ",
+     "t"
+    ],
+    "stress": 1
+   },
+   {
+    "text": "him",
+    "phonemes": [
+     "h",
+     "ɪ",
+     "m"
+    ]
+   },
+   {
+    "text": "three",
+    "phonemes": [
+     "θ",
+     "ɹ",
+     "iː"
+    ]
+   },
+   {
+    "text": "or",
+    "phonemes": [
+     "ɔː",
+     "ɹ"
+    ]
+   },
+   {
+    "text": "four",
+    "phonemes": [
+     "f",
+     "ɔː",
+     "ɹ"
+    ]
+   },
+   {
+    "text": "times",
+    "phonemes": [
+     "t",
+     "aɪ",
+     "m",
+     "z"
+    ]
+   },
+   {
+    "text": "a",
+    "phonemes": [
+     "ɐ"
+    ]
+   },
+   {
+    "text": "year,",
+    "phonemes": [
+     "j",
+     "ɪ",
+     "ɹ"
+    ]
+   },
+   {
+    "text": "and",
+    "phonemes": [
+     "æ",
+     "n",
+     "d"
+    ]
+   },
+   {
+    "text": "the",
+    "phonemes": [
+     "ð",
+     "ə"
+    ]
+   },
+   {
+    "text": "weather",
+    "phonemes": [
+     "w",
+     "ɛ",
+     "ð",
+     "ə",
+     "ɹ",
+     "ɹ"
+    ],
+    "stress": 1
+   },
+   {
+    "text": "is",
+    "phonemes": [
+     "ɪ",
+     "z"
+    ]
+   },
+   {
+    "text": "always",
+    "phonemes": [
+     "ɔː",
+     "l",
+     "w",
+     "eɪ",
+     "z"
+    ],
+    "stress": 0
+   },
+   {
+    "text": "better",
+    "phonemes": [
+     "b",
+     "ɛ",
+     "ɾ",
+     "ə",
+     "ɹ"
+    ],
+    "stress": 1
+   },
+   {
+    "text": "there",
+    "phonemes": [
+     "ð",
+     "ɛ",
+     "ɹ"
+    ]
+   },
+   {
+    "text": "than",
+    "phonemes": [
+     "ð",
+     "ɐ",
+     "n"
+    ]
+   },
+   {
+    "text": "it",
+    "phonemes": [
+     "ɪ",
+     "ɾ"
+    ]
+   },
+   {
+    "text": "is",
+    "phonemes": [
+     "ɪ",
+     "z"
+    ]
+   },
+   {
+    "text": "in",
+    "phonemes": [
+     "ɪ",
+     "n"
+    ]
+   },
+   {
+    "text": "the",
+    "phonemes": [
+     "ð",
+     "ə"
+    ]
+   },
+   {
+    "text": "city.",
+    "phonemes": [
+     "s",
+     "ɪ",
+     "ɾ",
+     "i"
+    ],
+    "stress": 1
+   }
+  ]
+ },
+ {
+  "id": "s054",
+  "focus": "Passages",
+  "text": "Thank you for coming to the meeting this afternoon. First I would like to go through the numbers from last month, and then we can talk about the plans for the summer.",
+  "words": [
+   {
+    "text": "Thank",
+    "phonemes": [
+     "θ",
+     "æ",
+     "ŋ",
+     "k"
+    ]
+   },
+   {
+    "text": "you",
+    "phonemes": [
+     "j",
+     "uː"
+    ]
+   },
+   {
+    "text": "for",
+    "phonemes": [
+     "f",
+     "ɔː",
+     "ɹ"
+    ]
+   },
+   {
+    "text": "coming",
+    "phonemes": [
+     "k",
+     "ʌ",
+     "m",
+     "ɪ",
+     "ŋ"
+    ],
+    "stress": 1
+   },
+   {
+    "text": "to",
+    "phonemes": [
+     "t",
+     "ə"
+    ]
+   },
+   {
+    "text": "the",
+    "phonemes": [
+     "ð",
+     "ə"
+    ]
+   },
+   {
+    "text": "meeting",
+    "phonemes": [
+     "m",
+     "iː",
+     "ɾ",
+     "ɪ",
+     "ŋ"
+    ],
+    "stress": 1
+   },
+   {
+    "text": "this",
+    "phonemes": [
+     "ð",
+     "ɪ",
+     "s"
+    ]
+   },
+   {
+    "text": "afternoon.",
+    "phonemes": [
+     "æ",
+     "f",
+     "t",
+     "ə",
+     "ɹ",
+     "n",
+     "uː",
+     "n"
+    ],
+    "stress": 6
+   },
+   {
+    "text": "First",
+    "phonemes": [
+     "f",
+     "ɜː",
+     "s",
+     "t"
+    ]
+   },
+   {
+    "text": "I",
+    "phonemes": [
+     "aɪ"
+    ]
+   },
+   {
+    "text": "would",
+    "phonemes": [
+     "w",
+     "ʊ",
+     "d"
+    ]
+   },
+   {
+    "text": "like",
+    "phonemes": [
+     "l",
+     "aɪ",
+     "k"
+    ]
+   },
+   {
+    "text": "to",
+    "phonemes": [
+     "t",
+     "ə"
+    ]
+   },
+   {
+    "text": "go",
+    "phonemes": [
+     "ɡ",
+     "oʊ"
+    ]
+   },
+   {
+    "text": "through",
+    "phonemes": [
+     "θ",
+     "ɹ",
+     "uː"
+    ]
+   },
+   {
+    "text": "the",
+    "phonemes": [
+     "ð",
+     "ə"
+    ]
+   },
+   {
+    "text": "numbers",
+    "phonemes": [
+     "n",
+     "ʌ",
+     "m",
+     "b",
+     "ə",
+     "ɹ",
+     "z"
+    ],
+    "stress": 1
+   },
+   {
+    "text": "from",
+    "phonemes": [
+     "f",
+     "ɹ",
+     "ʌ",
+     "m"
+    ]
+   },
+   {
+    "text": "last",
+    "phonemes": [
+     "l",
+     "æ",
+     "s",
+     "t"
+    ]
+   },
+   {
+    "text": "month,",
+    "phonemes": [
+     "m",
+     "ʌ",
+     "n",
+     "θ"
+    ]
+   },
+   {
+    "text": "and",
+    "phonemes": [
+     "æ",
+     "n",
+     "d"
+    ]
+   },
+   {
+    "text": "then",
+    "phonemes": [
+     "ð",
+     "ɛ",
+     "n"
+    ]
+   },
+   {
+    "text": "we",
+    "phonemes": [
+     "w",
+     "iː"
+    ]
+   },
+   {
+    "text": "can",
+    "phonemes": [
+     "k",
+     "æ",
+     "n"
+    ]
+   },
+   {
+    "text": "talk",
+    "phonemes": [
+     "t",
+     "ɔː",
+     "k"
+    ]
+   },
+   {
+    "text": "about",
+    "phonemes": [
+     "ɐ",
+     "b",
+     "aʊ",
+     "t"
+    ]
+   },
+   {
+    "text": "the",
+    "phonemes": [
+     "ð",
+     "ə"
+    ]
+   },
+   {
+    "text": "plans",
+    "phonemes": [
+     "p",
+     "l",
+     "æ",
+     "n",
+     "z"
+    ]
+   },
+   {
+    "text": "for",
+    "phonemes": [
+     "f",
+     "ə",
+     "ɹ"
+    ]
+   },
+   {
+    "text": "the",
+    "phonemes": [
+     "ð",
+     "ə"
+    ]
+   },
+   {
+    "text": "summer.",
+    "phonemes": [
+     "s",
+     "ʌ",
+     "m",
+     "ə",
+     "ɹ"
+    ],
+    "stress": 1
+   }
+  ]
+ },
+ {
+  "id": "s055",
+  "focus": "Passages",
+  "text": "When I was a child, I thought that learning another language would be easy. Now I know that it takes practice every day, and that the hardest part is the sound of it.",
+  "words": [
+   {
+    "text": "When",
+    "phonemes": [
+     "w",
+     "ɛ",
+     "n"
+    ]
+   },
+   {
+    "text": "I",
+    "phonemes": [
+     "aɪ"
+    ]
+   },
+   {
+    "text": "was",
+    "phonemes": [
+     "w",
+     "ʌ",
+     "z"
+    ]
+   },
+   {
+    "text": "a",
+    "phonemes": [
+     "ɐ"
+    ]
+   },
+   {
+    "text": "child,",
+    "phonemes": [
+     "tʃ",
+     "aɪ",
+     "l",
+     "d"
+    ]
+   },
+   {
+    "text": "I",
+    "phonemes": [
+     "aɪ"
+    ]
+   },
+   {
+    "text": "thought",
+    "phonemes": [
+     "θ",
+     "ɔː",
+     "t"
+    ]
+   },
+   {
+    "text": "that",
+    "phonemes": [
+     "ð",
+     "æ",
+     "t"
+    ]
+   },
+   {
+    "text": "learning",
+    "phonemes": [
+     "l",
+     "ɜː",
+     "n",
+     "ɪ",
+     "ŋ"
+    ],
+    "stress": 1
+   },
+   {
+    "text": "another",
+    "phonemes": [
+     "ɐ",
+     "n",
+     "ʌ",
+     "ð",
+     "ə",
+     "ɹ"
+    ],
+    "stress": 2
+   },
+   {
+    "text": "language",
+    "phonemes": [
+     "l",
+     "æ",
+     "ŋ",
+     "ɡ",
+     "w",
+     "ɪ",
+     "dʒ"
+    ],
+    "stress": 1
+   },
+   {
+    "text": "would",
+    "phonemes": [
+     "w",
+     "ʊ",
+     "d"
+    ]
+   },
+   {
+    "text": "be",
+    "phonemes": [
+     "b",
+     "iː"
+    ]
+   },
+   {
+    "text": "easy.",
+    "phonemes": [
+     "iː",
+     "z",
+     "i"
+    ],
+    "stress": 0
+   },
+   {
+    "text": "Now",
+    "phonemes": [
+     "n",
+     "aʊ"
+    ]
+   },
+   {
+    "text": "I",
+    "phonemes": [
+     "aɪ"
+    ]
+   },
+   {
+    "text": "know",
+    "phonemes": [
+     "n",
+     "oʊ"
+    ]
+   },
+   {
+    "text": "that",
+    "phonemes": [
+     "ð",
+     "ɐ",
+     "ɾ"
+    ]
+   },
+   {
+    "text": "it",
+    "phonemes": [
+     "ɪ",
+     "t"
+    ]
+   },
+   {
+    "text": "takes",
+    "phonemes": [
+     "t",
+     "eɪ",
+     "k",
+     "s"
+    ]
+   },
+   {
+    "text": "practice",
+    "phonemes": [
+     "p",
+     "ɹ",
+     "æ",
+     "k",
+     "t",
+     "ɪ",
+     "s"
+    ],
+    "stress": 2
+   },
+   {
+    "text": "every",
+    "phonemes": [
+     "ɛ",
+     "v",
+     "ɹ",
+     "i"
+    ],
+    "stress": 0
+   },
+   {
+    "text": "day,",
+    "phonemes": [
+     "d",
+     "eɪ"
+    ]
+   },
+   {
+    "text": "and",
+    "phonemes": [
+     "æ",
+     "n",
+     "d"
+    ]
+   },
+   {
+    "text": "that",
+    "phonemes": [
+     "ð",
+     "æ",
+     "t"
+    ]
+   },
+   {
+    "text": "the",
+    "phonemes": [
+     "ð",
+     "ə"
+    ]
+   },
+   {
+    "text": "hardest",
+    "phonemes": [
+     "h",
+     "ɑː",
+     "ɹ",
+     "d",
+     "ɪ",
+     "s",
+     "t"
+    ],
+    "stress": 1
+   },
+   {
+    "text": "part",
+    "phonemes": [
+     "p",
+     "ɑː",
+     "ɹ",
+     "t"
+    ]
+   },
+   {
+    "text": "is",
+    "phonemes": [
+     "ɪ",
+     "z"
+    ]
+   },
+   {
+    "text": "the",
+    "phonemes": [
+     "ð",
+     "ə"
+    ]
+   },
+   {
+    "text": "sound",
+    "phonemes": [
+     "s",
+     "aʊ",
+     "n",
+     "d"
+    ]
+   },
+   {
+    "text": "of",
+    "phonemes": [
+     "ʌ",
+     "v"
+    ]
+   },
+   {
+    "text": "it.",
+    "phonemes": [
+     "ɪ",
+     "t"
     ]
    }
   ]

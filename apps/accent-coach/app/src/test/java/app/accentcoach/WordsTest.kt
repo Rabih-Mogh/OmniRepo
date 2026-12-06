@@ -28,27 +28,30 @@ class WordsTest {
 
     private val context: Context get() = ApplicationProvider.getApplicationContext()
     private val bundled get() = Dictionary { context.assets.open("dictionary.txt") }
-    private val small = Dictionary { "apple\tæ p ə l\nwater\tw ɔː ɾ ə ɹ\nzebra\tz iː b ɹ ə\n".byteInputStream() }
+    private val small = Dictionary { "apple\tˈæ p ə l\nwater\tw ˈɔː ɾ ə ɹ\nzebra\tz ˈiː b ɹ ə\n".byteInputStream() }
 
     @Test
     fun theBundledDictionaryHasTheWordsPeopleFindHard() {
         val found = bundled.lookup(setOf("thoroughly", "squirrel", "water", "zymurgy", "undisablable"))
-        assertEquals(listOf("θ", "ʌ", "ɹ", "oʊ", "l", "i"), found["thoroughly"])
-        assertEquals(listOf("w", "ɔː", "ɾ", "ə", "ɹ"), found["water"])
+        // Each with its sounds, and the vowel its stress falls on.
+        assertEquals(Word("thoroughly", listOf("θ", "ʌ", "ɹ", "oʊ", "l", "i"), stress = 1), found["thoroughly"])
+        assertEquals(Word("water", listOf("w", "ɔː", "ɾ", "ə", "ɹ"), stress = 1), found["water"])
+        // A word of one syllable has no stress to speak of.
+        assertEquals(null, bundled.lookup(setOf("cat"))["cat"]?.stress)
         assertTrue("squirrel" in found && "zymurgy" in found)
         assertFalse("undisablable" in found)
     }
 
     @Test
     fun aWordTheDictionaryLacksIsSimplyNotFound() {
-        assertEquals(mapOf("water" to listOf("w", "ɔː", "ɾ", "ə", "ɹ")), small.lookup(setOf("water", "banana", "zzz")))
+        assertEquals(mapOf("water" to Word("water", listOf("w", "ɔː", "ɾ", "ə", "ɹ"), 1)), small.lookup(setOf("water", "banana", "zzz")))
         assertTrue(small.lookup(emptySet()).isEmpty())
     }
 
     @Test
     fun aKnownWordGetsItsSoundsFromTheDictionaryWithoutTheVoice() = runBlocking {
         val word = References(small) { error("the voice isn't needed") }.of("Water")
-        assertEquals(MyWord("Water", listOf(Word("Water", listOf("w", "ɔː", "ɾ", "ə", "ɹ"))), heard = false), word)
+        assertEquals(MyWord("Water", listOf(Word("Water", listOf("w", "ɔː", "ɾ", "ə", "ɹ"), 1)), heard = false), word)
     }
 
     @Test

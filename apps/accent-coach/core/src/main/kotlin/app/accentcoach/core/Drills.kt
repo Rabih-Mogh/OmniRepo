@@ -1,9 +1,16 @@
 package app.accentcoach.core
 
+/** Where in a word a lesson's sounds are judged. */
+enum class Where { ANY, START, END }
+
 /**
  * A lesson on one sound: how it is [made], the [slip] most often made with it, and the
  * words of its drill. Each of [pairs] is two words that differ in that sound only, the
  * first of them having it ("think", "sink").
+ *
+ * A lesson can also be on several sounds or runs of sounds ("str", "spr"), its
+ * [targets], judged [where] they come in a word; [sound] is then how they are shown.
+ * [group] is the heading the lesson is listed under.
  */
 data class Lesson(
     val id: String,
@@ -13,7 +20,29 @@ data class Lesson(
     val slip: String,
     val words: List<Word>,
     val pairs: List<Pair<Word, Word>>,
+    val targets: List<List<String>> = listOf(listOf(sound)),
+    val where: Where = Where.ANY,
+    val group: String = "",
 ) {
+    /** True for a lesson on a single sound wherever it comes, which most are. */
+    val single: Boolean get() = targets.size == 1 && targets[0].size == 1 && where == Where.ANY
+
+    /** The lesson's sound in a few letters, for a list: the first of them, with a mark that there are more. */
+    val badge: String get() = targets.first().joinToString("") + if (targets.size > 1) "…" else ""
+
+    /** Whether the lesson is the one to go to for [phoneme]. */
+    fun teaches(phoneme: String): Boolean = targets.any { it.size == 1 && it[0] == phoneme }
+
+    /** Which of a word's [phonemes] the lesson judges. */
+    fun judged(phonemes: List<String>): Set<Int> = targets.flatMap { run ->
+        val at = when (where) {
+            Where.START -> listOf(0)
+            Where.END -> listOf(phonemes.size - run.size)
+            Where.ANY -> (0..phonemes.size - run.size).toList()
+        }
+        at.filter { it >= 0 && phonemes.subList(it, it + run.size) == run }.flatMap { it until it + run.size }
+    }.toSet()
+
     /** What the drill asks for, in order: each word on its own, then each pair. */
     val items: List<DrillItem> = words.map { DrillItem(listOf(it)) } + pairs.map { DrillItem(listOf(it.first, it.second)) }
 }
@@ -53,25 +82,53 @@ object Drills {
     fun sounds(lesson: Lesson, item: DrillItem): List<List<Pair<String, Boolean>>> {
         val words = item.words.map { Phonemes.normalize(it.phonemes) }
         return words.map { word ->
+            val judged = lesson.judged(word)
             word.mapIndexed { i, p ->
-                p to if (item.isPair) words.any { it.getOrNull(i) != p } else p == lesson.sound
+                p to if (item.isPair) words.any { it.getOrNull(i) != p } else i in judged
             }
         }
     }
 
-    fun judge(lesson: Lesson, item: DrillItem, heard: List<String>): DrillResult {
-        val assessment = Assessor.assess(sentence(lesson, item), heard)
+    fun judge(lesson: Lesson, item: DrillItem, heard: List<String>): DrillResult =
+        judgeTimed(lesson, item, heard.map { HeardPhoneme(it, -1) })
+
+    /** As [judge], with when each sound was heard and how sure the recogniser was of it. */
+    fun judgeTimed(lesson: Lesson, item: DrillItem, heard: List<HeardPhoneme>): DrillResult {
+        val assessment = Assessor.assessTimed(sentence(lesson, item), heard)
         if (assessment.heard.isEmpty()) return DrillResult(Said.UNHEARD, emptyList(), assessment)
-        val judged = sounds(lesson, item).flatMapIndexed { w, word ->
+        val marks = sounds(lesson, item)
+        val judged = marks.flatMapIndexed { w, word ->
             val expected = assessment.words[w].phonemes.filter { it.expected != null }
             word.indices.filter { word[it].second }.map { expected[it] }
         }
         val said = when {
             judged.any { it.verdict == Verdict.WRONG || it.verdict == Verdict.MISSING } -> Said.OFF
+            // A run of consonants broken up or led into by a vowel ("es-treet", "sitreet") isn't the run.
+            marks.indices.any { w -> intruded(marks[w].map { it.second }, assessment.words[w].phonemes) } -> Said.OFF
             judged.any { it.verdict == Verdict.CLOSE } -> Said.CLOSE
             else -> Said.NATIVE
         }
         return DrillResult(said, judged, assessment)
+    }
+
+    /** Whether a vowel that isn't the word's was heard inside, just before or just after a run of two or more judged sounds. */
+    private fun intruded(judged: List<Boolean>, said: List<PhonemeResult>): Boolean {
+        var e = 0
+        for (p in said) {
+            if (p.expected != null) {
+                e++
+                continue
+            }
+            if (p.heard == null || !Phonemes.isVowel(p.heard)) continue
+            // The extra sound sits between the expected sounds e-1 and e.
+            val before = judged.getOrElse(e - 1) { false }
+            val after = judged.getOrElse(e) { false }
+            val inRun = before && after
+            val leadsIn = after && judged.getOrElse(e + 1) { false } && !Phonemes.isVowel(said.firstOrNull { it.expected != null }?.expected ?: "") && e == 0
+            val trails = before && judged.getOrElse(e - 2) { false } && e == judged.size
+            if (inRun || leadsIn || trails) return true
+        }
+        return false
     }
 
     /** A drill has gone well, and its lesson counts as learned, with three items in four native. */

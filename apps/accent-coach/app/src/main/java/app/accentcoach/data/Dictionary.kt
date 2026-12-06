@@ -7,26 +7,35 @@ import java.io.InputStream
 
 /**
  * The native sounds of some 234,000 English words, bundled in assets/dictionary.txt: a
- * word, a tab and its phonemes on each line, the lines sorted. It is read through each
- * time rather than kept in memory, as it is only wanted when a word is added.
+ * word, a tab and its phonemes on each line, the lines sorted. In a word of more than
+ * one syllable the vowel of the stressed one starts with a stress mark (ˈ). It is read
+ * through each time rather than kept in memory, as it is only wanted when a word is added.
  */
 class Dictionary(private val open: () -> InputStream) {
 
-    /** The phonemes of those of [words] (in small letters) that the dictionary has. */
-    fun lookup(words: Set<String>): Map<String, List<String>> {
-        val found = HashMap<String, List<String>>()
+    /** Those of [words] (in small letters) that the dictionary has, with their phonemes and stress. */
+    fun lookup(words: Set<String>): Map<String, Word> {
+        val found = HashMap<String, Word>()
         val last = words.maxOrNull() ?: return found
         open().bufferedReader().useLines { lines ->
             for (line in lines) {
                 val tab = line.indexOf('\t')
                 if (tab < 0) continue
                 val word = line.substring(0, tab)
-                if (word in words) found[word] = line.substring(tab + 1).split(' ')
+                if (word in words) {
+                    val phonemes = line.substring(tab + 1).split(' ')
+                    val stress = phonemes.indexOfFirst { it.startsWith(STRESS) }.takeIf { it >= 0 }
+                    found[word] = Word(word, phonemes.map { it.removePrefix(STRESS) }, stress)
+                }
                 // Sorted, so nothing past the last word wanted can be one of them.
                 if (found.size == words.size || word > last) break
             }
         }
         return found
+    }
+
+    private companion object {
+        const val STRESS = "ˈ"
     }
 }
 
@@ -44,7 +53,7 @@ class References(private val dictionary: Dictionary, private val hear: suspend (
         val known = dictionary.lookup(parts.map(MyWords::key).toSet())
         var heard = false
         val words = parts.map { part ->
-            Word(part, known[MyWords.key(part)] ?: hear(part).also { heard = true })
+            known[MyWords.key(part)]?.copy(text = part) ?: Word(part, hear(part)).also { heard = true }
         }
         return MyWord(text, words, heard)
     }

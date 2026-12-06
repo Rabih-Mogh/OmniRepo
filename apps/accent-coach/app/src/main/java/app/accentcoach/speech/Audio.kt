@@ -12,12 +12,12 @@ import kotlin.math.abs
 const val SAMPLE_RATE = 16_000
 
 /**
- * Records 16 kHz mono from the microphone on its own thread, up to [maxSeconds].
- * [snapshot] can be read at any time for live feedback while recording.
+ * Records 16 kHz mono from the microphone on its own thread, for [longest] seconds at
+ * the very most. [snapshot] can be read at any time for live feedback while recording.
  */
-class Recorder(private val maxSeconds: Int = 12) {
+class Recorder(private val longest: Int = 45) {
 
-    private val samples = FloatArray(SAMPLE_RATE * maxSeconds)
+    private val samples = FloatArray(SAMPLE_RATE * longest)
     @Volatile private var count = 0
     @Volatile private var running = false
     private var worker: Thread? = null
@@ -28,11 +28,12 @@ class Recorder(private val maxSeconds: Int = 12) {
 
     val isRecording: Boolean get() = running
 
-    /** Needs RECORD_AUDIO; the caller checks it. Calls [onLimit] if the time runs out. */
+    /** Needs RECORD_AUDIO; the caller checks it. Calls [onLimit] if [seconds] run out. */
     @SuppressLint("MissingPermission")
-    fun start(onLimit: () -> Unit) {
+    fun start(seconds: Int = 12, onLimit: () -> Unit) {
         if (running) return
         count = 0
+        val limit = SAMPLE_RATE * seconds.coerceAtMost(longest)
         val minBuf = AudioRecord.getMinBufferSize(SAMPLE_RATE, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT)
         val record = AudioRecord(
             MediaRecorder.AudioSource.VOICE_RECOGNITION, SAMPLE_RATE,
@@ -51,14 +52,14 @@ class Recorder(private val maxSeconds: Int = 12) {
                     val n = record.read(chunk, 0, chunk.size)
                     if (n <= 0) continue
                     var peak = 0
-                    val room = minOf(n, samples.size - count)
+                    val room = minOf(n, limit - count)
                     for (i in 0 until room) {
                         samples[count + i] = chunk[i] / 32768f
                         peak = maxOf(peak, abs(chunk[i].toInt()))
                     }
                     count += room
                     level = peak / 32768f
-                    if (count >= samples.size) {
+                    if (count >= limit) {
                         running = false
                         onLimit()
                     }

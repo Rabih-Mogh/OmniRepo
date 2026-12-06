@@ -5,6 +5,7 @@ import ai.onnxruntime.OrtEnvironment
 import ai.onnxruntime.OrtSession
 import app.accentcoach.core.CtcDecoder
 import app.accentcoach.core.HeardPhoneme
+import app.accentcoach.core.Pieces
 import java.io.File
 import java.nio.FloatBuffer
 import kotlin.math.sqrt
@@ -39,6 +40,17 @@ class PhonemeRecognizer(modelFile: File, vocab: List<String>) : AutoCloseable {
                 val logits = FloatArray(out.floatBuffer.remaining()).also { out.floatBuffer.get(it) }
                 return decoder.decode(logits, shape[1].toInt())
             }
+        }
+    }
+
+    /**
+     * As [recognize], for a recording of any length: a long one is heard a piece at a
+     * time, cut where it is quietest, since the model's work grows faster than the length.
+     */
+    fun recognizeLong(audio: FloatArray): List<HeardPhoneme> {
+        val cuts = listOf(0) + Pieces.cuts(audio, SAMPLE_RATE) + audio.size
+        return cuts.zipWithNext().flatMap { (from, to) ->
+            recognize(audio.copyOfRange(from, to)).map { it.copy(timeMs = it.timeMs + from * 1000 / SAMPLE_RATE) }
         }
     }
 

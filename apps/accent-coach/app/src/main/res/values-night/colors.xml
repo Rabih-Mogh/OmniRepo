@@ -1,0 +1,4 @@
+<resources>
+    <!-- The window before the first frame, at night: deep ink. -->
+    <color name="paper">#FF0E1433</color>
+</resources>
