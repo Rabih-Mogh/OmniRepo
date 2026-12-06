@@ -21,6 +21,9 @@ class Recited(val verses: Int = 0, val sound: Int = 0)
  */
 class Listening(val days: Map<LocalDate, Long> = emptyMap(), val heard: Map<Int, Set<Int>> = emptyMap(), val recited: Map<LocalDate, Recited> = emptyMap()) {
 
+    /** The surahs heard to their end, by number: every verse of each has been heard at least once. */
+    fun heardInFull(): Set<Int> = heard.filter { (surah, verses) -> SURAHS.getOrNull(surah - 1)?.verses == verses.size }.keys
+
     /** Whether [day] counts towards the run of days: a minute of listening, or a verse recited. */
     fun counts(day: LocalDate): Boolean = (days[day] ?: 0L) >= A_MINUTE || (recited[day]?.verses ?: 0) > 0
 

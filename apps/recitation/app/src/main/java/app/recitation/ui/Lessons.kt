@@ -153,7 +153,7 @@ fun LessonContent(
         Row(Modifier.fillMaxWidth().padding(start = 8.dp, top = 12.dp, end = 8.dp, bottom = 4.dp)) {
             for ((i, label) in LESSON_STEPS.withIndex()) {
                 Column(
-                    Modifier.weight(1f).clip(RoundedCornerShape(12.dp)).clickable(role = Role.Tab) { if (i < LESSON_STEPS.lastIndex) step = i else onPractise() }.padding(vertical = 4.dp).testTag("lesson-step-$i"),
+                    Modifier.weight(1f).clip(RoundedCornerShape(Corner.medium)).clickable(role = Role.Tab) { if (i < LESSON_STEPS.lastIndex) step = i else onPractise() }.padding(vertical = 4.dp).testTag("lesson-step-$i"),
                     horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp),
                 ) {
                     StarNumber(i + 1, size = 30.dp, color = if (i < step) gilding() else if (i == step) colors.primary else colors.outline)
@@ -200,7 +200,7 @@ fun LessonContent(
                 Text(stringResource(R.string.lesson_hear_none), style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant)
             } else {
                 for ((i, hear) in hears.withIndex()) {
-                    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(colors.surfaceContainerLow)) {
+                    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(Corner.medium)).background(colors.surfaceContainerLow)) {
                         Row(
                             Modifier.fillMaxWidth().clickable(role = Role.Button, onClickLabel = stringResource(R.string.spot_play)) { told = i; onHear(hear) }
                                 .padding(horizontal = 14.dp, vertical = 6.dp).testTag("lesson-hear"),

@@ -1,0 +1,10 @@
+<resources>
+    <!-- From Android 12 the phone shows the app's icon on a screen of its own while the app starts. That screen is the
+         colour the icon stands on, so the icon is seen to grow out of the one that was pressed, not to sit as a dark
+         disc on a white page; the mushaf under its arch is the picture, with nothing drawn round it. -->
+    <style name="Theme.Recitation" parent="android:Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">@color/window</item>
+        <item name="android:windowSplashScreenBackground">@color/icon_ground</item>
+        <item name="android:windowSplashScreenAnimatedIcon">@drawable/ic_launcher_foreground</item>
+    </style>
+</resources>

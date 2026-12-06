@@ -207,7 +207,7 @@ fun ReciteContent(
                         RuledWord(
                             word.arabic, focus.getOrNull(i).orEmpty(), focusInk ?: colors.primary,
                             (if (marked) {
-                                Modifier.clip(RoundedCornerShape(10.dp)).background(ink.copy(alpha = if (i == chosen) 0.22f else 0.1f))
+                                Modifier.clip(RoundedCornerShape(Corner.small)).background(ink.copy(alpha = if (i == chosen) 0.22f else 0.1f))
                                     .clickable(role = Role.Button) { chosen = i }
                             } else if (reciting && i == reached) {
                                 Modifier.background(colors.primary.copy(alpha = 0.2f)).testTag("reciting-word")
@@ -230,9 +230,9 @@ fun ReciteContent(
                 Reciting.Listening -> {
                     // How loud the phone hears the reader, so they can see that it does.
                     if (level >= 0f) {
-                        val shown by animateFloatAsState(level, tween(90), label = "level")
-                        Box(Modifier.fillMaxWidth().height(8.dp).clip(RoundedCornerShape(4.dp)).background(colors.surfaceContainerHighest).testTag("mic-level")) {
-                            Box(Modifier.fillMaxWidth(shown.coerceIn(0.02f, 1f)).height(8.dp).clip(RoundedCornerShape(4.dp)).background(colors.primary))
+                        val shown by animateFloatAsState(level, tween(Motion.FAST), label = "level")
+                        Box(Modifier.fillMaxWidth().height(8.dp).clip(RoundedCornerShape(Corner.small)).background(colors.surfaceContainerHighest).testTag("mic-level")) {
+                            Box(Modifier.fillMaxWidth(shown.coerceIn(0.02f, 1f)).height(8.dp).clip(RoundedCornerShape(Corner.small)).background(colors.primary))
                         }
                     }
                     Text(stringResource(R.string.recite_stops_itself), Modifier.testTag("listening-hint"), style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant)
@@ -325,9 +325,9 @@ fun FindVerseContent(state: Reciting, level: Float, needsModel: Boolean, onMic: 
         Text(stringResource(R.string.find_how), style = MaterialTheme.typography.bodyMedium)
         when (state) {
             Reciting.Listening -> {
-                val shown by animateFloatAsState(level.coerceAtLeast(0f), tween(90), label = "level")
-                Box(Modifier.fillMaxWidth().height(8.dp).clip(RoundedCornerShape(4.dp)).background(colors.surfaceContainerHighest).testTag("mic-level")) {
-                    Box(Modifier.fillMaxWidth(shown.coerceIn(0.02f, 1f)).height(8.dp).clip(RoundedCornerShape(4.dp)).background(colors.primary))
+                val shown by animateFloatAsState(level.coerceAtLeast(0f), tween(Motion.FAST), label = "level")
+                Box(Modifier.fillMaxWidth().height(8.dp).clip(RoundedCornerShape(Corner.small)).background(colors.surfaceContainerHighest).testTag("mic-level")) {
+                    Box(Modifier.fillMaxWidth(shown.coerceIn(0.02f, 1f)).height(8.dp).clip(RoundedCornerShape(Corner.small)).background(colors.primary))
                 }
             }
             Reciting.Checking -> WorkIcon(Picture(AppIcons.Ear), stringResource(R.string.recite_checking), size = 56.dp)
@@ -363,7 +363,7 @@ fun FindVerseDialog(onFound: (surah: Int, verse: Int) -> Unit, onDismiss: () -> 
         }
     }
     val close = { reciter.rest(); onDismiss() }
-    AlertDialog(
+    SheetDialog(
         onDismissRequest = close,
         title = { Text(stringResource(R.string.find_title)) },
         text = { FindVerseContent(reciter.state, reciter.level, needsModel = !ready, onMic = reciter::find) },

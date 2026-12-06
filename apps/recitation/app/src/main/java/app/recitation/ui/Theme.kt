@@ -229,8 +229,30 @@ private val Lettering = Typography().run {
     )
 }
 
+/**
+ * The three roundings the app uses, and no others: [small] for small things (a word's
+ * block, a chip's corner, a field), [medium] for tiles and cards, [large] for sheets,
+ * dialogs and the cards that head a page. A thing round all the way is a circle.
+ */
+object Corner {
+    val small = 8.dp
+    val medium = 16.dp
+    val large = 28.dp
+}
+
+/**
+ * The three lengths of the app's own motion, in ms: [FAST] for what answers a touch at
+ * once, [BASE] for a thing coming or going, [SLOW] for light settling on a word or leaving
+ * it. (What moves with the recitation goes by the recitation's clock, not by these.)
+ */
+object Motion {
+    const val FAST = 120
+    const val BASE = 240
+    const val SLOW = 420
+}
+
 /** Cards, menus and dialogs have well-rounded corners. */
-private val Corners = Shapes(RoundedCornerShape(10.dp), RoundedCornerShape(14.dp), RoundedCornerShape(20.dp), RoundedCornerShape(24.dp), RoundedCornerShape(28.dp))
+private val Corners = Shapes(RoundedCornerShape(Corner.small), RoundedCornerShape(Corner.small), RoundedCornerShape(Corner.medium), RoundedCornerShape(Corner.large), RoundedCornerShape(Corner.large))
 
 /** Teal on white by day and mint on black by night, following the phone's dark mode. */
 @Composable
@@ -285,7 +307,7 @@ fun Banner(sliding: SlidingBar? = null, content: @Composable () -> Unit) {
     val banner = LocalBanner.current
     // Clear of the status bar, and of a camera cut-out if that reaches lower than the bar.
     val top = WindowInsets.safeDrawing.only(WindowInsetsSides.Top)
-    val gone by animateFloatAsState(if (sliding?.away == true) 1f else 0f, tween(220), label = "bar")
+    val gone by animateFloatAsState(if (sliding?.away == true) 1f else 0f, tween(Motion.BASE), label = "bar")
     var row by remember { mutableIntStateOf(0) }
     Box(Modifier.fillMaxWidth().onSizeChanged { sliding?.height = it.height }) {
         // Moved as it is drawn, so nothing is laid out again while it slides.

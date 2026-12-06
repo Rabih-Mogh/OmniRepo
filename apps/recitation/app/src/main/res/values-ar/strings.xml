@@ -175,6 +175,10 @@
     <string name="range_from">البدء من الآية</string>
     <string name="range_to">الانتهاء بعد الآية</string>
     <string name="range_whole">السورة كاملة</string>
+    <string name="range_again">تُتلى</string>
+    <string name="range_once">مرّة</string>
+    <string name="range_times">%1$d مرّات</string>
+    <string name="range_forever">حتى الإيقاف</string>
     <string name="done">تم</string>
 
     <!-- Reading along -->
@@ -251,6 +255,7 @@
     <string name="verse_go_title">الذهاب إلى آية</string>
     <string name="verse_go_in">%1$s، %2$d آية</string>
     <string name="verse_go">اذهب إلى %1$d</string>
+    <string name="verse_say">أو اتلُ الآية</string>
     <string name="verse_before">الآية السابقة</string>
     <string name="verse_after">الآية التالية</string>
     <string name="appearance_auto">تلقائي</string>

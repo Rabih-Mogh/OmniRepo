@@ -218,7 +218,7 @@ private fun PackRow(name: String, author: String?, chosen: Boolean, state: PackS
     val colors = MaterialTheme.colorScheme
     val context = LocalContext.current
     Row(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(if (chosen) colors.primary.copy(alpha = 0.1f) else colors.surface.copy(alpha = 0f))
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(Corner.medium)).background(if (chosen) colors.primary.copy(alpha = 0.1f) else colors.surface.copy(alpha = 0f))
             .clickable(role = Role.RadioButton, onClick = onPick).padding(horizontal = 10.dp, vertical = 8.dp).testTag("pack"),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
@@ -260,9 +260,8 @@ fun PackPicker(kind: Kind, model: AppModel, script: Script, onScript: (Script) -
         value = withContext(Dispatchers.IO) { listing?.first.orEmpty().filter { !it.inApp }.associate { it.key to (model.extras.complete(it) to model.extras.bytes(it)) } }
     }
     val chosen = if (kind == Kind.SCRIPT) Pack.of(script) else model.chosen[kind]
-    AlertDialog(
+    SheetDialog(
         onDismissRequest = onDismiss,
-        modifier = Modifier.fillMaxHeight(0.86f),
         title = { Text(kind.title()) },
         text = {
             PickerContent(
@@ -375,10 +374,8 @@ fun ExegesisDialog(verse: VerseRef, model: AppModel, onChoose: () -> Unit, onDis
             failed = explained == null
         }
     }
-    AlertDialog(
+    SheetDialog(
         onDismissRequest = onDismiss,
-        modifier = Modifier.fillMaxHeight(0.9f).padding(horizontal = 12.dp),
-        properties = DialogProperties(usePlatformDefaultWidth = false),
         title = { Text(stringResource(R.string.exegesis_of, surahName(surahOf(verse.surah) ?: SURAHS[0]), verse.verse), style = MaterialTheme.typography.titleLarge) },
         text = { ExegesisContent(pack, verse.verse, explained, failed, onChoose) },
         confirmButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.close)) } },

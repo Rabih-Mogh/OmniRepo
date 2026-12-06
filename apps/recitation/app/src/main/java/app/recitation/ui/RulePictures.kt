@@ -181,7 +181,7 @@ fun SoundStrip(strip: Strip, ink: Color, modifier: Modifier = Modifier) {
     val whole = strip.beats.sumOf { (it.counts + it.more).toDouble() }.toFloat()
     val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
     val pace = stringResource(R.string.strip_pace)
-    Column(modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(colors.surfaceContainerLow).padding(12.dp).testTag("strip"), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+    Column(modifier.fillMaxWidth().clip(RoundedCornerShape(Corner.medium)).background(colors.surfaceContainerLow).padding(12.dp).testTag("strip"), verticalArrangement = Arrangement.spacedBy(5.dp)) {
         // The example as the mushaf writes it, and which case of the rule it is.
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             Text(strip.words, fontFamily = QuranFont, fontSize = 24.sp, lineHeight = 40.sp, color = colors.onSurface, maxLines = 1)
@@ -217,7 +217,7 @@ fun SoundStrip(strip: Strip, ink: Color, modifier: Modifier = Modifier) {
                 }
             }
             Lane(stringResource(R.string.strip_mouth), strip.beats, 52.dp) { beat ->
-                val shape = RoundedCornerShape(10.dp)
+                val shape = RoundedCornerShape(Corner.small)
                 Row(Modifier.fillMaxSize()) {
                     Row(
                         Modifier.weight(beat.counts).fillMaxHeight().clip(shape)
@@ -252,7 +252,7 @@ fun SoundStrip(strip: Strip, ink: Color, modifier: Modifier = Modifier) {
             }
             if (strip.nose) Lane(stringResource(R.string.strip_nose), strip.beats, 16.dp) { beat ->
                 if (beat.nose) {
-                    Canvas(Modifier.fillMaxSize().clip(RoundedCornerShape(8.dp)).background(ink.copy(alpha = 0.12f))) {
+                    Canvas(Modifier.fillMaxSize().clip(RoundedCornerShape(Corner.small)).background(ink.copy(alpha = 0.12f))) {
                         // The hum, as a wave running the length of the sound.
                         val wave = Path()
                         val waves = (size.width / 14.dp.toPx()).toInt().coerceAtLeast(2)
@@ -594,7 +594,7 @@ fun RulePicture(topic: Topic, letters: String, ink: Color, modifier: Modifier = 
     val reading = LocalLayoutDirection.current
     Column(modifier.testTag("rule-picture"), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         if (figures.isNotEmpty() && !short) {
-            Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(colors.surfaceContainerLow).padding(12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(Corner.medium)).background(colors.surfaceContainerLow).padding(12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 if (figures.any { it.parts.isNotEmpty() }) {
                     // A rule: each mouth with what every part of it does, said beside it.
                     Text(stringResource(R.string.lesson_parts), style = MaterialTheme.typography.labelLarge, color = colors.onSurface)
@@ -697,7 +697,7 @@ fun DrillGuide(topic: Topic, letters: String, ink: Color, go: Int = 0) {
         if (hasPicture(topic, letters)) {
             Text(
                 stringResource(R.string.drill_remind),
-                Modifier.clip(RoundedCornerShape(8.dp)).clickable(role = Role.Button) { reminded = !reminded }.padding(vertical = 4.dp).testTag("drill-remind"),
+                Modifier.clip(RoundedCornerShape(Corner.small)).clickable(role = Role.Button) { reminded = !reminded }.padding(vertical = 4.dp).testTag("drill-remind"),
                 style = MaterialTheme.typography.labelLarge, color = colors.primary,
             )
             AnimatedVisibility(reminded) { RulePicture(topic, letters, ink, short = true) }

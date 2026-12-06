@@ -273,7 +273,7 @@ private fun QuranViews(tab: Int, onChoose: (Int) -> Unit) {
             for ((which, label) in listOf(0 to R.string.view_surahs, 1 to R.string.tab_playlists, 2 to R.string.tab_saved)) {
                 val chosen = which == tab
                 Column(
-                    Modifier.clip(RoundedCornerShape(12.dp)).selectable(selected = chosen, role = Role.Tab) { onChoose(which) }.padding(horizontal = 10.dp).testTag("quran-view-$which"),
+                    Modifier.clip(RoundedCornerShape(Corner.medium)).selectable(selected = chosen, role = Role.Tab) { onChoose(which) }.padding(horizontal = 10.dp).testTag("quran-view-$which"),
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
                     Text(
@@ -355,7 +355,7 @@ private fun PlaylistsTab(
         Column(modifier.fillMaxWidth()) {
             if (status != null) Box(Modifier.padding(16.dp)) { StatusCard(status, actions, told = true) }
             Column(Modifier.weight(1f).fillMaxWidth().padding(horizontal = 32.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
-                Box(Modifier.size(112.dp).clip(RoundedCornerShape(36.dp)).background(colors.primaryContainer), contentAlignment = Alignment.Center) {
+                Box(Modifier.size(112.dp).clip(RoundedCornerShape(Corner.large)).background(colors.primaryContainer), contentAlignment = Alignment.Center) {
                     Icon(AppIcons.Playlists, null, Modifier.size(52.dp), tint = colors.onPrimaryContainer)
                 }
                 Spacer(Modifier.height(24.dp))
@@ -393,7 +393,7 @@ private fun PlaylistsTab(
         }
         ExtendedFloatingActionButton(
             onClick = onAdd, modifier = Modifier.align(Alignment.BottomEnd).padding(16.dp),
-            containerColor = colors.primary, contentColor = colors.onPrimary, shape = RoundedCornerShape(18.dp),
+            containerColor = colors.primary, contentColor = colors.onPrimary, shape = RoundedCornerShape(Corner.medium),
             icon = { Icon(AppIcons.Add, null) }, text = { Text(stringResource(R.string.add_playlist)) },
         )
     }
@@ -471,10 +471,10 @@ private fun PlaylistCard(playlist: Playlist, status: Status?, onClick: () -> Uni
     val work = (status as? Status.Working)?.let { all -> playlist.tracks.firstNotNullOfOrNull { all.on(it.id) } }
     val playable = playlist.tracks.firstOrNull { it.canPlay }
     val toGet = playlist.tracks.filter { !it.canPlay && !it.wanted && it.surah > 0 }
-    Card(Modifier.fillMaxWidth().clickable(onClick = onClick), shape = RoundedCornerShape(28.dp), colors = CardDefaults.cardColors(containerColor = colors.surfaceContainerLow)) {
+    Card(Modifier.fillMaxWidth().clickable(onClick = onClick), shape = RoundedCornerShape(Corner.large), colors = CardDefaults.cardColors(containerColor = colors.surfaceContainerLow)) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Box(Modifier.size(56.dp).clip(RoundedCornerShape(18.dp)).background(colors.primaryContainer), contentAlignment = Alignment.Center) {
+                Box(Modifier.size(56.dp).clip(RoundedCornerShape(Corner.medium)).background(colors.primaryContainer), contentAlignment = Alignment.Center) {
                     if (work != null) WorkIcon(work.picture(), work.says(), size = 40.dp, color = colors.onPrimaryContainer, ground = colors.primaryContainer)
                     else Icon(AppIcons.Playlists, null, Modifier.size(26.dp), tint = colors.onPrimaryContainer)
                 }
@@ -648,7 +648,7 @@ private fun SurahRow(surah: Surah, recited: Boolean, heard: Boolean, queued: Boo
 fun AddPlaylistDialog(
     link: String, busy: Boolean, error: String?, onChange: (String) -> Unit, onConfirm: () -> Unit, onDismiss: () -> Unit,
 ) {
-    AlertDialog(
+    SheetDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.add_playlist)) },
         text = {
@@ -733,7 +733,7 @@ fun RecordingsContent(
             if (status != null) item { StatusCard(status, actions, told = true) }
             // How the playlist stands, and the button that asks for what hasn't been.
             item {
-                Card(shape = RoundedCornerShape(28.dp), colors = CardDefaults.cardColors(containerColor = colors.surfaceContainerLow)) {
+                Card(shape = RoundedCornerShape(Corner.large), colors = CardDefaults.cardColors(containerColor = colors.surfaceContainerLow)) {
                     Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
@@ -866,11 +866,11 @@ private fun RecordingRow(
     val mismatch = track.ready && track.clarity < app.recitation.core.Timings.GOOD_ENOUGH
     val wrong = track.error != null || surah == null || (mismatch && !listening)
     // Tapping a recording opens its surah: to play along if it is ready, otherwise just to read.
-    Card(Modifier.fillMaxWidth().clickable(enabled = surah != null, onClick = onOpen), shape = RoundedCornerShape(22.dp), colors = CardDefaults.cardColors(containerColor = colors.surfaceContainerLow)) {
+    Card(Modifier.fillMaxWidth().clickable(enabled = surah != null, onClick = onOpen), shape = RoundedCornerShape(Corner.large), colors = CardDefaults.cardColors(containerColor = colors.surfaceContainerLow)) {
     Row(Modifier.padding(start = 12.dp, top = 12.dp, bottom = 12.dp, end = 2.dp), verticalAlignment = Alignment.CenterVertically) {
         // Its number, with the mark of where its recitation stands, on a tile in the colour of how it stands.
         Box(
-            Modifier.size(width = 46.dp, height = 52.dp).clip(RoundedCornerShape(15.dp))
+            Modifier.size(width = 46.dp, height = 52.dp).clip(RoundedCornerShape(Corner.medium))
                 .background(if (wrong) colors.errorContainer else if (track.canPlay) colors.primaryContainer else colors.surfaceContainerHighest),
             contentAlignment = Alignment.Center,
         ) {
@@ -973,7 +973,7 @@ fun RiwayaList(current: Riwaya?, onPick: (Riwaya?) -> Unit) {
         items(listOf<Riwaya?>(null) + Riwaya.entries) { riwaya ->
             val here = riwaya == current
             Row(
-                Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).selectable(selected = here, role = Role.RadioButton) { onPick(riwaya) }
+                Modifier.fillMaxWidth().clip(RoundedCornerShape(Corner.medium)).selectable(selected = here, role = Role.RadioButton) { onPick(riwaya) }
                     .background(if (here) colors.primaryContainer else Color.Transparent).padding(horizontal = 12.dp, vertical = 12.dp).testTag("reading-${riwaya?.key ?: "unstated"}"),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
@@ -1006,7 +1006,7 @@ private enum class Shown(val label: Int, val icon: ImageVector?) {
 @Composable
 fun SurahPicker(onPick: (Int) -> Unit, onDismiss: () -> Unit, current: Int = 0, onRecite: (() -> Unit)? = null) {
     val colors = MaterialTheme.colorScheme
-    AlertDialog(
+    SheetDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.choose_surah)) },
         text = {
@@ -1017,7 +1017,7 @@ fun SurahPicker(onPick: (Int) -> Unit, onDismiss: () -> Unit, current: Int = 0, 
                 items(SURAHS) { surah ->
                     val here = surah.number == current
                     Row(
-                        Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).background(if (here) colors.primary.copy(alpha = 0.12f) else Color.Transparent)
+                        Modifier.fillMaxWidth().clip(RoundedCornerShape(Corner.small)).background(if (here) colors.primary.copy(alpha = 0.12f) else Color.Transparent)
                             .clickable { onPick(surah.number) }.padding(horizontal = 6.dp, vertical = 8.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {

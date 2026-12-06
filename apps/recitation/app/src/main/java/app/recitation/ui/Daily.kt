@@ -126,7 +126,7 @@ fun DailyDialog(target: Int, onTarget: (Int) -> Unit, onDismiss: () -> Unit) {
         Reminder.set(context)
     }
     val permission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted -> remind(granted) }
-    AlertDialog(
+    SheetDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.daily_title)) },
         text = {

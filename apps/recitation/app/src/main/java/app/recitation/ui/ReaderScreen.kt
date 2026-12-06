@@ -1,5 +1,6 @@
 package app.recitation.ui
 
+import androidx.compose.foundation.border
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.graphics.luminance
@@ -309,6 +310,8 @@ fun ReaderContent(
     range: IntRange? = null,
     listening: Boolean = true,
     onRange: (IntRange) -> Unit = {},
+    repeats: Int = 1,
+    onRepeats: (Int) -> Unit = {},
     script: Script = Script.MADINAH,
     indopak: FontFamily? = null,
     startVerse: Int? = null,
@@ -323,6 +326,7 @@ fun ReaderContent(
     listeningAt: Int = -1,
     recital: PageRecital? = LocalPageRecital.current,
     onSurah: ((Int) -> Unit)? = null,
+    onVerse: ((surah: Int, verse: Int) -> Unit)? = null,
 ) {
     val surah = surahOf(reading.surah) ?: SURAHS[0]
     val arabic = LocalConfiguration.current.locales[0].language == "ar"
@@ -455,12 +459,12 @@ fun ReaderContent(
     val verseHead = with(LocalDensity.current) { 56.dp.toPx() }
     suspend fun travelTo(onward: Boolean, move: suspend () -> Unit) {
         try {
-            fade.animateTo(0f, tween(160))
+            fade.animateTo(0f, tween(Motion.FAST))
             move()
             drift.snapTo(if (onward) travel else -travel)
             coroutineScope {
-                launch { fade.animateTo(1f, tween(340)) }
-                launch { drift.animateTo(0f, tween(340, easing = LinearOutSlowInEasing)) }
+                launch { fade.animateTo(1f, tween(Motion.SLOW)) }
+                launch { drift.animateTo(0f, tween(Motion.SLOW, easing = LinearOutSlowInEasing)) }
             }
         } finally {
             // Cut short by another jump: never left faded out.
@@ -596,10 +600,9 @@ fun ReaderContent(
     // Which verses to recite is chosen in a dialog, opened from the menu or from the player's bar.
     var choosing by remember { mutableStateOf(false) }
     if (choosing && range != null) {
-        RangeDialog(reading.verses.size, range, onDone = { choosing = false; onRange(it) }, onDismiss = { choosing = false })
+        RangeDialog(reading.verses.size, range, repeats, onDone = { chosen, times -> choosing = false; onRange(chosen); onRepeats(times) }, onDismiss = { choosing = false })
     }
-    // The menu's panel comes in beside the page from the side its button is on, the side
-    // reading ends at, pushing the page aside. In it is what belongs to reading a surah:
+    // What belongs to reading a surah comes up as a sheet over the page, from the sliders in its bar:
     // which verses to recite, and how the verses are shown, by day or by night.
     var menu by rememberSaveable { mutableStateOf(false) }
     var picking by remember { mutableStateOf(false) }
@@ -613,19 +616,31 @@ fun ReaderContent(
     // one chosen, and the recitation with it where that verse has been heard.
     var navigating by remember { mutableStateOf(false) }
     val jumps = rememberCoroutineScope()
+    fun goToVerse(verse: Int) {
+        if (index?.startOfVerse(verse) != null) seekToVerse(verse) else follow = false
+        jumps.launch { list.scrollToItem(verse + above) }
+    }
+    // Or the verse is said to the phone, which finds it: in this surah the page goes to it, in another that surah opens at it.
+    var saying by remember { mutableStateOf(false) }
     if (navigating) {
         VerseNavigatorDialog(
             surahName(surah), reading.verses.size, verseAt, marks.pins, marks.later,
-            onGo = { verse ->
-                navigating = false
-                if (index?.startOfVerse(verse) != null) seekToVerse(verse) else follow = false
-                jumps.launch { list.scrollToItem(verse + above) }
-            },
+            onGo = { verse -> navigating = false; goToVerse(verse) },
             onDismiss = { navigating = false },
+            onSay = if (onVerse == null) null else ({ navigating = false; if (playing) onPlayPause(); saying = true }),
         )
     }
-    SidePanel(
-        open = menu, onClose = { menu = false }, title = stringResource(R.string.reading), fromEnd = true, tag = "reader-menu",
+    if (saying && onVerse != null) {
+        FindVerseDialog(
+            onFound = { found, verse ->
+                saying = false
+                if (found == reading.surah && verse in 1..reading.verses.size) goToVerse(verse - 1) else onVerse(found, verse)
+            },
+            onDismiss = { saying = false },
+        )
+    }
+    SheetPanel(
+        open = menu, onClose = { menu = false }, title = stringResource(R.string.reading), tag = "reader-menu",
         panel = {
             // Reciting the surah to the phone: it finds the verse by itself, follows it down the page, and goes over each verse as it ends.
             if (recital != null) {
@@ -676,7 +691,7 @@ fun ReaderContent(
                             Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
                                 // The surah's name is also the way to another surah: a tap opens the list of them.
                                 Row(
-                                    if (onSurah == null) Modifier else Modifier.clip(RoundedCornerShape(12.dp))
+                                    if (onSurah == null) Modifier else Modifier.clip(RoundedCornerShape(Corner.medium))
                                         .clickable(role = Role.Button, onClickLabel = stringResource(R.string.choose_surah)) { picking = true }.testTag("surah-switch"),
                                     verticalAlignment = Alignment.CenterVertically,
                                 ) {
@@ -689,7 +704,7 @@ fun ReaderContent(
                                 } else {
                                     // Under the name: which verse of how many the page is at, and the way to another.
                                     Row(
-                                        Modifier.clip(RoundedCornerShape(12.dp)).clickable(role = Role.Button, onClickLabel = stringResource(R.string.verse_go_title)) { navigating = true }
+                                        Modifier.clip(RoundedCornerShape(Corner.medium)).clickable(role = Role.Button, onClickLabel = stringResource(R.string.verse_go_title)) { navigating = true }
                                             .padding(horizontal = 6.dp).testTag("verse-switch"),
                                         verticalAlignment = Alignment.CenterVertically,
                                     ) {
@@ -709,10 +724,8 @@ fun ReaderContent(
                                 Icon(if (dark) AppIcons.Sun else AppIcons.Moon, stringResource(if (dark) R.string.to_light else R.string.to_dark))
                             }
                             // What belongs to reading: the size of the text, the meanings, the colours, which verses.
-                            val settings = stringResource(R.string.reading_settings)
-                            IconButton(onClick = { menu = true }, Modifier.semantics { contentDescription = settings }) {
-                                Text("Aa", style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold), color = onBanner, modifier = Modifier.clearAndSetSemantics { })
-                            }
+                            // The same sliders as the app's own settings on the first screen: here they are the reading's.
+                            IconButton(onClick = { menu = true }) { Icon(AppIcons.Tune, stringResource(R.string.reading_settings)) }
                         }
                     }
                 },
@@ -753,7 +766,7 @@ fun ReaderContent(
                     if (barStays) {
                         Text(
                             stringResource(R.string.mismatch, surahName(surah)),
-                            Modifier.padding(top = top).padding(horizontal = 16.dp, vertical = 8.dp).fillMaxWidth().clip(RoundedCornerShape(12.dp))
+                            Modifier.padding(top = top).padding(horizontal = 16.dp, vertical = 8.dp).fillMaxWidth().clip(RoundedCornerShape(Corner.medium))
                                 .background(MaterialTheme.colorScheme.errorContainer).padding(12.dp),
                             color = MaterialTheme.colorScheme.onErrorContainer, style = MaterialTheme.typography.bodyMedium,
                         )
@@ -1235,7 +1248,7 @@ private fun VerseBlock(
             }
         }
         // What reciting it to the phone came to: what to go over in the word picked, or why it couldn't be done.
-        AnimatedVisibility(visible = chosen != null, enter = fadeIn(tween(260)) + expandVertically(tween(260)), exit = fadeOut(tween(260)) + shrinkVertically(tween(260))) {
+        AnimatedVisibility(visible = chosen != null, enter = fadeIn(tween(Motion.BASE)) + expandVertically(tween(Motion.BASE)), exit = fadeOut(tween(Motion.BASE)) + shrinkVertically(tween(Motion.BASE))) {
             // Kept while it closes, so it doesn't empty first.
             var last by remember { mutableStateOf(chosen) }
             if (chosen != null) last = chosen
@@ -1244,8 +1257,8 @@ private fun VerseBlock(
         // The verse's translation opens and closes softly rather than popping in.
         AnimatedVisibility(
             visible = showTranslation && verse.translation.isNotEmpty(),
-            enter = fadeIn(tween(260)) + expandVertically(tween(260)),
-            exit = fadeOut(tween(420)) + shrinkVertically(tween(420)),
+            enter = fadeIn(tween(Motion.BASE)) + expandVertically(tween(Motion.BASE)),
+            exit = fadeOut(tween(Motion.SLOW)) + shrinkVertically(tween(Motion.SLOW)),
         ) {
             Text(
                 verse.translation, Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp),
@@ -1468,8 +1481,8 @@ private fun WordTile(
     // next, and a word keeps a glow round it once it has been recited.
     val lit by animateFloatAsState(if (isCurrent) 1f else 0f, tween(if (isCurrent) 220 else 420), label = "lit")
     // Its verse is being recited but its words aren't placed yet: every block of the verse is lit, more softly than a word is.
-    val soft by animateFloatAsState(if (whole) 1f else 0f, tween(420), label = "soft")
-    val glowing by animateFloatAsState(if (state == WordState.RECITED) 1f else 0f, tween(420), label = "glowing")
+    val soft by animateFloatAsState(if (whole) 1f else 0f, tween(Motion.SLOW), label = "soft")
+    val glowing by animateFloatAsState(if (state == WordState.RECITED) 1f else 0f, tween(Motion.SLOW), label = "glowing")
     Column(
         // The word's block is as large as the verse gives it (see WordBlocks). The block of the
         // word being recited is filled, its meaning included, with no frame round it, and
@@ -1673,7 +1686,7 @@ private fun WordTile(
                     WordState.RESTING, WordState.RECITED -> colors.onSurfaceVariant
                     WordState.CURRENT -> colors.primary
                 },
-                tween(320), label = "meaning",
+                tween(Motion.SLOW), label = "meaning",
             )
             // In Arabic letters (Arabic, Urdu, Persian) a meaning is set a little larger, for the signs on its
             // letters; and one that is a whole sentence, as the Arabic ones can be, is given more room across.
@@ -1974,15 +1987,41 @@ private fun step(scale: Float, direction: Int): Float =
 
 /** Chooses the first and last verse to recite. Verses are counted from 0 in [range], shown from 1. */
 @Composable
-private fun RangeDialog(verses: Int, range: IntRange, onDone: (IntRange) -> Unit, onDismiss: () -> Unit) {
+private fun RangeDialog(verses: Int, range: IntRange, repeats: Int, onDone: (IntRange, Int) -> Unit, onDismiss: () -> Unit) {
     var chosen by remember { mutableStateOf(range) }
-    AlertDialog(
+    var times by remember { mutableIntStateOf(repeats) }
+    SheetDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.range_title)) },
-        text = { RangeChooser(verses, chosen) { chosen = it } },
-        confirmButton = { TextButton(onClick = { onDone(chosen) }) { Text(stringResource(R.string.done)) } },
-        dismissButton = { TextButton(onClick = { onDone(0..verses - 1) }) { Text(stringResource(R.string.range_whole)) } },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                RangeChooser(verses, chosen) { chosen = it }
+                SayAgainChooser(times) { times = it }
+            }
+        },
+        confirmButton = { TextButton(onClick = { onDone(chosen, times) }) { Text(stringResource(R.string.done)) } },
+        dismissButton = { TextButton(onClick = { onDone(0..verses - 1, 1) }) { Text(stringResource(R.string.range_whole)) } },
     )
+}
+
+/** How many times the verses chosen are said before the recitation stops: once, three times, or until it is stopped by hand ([times] 0). */
+@Composable
+fun SayAgainChooser(times: Int, onChange: (Int) -> Unit) {
+    val colors = MaterialTheme.colorScheme
+    Column(Modifier.testTag("say-again"), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Text(stringResource(R.string.range_again), style = MaterialTheme.typography.bodyLarge)
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            for ((value, label) in listOf(1 to stringResource(R.string.range_once), 3 to stringResource(R.string.range_times, 3), 0 to stringResource(R.string.range_forever))) {
+                val on = value == times
+                Text(
+                    label,
+                    Modifier.clip(CircleShape).background(if (on) colors.primary else Color.Transparent).border(1.dp, if (on) colors.primary else colors.outlineVariant, CircleShape)
+                        .selectable(selected = on, role = Role.RadioButton) { onChange(value) }.padding(horizontal = 12.dp, vertical = 7.dp).testTag("say-again-$value"),
+                    style = MaterialTheme.typography.labelLarge, color = if (on) colors.onPrimary else colors.onSurface, maxLines = 1,
+                )
+            }
+        }
+    }
 }
 
 /** The inside of [RangeDialog]: a stepper for each end, and for long surahs a bar to drag either end along. */

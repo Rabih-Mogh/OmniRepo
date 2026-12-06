@@ -1099,7 +1099,7 @@ class ScreensTest {
         compose.onNodeWithTag("recite-bar").assertDoesNotExist()
         compose.onNodeWithContentDescription("Reading settings").performClick()
         compose.waitForIdle()
-        compose.onRoot().captureRoboImage("build/screens/en-day-reader-menu-recite.png")
+        compose.onAllNodes(isRoot()).onLast().captureRoboImage("build/screens/en-day-reader-menu-recite.png")
         compose.onNodeWithText("Recite to the phone").assertIsDisplayed()
         compose.onNodeWithTag("recite-to-phone").performClick()
         assertEquals(1, asked)
@@ -1633,7 +1633,7 @@ class ScreensTest {
         // Choosing them is in the surah's menu, which says which are chosen; from there the chooser opens.
         compose.onNodeWithContentDescription("Reading settings").performClick()
         compose.waitForIdle()
-        compose.onRoot().captureRoboImage("build/screens/en-day-reader-menu-range.png")
+        compose.onAllNodes(isRoot()).onLast().captureRoboImage("build/screens/en-day-reader-menu-range.png")
         compose.onNodeWithText("2 – 4").assertIsDisplayed()
         // (The chooser itself isn't opened here: its slider, inside a dialog, never comes to rest under these tests.)
         compose.onNodeWithText("Which verses to recite").assertHasClickAction()
@@ -2751,7 +2751,7 @@ class ScreensTest {
 
     @Test
     @Config(qualifiers = "en-rUS-w411dp-h891dp-420dpi")
-    fun theSurahsMenuSlidesInFromTheSideItsButtonIsOn() {
+    fun theSurahsSettingsComeUpAsASheetOverThePage() {
         var meanings: Boolean? = null
         compose.setContent {
             RecitationTheme {
@@ -2766,10 +2766,11 @@ class ScreensTest {
         assertTrue(button.right > screen.right - 40f)
         compose.onNodeWithContentDescription("Reading settings").performClick()
         compose.waitForIdle()
-        compose.onRoot().captureRoboImage("build/screens/en-day-reader-menu.png")
-        // A panel the height of the screen at the right edge, not a small menu under the button.
+        compose.onAllNodes(isRoot()).onLast().captureRoboImage("build/screens/en-day-reader-menu.png")
+        // A sheet as wide as the screen that comes up from its foot, under the name of what it holds: not a small menu under the button.
         val panel = compose.onNodeWithTag("reader-menu").fetchSemanticsNode().boundsInRoot
-        assertTrue("panel at $panel on $screen", panel.right >= screen.right - 1f && panel.left > screen.width * 0.1f && panel.height > screen.height * 0.8f)
+        assertTrue("sheet at $panel on $screen", panel.width >= screen.width * 0.95f)
+        compose.onNodeWithText("Reading").assertIsDisplayed()
         compose.onNodeWithText("Word meanings").performClick()
         assertTrue(meanings == true)
     }
@@ -2797,7 +2798,7 @@ class ScreensTest {
 
     @Test
     @Config(qualifiers = "ar-w411dp-h891dp-night-420dpi")
-    fun inArabicTheSurahsMenuSlidesInFromTheLeft() {
+    fun inArabicTheSurahsSettingsAreASheetToo() {
         compose.setContent {
             RecitationTheme {
                 ReaderContent(
@@ -2808,10 +2809,9 @@ class ScreensTest {
         }
         compose.onNodeWithContentDescription("إعدادات القراءة").performClick()
         compose.waitForIdle()
-        compose.onRoot().captureRoboImage("build/screens/ar-night-reader-menu.png")
-        val panel = compose.onNodeWithTag("reader-menu").fetchSemanticsNode().boundsInRoot
-        val screen = compose.onRoot().fetchSemanticsNode().boundsInRoot
-        assertTrue("panel at $panel on $screen", panel.left <= 1f && panel.right < screen.width * 0.9f)
+        compose.onAllNodes(isRoot()).onLast().captureRoboImage("build/screens/ar-night-reader-menu.png")
+        compose.onNodeWithTag("reader-menu").assertIsDisplayed()
+        compose.onNodeWithText("القراءة").assertIsDisplayed()
     }
 
     @Test

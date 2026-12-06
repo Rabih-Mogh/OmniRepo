@@ -317,8 +317,11 @@ a playlist is for and offers the same button):
    - While a recitation plays with its surah on show, the screen stays on: it doesn't dim
      or turn off, so the word can be glanced at without touching the phone. Paused, or
      with the surah left, the phone sleeps as usual.
-   - **Which verses to recite**, in the surah's menu, chooses a first and a
-     last verse. When that isn't the whole surah, the verses chosen are also written
+   - **Which verses to recite**, in the surah's settings, chooses a first and a
+     last verse, and how many times they are said: once, three times, or until the
+     recitation is stopped by hand. Said more than once, the player goes back to the first
+     of them by itself each time it reaches the end of the last, and stops after the last
+     time (`StopAt` in `player/PlaybackService.kt`). When that isn't the whole surah, the verses chosen are also written
      small under the time line, where a tap opens the chooser again. Play starts at the first and stops after the last. The player itself is
      told where to stop, so it does with the screen off or the app left, too. Left at the
      whole surah, the playlist's next recording follows as before.
@@ -333,11 +336,11 @@ a playlist is for and offers the same button):
      line with the time gone and the whole time under it, and between those two, in
      pictures, what is being done to the recording. Its buttons, and the round one that
      takes up following the recitation again, carry icons only.
-   - A surah's bar has the way back at one end, the surah's name in the middle, and a
-     **menu** button at the other. The menu is a panel that comes in from the side its
-     button is on (the right in English, the left in Arabic), pushing the page aside as
-     the first screen's does, with a cross to close it. It holds what belongs to reading
-     a surah: which verses to recite, whether the meaning shows under each word, the
+   - A surah's bar has the way back at one end, the surah's name in the middle, and at the
+     other a button for light or dark and the sliders (see [The bar over a surah](#the-bar-over-a-surah)).
+     The sliders open a sheet that comes up from the foot of the screen over the page. (Until
+     1.116 it was a panel that came in from the side, pushing the page aside.) It holds
+     what belongs to reading a surah: which verses to recite, whether the meaning shows under each word, the
      size of the verses, meanings and translation (70% to 200%), light or dark right
      under that (Auto, Light or Dark; it is the whole app's, and in the first screen's
      menu too), and the tajweed colours with their legend. All of these are remembered.
@@ -1282,16 +1285,68 @@ to another verse: a tap opens the **verse navigator**, a number stepped one at a
 dragged along a line as long as the surah, with the pins and the verses saved for later
 in that surah a tap away. The page goes to the verse chosen, and the recitation with it
 where that verse has been heard (`ui/VerseNavigator.kt`). Until 1.109 a verse was gone to
-only by searching for its numbers or by saying it. At the bar's far end are a moon (a sun,
-by night) that turns the page dark or light at one press, and **Aa**, which opens what
+only by searching for its numbers or by saying it. Saying it is still a way: **Say the
+verse instead**, at the foot of the navigator, listens for a verse recited to the phone
+and goes to it, in this surah or another. At the bar's far end are a moon (a sun,
+by night) that turns the page dark or light at one press, and the sliders, which open what
 belongs to reading: which verses to recite, reciting to the phone, the meanings, the text's
 size, light or dark, the tajweed colours, and what the page is made of. (Until 1.109 that
-button was three lines, like the first screen's menu.)
+button was three lines, like the first screen's menu; in 1.116 it was the letters "Aa",
+which said only the text's size. It is the sliders now, the same as the app's settings on
+the first screen, since both are settings.)
+
+### Sheets, corners and motion
+
+What is chosen or set over a page comes up as a sheet from the foot of the screen (`SheetDialog`
+in `ui/Sheets.kt`), where until 1.116 it was a dialog in the middle of it: a surah's reading
+settings, which verses to recite, going to a verse, keeping a verse, choosing a surah, the
+day's target, adding a playlist, a script or translation, the tafsir of a verse, and finding
+a verse by saying it. What only asks for a yes or a no (removing a playlist, deleting a
+collection, installing an update) is still a small dialog, and so is the run of days.
+
+The app has three roundings and no others (`Corner` in `ui/Theme.kt`: 8, 16 and 28 dp; it
+had eleven), and its own motion has three lengths (`Motion`: 120, 240 and 420 ms; it had
+nine). What moves with the recitation (the light on a letter, the wave) goes by the
+recitation's clock and is untouched by either. A screen gone to comes in over a quarter of
+a second from a little to the side reading goes to (`ScreenEntering` in `ui/App.kt`); only
+it is drawn while it does, the screen left being gone at once, so nothing of a screen runs
+beside its successor. With the phone's animations turned off, a screen is simply there.
+
+The launcher icon was touched up in 1.117: the arch is four deep where it was six, so the
+nearer pillar no longer shows so much of its side that it looks twice the other, and the
+star on the mushaf's cover has the calligrapher's dot at its heart, as the star for the
+run of days has.
+
+The screen the phone shows while the app starts (from Android 12: the app's icon on a
+screen of its own) is the colour the icon stands on, by day and by night, so the icon is
+seen to grow out of the one that was pressed; until 1.116 it was the app's page colour,
+and the icon sat on it as a dark disc on white (`values-v31/themes.xml`). Before Android
+12 the phone shows no such screen.
+
+After it comes the app's own opening, the sky of surahs (`OpeningScene` in
+`ui/Opening.kt`), over the whole screen on the same dark. The icon is in the middle, and
+around it the 114 surahs are stars: the app's eight-pointed star, each as large as the
+surah is long (Al-Baqarah the largest, Al-Kawthar the smallest), on a spiral going out from
+the icon in the Quran's order, each turned 137.5 degrees from the one before so that they
+fill the ring evenly. The surahs heard to their end are lit in gold and the rest are dim;
+under them is the app's name, and under that how many are lit ("40 of 114 surahs heard in
+full", the count the Progress tab gives; nothing is said until one has been).
+
+It begins with the icon exactly as large, and where, the phone's starting screen has it
+(288 dp across, cut to a circle of 192), so that screen can fade away over it with nothing
+seen to move, where it used to cut to the app. The icon then draws back a little over 0.6 s
+and is seen whole, the stars come out around it one after another over 0.8 s, the nearest
+first, and the name comes up. After 1.6 s the whole fades away over the first page, which
+has been drawing itself underneath; a touch sends it away at once. It is shown only when
+the app is opened from its icon: not when the phone is turned, nor when the app is opened
+by a playlist shared to it or by a notice pressed. On a screen with little height (a phone
+on its side) the sky is smaller, so the name still stands under it. With the phone's
+animations turned off, everything is simply there for that time.
 
 ### What the page is made of: script, word meanings, translation, exegesis
 
 Four things about a surah's page are the reader's to choose, each from its own list: in
-the app's settings under **The page**, and in a surah's own settings (**Aa**) without leaving it.
+the app's settings under **The page**, and in a surah's own settings (the sliders in its bar) without leaving it.
 A row for each says what is chosen now; a tap opens the list.
 
 | | What there is to choose | What comes without a download |
