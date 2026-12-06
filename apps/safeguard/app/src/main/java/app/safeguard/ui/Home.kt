@@ -62,7 +62,7 @@ fun Home() {
         onPauseOrDispose {}
     }
     // Counts the waits down while they are on screen.
-    if (book.pending.isNotEmpty()) {
+    if (book.pending.isNotEmpty() || book.fresh.isNotEmpty()) {
         LaunchedEffect(Unit) {
             while (true) {
                 delay(1_000)
@@ -79,9 +79,7 @@ fun Home() {
     val sight = Sight(hidden = !shown, onShow = show, onHide = { shown = false })
 
     val ask: (Change) -> Unit = { change ->
-        val waits = rules.locked && change.loosens(rules)
-        Store.ask(context, change)
-        if (waits) {
+        if (Store.ask(context, change)) {
             Toast.makeText(context, context.getString(R.string.queued, Words.period(context, rules.waitHours)), Toast.LENGTH_LONG).show()
         }
     }
@@ -112,7 +110,16 @@ fun Home() {
         return
     }
 
-    val leaving = book.pending.mapNotNull { it.change as? Change.Drop }
+    // One of the blocked lists as its page shows it.
+    fun shelf(list: Listed) = Shelf(
+        items = rules.listed(list),
+        leaving = book.pending.mapNotNull { p -> (p.change as? Change.Drop)?.takeIf { it.list == list }?.let { it.value to p.left } }.toMap(),
+        fresh = book.fresh.mapNotNull { (it.change as? Change.Add)?.takeIf { add -> add.list == list }?.value }.toSet(),
+        wait = Words.period(context, rules.waitHours),
+        add = { ask(Change.Add(list, it)) },
+        drop = { ask(Change.Drop(list, it)) },
+        keep = { Store.cancel(context, Change.Drop(list, it)) },
+    )
     when (page) {
         Screen.HOME -> Overview(book, setup, hidden = !shown) { page = it }
         Screen.LIMITS -> LimitsPage(
@@ -121,18 +128,14 @@ fun Home() {
             onOpen = { editing = it },
             onBack = back,
         )
-        Screen.APPS -> AppsPage(rules.apps, leaving.values(Listed.APP), sight, ask, back)
+        Screen.APPS -> AppsPage(shelf(Listed.APP), sight, back)
         Screen.SITES -> ListPage(
             stringResource(R.string.sites_title), stringResource(R.string.sites_about), stringResource(R.string.sites_hint), Glyph.GLOBE,
-            items = rules.sites, leaving = leaving.values(Listed.SITE), sight = sight,
-            clean = Page::site, error = stringResource(R.string.sites_error),
-            onAdd = { ask(Change.Add(Listed.SITE, it)) }, onDrop = { ask(Change.Drop(Listed.SITE, it)) }, onBack = back,
+            shelf = shelf(Listed.SITE), sight = sight, clean = Page::site, error = stringResource(R.string.sites_error), onBack = back,
         )
         Screen.WORDS -> ListPage(
             stringResource(R.string.keywords_title), stringResource(R.string.keywords_about), stringResource(R.string.keywords_hint), Glyph.WORDS,
-            items = rules.keywords, leaving = leaving.values(Listed.KEYWORD), sight = sight,
-            clean = { it.trim().lowercase().ifEmpty { null } },
-            onAdd = { ask(Change.Add(Listed.KEYWORD, it)) }, onDrop = { ask(Change.Drop(Listed.KEYWORD, it)) }, onBack = back,
+            shelf = shelf(Listed.KEYWORD), sight = sight, clean = { it.trim().lowercase().ifEmpty { null } }, onBack = back,
         )
         Screen.LOCK -> LockPage(book, hidden = !shown, ask = ask, onBack = back)
         Screen.SETUP -> SetupPage(
@@ -147,7 +150,21 @@ fun Home() {
     }
 }
 
-private fun List<Change.Drop>.values(list: Listed): Set<String> = filter { it.list == list }.mapTo(HashSet()) { it.value }
+/**
+ * One of the blocked lists as its page shows it: its entries; the ones waiting to come off
+ * ([leaving]), with the milliseconds each still has to wait; the ones only just added
+ * ([fresh]), which come off at once; how long taking one off takes ([wait]), in words; and
+ * the ways to add one, to ask for one to come off, and to keep one that is leaving.
+ */
+internal class Shelf(
+    val items: Set<String>,
+    val leaving: Map<String, Long>,
+    val fresh: Set<String>,
+    val wait: String,
+    val add: (String) -> Unit,
+    val drop: (String) -> Unit,
+    val keep: (String) -> Unit,
+)
 
 /** Whether what is blocked is out of sight, and the ways to bring it into sight and put it away again. */
 internal class Sight(val hidden: Boolean, val onShow: () -> Unit, val onHide: () -> Unit)

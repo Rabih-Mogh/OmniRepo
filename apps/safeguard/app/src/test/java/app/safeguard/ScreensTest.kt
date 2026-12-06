@@ -6,13 +6,18 @@ import android.content.Context
 import android.content.Intent
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTextInput
 import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -31,6 +36,8 @@ import org.junit.runner.RunWith
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
+import org.robolectric.shadows.ShadowSystemClock
+import java.time.Duration
 
 /**
  * Opens the real screens on the JVM in English and in Arabic, checks each shows that
@@ -45,13 +52,18 @@ class ScreensTest {
 
     private val context: Context get() = ApplicationProvider.getApplicationContext()
 
-    /** The three limits a new install has, something on each list, and a few minutes of YouTube used. */
+    /**
+     * The three limits a new install has, something on each list, added long enough ago to
+     * be past taking back at once, and a few minutes of YouTube used.
+     */
     @Before
     fun setUp() {
         Store.load(context)
         Store.ask(context, Change.Add(Listed.APP, "TikTok"))
         Store.ask(context, Change.Add(Listed.SITE, "reddit.com"))
         Store.ask(context, Change.Add(Listed.KEYWORD, "casino"))
+        ShadowSystemClock.advanceBy(Duration.ofMinutes(6))
+        Store.tick(context)
         Store.spend(context, "youtube", 12 * 60_000L)
     }
 
@@ -194,6 +206,114 @@ class ScreensTest {
 
     @Test
     @Config(qualifiers = "en-rUS-w411dp-h1000dp-420dpi")
+    fun takingAnEntryOffIsSlowOnPurpose() {
+        open<MainActivity>("en-main-removal") {
+            page("Blocked words", "en-words-leaving") {
+                compose.onNodeWithText("Show").performClick()
+                compose.waitForIdle()
+                compose.onNodeWithText("Taking an entry off takes 1 day", substring = true).assertIsDisplayed()
+                byHand {
+                    compose.onNodeWithContentDescription("Remove casino").performClick()
+                    pass(500)
+
+                    // Unlocked as it is, the entry doesn't just go: a page stands in the way.
+                    compose.onNodeWithText("Stop blocking “casino”?").assertIsDisplayed()
+                    compose.onNodeWithText("Taking it off takes 1 day from now", substring = true).assertIsDisplayed()
+                    compose.onNodeWithText("I have decided to stop blocking this").assertIsDisplayed()
+                    compose.onNodeWithText("Wait 30 s").assertIsNotEnabled()
+                    captureScreenRoboImage("build/screens/en-removal.png")
+
+                    // Sitting out the half minute isn't enough without the sentence...
+                    pass(31_000)
+                    compose.onNodeWithText("Stop blocking").assertIsNotEnabled()
+                    // ...and it has to be the sentence.
+                    val box = compose.onAllNodes(hasSetTextAction()).onLast()
+                    box.performTextInput("stop blocking this")
+                    pass(500)
+                    compose.onNodeWithText("Stop blocking").assertIsNotEnabled()
+                    assertTrue(Store.book.value.pending.isEmpty())
+                    // The big button is the one that keeps it.
+                    compose.onNodeWithText("Keep it blocked").performClick()
+                    pass(500)
+                    compose.onNodeWithText("Stop blocking “casino”?").assertDoesNotExist()
+                }
+            }
+            page("Blocked words", "en-words-waiting") {
+                byHand {
+                    compose.onNodeWithContentDescription("Remove casino").performClick()
+                    pass(500)
+                    // Typed in full, it still waits for the count to run out.
+                    compose.onAllNodes(hasSetTextAction()).onLast().performTextInput("I have decided to stop blocking this.")
+                    pass(500)
+                    compose.onNodeWithText("Wait", substring = true).assertIsNotEnabled()
+                    pass(31_000)
+                    compose.onNodeWithText("Stop blocking").assertIsEnabled().performClick()
+                    pass(500)
+                }
+                compose.waitForIdle()
+
+                // And then the entry is still blocked, for the whole waiting period.
+                assertTrue("casino" in Store.book.value.rules.keywords)
+                compose.onNodeWithText("casino").assertIsDisplayed()
+                compose.onNodeWithText("Comes off in 24 h 0 min").assertIsDisplayed()
+                compose.onNodeWithContentDescription("Remove casino").assertDoesNotExist()
+                captureScreenRoboImage("build/screens/en-words-coming-off.png")
+
+                // One tap keeps it.
+                compose.onNodeWithText("Keep").performClick()
+                compose.waitForIdle()
+                assertTrue(Store.book.value.pending.isEmpty())
+                compose.onNodeWithContentDescription("Remove casino").assertIsDisplayed()
+            }
+        }
+    }
+
+    @Test
+    @Config(qualifiers = "en-rUS-w411dp-h1000dp-420dpi")
+    fun anEntryAddedAMomentAgoComesOffAtOnce() {
+        Store.ask(context, Change.Add(Listed.KEYWORD, "the"))
+        open<MainActivity>("en-main-fresh") {
+            page("Blocked words", "en-words-fresh") {
+                compose.onNodeWithText("Show").performClick()
+                compose.waitForIdle()
+                compose.onNodeWithText("Just added: it can still come off at once").assertIsDisplayed()
+                compose.onNodeWithContentDescription("Remove the").performClick()
+                compose.waitForIdle()
+                compose.onNodeWithText("Stop blocking “the”?").assertDoesNotExist()
+                assertTrue("the" !in Store.book.value.rules.keywords)
+                compose.onNodeWithText("casino").assertIsDisplayed()
+            }
+        }
+    }
+
+    @Test
+    @Config(qualifiers = "ar-rLB-w411dp-h1000dp-420dpi")
+    fun removalDialogInArabic() {
+        open<MainActivity>("ar-main-removal") {
+            page("الكلمات المحظورة", "ar-words", back = "رجوع") {
+                compose.onNodeWithText("إظهار").performClick()
+                compose.waitForIdle()
+                byHand {
+                    compose.onNodeWithContentDescription("إزالة casino").performClick()
+                    pass(500)
+                    compose.onNodeWithText("إيقاف حظر «casino»؟").assertIsDisplayed()
+                    compose.onNodeWithText("قررت إيقاف حظر هذا").assertIsDisplayed()
+                    captureScreenRoboImage("build/screens/ar-removal.png")
+                    // Typed the way Arabic often is, without the hamza under the alif.
+                    compose.onAllNodes(hasSetTextAction()).onLast().performTextInput("قررت ايقاف حظر هذا")
+                    pass(31_000)
+                    compose.onNodeWithText("إيقاف الحظر").assertIsEnabled().performClick()
+                    pass(500)
+                }
+                compose.waitForIdle()
+                compose.onNodeWithText("إبقاء").assertIsDisplayed()
+                assertTrue(Store.book.value.pending.single().change == Change.Drop(Listed.KEYWORD, "casino"))
+            }
+        }
+    }
+
+    @Test
+    @Config(qualifiers = "en-rUS-w411dp-h1000dp-420dpi")
     fun lockedWithChangesWaiting() {
         Store.ask(context, Change.Lock)
         Store.ask(context, Change.Unlock)
@@ -271,6 +391,24 @@ class ScreensTest {
         check()
         captureScreenRoboImage("build/screens/$picture.png")
         compose.onNodeWithContentDescription(back).performClick()
+        compose.waitForIdle()
+    }
+
+    /**
+     * Runs [steps] with the test's clock moved only by [pass], which is how the half minute
+     * of the removal page is sat out, and keeps a blinking cursor from holding the test up.
+     */
+    private inline fun byHand(steps: () -> Unit) {
+        compose.mainClock.autoAdvance = false
+        try {
+            steps()
+        } finally {
+            compose.mainClock.autoAdvance = true
+        }
+    }
+
+    private fun pass(millis: Long) {
+        compose.mainClock.advanceTimeBy(millis)
         compose.waitForIdle()
     }
 

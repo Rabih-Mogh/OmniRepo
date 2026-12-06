@@ -18,8 +18,8 @@ import java.time.LocalDate
 import kotlin.math.abs
 
 /**
- * What the app remembers: the rules, the changes waiting to loosen them, and how long each
- * limit has been used today. Kept in the app's own preferences file; the screens and the
+ * What the app remembers: the rules, the changes waiting to loosen them, the entries that
+ * were only just added, and how long each limit has been used today. Kept in the app's own preferences file; the screens and the
  * watching service both read it from here. Used from the main thread only.
  */
 object Store {
@@ -50,7 +50,8 @@ object Store {
         // A first run starts with the three limits most people come for.
         val rules = p.getString("rules", null)?.let { Codec.rules(JSONObject(it)) } ?: Rules(limits = Presets.limits)
         val pending = p.getString("pending", null)?.let { Codec.pending(JSONArray(it)) }.orEmpty()
-        _book.value = Book(rules, pending)
+        val fresh = p.getString("fresh", null)?.let { Codec.pending(JSONArray(it)) }.orEmpty()
+        _book.value = Book(rules, pending, fresh)
         _used.value = p.getString("used", null)?.let { text ->
             val json = JSONObject(text)
             val millis = json.getJSONObject("millis")
@@ -60,11 +61,17 @@ object Store {
         written = 0
     }
 
-    /** Asks for [change]. Locked, one that loosens the rules joins the waiting changes instead of happening. */
-    fun ask(context: Context, change: Change) {
+    /**
+     * Asks for [change]. One that has to wait joins the waiting changes instead of
+     * happening, and the answer is whether this one did.
+     */
+    fun ask(context: Context, change: Change): Boolean {
         open(context)
-        _book.value = _book.value.at(now(context)).ask(change, now(context))
+        val before = _book.value.at(now(context))
+        val after = before.ask(change, now(context))
+        _book.value = after
         write()
+        return after.pending.any { it.change == change } && before.pending.none { it.change == change }
     }
 
     /** Withdraws a waiting [change]. */
@@ -78,7 +85,7 @@ object Store {
     fun tick(context: Context) {
         open(context)
         val before = _book.value
-        if (before.pending.isEmpty()) return
+        if (before.pending.isEmpty() && before.fresh.isEmpty()) return
         val now = now(context)
         val after = before.at(now)
         _book.value = after
@@ -87,7 +94,7 @@ object Store {
         last = now
         // Written down when something changed, right after the clock is set (or a restart
         // would count the jump as time waited), and otherwise twice a minute.
-        val changed = after.rules != before.rules || after.pending.size != before.pending.size
+        val changed = after.rules != before.rules || after.pending.size != before.pending.size || after.fresh.size != before.fresh.size
         if (changed || jumped || now.elapsed - written > 30_000 || now.elapsed < written) write()
     }
 
@@ -113,6 +120,7 @@ object Store {
         prefs?.edit()
             ?.putString("rules", Codec.write(book.rules).toString())
             ?.putString("pending", Codec.write(book.pending).toString())
+            ?.putString("fresh", Codec.write(book.fresh).toString())
             ?.apply()
         written = SystemClock.elapsedRealtime()
     }

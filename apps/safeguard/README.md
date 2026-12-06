@@ -28,11 +28,18 @@ resists being switched off, loosened or uninstalled.
 - **Blocked websites**: closed in any browser, with everything under them
   (`example.com` also covers `m.example.com`).
 - **Blocked words**: a browser page that shows one of them, in its address or its text, is closed.
-- **Locking**: unlocked, every change is immediate. Locked:
+- **Taking a block off is slow on purpose**, locked or not. Asking for an app, a website
+  or a word to come off its list opens a page that has a sentence typed out by hand and
+  holds its answer back for 30 seconds, with **Keep it blocked** as the big button. After
+  that the entry stays blocked for the whole **waiting period** (an hour to a week; a day
+  to start with) and only then comes off; until it does, one tap keeps it. Shortening the
+  waiting period waits out the period in force, so it can't be cut down first. Only an
+  entry added in the last five minutes comes off at once, so a slip of the finger (a word
+  that turns out to close every page, say) doesn't cost a day.
+- **Locking**: unlocked, every other change is immediate. Locked:
   - adding a block or making a limit stricter is still immediate;
-  - taking anything off a list, loosening a limit, shortening the waiting period or
-    unlocking only happens after a **waiting period** you choose (an hour to a week; a day
-    to start with). Changes that are waiting are listed with the time left and can be withdrawn;
+  - loosening a limit, removing one or unlocking also waits out the waiting period.
+    Changes that are waiting are listed with the time left and can be withdrawn;
   - the settings pages that could switch Safeguard off, stop it or uninstall it are closed.
 - **Light**: the release APK is about 1.3 MB. It has no account, no ads and no analytics.
 - **English and Arabic**: the app follows the phone's language.
@@ -86,6 +93,9 @@ switched on, and work down its cards. Each one has a button that opens the right
   prompt is closed for a blocked app (recognised in English and Arabic).
 - **The waiting period can't be skipped by setting the clock**: it is measured by how long
   the phone has been running, not by the clock. Across a restart it goes by the clock.
+- **Unlocked, the wait on taking a block off can be got round by removing Safeguard** or
+  clearing its data in the phone's settings, which starts it again with nothing blocked.
+  Locking closes those pages; the wait on its own doesn't.
 - **Closed hours and the daily allowance do go by the phone's clock.** Setting the time or
   the time zone by hand gets round them. This is not closed off yet.
 - **Not tamper-proof.** A locked Safeguard closes its own pages in the settings, and that
