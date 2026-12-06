@@ -44,7 +44,7 @@ class Wordbook(private val file: File) {
                 words = List(parts.length()) {
                     val part = parts.getJSONObject(it)
                     val p = part.getJSONArray("phonemes")
-                    Word(part.getString("text"), List(p.length()) { k -> p.getString(k) })
+                    Word(part.getString("text"), List(p.length()) { k -> p.getString(k) }, if (part.has("stress")) part.getInt("stress") else null)
                 },
                 heard = w.getBoolean("heard"),
                 best = if (w.has("best")) w.getInt("best") else null,
@@ -60,7 +60,9 @@ class Wordbook(private val file: File) {
         val arr = JSONArray()
         for (word in words) {
             val parts = JSONArray()
-            for (part in word.words) parts.put(JSONObject().put("text", part.text).put("phonemes", JSONArray(part.phonemes)))
+            for (part in word.words) {
+                parts.put(JSONObject().put("text", part.text).put("phonemes", JSONArray(part.phonemes)).apply { part.stress?.let { put("stress", it) } })
+            }
             val w = JSONObject().put("text", word.text).put("words", parts).put("heard", word.heard)
             word.best?.let { w.put("best", it) }
             arr.put(w)

@@ -11,8 +11,9 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.runtime.getValue
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -49,13 +50,12 @@ fun StreakCard(streak: Streak) {
         streak.days > 0 -> "$left more today to keep it going."
         else -> "$left more today to start one."
     }
-    Card(
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
-        modifier = Modifier.fillMaxWidth(),
-    ) {
-        Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-            val track = MaterialTheme.colorScheme.outlineVariant
-            val done = MaterialTheme.colorScheme.secondary
+    // The ring moves on as each recording is scored, and closes on the day's last.
+    val part by animateFloatAsState((streak.today.toFloat() / Streak.GOAL).coerceIn(0f, 1f), tween(500), label = "today")
+    Panel {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+            val track = MaterialTheme.colorScheme.surfaceContainerHighest
+            val done = MaterialTheme.colorScheme.primary
             Box(
                 contentAlignment = Alignment.Center,
                 modifier = Modifier.size(56.dp).clearAndSetSemantics {
@@ -67,7 +67,6 @@ fun StreakCard(streak: Streak) {
                     val topLeft = Offset(width / 2, width / 2)
                     val ring = Size(size.width - width, size.height - width)
                     drawArc(track, 0f, 360f, useCenter = false, topLeft = topLeft, size = ring, style = Stroke(width))
-                    val part = (streak.today.toFloat() / Streak.GOAL).coerceIn(0f, 1f)
                     if (part > 0f) drawArc(done, -90f, 360f * part, useCenter = false, topLeft = topLeft, size = ring, style = Stroke(width, cap = StrokeCap.Round))
                 }
                 Text("${streak.days}", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
@@ -90,9 +89,9 @@ private fun Week(streak: Streak) {
                 Box(
                     Modifier.size(12.dp).clip(CircleShape).background(
                         when {
-                            count >= Streak.GOAL -> MaterialTheme.colorScheme.secondary
-                            count > 0 -> MaterialTheme.colorScheme.secondaryContainer
-                            else -> MaterialTheme.colorScheme.outlineVariant
+                            count >= Streak.GOAL -> MaterialTheme.colorScheme.primary
+                            count > 0 -> MaterialTheme.colorScheme.primary.copy(alpha = 0.35f)
+                            else -> MaterialTheme.colorScheme.surfaceContainerHighest
                         },
                     ),
                 )

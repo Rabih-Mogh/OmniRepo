@@ -1,7 +1,14 @@
 package app.accentcoach
 
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import app.accentcoach.core.Lesson
+import app.accentcoach.core.PhonemeResult
+import app.accentcoach.core.Sentence
+import app.accentcoach.core.Session
+import app.accentcoach.core.SoundReport
 import app.accentcoach.core.Streak
+import app.accentcoach.core.Verdict
+import app.accentcoach.core.Word
 import app.accentcoach.data.Progress
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -47,6 +54,42 @@ class ProgressTest {
         today = today.plusDays(2)
         assertEquals(0, progress.streak.days)
         assertEquals(2, progress.streak.best)
+    }
+
+    @Test
+    fun howEachSoundCameOutAndTheDaysSessionAreKeptToo() {
+        val think = Word("think", listOf("θ", "ɪ", "ŋ", "k"))
+        val th = Lesson("th", "TH as in think", "θ", "", "", listOf(think), listOf(think to Word("sink", listOf("s", "ɪ", "ŋ", "k"))))
+        val sentence = Sentence("s1", "TH", "I think.", listOf(Word("I", listOf("aɪ")), think))
+        val first = progress()
+        first.recorded(List(4) { PhonemeResult("θ", "s", Verdict.WRONG) } + PhonemeResult("θ", null, Verdict.MISSING) + PhonemeResult("θ", "θ", Verdict.OK))
+        val planned = first.session(listOf(th), listOf(sentence), emptyList())!!
+        assertEquals(listOf(Session.LISTEN, Session.DRILL, "s:s1"), planned.steps)
+        assertEquals(Session.Why.WEAK, planned.why)
+        first.listened("th", 7)
+        first.did("s:s1")
+        first.did("s:another")
+
+        val reopened = progress()
+        assertEquals(SoundReport("θ", 6, 1, "s"), reopened.practice.report().single())
+        assertEquals(7, reopened.practice.listens["th"])
+        // The session planned earlier today is the one carried on with, with what was done of it.
+        val session = reopened.session(listOf(th), listOf(sentence), emptyList())!!
+        assertEquals(setOf(Session.LISTEN, "s:s1"), session.done)
+        assertFalse(session.finished)
+
+        // The next day has a session of its own.
+        today = today.plusDays(1)
+        assertTrue(reopened.session(listOf(th), listOf(sentence), emptyList())!!.done.isEmpty())
+    }
+
+    @Test
+    fun aFileFromBeforeTheSessionsIsStillRead() {
+        file.writeText("""{"days":{"$today":5},"drills":{"th":8}}""")
+        val progress = progress()
+        assertEquals(1, progress.streak.days)
+        assertEquals(8, progress.practice.drills["th"])
+        assertTrue(progress.practice.sounds.isEmpty())
     }
 
     @Test

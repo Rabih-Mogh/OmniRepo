@@ -24,6 +24,8 @@ object Phonemes {
         "aɪə" to listOf("aɪ", "ə"),
         "əl" to listOf("ə", "l"),
         "ju" to listOf("j", "u"),
+        // One symbol in the languages that have it as one sound; in English it is a t and an s ("tests", "it's").
+        "ts" to listOf("t", "s"),
     )
 
     /** Stress, syllable and boundary marks that espeak writes and the recogniser doesn't. */

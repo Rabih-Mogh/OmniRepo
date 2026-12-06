@@ -3,6 +3,7 @@ package app.accentcoach.data
 import android.content.Context
 import app.accentcoach.core.Lesson
 import app.accentcoach.core.Sentence
+import app.accentcoach.core.Where
 import app.accentcoach.core.Word
 import org.json.JSONArray
 import org.json.JSONObject
@@ -30,6 +31,7 @@ object SentenceBank {
             val l = arr.getJSONObject(i)
             val words = l.getJSONArray("words")
             val pairs = l.getJSONArray("pairs")
+            val targets = l.getJSONArray("targets")
             Lesson(
                 id = l.getString("id"),
                 title = l.getString("title"),
@@ -41,13 +43,16 @@ object SentenceBank {
                     val pair = pairs.getJSONArray(it)
                     word(pair.getJSONObject(0)) to word(pair.getJSONObject(1))
                 },
+                targets = List(targets.length()) { t -> targets.getJSONArray(t).let { run -> List(run.length()) { run.getString(it) } } },
+                where = Where.valueOf(l.getString("where").uppercase()),
+                group = l.getString("group"),
             )
         }
     }
 
     private fun word(json: JSONObject): Word {
         val p = json.getJSONArray("phonemes")
-        return Word(json.getString("text"), List(p.length()) { p.getString(it) })
+        return Word(json.getString("text"), List(p.length()) { p.getString(it) }, if (json.has("stress")) json.getInt("stress") else null)
     }
 
     /** Symbols in the recogniser's output order (index → symbol). */

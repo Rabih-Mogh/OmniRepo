@@ -100,4 +100,53 @@ class DrillsTest {
         assertFalse(Drills.learned(6, 9))
         assertFalse(Drills.learned(0, 0))
     }
+
+    private val street = Word("street", listOf("s", "t", "ɹ", "iː", "t"))
+    private val starts = Lesson(
+        "start-clusters", "Consonants together at the start", "stɹ · st", "", "", listOf(street), emptyList(),
+        targets = listOf(listOf("s", "t", "ɹ"), listOf("s", "t")), where = Where.START,
+    )
+    private val ends = Lesson(
+        "voiced-ends", "Voiced endings", "b · d", "", "", listOf(Word("dad", listOf("d", "æ", "d"))),
+        listOf(Word("bed", listOf("b", "ɛ", "d")) to Word("bet", listOf("b", "ɛ", "t"))),
+        targets = listOf(listOf("b"), listOf("d")), where = Where.END,
+    )
+
+    @Test
+    fun aLessonOnARunOfSoundsJudgesTheWholeRun() {
+        assertFalse(starts.single)
+        assertEquals(listOf(true, true, true, false, false), Drills.sounds(starts, starts.items[0]).single().map { it.second })
+        // The last T isn't part of the run, so a D there doesn't count.
+        assertEquals(Said.NATIVE, Drills.judge(starts, starts.items[0], heard("s", "t", "ɹ", "iː", "d")).said)
+        assertEquals(Said.OFF, Drills.judge(starts, starts.items[0], heard("s", "t", "r", "iː", "t")).said)
+    }
+
+    @Test
+    fun aVowelBeforeOrInsideARunOfConsonantsBreaksIt() {
+        assertEquals(Said.OFF, Drills.judge(starts, starts.items[0], heard("ɛ", "s", "t", "ɹ", "iː", "t")).said)
+        assertEquals(Said.OFF, Drills.judge(starts, starts.items[0], heard("s", "ɪ", "t", "ɹ", "iː", "t")).said)
+        // A vowel added somewhere else is no business of this lesson's.
+        assertEquals(Said.NATIVE, Drills.judge(starts, starts.items[0], heard("s", "t", "ɹ", "iː", "t", "ə")).said)
+    }
+
+    @Test
+    fun aLessonOnEndingsJudgesTheSoundOnlyWhereTheWordEnds() {
+        assertEquals(listOf(false, false, true), Drills.sounds(ends, ends.items[0]).single().map { it.second })
+        assertEquals(Said.NATIVE, Drills.judge(ends, ends.items[0], heard("t", "æ", "d")).said)
+        assertEquals(Said.OFF, Drills.judge(ends, ends.items[0], heard("d", "æ", "t")).said)
+        // Its pair is told apart by its last sound.
+        assertEquals(Said.OFF, Drills.judge(ends, ends.items[1], heard("b", "ɛ", "t", "b", "ɛ", "t")).said)
+        assertEquals(Said.NATIVE, Drills.judge(ends, ends.items[1], heard("b", "ɛ", "d", "b", "ɛ", "t")).said)
+    }
+
+    @Test
+    fun aLessonIsTheOneToGoToForASoundItIsOn() {
+        assertTrue(th.single)
+        assertTrue(th.teaches("θ"))
+        assertFalse(th.teaches("s"))
+        assertTrue(ends.teaches("d"))
+        assertFalse(starts.teaches("s"))
+        assertEquals("θ", th.badge)
+        assertEquals("stɹ…", starts.badge)
+    }
 }

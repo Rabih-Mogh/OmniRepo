@@ -1,7 +1,10 @@
 package app.accentcoach.core
 
-/** A word of a practice sentence with its native General American phonemes. */
-data class Word(val text: String, val phonemes: List<String>)
+/**
+ * A word of a practice sentence with its native General American phonemes. [stress] is
+ * which of them is the vowel of the syllable the word is stressed on, where that is known.
+ */
+data class Word(val text: String, val phonemes: List<String>, val stress: Int? = null)
 
 data class Sentence(val id: String, val focus: String, val text: String, val words: List<Word>)
 
@@ -18,8 +21,19 @@ enum class Verdict {
     EXTRA,
 }
 
-/** One expected phoneme lined up with what was heard (either side can be absent). */
-data class PhonemeResult(val expected: String?, val heard: String?, val verdict: Verdict)
+/**
+ * One expected phoneme lined up with what was heard (either side can be absent).
+ * [timeMs] is when it was heard in the recording, where that is known. [unsure] marks a
+ * sound the recogniser wavered on between what it wrote and the native one: it is
+ * graded as close rather than as another sound.
+ */
+data class PhonemeResult(
+    val expected: String?,
+    val heard: String?,
+    val verdict: Verdict,
+    val timeMs: Int? = null,
+    val unsure: Boolean = false,
+)
 
 data class WordResult(val word: Word, val phonemes: List<PhonemeResult>) {
     val needsWork: Boolean get() = phonemes.any { it.verdict == Verdict.WRONG || it.verdict == Verdict.MISSING }
@@ -50,26 +64,45 @@ object Assessor {
      * variant of the other, since the recogniser writes a native sound down in more
      * than one way.
      */
-    fun assess(sentence: Sentence, heardRaw: List<String>, mirrored: Boolean = false): Assessment {
-        val heard = Phonemes.normalize(heardRaw)
+    fun assess(sentence: Sentence, heardRaw: List<String>, mirrored: Boolean = false): Assessment =
+        assessTimed(sentence, heardRaw.map { HeardPhoneme(it, UNTIMED) }, mirrored)
+
+    /** As [assess], with when each sound was heard and how sure the recogniser was of it. */
+    fun assessTimed(sentence: Sentence, heardRaw: List<HeardPhoneme>, mirrored: Boolean = false): Assessment {
+        val timed = normalize(heardRaw)
+        val heard = timed.map { it.symbol }
         val expected = sentence.words.flatMapIndexed { w, word -> Phonemes.normalize(word.phonemes).map { it to w } }
         val pairs = align(expected.map { it.first }, heard, mirrored)
 
         // Hand each aligned pair to a word: expected phonemes carry their word; extras join the word before them.
         val perWord = List(sentence.words.size) { mutableListOf<PhonemeResult>() }
         var e = 0
+        var h = 0
         var currentWord = 0
         for ((exp, got) in pairs) {
             if (exp != null) {
                 currentWord = expected[e].second
                 e++
             }
-            perWord[currentWord] += PhonemeResult(exp, got, grade(exp, got, heard.isEmpty(), mirrored))
+            val from = if (got != null) timed[h++] else null
+            var verdict = grade(exp, got, heard.isEmpty(), mirrored)
+            // Another sound was written down, but the native one was nearly as likely: not a clear miss.
+            val doubt = from?.doubt
+            val unsure = verdict == Verdict.WRONG && exp != null && doubt != null && judge(exp, doubt, mirrored) == Verdict.OK
+            if (unsure) verdict = Verdict.CLOSE
+            perWord[currentWord] += PhonemeResult(exp, got, verdict, from?.timeMs?.takeIf { it != UNTIMED }, unsure)
         }
         markEpenthesis(perWord)
         forgiveMergedDoubles(perWord)
         val words = sentence.words.mapIndexed { i, w -> WordResult(w, perWord[i]) }
         return Assessment(words, score(words), tips(words), heard)
+    }
+
+    /** Splits compound symbols as [Phonemes.normalize] does; the parts keep the time, and a doubt only where both sides are one sound. */
+    private fun normalize(heard: List<HeardPhoneme>): List<HeardPhoneme> = heard.flatMap { h ->
+        val parts = Phonemes.normalize(listOf(h.symbol))
+        val other = h.other?.let { Phonemes.normalize(listOf(it)) }?.singleOrNull()?.takeIf { parts.size == 1 }
+        parts.map { h.copy(symbol = it, other = other, otherSure = if (other == null) 0f else h.otherSure) }
     }
 
     /** Pairs of (expected, heard) along the cheapest alignment; null marks a gap. */
@@ -197,6 +230,9 @@ object Assessor {
     }
 
     private const val GAP = 0.7f
+
+    /** Stands for the time of a sound that came without one. */
+    private const val UNTIMED = -1
 
     /** Leaving out a reduced vowel is what native speakers do, so it costs little. */
     private fun gapCost(expected: String) = if (expected in REDUCED) 0.35f else GAP
