@@ -20,9 +20,9 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.InputChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -39,12 +39,15 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import androidx.core.graphics.drawable.toBitmap
 import app.safeguard.R
 import app.safeguard.core.Hours
 import app.safeguard.core.Limit
@@ -91,7 +94,19 @@ fun LimitEditor(limit: Limit, fresh: Boolean, wait: String?, onSave: (Limit) -> 
         )
     }
 
-    PageFrame(if (fresh) stringResource(R.string.limit_new) else limit.name, onBack = onClose) {
+    PageFrame(
+        if (fresh) stringResource(R.string.limit_new) else limit.name, onBack = onClose,
+        // Saving stays within reach however long the page is.
+        bottom = {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                // A limit has to be on something.
+                Button(onClick = save, enabled = apps.isNotEmpty() || websites.isNotEmpty(), modifier = Modifier.weight(1f)) {
+                    Text(stringResource(R.string.save))
+                }
+                TextButton(onClick = onClose) { Text(stringResource(R.string.cancel)) }
+            }
+        },
+    ) {
         Field(name, { name = it }, Modifier.fillMaxWidth(), label = stringResource(R.string.limit_name))
 
         // What the limit is on.
@@ -138,21 +153,17 @@ fun LimitEditor(limit: Limit, fresh: Boolean, wait: String?, onSave: (Limit) -> 
         }
 
         Group {
-            Toggle(Glyph.LOCK, stringResource(R.string.limit_closed), closed) { closed = it }
+            Toggle(Glyph.CLOSED, stringResource(R.string.limit_closed), closed) { closed = it }
             if (closed) {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedButton(onClick = { setting = true }) { Text(stringResource(R.string.limit_from, Words.time(context, from))) }
                     OutlinedButton(onClick = { setting = false }) { Text(stringResource(R.string.limit_to, Words.time(context, to))) }
                 }
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    for (day in DayOfWeek.values()) {
-                        FilterChip(
-                            selected = day in days,
-                            onClick = { days = if (day in days) days - day else days + day },
-                            label = { Text(Words.day(context, day)) },
-                        )
-                    }
-                }
+                // The week on one row.
+                Stops(
+                    DayOfWeek.values().toList(), chosen = { it in days },
+                    short = { Words.initial(context, it) }, long = { Words.dayName(context, it) },
+                ) { days = if (it in days) days - it else days + it }
             }
         }
 
@@ -163,12 +174,11 @@ fun LimitEditor(limit: Limit, fresh: Boolean, wait: String?, onSave: (Limit) -> 
             )
         }
 
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            // A limit has to be on something.
-            Button(onClick = save, enabled = apps.isNotEmpty() || websites.isNotEmpty()) { Text(stringResource(R.string.save)) }
-            TextButton(onClick = onClose) { Text(stringResource(R.string.cancel)) }
-            Spacer(Modifier.weight(1f))
-            if (!fresh) TextButton(onClick = onRemove) { Text(stringResource(R.string.remove), color = MaterialTheme.colorScheme.error) }
+        // Away from Save, at the foot of the page.
+        if (!fresh) {
+            TextButton(onClick = onRemove, colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error)) {
+                Text(stringResource(R.string.limit_delete))
+            }
         }
     }
 
@@ -280,4 +290,19 @@ private fun launchable(context: Context): List<Pair<String, String>> {
         .filter { it.first != context.packageName }
         .distinctBy { it.first }
         .sortedBy { it.second.lowercase() }
+}
+
+/** The icons of those of [names] that are apps on the phone, by name; a name that isn't one has none. */
+internal fun appIcons(context: Context, names: Set<String>): Map<String, ImageBitmap> {
+    if (names.isEmpty()) return emptyMap()
+    val pm = context.packageManager
+    val apps = launchable(context).associate { it.second.lowercase() to it.first }
+    return names.mapNotNull { name ->
+        val app = apps[name.lowercase()] ?: return@mapNotNull null
+        try {
+            name to pm.getApplicationIcon(app).toBitmap(96, 96).asImageBitmap()
+        } catch (_: Exception) {
+            null
+        }
+    }.toMap()
 }

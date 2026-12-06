@@ -223,7 +223,8 @@ class Watch : AccessibilityService() {
         if (SystemClock.uptimeMillis() - steppedAt < STALE) cover(why, leave = false)
     }
 
-    private fun cover(why: Why, leave: Boolean) = startActivity(BlockActivity.intent(this, Words.why(this, why), leave))
+    private fun cover(why: Why, leave: Boolean) =
+        startActivity(BlockActivity.intent(this, Words.why(this, why), leave, Words.opens(this, why), Words.opensNote(this, why)))
 
     private fun later(millis: Long) {
         waiting = true

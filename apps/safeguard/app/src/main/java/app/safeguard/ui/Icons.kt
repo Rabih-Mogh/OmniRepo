@@ -23,7 +23,7 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 
 /** The app's icons. They are drawn here, line by line, so that no icon library has to ship with the app. */
-enum class Glyph { CLOCK, APPS, GLOBE, WORDS, LOCK, UNLOCK, SHIELD, EYE, EYE_OFF, PLUS, CLOSE, CHECK, ALERT, SEARCH, BACK, FORWARD }
+enum class Glyph { CLOCK, APPS, GLOBE, WORDS, LOCK, UNLOCK, SHIELD, HOURGLASS, CLOSED, EYE, EYE_OFF, PLUS, CLOSE, CHECK, ALERT, SEARCH, BACK, FORWARD }
 
 /** One icon, in the colour of the text around it unless [tint] says otherwise. Each is drawn on a grid of 24. */
 @Composable
@@ -75,10 +75,11 @@ fun Sign(glyph: Glyph, modifier: Modifier = Modifier, size: Dp = 24.dp, tint: Co
                 drawOval(tint, at(8f, 3f), Size(8f * s, 18f * s), style = stroke)
                 line(3f, 12f, 21f, 12f)
             }
+            // A word as an entry of a list shows it: in a pill.
             Glyph.WORDS -> {
-                line(4f, 7f, 20f, 7f)
-                line(4f, 12f, 20f, 12f)
-                line(4f, 17f, 13f, 17f)
+                drawRoundRect(tint, at(2.5f, 7f), Size(19f * s, 10f * s), CornerRadius(5f * s), style = stroke)
+                line(7.5f, 12f, 13.5f, 12f)
+                dot(17f, 12f, 1f)
             }
             Glyph.LOCK -> {
                 lockBody()
@@ -86,6 +87,7 @@ fun Sign(glyph: Glyph, modifier: Modifier = Modifier, size: Dp = 24.dp, tint: Co
             }
             // The shackle is out of the body on one side.
             Glyph.UNLOCK -> lockBody()
+            // The app's own sign: a shield, ticked.
             Glyph.SHIELD -> {
                 val p = Path()
                 p.moveTo(12f * s, 2.5f * s)
@@ -97,6 +99,18 @@ fun Sign(glyph: Glyph, modifier: Modifier = Modifier, size: Dp = 24.dp, tint: Co
                 p.close()
                 drawPath(p, tint, style = stroke)
                 path(8.5f, 12f, 11f, 14.5f, 15.5f, 9.5f)
+            }
+            // Something is waiting.
+            Glyph.HOURGLASS -> {
+                line(7f, 3.5f, 17f, 3.5f)
+                line(7f, 20.5f, 17f, 20.5f)
+                path(8.5f, 3.5f, 8.5f, 7f, 12f, 12f, 8.5f, 17f, 8.5f, 20.5f)
+                path(15.5f, 3.5f, 15.5f, 7f, 12f, 12f, 15.5f, 17f, 15.5f, 20.5f)
+            }
+            // Closed for now, as a limit is during its closed hours.
+            Glyph.CLOSED -> {
+                ring(12f, 12f, 9f)
+                line(7.5f, 12f, 16.5f, 12f)
             }
             Glyph.EYE -> eye()
             Glyph.EYE_OFF -> {

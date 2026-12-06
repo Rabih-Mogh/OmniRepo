@@ -2,11 +2,23 @@ package app.safeguard.ui
 
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedContentTransitionScope.SlideDirection
+import androidx.compose.animation.Crossfade
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.LocalContentColor
+import androidx.compose.foundation.layout.size
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -18,12 +30,14 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -38,17 +52,25 @@ import app.safeguard.guard.Admin
 import app.safeguard.guard.Watch
 import kotlinx.coroutines.delay
 import java.time.LocalDate
+import java.time.LocalDateTime
 
-/** The pages of the app: the first one lists the others, and each kind of rule has its own. */
-private enum class Screen { HOME, LIMITS, APPS, SITES, WORDS, LOCK, SETUP }
+/**
+ * The pages of the app. The first says how things stand; each kind of rule has its own;
+ * Setup is two steps in when it is opened from Locking.
+ */
+internal enum class Screen { HOME, WAITING, LIMITS, APPS, SITES, WORDS, LOCK, SETUP }
 
 /** What the phone has switched on for the app. */
-internal data class Setup(val watching: Boolean, val admin: Boolean, val installs: Boolean)
+internal data class Setup(val watching: Boolean, val admin: Boolean, val installs: Boolean) {
+    /** How many of the three are on. */
+    val on: Int get() = listOf(watching, admin, installs).count { it }
+}
 
 /** The app's screens, and the way between them. */
 @Composable
 fun Home() {
     val context = LocalContext.current
+    val haptic = LocalHapticFeedback.current
     val book by Store.book.collectAsStateWithLifecycle()
     val used by Store.used.collectAsStateWithLifecycle()
     val rules = book.rules
@@ -82,15 +104,36 @@ fun Home() {
         if (Store.ask(context, change)) {
             Toast.makeText(context, context.getString(R.string.queued, Words.period(context, rules.waitHours)), Toast.LENGTH_LONG).show()
         }
+        // Locking is felt as well as seen.
+        if (change == Change.Lock) haptic.performHapticFeedback(HapticFeedbackType.LongPress)
     }
 
     UpdateDialog()
 
     var page by rememberSaveable { mutableStateOf(Screen.HOME) }
-    val back = { page = Screen.HOME }
+    // The page Setup was opened from, to go back to.
+    var under by rememberSaveable { mutableStateOf(Screen.HOME) }
+    val open: (Screen) -> Unit = {
+        under = page
+        page = it
+    }
+    val back = { page = if (page == Screen.SETUP && under == Screen.LOCK) Screen.LOCK else Screen.HOME }
     BackHandler(enabled = page != Screen.HOME, onBack = back)
 
-    // A limit being changed has the screen to itself, over the page of limits.
+    // Asking to lock is answered on whichever page it was asked from.
+    var locking by remember { mutableStateOf(false) }
+    if (locking) {
+        LockConfirm(
+            period = Words.period(context, rules.waitHours),
+            onLock = {
+                ask(Change.Lock)
+                locking = false
+            },
+            onClose = { locking = false },
+        )
+    }
+
+    // A limit being changed has the screen to itself, over the page it was opened from.
     var editing by remember { mutableStateOf<Limit?>(null) }
     editing?.let { limit ->
         LimitEditor(
@@ -120,35 +163,51 @@ fun Home() {
         drop = { ask(Change.Drop(list, it)) },
         keep = { Store.cancel(context, Change.Drop(list, it)) },
     )
-    when (page) {
-        Screen.HOME -> Overview(book, setup, hidden = !shown) { page = it }
-        Screen.LIMITS -> LimitsPage(
-            limits = rules.limits,
-            today = used.millis.takeIf { used.day == LocalDate.now().toString() }.orEmpty(),
-            onOpen = { editing = it },
-            onBack = back,
-        )
-        Screen.APPS -> AppsPage(shelf(Listed.APP), sight, back)
-        Screen.SITES -> ListPage(
-            stringResource(R.string.sites_title), stringResource(R.string.sites_about), stringResource(R.string.sites_hint), Glyph.GLOBE,
-            shelf = shelf(Listed.SITE), sight = sight, clean = Page::site, error = stringResource(R.string.sites_error), onBack = back,
-        )
-        Screen.WORDS -> ListPage(
-            stringResource(R.string.keywords_title), stringResource(R.string.keywords_about), stringResource(R.string.keywords_hint), Glyph.WORDS,
-            shelf = shelf(Listed.KEYWORD), sight = sight, clean = { it.trim().lowercase().ifEmpty { null } }, onBack = back,
-        )
-        Screen.LOCK -> LockPage(book, hidden = !shown, ask = ask, onBack = back)
-        Screen.SETUP -> SetupPage(
-            setup = setup,
-            locked = rules.locked,
-            onStopAdmin = {
-                Admin.stop(context)
-                setup = setup.copy(admin = false)
-            },
-            onBack = back,
-        )
+    val today = used.millis.takeIf { used.day == LocalDate.now().toString() }.orEmpty()
+
+    // A page comes in from the side one is heading to, and leaves by the other; in Arabic the sides swap.
+    AnimatedContent(
+        targetState = page,
+        transitionSpec = {
+            val side = if (targetState.depth > initialState.depth) SlideDirection.Start else SlideDirection.End
+            (slideIntoContainer(side, tween(220)) + fadeIn(tween(220))) togetherWith (slideOutOfContainer(side, tween(220)) + fadeOut(tween(160)))
+        },
+        label = "page",
+    ) { screen ->
+        when (screen) {
+            Screen.HOME -> Overview(book, setup, today, open, onLimit = { editing = it }, onLock = { locking = true })
+            Screen.WAITING -> WaitingPage(book, sight, back)
+            Screen.LIMITS -> LimitsPage(limits = rules.limits, today = today, onOpen = { editing = it }, onBack = back)
+            Screen.APPS -> AppsPage(shelf(Listed.APP), sight, back)
+            Screen.SITES -> ListPage(
+                stringResource(R.string.sites_title), stringResource(R.string.sites_about), stringResource(R.string.sites_hint), Glyph.GLOBE,
+                shelf = shelf(Listed.SITE), sight = sight, clean = Page::site, error = stringResource(R.string.sites_error), onBack = back,
+            )
+            Screen.WORDS -> ListPage(
+                stringResource(R.string.keywords_title), stringResource(R.string.keywords_about), stringResource(R.string.keywords_hint), Glyph.WORDS,
+                shelf = shelf(Listed.KEYWORD), sight = sight, clean = { it.trim().lowercase().ifEmpty { null } }, onBack = back,
+            )
+            Screen.LOCK -> LockPage(book, setup, ask = ask, onLock = { locking = true }, onSetup = { open(Screen.SETUP) }, onBack = back)
+            Screen.SETUP -> SetupPage(
+                setup = setup,
+                locked = rules.locked,
+                onStopAdmin = {
+                    Admin.stop(context)
+                    setup = setup.copy(admin = false)
+                },
+                onBack = back,
+            )
+        }
     }
 }
+
+// How many steps a page is from the first one.
+private val Screen.depth: Int
+    get() = when (this) {
+        Screen.HOME -> 0
+        Screen.SETUP -> 2
+        else -> 1
+    }
 
 /**
  * One of the blocked lists as its page shows it: its entries; the ones waiting to come off
@@ -169,95 +228,218 @@ internal class Shelf(
 /** Whether what is blocked is out of sight, and the ways to bring it into sight and put it away again. */
 internal class Sight(val hidden: Boolean, val onShow: () -> Unit, val onHide: () -> Unit)
 
-/** The first page: how things stand, and one row for each of the other pages, saying what is on it. */
+/**
+ * The first page. It says how things stand before anything else: whether Safeguard is
+ * watching and locked, and what is waiting; then how much of each limit is used today;
+ * then how much is on each blocked list, counted and never named.
+ */
 @Composable
-private fun Overview(book: Book, setup: Setup, hidden: Boolean, open: (Screen) -> Unit) {
-    val context = LocalContext.current
+private fun Overview(book: Book, setup: Setup, today: Map<String, Long>, open: (Screen) -> Unit, onLimit: (Limit) -> Unit, onLock: () -> Unit) {
     val rules = book.rules
-    val comma = stringResource(R.string.comma)
-    val none = stringResource(R.string.none_yet)
     val colors = MaterialTheme.colorScheme
+    val comma = stringResource(R.string.comma)
 
-    PageColumn(spacing = 10) {
+    PageColumn(spacing = 12) {
         Row(
-            Modifier.padding(top = 8.dp, bottom = 8.dp),
-            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp),
+            Modifier.padding(start = 4.dp, top = 4.dp, bottom = 4.dp),
+            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            if (setup.watching) IconBadge(Glyph.SHIELD, colors.primary, colors.onPrimary, 52.dp) else IconBadge(Glyph.ALERT, colors.error, colors.onError, 52.dp)
-            Column {
-                Text(stringResource(R.string.app_name), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold)
-                Text(
-                    stringResource(if (setup.watching) R.string.watch_on_title else R.string.watch_off_title),
-                    style = MaterialTheme.typography.bodyMedium, color = if (setup.watching) colors.primary else colors.error,
-                )
+            Sign(Glyph.SHIELD, size = 28.dp, tint = colors.primary)
+            Text(stringResource(R.string.app_name), style = MaterialTheme.typography.headlineSmall)
+        }
+
+        StateBand(book, setup, open, onLock)
+
+        // Not watching, the band is about that and leads to Setup, so Locking has a row of its own.
+        if (!setup.watching) {
+            Panel(tone = if (rules.locked) Tone.GOOD else Tone.PLAIN, onClick = { open(Screen.LOCK) }) {
+                Row(
+                    Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    Sign(if (rules.locked) Glyph.LOCK else Glyph.UNLOCK, size = 22.dp)
+                    Column(Modifier.weight(1f)) {
+                        Text(stringResource(R.string.lock_page), style = MaterialTheme.typography.titleMedium)
+                        Text(
+                            stringResource(if (rules.locked) R.string.lock_on_title else R.string.lock_off_title),
+                            style = MaterialTheme.typography.bodyMedium, color = soft(),
+                        )
+                    }
+                    Sign(Glyph.FORWARD, size = 20.dp)
+                }
             }
         }
 
-        val missing = listOfNotNull(
-            stringResource(R.string.setup_watch).takeIf { !setup.watching },
-            stringResource(R.string.setup_admin).takeIf { !setup.admin },
-            stringResource(R.string.setup_installs).takeIf { !setup.installs },
-        )
-        // Until the phone has everything switched on, that comes first.
-        if (missing.isNotEmpty()) {
-            Entry(
-                Glyph.ALERT, stringResource(R.string.setup_title),
-                listOf(stringResource(R.string.setup_missing, missing.joinToString(comma))), Tone.WARN,
-            ) { open(Screen.SETUP) }
+        // Watching, with something else still off: said quietly. Not watching, the band says it.
+        if (setup.watching && setup.on < 3) {
+            val missing = listOfNotNull(
+                stringResource(R.string.setup_admin).takeIf { !setup.admin },
+                stringResource(R.string.setup_installs).takeIf { !setup.installs },
+            )
+            Panel(onClick = { open(Screen.SETUP) }) {
+                Row(
+                    Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    Sign(Glyph.ALERT, size = 22.dp, tint = colors.onSurfaceVariant)
+                    Column(Modifier.weight(1f)) {
+                        Text(stringResource(R.string.setup_title), style = MaterialTheme.typography.titleMedium)
+                        Text(stringResource(R.string.setup_missing, missing.joinToString(comma)), style = MaterialTheme.typography.bodyMedium, color = soft())
+                    }
+                    Sign(Glyph.FORWARD, size = 20.dp, tint = colors.onSurfaceVariant)
+                }
+            }
         }
 
-        Label(stringResource(R.string.rules_title))
-        Entry(Glyph.CLOCK, stringResource(R.string.limits_title), listOf(rules.limits.joinToString(comma) { it.name }.ifEmpty { none })) {
-            open(Screen.LIMITS)
+        Label(stringResource(R.string.today_title))
+        Panel {
+            Column {
+                val now = LocalDateTime.now()
+                for (limit in rules.limits) {
+                    LimitRow(limit, (today[limit.id] ?: 0) / 60_000, now, detail = false) { onLimit(limit) }
+                    Hairline()
+                }
+                Row(
+                    Modifier.fillMaxWidth().clickable { open(Screen.LIMITS) }.padding(horizontal = 16.dp, vertical = 14.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        stringResource(if (rules.limits.isEmpty()) R.string.limit_add else R.string.limits_change),
+                        Modifier.weight(1f), style = MaterialTheme.typography.labelLarge, color = colors.primary,
+                    )
+                    Sign(Glyph.FORWARD, size = 18.dp, tint = colors.onSurfaceVariant)
+                }
+            }
         }
+
         // What is blocked is only counted here; its page shows it once the phone's lock is entered.
-        Entry(Glyph.APPS, stringResource(R.string.apps_title), listOf(count(rules.apps.size, none))) { open(Screen.APPS) }
-        Entry(Glyph.GLOBE, stringResource(R.string.sites_title), listOf(count(rules.sites.size, none))) { open(Screen.SITES) }
-        Entry(Glyph.WORDS, stringResource(R.string.keywords_title), listOf(count(rules.keywords.size, none))) { open(Screen.WORDS) }
-
-        Label(stringResource(R.string.protection_title))
-        Entry(
-            if (rules.locked) Glyph.LOCK else Glyph.UNLOCK,
-            stringResource(R.string.lock_page),
-            listOfNotNull(
-                stringResource(if (rules.locked) R.string.lock_on_title else R.string.lock_off_title),
-                stringResource(R.string.wait_change, Words.period(context, rules.waitHours)),
-                book.pending.takeIf { it.isNotEmpty() }
-                    ?.let { waiting -> stringResource(R.string.waiting_list, waiting.joinToString(comma) { Words.change(context, it.change, rules, hidden) }) },
-            ),
-            if (rules.locked) Tone.GOOD else Tone.PLAIN,
-        ) { open(Screen.LOCK) }
-
-        if (missing.isEmpty()) {
-            Entry(Glyph.CHECK, stringResource(R.string.setup_title), listOf(stringResource(R.string.setup_done))) { open(Screen.SETUP) }
+        Label(stringResource(R.string.blocked_title))
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Tile(Glyph.APPS, rules.apps.size, stringResource(R.string.tile_apps), stringResource(R.string.apps_title), Modifier.weight(1f)) { open(Screen.APPS) }
+            Tile(Glyph.GLOBE, rules.sites.size, stringResource(R.string.tile_sites), stringResource(R.string.sites_title), Modifier.weight(1f)) { open(Screen.SITES) }
+            Tile(Glyph.WORDS, rules.keywords.size, stringResource(R.string.tile_words), stringResource(R.string.keywords_title), Modifier.weight(1f)) { open(Screen.WORDS) }
         }
 
         VersionFooter()
     }
 }
 
+/**
+ * How things stand, in a band whose colour says it: red when Safeguard isn't watching,
+ * deep green when it is watching and locked, plain when it is watching and not locked.
+ * Whatever is waiting is counted on it in amber, with the time the soonest has left.
+ */
 @Composable
-private fun count(size: Int, none: String): String = if (size == 0) none else pluralStringResource(R.plurals.entries, size, size)
-
-/** A row of the first page: an icon, the name of a page, what is on it in a line or more, and an arrow into it. */
-@Composable
-private fun Entry(glyph: Glyph, title: String, lines: List<String>, tone: Tone = Tone.PLAIN, onClick: () -> Unit) {
-    Panel(tone = tone, onClick = onClick) {
-        Row(
-            Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
-            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp),
-        ) {
-            ToneBadge(glyph, tone)
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text(title, style = MaterialTheme.typography.titleMedium)
-                for (line in lines) {
+private fun StateBand(book: Book, setup: Setup, open: (Screen) -> Unit, onLock: () -> Unit) {
+    val context = LocalContext.current
+    val rules = book.rules
+    val colors = MaterialTheme.colorScheme
+    val tone = when {
+        !setup.watching -> Tone.WARN
+        rules.locked -> Tone.GOOD
+        else -> Tone.PLAIN
+    }
+    val glyph = when (tone) {
+        Tone.WARN -> Glyph.ALERT
+        Tone.GOOD -> Glyph.LOCK
+        else -> Glyph.UNLOCK
+    }
+    Panel(tone = tone, onClick = { open(if (setup.watching) Screen.LOCK else Screen.SETUP) }) {
+        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                // The padlock closes, or opens, in place.
+                Crossfade(glyph, animationSpec = tween(200), label = "state") { Sign(it, size = 24.dp) }
+                Column(Modifier.weight(1f)) {
                     Text(
-                        line, style = MaterialTheme.typography.bodyMedium, maxLines = 2, overflow = TextOverflow.Ellipsis,
-                        color = LocalContentColor.current.copy(alpha = 0.78f),
+                        stringResource(
+                            when (tone) {
+                                Tone.WARN -> R.string.state_off_title
+                                Tone.GOOD -> R.string.state_locked_title
+                                else -> R.string.state_open_title
+                            },
+                        ),
+                        style = MaterialTheme.typography.titleMedium,
+                    )
+                    Text(
+                        when (tone) {
+                            Tone.WARN -> stringResource(R.string.state_off_body)
+                            Tone.GOOD -> stringResource(R.string.state_locked_body, Words.period(context, rules.waitHours))
+                            else -> stringResource(R.string.state_open_body)
+                        },
+                        style = MaterialTheme.typography.bodyMedium, color = soft(),
+                    )
+                }
+                Sign(Glyph.FORWARD, size = 20.dp)
+            }
+            when (tone) {
+                Tone.WARN -> Button(
+                    onClick = { open(Screen.SETUP) },
+                    colors = ButtonDefaults.buttonColors(containerColor = colors.onError, contentColor = colors.error),
+                ) { Text(stringResource(R.string.setup_finish, setup.on, 3)) }
+                Tone.PLAIN -> Button(onClick = onLock) {
+                    Sign(Glyph.LOCK, size = 18.dp)
+                    Spacer(Modifier.size(8.dp))
+                    Text(stringResource(R.string.lock))
+                }
+                else -> {}
+            }
+            if (book.pending.isNotEmpty()) {
+                val soonest = Words.left(context, book.pending.minOf { it.left })
+                WaitChip(pluralStringResource(R.plurals.waiting_count, book.pending.size, book.pending.size), onClick = { open(Screen.WAITING) }) {
+                    Text(
+                        stringResource(if (book.pending.size == 1) R.string.waiting_in else R.string.waiting_next, soonest),
+                        Modifier.padding(end = 8.dp), style = figures(13.sp),
                     )
                 }
             }
-            Sign(Glyph.FORWARD, size = 20.dp)
         }
+    }
+}
+
+/**
+ * One limit as a row: its name, how much of its allowance is used today, as figures and
+ * as a bar, and that it is closed just now when it is. With [detail], the row also spells
+ * out the allowance and gives its closed hours in full, as the page of limits does.
+ */
+@Composable
+internal fun LimitRow(limit: Limit, spent: Long, now: LocalDateTime, detail: Boolean, onClick: () -> Unit) {
+    val context = LocalContext.current
+    val colors = MaterialTheme.colorScheme
+    val minutes = limit.minutesPerDay
+    Column(
+        Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 16.dp, vertical = 12.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(limit.name, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            if (detail) {
+                Sign(Glyph.FORWARD, size = 20.dp, tint = colors.onSurfaceVariant)
+            } else if (minutes != null) {
+                Text(stringResource(R.string.limit_spent, spent, minutes), style = figures(14.sp), color = colors.onSurfaceVariant)
+            }
+        }
+        if (minutes != null) Bar(if (minutes == 0) 1f else spent.toFloat() / minutes, full = spent >= minutes)
+        if (detail) {
+            Text(
+                if (minutes != null) stringResource(R.string.limit_used, spent, minutes) else stringResource(R.string.limit_no_allowance),
+                style = MaterialTheme.typography.bodyMedium,
+            )
+        }
+        val closed = limit.hours?.takeIf { it.holds(now) }
+        when {
+            closed != null -> Note(Glyph.CLOSED, closed.until(now)?.let { stringResource(R.string.limit_closed_until, Words.at(context, it)) } ?: stringResource(R.string.limit_closed_always))
+            !detail && minutes == null -> Note(Glyph.CLOCK, stringResource(R.string.limit_no_allowance))
+        }
+        if (detail) Note(Glyph.CLOCK, Words.hours(context, limit.hours))
+    }
+}
+
+/** A quiet line with a small sign at its head. */
+@Composable
+private fun Note(glyph: Glyph, text: String) {
+    val colors = MaterialTheme.colorScheme
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        Sign(glyph, size = 16.dp, tint = colors.onSurfaceVariant)
+        Text(text, style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant)
     }
 }

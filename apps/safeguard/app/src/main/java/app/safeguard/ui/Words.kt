@@ -9,6 +9,7 @@ import app.safeguard.core.Rules
 import app.safeguard.core.Why
 import java.time.DayOfWeek
 import java.time.LocalDate
+import java.time.LocalDateTime
 import java.time.LocalTime
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
@@ -43,6 +44,21 @@ object Words {
         LocalTime.of(minute / 60 % 24, minute % 60).format(DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT).withLocale(locale(context)))
 
     fun day(context: Context, day: DayOfWeek): String = day.getDisplayName(TextStyle.SHORT, locale(context))
+
+    /** A day in full, and in a letter: the letter is what fits when the week stands on one row. */
+    fun dayName(context: Context, day: DayOfWeek): String = day.getDisplayName(TextStyle.FULL, locale(context))
+
+    fun initial(context: Context, day: DayOfWeek): String = day.getDisplayName(TextStyle.NARROW, locale(context))
+
+    /** A length of time given in hours, as short as it goes: "6 h", "2 d". */
+    fun stop(context: Context, hours: Int): String =
+        if (hours % 24 == 0) context.getString(R.string.stop_days, hours / 24) else context.getString(R.string.stop_hours, hours)
+
+    /** A moment something opens again: the time, and the day too when that isn't today. */
+    fun at(context: Context, until: LocalDateTime): String {
+        val time = time(context, until.hour * 60 + until.minute)
+        return if (until.toLocalDate() == LocalDate.now()) time else "${dayName(context, until.dayOfWeek)} $time"
+    }
 
     /** "every day", "Mon–Fri" for a run of days, or the days one by one. */
     fun days(context: Context, days: Set<DayOfWeek>): String {
@@ -98,10 +114,7 @@ object Words {
             if (until == null) {
                 context.getString(R.string.why_hours_always, why.name)
             } else {
-                val time = time(context, until.hour * 60 + until.minute)
-                // Later than today, the day is said too.
-                val at = if (until.toLocalDate() == LocalDate.now()) time else "${until.dayOfWeek.getDisplayName(TextStyle.FULL, locale(context))} $time"
-                context.getString(R.string.why_hours, why.name, at)
+                context.getString(R.string.why_hours, why.name, at(context, until))
             }
         }
         is Why.Spent -> context.getString(R.string.why_spent, why.name, why.minutes)
@@ -109,5 +122,26 @@ object Words {
         is Why.Site -> context.getString(R.string.why_site, why.site)
         is Why.Keyword -> context.getString(R.string.why_keyword, why.word)
         Why.Guarded -> context.getString(R.string.why_guarded)
+    }
+
+    /**
+     * What the screen over a closed app or page says largest, when what was closed opens
+     * again by itself: a line to lead in, then the time, or "Tomorrow". Null for what
+     * doesn't open again by waiting: a blocked app, website or word.
+     */
+    fun opens(context: Context, why: Why): Pair<String, String>? = when (why) {
+        is Why.Hours -> why.until?.let { until ->
+            val today = until.toLocalDate() == LocalDate.now()
+            val lead = if (today) context.getString(R.string.opens_at, why.name) else context.getString(R.string.opens_on, why.name, dayName(context, until.dayOfWeek))
+            lead to time(context, until.hour * 60 + until.minute)
+        }
+        is Why.Spent -> context.getString(R.string.opens_again, why.name) to context.getString(R.string.tomorrow)
+        else -> null
+    }
+
+    /** What that screen says under the time, when the time doesn't say it all. */
+    fun opensNote(context: Context, why: Why): String? = when (why) {
+        is Why.Spent -> context.getString(R.string.why_spent_short, why.minutes)
+        else -> null
     }
 }

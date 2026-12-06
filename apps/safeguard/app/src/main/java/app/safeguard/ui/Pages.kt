@@ -4,76 +4,79 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.provider.Settings
+import androidx.compose.animation.Crossfade
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
-import androidx.compose.material3.FilledIconButton
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.FilledTonalButton
-import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
-import androidx.compose.ui.text.style.TextDecoration
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import app.safeguard.R
 import app.safeguard.core.Book
 import app.safeguard.core.Change
 import app.safeguard.core.Limit
 import app.safeguard.data.Store
 import app.safeguard.guard.Admin
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import java.time.LocalDateTime
 
 /** The time limits: each one's use today as a bar, and its closed hours, opening to be changed. */
 @Composable
 internal fun LimitsPage(limits: List<Limit>, today: Map<String, Long>, onOpen: (Limit) -> Unit, onBack: () -> Unit) {
-    val context = LocalContext.current
-    val colors = MaterialTheme.colorScheme
     PageFrame(stringResource(R.string.limits_title), onBack, spacing = 12) {
         About(stringResource(R.string.limits_about))
-        for (limit in limits) {
-            Panel(onClick = { onOpen(limit) }) {
-                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(limit.name, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
-                        Sign(Glyph.FORWARD, size = 20.dp, tint = colors.onSurfaceVariant)
-                    }
-                    val minutes = limit.minutesPerDay
-                    if (minutes != null) {
-                        val spent = (today[limit.id] ?: 0) / 60_000
-                        Bar(if (minutes == 0) 1f else spent.toFloat() / minutes, full = spent >= minutes)
-                        Text(stringResource(R.string.limit_used, spent, minutes), style = MaterialTheme.typography.bodyMedium)
-                    } else {
-                        Text(stringResource(R.string.limit_no_allowance), style = MaterialTheme.typography.bodyMedium)
-                    }
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Sign(Glyph.CLOCK, size = 16.dp, tint = colors.onSurfaceVariant)
-                        Text(Words.hours(context, limit.hours), style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant)
+        if (limits.isNotEmpty()) {
+            Panel {
+                Column {
+                    val now = LocalDateTime.now()
+                    limits.forEachIndexed { index, limit ->
+                        if (index > 0) Hairline()
+                        LimitRow(limit, (today[limit.id] ?: 0) / 60_000, now, detail = true) { onOpen(limit) }
                     }
                 }
             }
@@ -86,17 +89,66 @@ internal fun LimitsPage(limits: List<Limit>, today: Map<String, Long>, onOpen: (
     }
 }
 
+/**
+ * Everything on its way out: the changes that loosen something, each with the time it
+ * still has to wait and the way to call it off. Until its time is up nothing has changed.
+ * Out of sight, a change doesn't name the entry it is about.
+ */
+@Composable
+internal fun WaitingPage(book: Book, sight: Sight, onBack: () -> Unit) {
+    val context = LocalContext.current
+    val colors = MaterialTheme.colorScheme
+    PageFrame(stringResource(R.string.waiting_title), onBack) {
+        About(stringResource(if (book.pending.isEmpty()) R.string.waiting_none else R.string.waiting_about))
+        if (book.pending.isNotEmpty()) {
+            if (sight.hidden && book.pending.any { it.change is Change.Drop }) {
+                TextButton(onClick = sight.onShow) {
+                    Sign(Glyph.EYE, size = 18.dp)
+                    Spacer(Modifier.size(8.dp))
+                    Text(stringResource(R.string.show))
+                }
+            }
+            Panel {
+                Column {
+                    book.pending.forEachIndexed { index, pending ->
+                        if (index > 0) Hairline()
+                        Row(Modifier.padding(start = 16.dp, end = 4.dp, top = 8.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                Text(Words.change(context, pending.change, book.rules, sight.hidden), style = MaterialTheme.typography.bodyLarge)
+                                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                    Sign(Glyph.HOURGLASS, size = 14.dp, tint = colors.tertiary)
+                                    Text(stringResource(R.string.waiting_in, Words.left(context, pending.left)), style = figures(12.sp), color = colors.tertiary)
+                                }
+                            }
+                            TextButton(onClick = { Store.cancel(context, pending.change) }) {
+                                Text(stringResource(if (pending.change is Change.Drop) R.string.keep else R.string.withdraw))
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
 /** The blocked apps. They go by name, so one that isn't on the phone can be blocked as well as one that is. */
 @Composable
 internal fun AppsPage(shelf: Shelf, sight: Sight, onBack: () -> Unit) {
+    val context = LocalContext.current
     var choosing by remember { mutableStateOf(false) }
     var ticked by remember { mutableStateOf(emptySet<String>()) }
+    // An app that is on the phone is shown with its own icon, once the entries are in sight.
+    var icons by remember { mutableStateOf(emptyMap<String, ImageBitmap>()) }
+    LaunchedEffect(shelf.items, sight.hidden) {
+        if (!sight.hidden) icons = withContext(Dispatchers.IO) { appIcons(context, shelf.items) }
+    }
     ListPage(
         stringResource(R.string.apps_title), stringResource(R.string.apps_about), stringResource(R.string.apps_hint), Glyph.APPS,
         shelf = shelf, sight = sight, clean = { it.trim().ifEmpty { null } }, onBack = onBack,
+        detail = stringResource(R.string.apps_detail), icons = icons,
     ) {
-        OutlinedButton(onClick = { choosing = true }) {
-            Sign(Glyph.APPS, size = 18.dp)
+        TextButton(onClick = { choosing = true }) {
+            Sign(Glyph.PLUS, size = 18.dp)
             Spacer(Modifier.size(8.dp))
             Text(stringResource(R.string.apps_choose))
         }
@@ -121,10 +173,12 @@ internal fun AppsPage(shelf: Shelf, sight: Sight, onBack: () -> Unit) {
 /**
  * A page holding a list of short entries, with a box to add one. The entries are kept out
  * of sight like a password: until the phone's lock is entered only their number is shown,
- * though more can be added. In sight, each has a button that asks for it to come off, which
- * is made slow on purpose (see [RemovalPage]) and then takes the waiting period; one that
- * is waiting is struck through, with the time it has left and a way to keep it. Only an
- * entry added a moment ago comes off at once. [more] goes under the box.
+ * though more can be added. In sight, each can be asked to come off, in words and not with
+ * a cross, because it is neither quick nor a deletion: it is made slow on purpose (see
+ * [RemovalPage]) and then takes the waiting period. One that is waiting is struck through,
+ * with the time it has left and a way to keep it. Only an entry added a moment ago comes
+ * off at once. [detail] is the longer telling of [about], opened on request; [icons], when
+ * given, puts an icon or a letter at the head of each entry; [more] goes under the box.
  */
 @Composable
 internal fun ListPage(
@@ -137,13 +191,16 @@ internal fun ListPage(
     clean: (String) -> String?,
     onBack: () -> Unit,
     error: String? = null,
+    detail: String? = null,
+    icons: Map<String, ImageBitmap>? = null,
     more: @Composable () -> Unit = {},
 ) {
     val context = LocalContext.current
     val items = shelf.items
     var entry by rememberSaveable { mutableStateOf("") }
     var wrong by remember { mutableStateOf(false) }
-    // The entry being asked to come off, while its dialog is up. Out of sight, nothing is.
+    var explained by rememberSaveable { mutableStateOf(false) }
+    // The entry being asked to come off, while its page is up. Out of sight, nothing is.
     var removing by remember { mutableStateOf<String?>(null) }
     if (sight.hidden) removing = null
     val add = {
@@ -172,7 +229,17 @@ internal fun ListPage(
     }
 
     PageFrame(title, onBack) {
-        About(about)
+        Column(Modifier.padding(horizontal = 4.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text(about, style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant)
+            if (detail != null) {
+                if (explained) Text(detail, style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant)
+                Text(
+                    stringResource(if (explained) R.string.how_less else R.string.how_it_works),
+                    Modifier.clickable { explained = !explained }.padding(vertical = 6.dp),
+                    style = MaterialTheme.typography.labelLarge, color = colors.primary,
+                )
+            }
+        }
         Row(verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             Field(
                 value = entry,
@@ -188,11 +255,9 @@ internal fun ListPage(
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
                 keyboardActions = KeyboardActions(onDone = { add() }),
             )
-            val adding = stringResource(R.string.add)
-            FilledIconButton(
-                onClick = add, enabled = entry.isNotBlank(),
-                modifier = Modifier.padding(top = 4.dp).size(48.dp).semantics { contentDescription = adding },
-            ) { Sign(Glyph.PLUS) }
+            Button(onClick = add, enabled = entry.isNotBlank(), modifier = Modifier.padding(top = 4.dp).height(48.dp)) {
+                Text(stringResource(R.string.add))
+            }
         }
         more()
 
@@ -200,8 +265,8 @@ internal fun ListPage(
             items.isEmpty() -> About(stringResource(R.string.none_yet))
             sight.hidden -> Panel {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                        ToneBadge(Glyph.LOCK)
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Sign(Glyph.EYE_OFF, size = 24.dp, tint = colors.onSurfaceVariant)
                         Column {
                             Text(pluralStringResource(R.plurals.entries, items.size, items.size), style = MaterialTheme.typography.titleMedium)
                             Text(stringResource(R.string.hidden_title), style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant)
@@ -220,7 +285,7 @@ internal fun ListPage(
                     Text(
                         pluralStringResource(R.plurals.entries, items.size, items.size),
                         Modifier.weight(1f).padding(start = 4.dp),
-                        style = MaterialTheme.typography.titleSmall, color = colors.primary,
+                        style = MaterialTheme.typography.titleSmall, color = colors.onSurfaceVariant,
                     )
                     TextButton(onClick = sight.onHide) {
                         Sign(Glyph.EYE_OFF, size = 18.dp)
@@ -231,35 +296,33 @@ internal fun ListPage(
                 Panel {
                     Column {
                         items.forEachIndexed { index, item ->
-                            if (index > 0) HorizontalDivider(color = colors.outlineVariant.copy(alpha = 0.5f))
+                            if (index > 0) Hairline()
                             val left = shelf.leaving[item]
-                            Row(Modifier.padding(start = 16.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                                Column(Modifier.weight(1f).padding(vertical = 6.dp)) {
-                                    Text(
-                                        item,
-                                        textDecoration = if (left != null) TextDecoration.LineThrough else null,
-                                        color = if (left != null) colors.onSurfaceVariant else LocalContentColor.current,
-                                    )
+                            val fresh = item in shelf.fresh
+                            Row(
+                                Modifier.padding(start = 14.dp, end = 4.dp),
+                                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp),
+                            ) {
+                                if (icons != null) Avatar(item, icons[item])
+                                Column(Modifier.weight(1f).padding(vertical = 10.dp)) {
+                                    Struck(item, struck = left != null)
                                     when {
-                                        left != null -> Text(
-                                            stringResource(R.string.leaving_in, Words.left(context, left)),
-                                            style = MaterialTheme.typography.bodySmall, color = colors.tertiary,
-                                        )
-                                        item in shelf.fresh -> Text(
-                                            stringResource(R.string.fresh_note),
-                                            style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant,
-                                        )
+                                        left != null -> Text(stringResource(R.string.leaving_in, Words.left(context, left)), style = figures(12.sp), color = colors.tertiary)
+                                        fresh -> Text(stringResource(R.string.fresh_note), style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
                                     }
                                 }
-                                if (left != null) {
-                                    TextButton(onClick = { shelf.keep(item) }) { Text(stringResource(R.string.keep)) }
-                                } else {
-                                    val remove = stringResource(R.string.remove_item, item)
-                                    IconButton(
-                                        // Just added, it comes off at once; after that, only the slow way.
-                                        onClick = { if (item in shelf.fresh) shelf.drop(item) else removing = item },
+                                val remove = stringResource(R.string.remove_item, item)
+                                when {
+                                    left != null -> TextButton(onClick = { shelf.keep(item) }) { Text(stringResource(R.string.keep)) }
+                                    // Just added, it comes off at once; after that, only the slow way.
+                                    fresh -> TextButton(onClick = { shelf.drop(item) }, modifier = Modifier.semantics { contentDescription = remove }) {
+                                        Text(stringResource(R.string.undo))
+                                    }
+                                    else -> TextButton(
+                                        onClick = { removing = item },
                                         modifier = Modifier.semantics { contentDescription = remove },
-                                    ) { Sign(Glyph.CLOSE, size = 18.dp, tint = colors.onSurfaceVariant) }
+                                        colors = ButtonDefaults.textButtonColors(contentColor = colors.onSurfaceVariant),
+                                    ) { Text(stringResource(R.string.take_off)) }
                                 }
                             }
                         }
@@ -271,155 +334,253 @@ internal fun ListPage(
     }
 }
 
-/** Whether the rules are locked, with the way in and the way out; the changes that are waiting; and how long they wait. */
+/** An entry's name, with a line that draws itself through it when the entry starts leaving. */
 @Composable
-internal fun LockPage(book: Book, hidden: Boolean, ask: (Change) -> Unit, onBack: () -> Unit) {
+private fun Struck(text: String, struck: Boolean) {
+    val colors = MaterialTheme.colorScheme
+    val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
+    val part by animateFloatAsState(if (struck) 1f else 0f, tween(250), label = "strike")
+    val color = if (struck) colors.onSurfaceVariant else LocalContentColor.current
+    Text(
+        text,
+        Modifier.drawWithContent {
+            drawContent()
+            if (part > 0f) {
+                val y = size.height * 0.55f
+                val reach = size.width * part
+                drawLine(color, Offset(if (rtl) size.width else 0f, y), Offset(if (rtl) size.width - reach else reach, y), 1.5.dp.toPx())
+            }
+        },
+        style = MaterialTheme.typography.bodyLarge, color = color,
+    )
+}
+
+/** Asked before locking: what locking means from then on. */
+@Composable
+internal fun LockConfirm(period: String, onLock: () -> Unit, onClose: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = onClose,
+        title = { Text(stringResource(R.string.lock_confirm_title)) },
+        text = { Text(stringResource(R.string.lock_confirm_body, period)) },
+        confirmButton = { TextButton(onClick = onLock) { Text(stringResource(R.string.lock)) } },
+        dismissButton = { TextButton(onClick = onClose) { Text(stringResource(R.string.cancel)) } },
+    )
+}
+
+/**
+ * Whether the rules are locked, with the way in and the way out; how long loosening
+ * waits, as stops on one row; and the way to Setup. What is waiting has its own page,
+ * but an unlock that is on its way is said here, where it was asked for.
+ */
+@Composable
+internal fun LockPage(book: Book, setup: Setup, ask: (Change) -> Unit, onLock: () -> Unit, onSetup: () -> Unit, onBack: () -> Unit) {
     val context = LocalContext.current
     val rules = book.rules
     val period = Words.period(context, rules.waitHours)
-    var confirming by remember { mutableStateOf(false) }
     val colors = MaterialTheme.colorScheme
-    val tone = if (rules.locked) Tone.GOOD else Tone.PLAIN
 
     PageFrame(stringResource(R.string.lock_page), onBack) {
-        Panel(tone = tone) {
+        Panel(tone = if (rules.locked) Tone.GOOD else Tone.PLAIN) {
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                    ToneBadge(if (rules.locked) Glyph.LOCK else Glyph.UNLOCK, tone)
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Crossfade(rules.locked, animationSpec = tween(200), label = "lock") { Sign(if (it) Glyph.LOCK else Glyph.UNLOCK, size = 26.dp) }
                     Text(stringResource(if (rules.locked) R.string.lock_on_title else R.string.lock_off_title), style = MaterialTheme.typography.titleLarge)
                 }
                 Text(
                     if (rules.locked) stringResource(R.string.lock_on_body, period) else stringResource(R.string.lock_off_body),
-                    style = MaterialTheme.typography.bodyMedium,
+                    style = MaterialTheme.typography.bodyMedium, color = soft(),
                 )
-                if (rules.locked) {
-                    OutlinedButton(onClick = { ask(Change.Unlock) }, enabled = book.pending.none { it.change == Change.Unlock }) {
-                        Text(stringResource(R.string.unlock_ask))
-                    }
-                } else {
-                    Button(onClick = { confirming = true }) {
+                val unlock = book.pending.firstOrNull { it.change == Change.Unlock }
+                when {
+                    !rules.locked -> Button(onClick = onLock) {
                         Sign(Glyph.LOCK, size = 18.dp)
                         Spacer(Modifier.size(8.dp))
                         Text(stringResource(R.string.lock))
                     }
+                    // Already asked for: the time it has left stands where the button was.
+                    unlock != null -> WaitChip(stringResource(R.string.unlock_in, Words.left(context, unlock.left))) {
+                        TextButton(onClick = { Store.cancel(context, Change.Unlock) }, colors = ButtonDefaults.textButtonColors(contentColor = Hue.OnLantern)) {
+                            Text(stringResource(R.string.withdraw))
+                        }
+                    }
+                    else -> OutlinedButton(
+                        onClick = { ask(Change.Unlock) },
+                        colors = ButtonDefaults.outlinedButtonColors(contentColor = LocalContentColor.current),
+                        border = BorderStroke(1.dp, soft()),
+                    ) { Text(stringResource(R.string.unlock_ask)) }
                 }
             }
         }
 
-        if (book.pending.isNotEmpty()) {
-            Label(stringResource(R.string.waiting_title))
-            Panel {
-                Column {
-                    book.pending.forEachIndexed { index, pending ->
-                        if (index > 0) HorizontalDivider(color = colors.outlineVariant.copy(alpha = 0.5f))
-                        Row(Modifier.padding(start = 16.dp, end = 4.dp, top = 8.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                            Column(Modifier.weight(1f)) {
-                                Text(Words.change(context, pending.change, rules, hidden))
-                                Text(
-                                    stringResource(R.string.waiting_in, Words.left(context, pending.left)),
-                                    style = MaterialTheme.typography.bodySmall, color = colors.tertiary,
-                                )
-                            }
-                            TextButton(onClick = { Store.cancel(context, pending.change) }) { Text(stringResource(R.string.withdraw)) }
+        Label(stringResource(R.string.wait_title))
+        Panel {
+            Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Stops(
+                    WAITS, chosen = { it == rules.waitHours },
+                    short = { Words.stop(context, it) }, long = { Words.period(context, it) },
+                ) { if (it != rules.waitHours) ask(Change.Wait(it)) }
+                Text(stringResource(R.string.wait_about), style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant)
+                book.pending.firstOrNull { it.change is Change.Wait }?.let { shorter ->
+                    val to = Words.period(context, (shorter.change as Change.Wait).hours)
+                    WaitChip(stringResource(R.string.wait_shorter, to, Words.left(context, shorter.left))) {
+                        TextButton(onClick = { Store.cancel(context, shorter.change) }, colors = ButtonDefaults.textButtonColors(contentColor = Hue.OnLantern)) {
+                            Text(stringResource(R.string.withdraw))
                         }
                     }
                 }
             }
         }
 
-        Label(stringResource(R.string.wait_title))
-        About(stringResource(R.string.wait_about))
-        Panel {
-            Column(Modifier.padding(vertical = 4.dp)) {
-                for (hours in WAITS) {
-                    Row(
-                        Modifier.fillMaxWidth().clickable(enabled = hours != rules.waitHours) { ask(Change.Wait(hours)) },
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        RadioButton(selected = hours == rules.waitHours, onClick = null, modifier = Modifier.padding(12.dp))
-                        Text(Words.period(context, hours))
-                    }
+        Panel(onClick = onSetup) {
+            Row(
+                Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
+                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                if (setup.on == 3) Sign(Glyph.CHECK, size = 22.dp, tint = colors.primary) else Sign(Glyph.ALERT, size = 22.dp, tint = colors.onSurfaceVariant)
+                Column(Modifier.weight(1f)) {
+                    Text(stringResource(R.string.setup_title), style = MaterialTheme.typography.titleMedium)
+                    Text(
+                        if (setup.on == 3) stringResource(R.string.setup_done) else stringResource(R.string.setup_progress, setup.on, 3),
+                        style = MaterialTheme.typography.bodyMedium, color = soft(),
+                    )
                 }
+                Sign(Glyph.FORWARD, size = 20.dp, tint = colors.onSurfaceVariant)
             }
         }
-    }
-
-    if (confirming) {
-        AlertDialog(
-            onDismissRequest = { confirming = false },
-            title = { Text(stringResource(R.string.lock_confirm_title)) },
-            text = { Text(stringResource(R.string.lock_confirm_body, period)) },
-            confirmButton = {
-                TextButton(onClick = {
-                    ask(Change.Lock)
-                    confirming = false
-                }) { Text(stringResource(R.string.lock)) }
-            },
-            dismissButton = { TextButton(onClick = { confirming = false }) { Text(stringResource(R.string.cancel)) } },
-        )
     }
 }
 
 // The waiting periods on offer, in hours: from one hour to a week.
 private val WAITS = listOf(1, 6, 12, 24, 48, 72, 168)
 
-/** What the phone has to have switched on for the app to do its work, each with the way to its settings page. */
+/**
+ * What the phone has to have switched on for the app to do its work: three steps, in the
+ * order they matter, with how many are done. The first that is still off stands open
+ * with the way to its settings page; the others open when tapped. Only the first step is
+ * marked in red, because it is the one without which nothing is closed at all.
+ */
 @Composable
 internal fun SetupPage(setup: Setup, locked: Boolean, onStopAdmin: () -> Unit, onBack: () -> Unit) {
     val context = LocalContext.current
+    val colors = MaterialTheme.colorScheme
+    val first = listOf(setup.watching, setup.admin, setup.installs).indexOf(false)
+    // The step tapped open, or -1 to follow the first that is off.
+    var tapped by rememberSaveable { mutableIntStateOf(-1) }
+    val current = if (tapped >= 0) tapped else first
+    var help by rememberSaveable { mutableStateOf(false) }
+
     PageFrame(stringResource(R.string.setup_title), onBack, spacing = 12) {
-        Step(
-            on = setup.watching, onTitle = stringResource(R.string.watch_on_title),
-            offTitle = stringResource(R.string.watch_off_title), body = stringResource(R.string.watch_off_body),
-            action = stringResource(R.string.watch_open), onAction = { context.open(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) },
-        ) {
-            if (!setup.watching) {
-                TextButton(onClick = { context.open(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, context.me())) }) {
-                    Text(stringResource(R.string.watch_info), color = MaterialTheme.colorScheme.onErrorContainer)
+        Column(Modifier.padding(horizontal = 4.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                repeat(3) { Box(Modifier.weight(1f).height(5.dp).clip(CircleShape).background(if (it < setup.on) colors.primary else colors.surfaceVariant)) }
+            }
+            Text(stringResource(R.string.setup_progress, setup.on, 3), style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
+        }
+        Panel {
+            Column {
+                Step(
+                    1, on = setup.watching, onTitle = stringResource(R.string.watch_on_title), offTitle = stringResource(R.string.step_watch),
+                    hint = stringResource(R.string.step_watch_hint), open = current == 0, urgent = true, onOpen = { tapped = 0 },
+                ) {
+                    if (!setup.watching) {
+                        Text(stringResource(R.string.watch_off_body), style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant)
+                        Button(onClick = { context.open(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) }) { Text(stringResource(R.string.watch_open)) }
+                        Text(
+                            stringResource(R.string.watch_help),
+                            Modifier.clickable { help = !help }.padding(vertical = 6.dp),
+                            style = MaterialTheme.typography.labelLarge, color = colors.primary,
+                        )
+                        if (help) {
+                            Text(stringResource(R.string.watch_restricted), style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant)
+                            OutlinedButton(onClick = { context.open(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, context.me())) }) {
+                                Text(stringResource(R.string.watch_info))
+                            }
+                        }
+                    }
+                }
+                Hairline()
+                Step(
+                    2, on = setup.admin, onTitle = stringResource(R.string.admin_on_title), offTitle = stringResource(R.string.step_admin),
+                    hint = stringResource(R.string.admin_allow), open = current == 1, urgent = false, onOpen = { tapped = 1 },
+                ) {
+                    if (!setup.admin) {
+                        Text(stringResource(R.string.admin_off_body), style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant)
+                        Button(onClick = { context.open(Admin.ask(context)) }) { Text(stringResource(R.string.admin_allow)) }
+                    } else if (!locked) {
+                        // Unlocked, this is the first step of removing the app.
+                        TextButton(onClick = onStopAdmin) { Text(stringResource(R.string.admin_stop)) }
+                    }
+                }
+                Hairline()
+                Step(
+                    3, on = setup.installs, onTitle = stringResource(R.string.installs_on_title), offTitle = stringResource(R.string.step_installs),
+                    hint = stringResource(R.string.step_installs_hint), open = current == 2, urgent = false, onOpen = { tapped = 2 },
+                ) {
+                    if (!setup.installs) {
+                        Text(stringResource(R.string.installs_off_body), style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant)
+                        Button(onClick = { context.open(Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, context.me())) }) {
+                            Text(stringResource(R.string.installs_allow))
+                        }
+                    }
                 }
             }
         }
-        Step(
-            on = setup.admin, onTitle = stringResource(R.string.admin_on_title),
-            offTitle = stringResource(R.string.admin_off_title), body = stringResource(R.string.admin_off_body),
-            action = stringResource(R.string.admin_allow), onAction = { context.open(Admin.ask(context)) },
-        ) {
-            // Unlocked, this is the first step of removing the app.
-            if (setup.admin && !locked) TextButton(onClick = onStopAdmin) { Text(stringResource(R.string.admin_stop)) }
-        }
-        Step(
-            on = setup.installs, onTitle = stringResource(R.string.installs_on_title),
-            offTitle = stringResource(R.string.installs_off_title), body = stringResource(R.string.installs_off_body),
-            action = stringResource(R.string.installs_allow),
-            onAction = { context.open(Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, context.me())) },
-        )
     }
 }
 
-/** One thing the phone has to be told: said in a line once it is [on], and with what to do about it until then. */
+/**
+ * One thing the phone has to be told, as a numbered step: ticked and said in a line once
+ * it is [on]; until then named for what it does, with a hint while shut and with what to
+ * do about it ([content]) while [open].
+ */
 @Composable
 private fun Step(
+    number: Int,
     on: Boolean,
     onTitle: String,
     offTitle: String,
-    body: String,
-    action: String,
-    onAction: () -> Unit,
-    more: @Composable () -> Unit = {},
+    hint: String,
+    open: Boolean,
+    urgent: Boolean,
+    onOpen: () -> Unit,
+    content: @Composable () -> Unit,
 ) {
-    val tone = if (on) Tone.PLAIN else Tone.WARN
-    Panel(tone = tone) {
-        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                if (on) ToneBadge(Glyph.CHECK, Tone.GOOD) else ToneBadge(Glyph.ALERT, Tone.WARN)
+    val colors = MaterialTheme.colorScheme
+    Column(
+        Modifier.fillMaxWidth().clickable(enabled = !open, onClick = onOpen).padding(horizontal = 16.dp, vertical = 14.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            val patch = when {
+                on -> colors.primary
+                urgent -> colors.error
+                else -> colors.surfaceVariant
+            }
+            Box(Modifier.size(24.dp).background(patch, CircleShape), contentAlignment = Alignment.Center) {
+                if (on) {
+                    Sign(Glyph.CHECK, size = 14.dp, tint = colors.onPrimary)
+                } else {
+                    Text(
+                        stringResource(R.string.number, number),
+                        style = MaterialTheme.typography.labelMedium, color = if (urgent) colors.onError else colors.onSurfaceVariant,
+                    )
+                }
+            }
+            Column(Modifier.weight(1f)) {
                 Text(if (on) onTitle else offTitle, style = MaterialTheme.typography.titleMedium)
+                if (!on && !open) Text(hint, style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
             }
-            if (!on) {
-                Text(body, style = MaterialTheme.typography.bodyMedium)
-                Button(onClick = onAction) { Text(action) }
-            }
-            more()
+            Text(
+                stringResource(if (on) R.string.setup_on else R.string.setup_off),
+                style = MaterialTheme.typography.labelMedium,
+                color = when {
+                    on -> colors.primary
+                    urgent -> colors.error
+                    else -> colors.onSurfaceVariant
+                },
+            )
         }
+        if (open) content()
     }
 }
 
