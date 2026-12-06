@@ -3,7 +3,6 @@ package app.fajralarm.ui
 import android.Manifest
 import androidx.activity.compose.BackHandler
 import androidx.annotation.StringRes
-import kotlinx.coroutines.launch
 import android.appwidget.AppWidgetManager
 import android.content.ComponentName
 import android.content.Context
@@ -20,7 +19,42 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
+import android.util.SizeF
+import android.view.MotionEvent
+import android.widget.FrameLayout
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.Info
+import androidx.compose.material.icons.rounded.Notifications
+import androidx.compose.material.icons.rounded.Settings
+import androidx.compose.material3.FilterChipDefaults
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.NavigationBar
+import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.NavigationBarItemDefaults
+import androidx.compose.material3.Scaffold
+import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.vectorResource
+import androidx.compose.ui.viewinterop.AndroidView
+import app.fajralarm.core.PrayerClock
+import app.fajralarm.widget.PrayerWidgets
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -33,7 +67,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
@@ -45,9 +78,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
-import androidx.compose.material.icons.rounded.KeyboardArrowUp
 import androidx.compose.material.icons.rounded.LocationOn
-import androidx.compose.material.icons.rounded.Menu
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
@@ -56,14 +87,9 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
-import androidx.compose.material3.DrawerValue
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalDrawerSheet
-import androidx.compose.material3.ModalNavigationDrawer
-import androidx.compose.material3.NavigationDrawerItem
-import androidx.compose.material3.rememberDrawerState
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
@@ -77,8 +103,6 @@ import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -154,13 +178,20 @@ class MainActivity : ComponentActivity() {
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
-/** The app's pages, in the order the side menu lists them. */
-private enum class Page(@StringRes val title: Int) {
-    PRAYERS(R.string.tab_prayers),
-    FAJR_ALARM(R.string.tab_fajr_alarm),
-    LOCATION_CALCULATION(R.string.page_location_calculation),
-    WIDGETS(R.string.section_lock_widgets),
+/** The three pages on the bar at the bottom, in its order. The app opens on the first. */
+private enum class Tab(@StringRes val label: Int) {
+    TODAY(R.string.today),
+    ALARM(R.string.section_alarm),
+    SETTINGS(R.string.tab_settings),
+}
+
+/** What is set once and then left: each group has a page of its own, listed on the Settings page in this order. */
+private enum class SettingsPage(@StringRes val title: Int) {
+    LOCATION(R.string.section_location),
+    CALCULATION(R.string.section_calculation),
+    NOTIFICATIONS(R.string.page_notifications),
+    WIDGETS(R.string.page_widgets),
+    ABOUT(R.string.times_about),
 }
 
 @Composable
@@ -213,227 +244,454 @@ private fun SettingsScreen() {
         update(settings.copy(soundUri = uri?.toString()))
     }
 
-    // The pages are reached from the side menu, behind the button at the top. The app opens on the prayers.
-    var page by rememberSaveable { mutableStateOf(Page.PRAYERS) }
-    val drawer = rememberDrawerState(DrawerValue.Closed)
-    val scope = rememberCoroutineScope()
-    val scroll = rememberScrollState()
-    LaunchedEffect(page) { scroll.scrollTo(0) }
-    // Back closes the menu, then returns to the prayers, then leaves the app.
-    BackHandler(enabled = drawer.isOpen || page != Page.PRAYERS) {
-        if (drawer.isOpen) scope.launch { drawer.close() } else page = Page.PRAYERS
+
+    // Three pages on a bar at the bottom. Settings is a list, and each row of it opens a page of its own.
+    var tab by rememberSaveable { mutableStateOf(Tab.TODAY) }
+    var sub by rememberSaveable { mutableStateOf<SettingsPage?>(null) }
+    // Back leaves a settings page for the list, then any page for today's, then the app.
+    BackHandler(enabled = sub != null || tab != Tab.TODAY) {
+        if (sub != null) sub = null else tab = Tab.TODAY
     }
 
-    ModalNavigationDrawer(
-        drawerState = drawer,
-        drawerContent = {
-            ModalDrawerSheet {
-                Spacer(Modifier.height(24.dp))
-                Page.values().forEach { item ->
-                    NavigationDrawerItem(
-                        label = { Text(stringResource(item.title)) },
-                        selected = item == page,
+    Scaffold(
+        containerColor = MaterialTheme.colorScheme.background,
+        contentWindowInsets = WindowInsets.safeDrawing,
+        bottomBar = {
+            NavigationBar(containerColor = MaterialTheme.colorScheme.surfaceContainerLow) {
+                Tab.values().forEach { item ->
+                    NavigationBarItem(
+                        selected = item == tab,
                         onClick = {
-                            page = item
-                            scope.launch { drawer.close() }
+                            tab = item
+                            sub = null
                         },
-                        modifier = Modifier.padding(horizontal = 12.dp),
+                        icon = {
+                            when (item) {
+                                Tab.TODAY -> Icon(painterResource(R.drawable.ic_prayer_dhuhr), contentDescription = null)
+                                Tab.ALARM -> Icon(painterResource(R.drawable.ic_alert_alarm), contentDescription = null)
+                                Tab.SETTINGS -> Icon(Icons.Rounded.Settings, contentDescription = null)
+                            }
+                        },
+                        label = { Text(stringResource(item.label)) },
+                        colors = NavigationBarItemDefaults.colors(
+                            indicatorColor = MaterialTheme.colorScheme.primaryContainer,
+                            selectedIconColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                            selectedTextColor = MaterialTheme.colorScheme.onSurface,
+                        ),
                     )
                 }
             }
         },
-    ) {
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .safeDrawingPadding()
-                .verticalScroll(scroll)
-                .padding(horizontal = 16.dp, vertical = 12.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 4.dp)) {
-                IconButton(onClick = { scope.launch { drawer.open() } }) {
-                    Icon(Icons.Rounded.Menu, contentDescription = stringResource(R.string.menu))
+    ) { inner ->
+        UpdateDialog()
+        // One page gives way to the next with a short fade. Each keeps its own place when scrolled.
+        AnimatedContent(
+            targetState = tab to sub,
+            transitionSpec = { fadeIn(tween(200, delayMillis = 60)) togetherWith fadeOut(tween(120)) },
+            label = "page",
+            modifier = Modifier.padding(inner),
+        ) { (shownTab, shownSub) ->
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .verticalScroll(rememberScrollState())
+                    .padding(horizontal = 16.dp, vertical = 12.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                // What can stop the alarm or a notification, on the two pages that depend on it: one line when
+                // there are several. resumeTick makes this re-read permission state whenever we return to the screen.
+                val warnings: @Composable () -> Unit = {
+                    PermissionWarnings(context, resumeTick, oneLine = true, onRequestNotifications = {
+                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                            notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
+                        }
+                    })
                 }
-                Text(
-                    stringResource(if (page == Page.PRAYERS) R.string.app_name else page.title),
-                    style = MaterialTheme.typography.headlineMedium,
-                    modifier = Modifier.padding(start = 4.dp),
-                )
-            }
-
-            UpdateDialog()
-
-            // What can stop the alarm or a notification: on the two pages that depend on it.
-            // resumeTick makes this re-read permission state whenever we return to the screen.
-            if (page == Page.PRAYERS || page == Page.FAJR_ALARM) {
-                PermissionWarnings(context, resumeTick, onRequestNotifications = {
-                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                        notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
-                    }
-                })
-            }
-
-            when (page) {
-                Page.PRAYERS -> {
-                    MoonCard(settings.latitude, resumeTick)
-
-                    PrayerTimesCard(
-                        settings, resumeTick,
-                        onChange = { update(it) },
+                when {
+                    shownTab == Tab.TODAY -> TodayPage(
+                        settings, resumeTick, warnings,
+                        onSetLocation = {
+                            tab = Tab.SETTINGS
+                            sub = SettingsPage.LOCATION
+                        },
                     ) { alerts ->
                         // Something was set or changed, not just taken off: it will need to be allowed to notify.
                         if (alerts.any { (time, alert) -> settings.alerts[time] != alert }) askForNotifications()
                         update(settings.copy(alerts = alerts))
                     }
-                }
 
-                // The alarm that wakes you for Fajr. Its settings are folded up to a line that says what is set.
-                Page.FAJR_ALARM -> {
-                    SummaryCard(context, settings, resumeTick) { on ->
-                        if (on && !settings.hasLocation) {
-                            Toast.makeText(context, R.string.toast_set_location_first, Toast.LENGTH_SHORT).show()
-                        }
-                        if (on && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
-                            !NotificationManagerCompat.from(context).areNotificationsEnabled()
-                        ) {
-                            notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
-                        }
-                        update(settings.copy(enabled = on))
-                    }
-
-                    LastAlarmCard(context, resumeTick)
-
-                    Section(stringResource(R.string.section_alarm), summary = settings.describeOffset(context)) {
-                        Text(stringResource(R.string.ring_relative_to), style = MaterialTheme.typography.labelLarge)
-                        SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
-                            val anchors = AlarmAnchor.values()
-                            anchors.forEachIndexed { i, a ->
-                                SegmentedButton(
-                                    selected = settings.anchor == a,
-                                    onClick = { update(settings.copy(anchor = a)) },
-                                    shape = SegmentedButtonDefaults.itemShape(i, anchors.size),
-                                ) { Text(stringResource(a.label)) }
+                    // The alarm that wakes you for Fajr. Its settings are folded up to a line that says what is set.
+                    shownTab == Tab.ALARM -> {
+                        PageTitle(stringResource(R.string.tab_fajr_alarm))
+                        warnings()
+                        SummaryCard(context, settings, resumeTick) { on ->
+                            if (on && !settings.hasLocation) {
+                                Toast.makeText(context, R.string.toast_set_location_first, Toast.LENGTH_SHORT).show()
                             }
-                        }
-
-                        Text(
-                            settings.describeOffset(context),
-                            style = MaterialTheme.typography.titleMedium,
-                            color = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.padding(top = 8.dp),
-                        )
-                        Slider(
-                            value = settings.offsetMinutes.toFloat(),
-                            onValueChange = { v ->
-                                val snapped = (v / 5f).roundToInt() * 5
-                                if (snapped != settings.offsetMinutes) settings = settings.copy(offsetMinutes = snapped)
-                            },
-                            onValueChangeFinished = { update(settings) },
-                            valueRange = -120f..60f,
-                        )
-                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                            Text(
-                                stringResource(R.string.offset_earliest),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                            Text(
-                                stringResource(R.string.offset_latest),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                        }
-
-                        Text(stringResource(R.string.days), style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(top = 8.dp))
-                        DayPicker(settings.days) { update(settings.copy(days = it)) }
-                    }
-
-                    val soundName = remember(settings.soundUri) { soundTitle(context, settings.soundUri) }
-                    val snoozeLabel: @Composable (Int) -> String =
-                        { if (it == 0) stringResource(R.string.snooze_off) else pluralStringResource(R.plurals.minutes, it, it) }
-                    Section(
-                        stringResource(R.string.section_sound),
-                        summary = "$soundName · ${stringResource(R.string.snooze)}: ${snoozeLabel(settings.snoozeMinutes)}",
-                    ) {
-                        val pickerTitle = stringResource(R.string.sound_picker_title)
-                        Row(
-                            Modifier
-                                .fillMaxWidth()
-                                .clickable {
-                                    val intent = Intent(RingtoneManager.ACTION_RINGTONE_PICKER)
-                                        .putExtra(RingtoneManager.EXTRA_RINGTONE_TYPE, RingtoneManager.TYPE_ALARM)
-                                        .putExtra(RingtoneManager.EXTRA_RINGTONE_SHOW_DEFAULT, true)
-                                        .putExtra(RingtoneManager.EXTRA_RINGTONE_SHOW_SILENT, false)
-                                        .putExtra(RingtoneManager.EXTRA_RINGTONE_TITLE, pickerTitle)
-                                        .putExtra(
-                                            RingtoneManager.EXTRA_RINGTONE_EXISTING_URI,
-                                            settings.soundUri?.let(Uri::parse)
-                                                ?: RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM),
-                                        )
-                                    soundPicker.launch(intent)
-                                }
-                                .padding(vertical = 8.dp),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                        ) {
-                            Text(stringResource(R.string.alarm_sound), style = MaterialTheme.typography.bodyLarge)
-                            ValueWithChevron(soundName)
-                        }
-                        SwitchRow(stringResource(R.string.vibrate), settings.vibrate) { update(settings.copy(vibrate = it)) }
-                        SwitchRow(stringResource(R.string.gentle_start), settings.gradualVolume) { update(settings.copy(gradualVolume = it)) }
-
-                        ChoiceRow(
-                            title = stringResource(R.string.snooze),
-                            current = settings.snoozeMinutes,
-                            options = listOf(0, 3, 5, 10, 15),
-                            label = snoozeLabel,
-                        ) { update(settings.copy(snoozeMinutes = it)) }
-                        if (settings.snoozeMinutes > 0) {
-                            Stepper(stringResource(R.string.max_snoozes), settings.maxSnoozes, "", 1..10) { update(settings.copy(maxSnoozes = it)) }
-                        }
-                    }
-
-                    Section(stringResource(R.string.section_turn_off), summary = stringResource(settings.dismissMission.label)) {
-                        ChoiceRow(
-                            title = stringResource(R.string.mission),
-                            current = settings.dismissMission,
-                            options = DismissMission.values().toList(),
-                            label = { stringResource(it.label) },
-                        ) { mission ->
-                            update(settings.copy(dismissMission = mission))
-                            // The test screen asks for the camera, which the mission can't work without.
-                            if (mission == DismissMission.SINK_PHOTO &&
-                                ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED
+                            if (on && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+                                !NotificationManagerCompat.from(context).areNotificationsEnabled()
                             ) {
-                                context.startActivity(Intent(context, SinkSetupActivity::class.java))
+                                notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
                             }
+                            update(settings.copy(enabled = on))
                         }
-                        Text(
-                            stringResource(settings.dismissMission.summary),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
 
-                        if (settings.dismissMission == DismissMission.SINK_PHOTO) {
-                            val cameraOk = remember(resumeTick) {
-                                ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED
-                            }
-                            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                                Text(stringResource(R.string.sink_no_photos), Modifier.weight(1f))
-                                TextButton(onClick = { context.startActivity(Intent(context, SinkSetupActivity::class.java)) }) {
-                                    Text(stringResource(R.string.test_it))
+                        LastAlarmCard(context, resumeTick)
+
+                        Section(stringResource(R.string.section_alarm), summary = settings.describeOffset(context)) {
+                            Text(stringResource(R.string.ring_relative_to), style = MaterialTheme.typography.labelLarge)
+                            SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
+                                val anchors = AlarmAnchor.values()
+                                anchors.forEachIndexed { i, a ->
+                                    SegmentedButton(
+                                        selected = settings.anchor == a,
+                                        onClick = { update(settings.copy(anchor = a)) },
+                                        shape = SegmentedButtonDefaults.itemShape(i, anchors.size),
+                                    ) { Text(stringResource(a.label)) }
                                 }
                             }
-                            if (!cameraOk) {
+
+                            Text(
+                                settings.describeOffset(context),
+                                style = MaterialTheme.typography.titleMedium,
+                                color = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.padding(top = 8.dp),
+                            )
+                            Slider(
+                                value = settings.offsetMinutes.toFloat(),
+                                onValueChange = { v ->
+                                    val snapped = (v / 5f).roundToInt() * 5
+                                    if (snapped != settings.offsetMinutes) settings = settings.copy(offsetMinutes = snapped)
+                                },
+                                onValueChangeFinished = { update(settings) },
+                                valueRange = -120f..60f,
+                            )
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                                 Text(
-                                    stringResource(R.string.camera_off_falls_back),
-                                    color = MaterialTheme.colorScheme.error,
+                                    stringResource(R.string.offset_earliest),
                                     style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                                Text(
+                                    stringResource(R.string.offset_latest),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
                             }
+
+                            Text(stringResource(R.string.days), style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(top = 8.dp))
+                            DayPicker(settings.days) { update(settings.copy(days = it)) }
+                        }
+
+                        val soundName = remember(settings.soundUri) { soundTitle(context, settings.soundUri) }
+                        val snoozeLabel: @Composable (Int) -> String =
+                            { if (it == 0) stringResource(R.string.snooze_off) else pluralStringResource(R.plurals.minutes, it, it) }
+                        Section(
+                            stringResource(R.string.section_sound),
+                            summary = "$soundName · ${stringResource(R.string.snooze)}: ${snoozeLabel(settings.snoozeMinutes)}",
+                        ) {
+                            val pickerTitle = stringResource(R.string.sound_picker_title)
+                            Row(
+                                Modifier
+                                    .fillMaxWidth()
+                                    .clickable {
+                                        val intent = Intent(RingtoneManager.ACTION_RINGTONE_PICKER)
+                                            .putExtra(RingtoneManager.EXTRA_RINGTONE_TYPE, RingtoneManager.TYPE_ALARM)
+                                            .putExtra(RingtoneManager.EXTRA_RINGTONE_SHOW_DEFAULT, true)
+                                            .putExtra(RingtoneManager.EXTRA_RINGTONE_SHOW_SILENT, false)
+                                            .putExtra(RingtoneManager.EXTRA_RINGTONE_TITLE, pickerTitle)
+                                            .putExtra(
+                                                RingtoneManager.EXTRA_RINGTONE_EXISTING_URI,
+                                                settings.soundUri?.let(Uri::parse)
+                                                    ?: RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM),
+                                            )
+                                        soundPicker.launch(intent)
+                                    }
+                                    .padding(vertical = 8.dp),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                            ) {
+                                Text(stringResource(R.string.alarm_sound), style = MaterialTheme.typography.bodyLarge)
+                                ValueWithChevron(soundName)
+                            }
+                            SwitchRow(stringResource(R.string.vibrate), settings.vibrate) { update(settings.copy(vibrate = it)) }
+                            SwitchRow(stringResource(R.string.gentle_start), settings.gradualVolume) { update(settings.copy(gradualVolume = it)) }
+
+                            ChoiceRow(
+                                title = stringResource(R.string.snooze),
+                                current = settings.snoozeMinutes,
+                                options = listOf(0, 3, 5, 10, 15),
+                                label = snoozeLabel,
+                            ) { update(settings.copy(snoozeMinutes = it)) }
                             if (settings.snoozeMinutes > 0) {
+                                Stepper(stringResource(R.string.max_snoozes), settings.maxSnoozes, "", 1..10) { update(settings.copy(maxSnoozes = it)) }
+                            }
+                        }
+
+                        Section(stringResource(R.string.section_turn_off), summary = stringResource(settings.dismissMission.label)) {
+                            ChoiceRow(
+                                title = stringResource(R.string.mission),
+                                current = settings.dismissMission,
+                                options = DismissMission.values().toList(),
+                                label = { stringResource(it.label) },
+                            ) { mission ->
+                                update(settings.copy(dismissMission = mission))
+                                // The test screen asks for the camera, which the mission can't work without.
+                                if (mission == DismissMission.SINK_PHOTO &&
+                                    ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED
+                                ) {
+                                    context.startActivity(Intent(context, SinkSetupActivity::class.java))
+                                }
+                            }
+                            Text(
+                                stringResource(settings.dismissMission.summary),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+
+                            if (settings.dismissMission == DismissMission.SINK_PHOTO) {
+                                val cameraOk = remember(resumeTick) {
+                                    ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED
+                                }
+                                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                                    Text(stringResource(R.string.sink_no_photos), Modifier.weight(1f))
+                                    TextButton(onClick = { context.startActivity(Intent(context, SinkSetupActivity::class.java)) }) {
+                                        Text(stringResource(R.string.test_it))
+                                    }
+                                }
+                                if (!cameraOk) {
+                                    Text(
+                                        stringResource(R.string.camera_off_falls_back),
+                                        color = MaterialTheme.colorScheme.error,
+                                        style = MaterialTheme.typography.bodySmall,
+                                    )
+                                }
+                                if (settings.snoozeMinutes > 0) {
+                                    Text(
+                                        stringResource(R.string.sink_snooze_sunrise),
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
+                                }
+                            }
+                        }
+
+                        OutlinedButton(
+                            onClick = {
+                                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+                                    !NotificationManagerCompat.from(context).areNotificationsEnabled()
+                                ) {
+                                    notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
+                                } else {
+                                    ContextCompat.startForegroundService(context, AlarmService.startIntent(context))
+                                }
+                            },
+                            modifier = Modifier.fillMaxWidth().height(52.dp),
+                        ) {
+                            Icon(Icons.Rounded.PlayArrow, contentDescription = null, modifier = Modifier.size(20.dp))
+                            Spacer(Modifier.width(8.dp))
+                            Text(stringResource(R.string.test_alarm_now))
+                        }
+                    }
+
+                    // Settings: a list that says what is set in each group, so that most visits end here.
+                    shownSub == null -> {
+                        PageTitle(stringResource(R.string.tab_settings))
+                        val minutes: @Composable (Int) -> String = { pluralStringResource(R.plurals.minutes, it, it) }
+                        SettingsList(
+                            listOf(
+                                SettingsEntry(
+                                    SettingsPage.LOCATION, Icons.Rounded.LocationOn,
+                                    if (settings.hasLocation) {
+                                        settings.locationName(context) + ": " +
+                                            "%.2f, %.2f".format(Locale.US, settings.latitude, settings.longitude).leftToRight()
+                                    } else {
+                                        stringResource(R.string.location_none)
+                                    },
+                                ),
+                                SettingsEntry(
+                                    SettingsPage.CALCULATION, ImageVector.vectorResource(R.drawable.ic_clock),
+                                    stringResource(settings.method.label) + ", " + stringResource(settings.asrRule.label),
+                                ),
+                                SettingsEntry(
+                                    SettingsPage.NOTIFICATIONS, Icons.Rounded.Notifications,
+                                    stringResource(
+                                        R.string.settings_reminders_summary,
+                                        minutes(settings.alertBeforeMinutes), minutes(settings.alertEndingMinutes),
+                                    ),
+                                ),
+                                SettingsEntry(
+                                    SettingsPage.WIDGETS, ImageVector.vectorResource(R.drawable.ic_alert_banner),
+                                    stringResource(settings.widgetTheme.label),
+                                ),
+                                SettingsEntry(SettingsPage.ABOUT, Icons.Rounded.Info, stringResource(R.string.about_times_summary)),
+                            ),
+                        ) { sub = it }
+                        VersionFooter()
+                    }
+
+                    // Where the times are for.
+                    shownSub == SettingsPage.LOCATION -> {
+                        PageTitle(stringResource(SettingsPage.LOCATION.title)) { sub = null }
+                        val locationText = if (settings.hasLocation) {
+                            stringResource(
+                                R.string.location_value,
+                                settings.locationName(context),
+                                "%.4f, %.4f".format(Locale.US, settings.latitude, settings.longitude).leftToRight(),
+                            )
+                        } else {
+                            stringResource(R.string.location_none)
+                        }
+                        Section(title = null) {
+                            Text(locationText, style = MaterialTheme.typography.bodyMedium)
+                            FilledTonalButton(
+                                enabled = !locating,
+                                onClick = {
+                                    if (ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_COARSE_LOCATION)
+                                        == PackageManager.PERMISSION_GRANTED
+                                    ) {
+                                        locating = true
+                                        fetchLocation(context) { lat, lng ->
+                                            locating = false
+                                            if (lat != null && lng != null) {
+                                                update(settings.copy(latitude = lat, longitude = lng, locationLabel = LOCATION_CURRENT))
+                                            }
+                                        }
+                                    } else {
+                                        locationPermission.launch(Manifest.permission.ACCESS_COARSE_LOCATION)
+                                    }
+                                },
+                            ) {
+                                Icon(Icons.Rounded.LocationOn, contentDescription = null, modifier = Modifier.size(18.dp))
+                                Spacer(Modifier.width(8.dp))
+                                Text(stringResource(if (locating) R.string.locating else R.string.use_current_location))
+                            }
+
+                            ManualLocation(settings) { lat, lng ->
+                                update(settings.copy(latitude = lat, longitude = lng, locationLabel = LOCATION_MANUAL))
+                            }
+                        }
+                    }
+
+                    // How they are worked out. What a choice means is said in its list, not on the page.
+                    shownSub == SettingsPage.CALCULATION -> {
+                        PageTitle(stringResource(SettingsPage.CALCULATION.title)) { sub = null }
+                        val methodLabel: @Composable (CalculationMethod) -> String = { m ->
+                            if (m == CalculationMethod.CUSTOM) {
+                                stringResource(m.label)
+                            } else {
+                                stringResource(R.string.method_with_angle, stringResource(m.label), m.fajrAngle)
+                            }
+                        }
+                        Section(title = null) {
+                            ChoiceRow(
+                                title = stringResource(R.string.method),
+                                current = settings.method,
+                                options = CalculationMethod.values().toList(),
+                                label = methodLabel,
+                                note = stringResource(R.string.method_dar_al_fatwa_note),
+                            ) { update(settings.copy(method = it)) }
+
+                            if (settings.method == CalculationMethod.CUSTOM) {
+                                Text(stringResource(R.string.fajr_angle, settings.customFajrAngle), style = MaterialTheme.typography.bodyMedium)
+                                Slider(
+                                    value = settings.customFajrAngle.toFloat(),
+                                    onValueChange = { settings = settings.copy(customFajrAngle = (it * 2).roundToInt() / 2.0) },
+                                    onValueChangeFinished = { update(settings) },
+                                    valueRange = 10f..21f,
+                                )
+                            }
+
+                            if (settings.method == CalculationMethod.CUSTOM) {
+                                Text(stringResource(R.string.isha_angle, settings.customIshaAngle), style = MaterialTheme.typography.bodyMedium)
+                                Slider(
+                                    value = settings.customIshaAngle.toFloat(),
+                                    onValueChange = { settings = settings.copy(customIshaAngle = (it * 2).roundToInt() / 2.0) },
+                                    onValueChangeFinished = { update(settings) },
+                                    valueRange = 10f..21f,
+                                )
+                            }
+
+                            ChoiceRow(
+                                title = stringResource(R.string.asr_rule),
+                                current = settings.asrRule,
+                                options = AsrRule.values().toList(),
+                                label = { stringResource(it.label) },
+                            ) { update(settings.copy(asrRule = it)) }
+
+                            ChoiceRow(
+                                title = stringResource(R.string.asr_end),
+                                current = settings.asrEnd,
+                                options = AsrEnd.values().toList(),
+                                label = { stringResource(it.label) },
+                                stacked = true,
+                                note = stringResource(R.string.ends_hint),
+                            ) { update(settings.copy(asrEnd = it)) }
+
+                            ChoiceRow(
+                                title = stringResource(R.string.isha_end),
+                                current = settings.ishaEnd,
+                                options = IshaEnd.values().toList(),
+                                label = { stringResource(it.label) },
+                                stacked = true,
+                                note = stringResource(R.string.ends_hint),
+                            ) { update(settings.copy(ishaEnd = it)) }
+
+                            ChoiceRow(
+                                title = stringResource(R.string.high_latitude_rule),
+                                current = settings.highLatitudeRule,
+                                options = HighLatitudeRule.values().toList(),
+                                label = { stringResource(it.label) },
+                                stacked = true,
+                            ) { update(settings.copy(highLatitudeRule = it)) }
+
+                            Stepper(
+                                title = stringResource(R.string.imsak_minutes),
+                                value = settings.imsakMinutes,
+                                suffix = stringResource(R.string.minutes_short),
+                                range = 0..30,
+                            ) { update(settings.copy(imsakMinutes = it)) }
+                            Text(
+                                stringResource(R.string.imsak_hint),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+
+                            Stepper(
+                                title = stringResource(R.string.hijri_adjust),
+                                value = settings.hijriAdjustDays,
+                                suffix = stringResource(R.string.days_short),
+                                range = -2..2,
+                            ) { update(settings.copy(hijriAdjustDays = it)) }
+                            Text(
+                                stringResource(R.string.hijri_adjust_hint),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+
+                            // The minutes that are not zero, e.g. "Fajr +2, Maghrib -1".
+                            val adjusted = (listOf(PrayerTime.FAJR to settings.fajrAdjustMinutes) + settings.adjustMinutes.toList())
+                                .filter { it.second != 0 }
+                                .map { (prayer, minutes) -> stringResource(prayer.label) + " " + "%+d".format(Locale.US, minutes).leftToRight() }
+                            Fold(
+                                stringResource(R.string.adjustments_title),
+                                summary = adjusted.joinToString().ifEmpty { stringResource(R.string.adjustments_none) },
+                            ) {
+                                Stepper(
+                                    title = stringResource(R.string.fajr_adjustment),
+                                    value = settings.fajrAdjustMinutes,
+                                    suffix = stringResource(R.string.minutes_short),
+                                    range = -30..30,
+                                ) { update(settings.copy(fajrAdjustMinutes = it)) }
+                                listOf(PrayerTime.DHUHR, PrayerTime.ASR, PrayerTime.MAGHRIB, PrayerTime.ISHA).forEach { prayer ->
+                                    Stepper(
+                                        title = stringResource(R.string.prayer_adjustment, stringResource(prayer.label)),
+                                        value = settings.adjustMinutes[prayer] ?: 0,
+                                        suffix = stringResource(R.string.minutes_short),
+                                        range = -30..30,
+                                    ) { update(settings.copy(adjustMinutes = settings.adjustMinutes + (prayer to it))) }
+                                }
                                 Text(
-                                    stringResource(R.string.sink_snooze_sunrise),
+                                    stringResource(R.string.fajr_adjustment_hint),
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
@@ -441,271 +699,207 @@ private fun SettingsScreen() {
                         }
                     }
 
-                    OutlinedButton(
-                        onClick = {
-                            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
-                                !NotificationManagerCompat.from(context).areNotificationsEnabled()
-                            ) {
-                                notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
-                            } else {
-                                ContextCompat.startForegroundService(context, AlarmService.startIntent(context))
+                    // When the phone reminds, how long what it shows stays, and the lock screen's own notification.
+                    shownSub == SettingsPage.NOTIFICATIONS -> {
+                        PageTitle(stringResource(SettingsPage.NOTIFICATIONS.title)) { sub = null }
+                        Section(stringResource(R.string.notif_reminders)) { ReminderLeads(settings) { update(it) } }
+                        Section(stringResource(R.string.notif_arrival)) { ArrivalSettings(settings) { update(it) } }
+                        Section(stringResource(R.string.notif_lock_screen)) {
+                            ChoiceRow(
+                                title = stringResource(R.string.lock_screen_countdown),
+                                current = settings.lockScreenCountdown,
+                                options = LockScreenCountdown.values().toList(),
+                                label = { stringResource(it.label) },
+                                stacked = true,
+                                note = stringResource(R.string.lock_screen_countdown_hint),
+                            ) { choice ->
+                                if (choice != LockScreenCountdown.OFF) askForNotifications()
+                                update(settings.copy(lockScreenCountdown = choice))
                             }
-                        },
-                        modifier = Modifier.fillMaxWidth().height(52.dp),
-                    ) {
-                        Icon(Icons.Rounded.PlayArrow, contentDescription = null, modifier = Modifier.size(20.dp))
-                        Spacer(Modifier.width(8.dp))
-                        Text(stringResource(R.string.test_alarm_now))
-                    }
-                }
-
-                Page.LOCATION_CALCULATION -> {
-                    // Where the times are for, then how they are worked out.
-                    val locationText = if (settings.hasLocation) {
-                        stringResource(
-                            R.string.location_value,
-                            settings.locationName(context),
-                            "%.4f, %.4f".format(Locale.US, settings.latitude, settings.longitude).leftToRight(),
+                        }
+                        Text(
+                            stringResource(R.string.notif_bells_note),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(horizontal = 8.dp),
                         )
-                    } else {
-                        stringResource(R.string.location_none)
                     }
-                    Section(title = stringResource(R.string.section_location)) {
-                        Text(locationText, style = MaterialTheme.typography.bodyMedium)
-                        FilledTonalButton(
-                            enabled = !locating,
-                            onClick = {
-                                if (ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_COARSE_LOCATION)
-                                    == PackageManager.PERMISSION_GRANTED
-                                ) {
-                                    locating = true
-                                    fetchLocation(context) { lat, lng ->
-                                        locating = false
-                                        if (lat != null && lng != null) {
-                                            update(settings.copy(latitude = lat, longitude = lng, locationLabel = LOCATION_CURRENT))
-                                        }
+
+                    // The home-screen widgets: how they look now, then what changes that.
+                    shownSub == SettingsPage.WIDGETS -> {
+                        PageTitle(stringResource(SettingsPage.WIDGETS.title)) { sub = null }
+                        WidgetPreview(settings, resumeTick)
+                        Section(stringResource(R.string.widget_colours)) {
+                            ChoiceRow(
+                                title = stringResource(R.string.widget_theme),
+                                current = settings.widgetTheme,
+                                options = WidgetTheme.values().toList(),
+                                label = { stringResource(it.label) },
+                                stacked = true,
+                            ) { update(settings.copy(widgetTheme = it)) }
+                            // Any of its colours can be picked from a palette; doing so makes the theme your own.
+                            WidgetColorsEditor(settings) { colors ->
+                                update(settings.copy(widgetTheme = WidgetTheme.CUSTOM, widgetColors = colors))
+                            }
+                        }
+                        // Which times the widgets' table lists: one that is shown is filled and ticked.
+                        Section(stringResource(R.string.widget_times)) {
+                            PrayerTime.values().toList().chunked(3).forEach { times ->
+                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    times.forEach { time ->
+                                        val shown = time in settings.widgetTimes
+                                        FilterChip(
+                                            selected = shown,
+                                            onClick = {
+                                                update(settings.copy(widgetTimes = if (shown) settings.widgetTimes - time else settings.widgetTimes + time))
+                                            },
+                                            label = { Text(stringResource(time.shortLabel)) },
+                                            leadingIcon = if (shown) {
+                                                { Icon(Icons.Rounded.Check, contentDescription = null, modifier = Modifier.size(18.dp)) }
+                                            } else {
+                                                null
+                                            },
+                                            colors = FilterChipDefaults.filterChipColors(
+                                                selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
+                                                selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                                                selectedLeadingIconColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                                            ),
+                                        )
                                     }
-                                } else {
-                                    locationPermission.launch(Manifest.permission.ACCESS_COARSE_LOCATION)
                                 }
-                            },
-                        ) {
-                            Icon(Icons.Rounded.LocationOn, contentDescription = null, modifier = Modifier.size(18.dp))
-                            Spacer(Modifier.width(8.dp))
-                            Text(stringResource(if (locating) R.string.locating else R.string.use_current_location))
+                            }
                         }
-
-                        ManualLocation(settings) { lat, lng ->
-                            update(settings.copy(latitude = lat, longitude = lng, locationLabel = LOCATION_MANUAL))
-                        }
-                    }
-
-                    val methodLabel: @Composable (CalculationMethod) -> String = { m ->
-                        if (m == CalculationMethod.CUSTOM) {
-                            stringResource(m.label)
-                        } else {
-                            stringResource(R.string.method_with_angle, stringResource(m.label), m.fajrAngle)
-                        }
-                    }
-                    Section(title = stringResource(R.string.section_calculation)) {
-                        ChoiceRow(
-                            title = stringResource(R.string.method),
-                            current = settings.method,
-                            options = CalculationMethod.values().toList(),
-                            label = methodLabel,
-                        ) { update(settings.copy(method = it)) }
-                        if (settings.method == CalculationMethod.DAR_AL_FATWA_LEBANON) {
-                            Text(
-                                stringResource(R.string.method_dar_al_fatwa_note),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                        }
-
-                        if (settings.method == CalculationMethod.CUSTOM) {
-                            Text(stringResource(R.string.fajr_angle, settings.customFajrAngle), style = MaterialTheme.typography.bodyMedium)
-                            Slider(
-                                value = settings.customFajrAngle.toFloat(),
-                                onValueChange = { settings = settings.copy(customFajrAngle = (it * 2).roundToInt() / 2.0) },
-                                onValueChangeFinished = { update(settings) },
-                                valueRange = 10f..21f,
-                            )
-                        }
-
-                        if (settings.method == CalculationMethod.CUSTOM) {
-                            Text(stringResource(R.string.isha_angle, settings.customIshaAngle), style = MaterialTheme.typography.bodyMedium)
-                            Slider(
-                                value = settings.customIshaAngle.toFloat(),
-                                onValueChange = { settings = settings.copy(customIshaAngle = (it * 2).roundToInt() / 2.0) },
-                                onValueChangeFinished = { update(settings) },
-                                valueRange = 10f..21f,
-                            )
-                        }
-
-                        ChoiceRow(
-                            title = stringResource(R.string.asr_rule),
-                            current = settings.asrRule,
-                            options = AsrRule.values().toList(),
-                            label = { stringResource(it.label) },
-                        ) { update(settings.copy(asrRule = it)) }
-
-                        ChoiceRow(
-                            title = stringResource(R.string.asr_end),
-                            current = settings.asrEnd,
-                            options = AsrEnd.values().toList(),
-                            label = { stringResource(it.label) },
-                            stacked = true,
-                        ) { update(settings.copy(asrEnd = it)) }
-
-                        ChoiceRow(
-                            title = stringResource(R.string.isha_end),
-                            current = settings.ishaEnd,
-                            options = IshaEnd.values().toList(),
-                            label = { stringResource(it.label) },
-                            stacked = true,
-                        ) { update(settings.copy(ishaEnd = it)) }
-                        Text(
-                            stringResource(R.string.ends_hint),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-
-                        ChoiceRow(
-                            title = stringResource(R.string.high_latitude_rule),
-                            current = settings.highLatitudeRule,
-                            options = HighLatitudeRule.values().toList(),
-                            label = { stringResource(it.label) },
-                            stacked = true,
-                        ) { update(settings.copy(highLatitudeRule = it)) }
-
-                        Stepper(
-                            title = stringResource(R.string.imsak_minutes),
-                            value = settings.imsakMinutes,
-                            suffix = stringResource(R.string.minutes_short),
-                            range = 0..30,
-                        ) { update(settings.copy(imsakMinutes = it)) }
-                        Text(
-                            stringResource(R.string.imsak_hint),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-
-                        Stepper(
-                            title = stringResource(R.string.hijri_adjust),
-                            value = settings.hijriAdjustDays,
-                            suffix = stringResource(R.string.days_short),
-                            range = -2..2,
-                        ) { update(settings.copy(hijriAdjustDays = it)) }
-                        Text(
-                            stringResource(R.string.hijri_adjust_hint),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-
-                        // The minutes that are not zero, e.g. "Fajr +2, Maghrib -1".
-                        val adjusted = (listOf(PrayerTime.FAJR to settings.fajrAdjustMinutes) + settings.adjustMinutes.toList())
-                            .filter { it.second != 0 }
-                            .map { (prayer, minutes) -> stringResource(prayer.label) + " " + "%+d".format(Locale.US, minutes).leftToRight() }
-                        Fold(
-                            stringResource(R.string.adjustments_title),
-                            summary = adjusted.joinToString().ifEmpty { stringResource(R.string.adjustments_none) },
-                        ) {
-                            Stepper(
-                                title = stringResource(R.string.fajr_adjustment),
-                                value = settings.fajrAdjustMinutes,
-                                suffix = stringResource(R.string.minutes_short),
-                                range = -30..30,
-                            ) { update(settings.copy(fajrAdjustMinutes = it)) }
-                            listOf(PrayerTime.DHUHR, PrayerTime.ASR, PrayerTime.MAGHRIB, PrayerTime.ISHA).forEach { prayer ->
-                                Stepper(
-                                    title = stringResource(R.string.prayer_adjustment, stringResource(prayer.label)),
-                                    value = settings.adjustMinutes[prayer] ?: 0,
-                                    suffix = stringResource(R.string.minutes_short),
-                                    range = -30..30,
-                                ) { update(settings.copy(adjustMinutes = settings.adjustMinutes + (prayer to it))) }
+                        Section(stringResource(R.string.widget_add)) {
+                            Text(stringResource(R.string.widgets_intro), style = MaterialTheme.typography.bodyMedium)
+                            TextButton(onClick = { addWidget(context, PrayerTimesWidget::class.java) }) {
+                                Text(stringResource(R.string.widget_add_times))
+                            }
+                            TextButton(onClick = { addWidget(context, CurrentPrayerWidget::class.java) }) {
+                                Text(stringResource(R.string.widget_add_now))
                             }
                             Text(
-                                stringResource(R.string.fajr_adjustment_hint),
+                                stringResource(R.string.widget_add_by_hand),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
                         }
                     }
-                }
 
-                Page.WIDGETS -> {
-                    Section(title = null) {
-                        ChoiceRow(
-                            title = stringResource(R.string.lock_screen_countdown),
-                            current = settings.lockScreenCountdown,
-                            options = LockScreenCountdown.values().toList(),
-                            label = { stringResource(it.label) },
-                            stacked = true,
-                        ) { choice ->
-                            if (choice != LockScreenCountdown.OFF) askForNotifications()
-                            update(settings.copy(lockScreenCountdown = choice))
-                        }
-                        Text(
-                            stringResource(R.string.lock_screen_countdown_hint),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                        Text(
-                            stringResource(R.string.widgets_intro),
-                            style = MaterialTheme.typography.bodyMedium,
-                            modifier = Modifier.padding(top = 8.dp),
-                        )
-                        ChoiceRow(
-                            title = stringResource(R.string.widget_theme),
-                            current = settings.widgetTheme,
-                            options = WidgetTheme.values().toList(),
-                            label = { stringResource(it.label) },
-                            stacked = true,
-                        ) { update(settings.copy(widgetTheme = it)) }
-                        // Any of its colours can be picked from a palette; doing so makes the theme your own.
-                        WidgetColorsEditor(settings) { colors ->
-                            update(settings.copy(widgetTheme = WidgetTheme.CUSTOM, widgetColors = colors))
-                        }
-                        // Which times the widgets' table lists.
-                        Text(
-                            stringResource(R.string.widget_times),
-                            style = MaterialTheme.typography.labelLarge,
-                            modifier = Modifier.padding(top = 8.dp),
-                        )
-                        PrayerTime.values().toList().chunked(3).forEach { times ->
-                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                times.forEach { time ->
-                                    val shown = time in settings.widgetTimes
-                                    FilterChip(
-                                        selected = shown,
-                                        onClick = {
-                                            update(settings.copy(widgetTimes = if (shown) settings.widgetTimes - time else settings.widgetTimes + time))
-                                        },
-                                        label = { Text(stringResource(time.shortLabel)) },
-                                    )
-                                }
-                            }
-                        }
-                        TextButton(onClick = { addWidget(context, PrayerTimesWidget::class.java) }) {
-                            Text(stringResource(R.string.widget_add_times))
-                        }
-                        TextButton(onClick = { addWidget(context, CurrentPrayerWidget::class.java) }) {
-                            Text(stringResource(R.string.widget_add_now))
-                        }
-                        Text(
-                            stringResource(R.string.widget_add_by_hand),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
+                    // What the icons and the optional times mean.
+                    else -> {
+                        PageTitle(stringResource(SettingsPage.ABOUT.title)) { sub = null }
+                        Section(title = null) { AboutTimes() }
                     }
                 }
+                Spacer(Modifier.height(12.dp))
             }
-
-            VersionFooter()
-            Spacer(Modifier.height(24.dp))
         }
     }
 }
+
+/** A page's name at its top, with an arrow back to the list it was opened from where there is one. */
+@Composable
+private fun PageTitle(title: String, onBack: (() -> Unit)? = null) {
+    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 4.dp)) {
+        if (onBack != null) {
+            IconButton(onClick = onBack) {
+                Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = stringResource(R.string.back))
+            }
+        }
+        Text(
+            title,
+            style = MaterialTheme.typography.headlineMedium,
+            modifier = Modifier.padding(start = if (onBack != null) 4.dp else 8.dp),
+        )
+    }
+}
+
+/** A row of the Settings page: the page it opens, its icon, and what is set there now. */
+private class SettingsEntry(val page: SettingsPage, val icon: ImageVector, val summary: String)
+
+/** The Settings page's list, in one card: each row names a group, says what is set in it, and opens it. */
+@Composable
+private fun SettingsList(entries: List<SettingsEntry>, onOpen: (SettingsPage) -> Unit) {
+    Card(
+        shape = MaterialTheme.shapes.large,
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        entries.forEachIndexed { index, entry ->
+            if (index > 0) HorizontalDivider(Modifier.padding(horizontal = 20.dp), color = MaterialTheme.colorScheme.outlineVariant)
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .clickable(role = Role.Button) { onOpen(entry.page) }
+                    .padding(horizontal = 20.dp, vertical = 14.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(16.dp),
+            ) {
+                Box(
+                    Modifier.size(40.dp).clip(MaterialTheme.shapes.small).background(MaterialTheme.colorScheme.surfaceContainerHigh),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(entry.icon, contentDescription = null, modifier = Modifier.size(22.dp))
+                }
+                Column(Modifier.weight(1f)) {
+                    Text(stringResource(entry.page.title), style = MaterialTheme.typography.bodyLarge)
+                    Text(
+                        entry.summary,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+                Icon(
+                    Icons.AutoMirrored.Rounded.KeyboardArrowRight,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
+    }
+}
+
+/**
+ * The "All times" widget as it looks with the settings as they are, drawn by the code
+ * that draws it on the home screen, over something like a wallpaper so that a
+ * see-through theme shows as one. It changes as the settings under it do. Touching it
+ * does nothing.
+ */
+@Composable
+private fun WidgetPreview(settings: AlarmSettings, tick: Int) {
+    val context = LocalContext.current
+    val params = settings.calcParams() ?: return
+    val state = remember(params, tick) { PrayerClock.at(ZonedDateTime.now(), params) } ?: return
+    val description = stringResource(R.string.widget_preview)
+    BoxWithConstraints(
+        Modifier
+            .fillMaxWidth()
+            .clip(MaterialTheme.shapes.large)
+            .background(Brush.linearGradient(listOf(Color(0xFF31504A), Color(0xFF1B2A3B))))
+            .padding(16.dp)
+            .semantics { contentDescription = description },
+    ) {
+        val size = SizeF(maxWidth.value, WIDGET_PREVIEW_HEIGHT)
+        AndroidView(
+            factory = {
+                object : FrameLayout(it) {
+                    override fun onInterceptTouchEvent(event: MotionEvent) = true
+                }
+            },
+            update = { frame ->
+                frame.removeAllViews()
+                frame.addView(PrayerWidgets.timesViews(context, state, settings, size).apply(context, frame))
+            },
+            modifier = Modifier.fillMaxWidth().height(WIDGET_PREVIEW_HEIGHT.dp),
+        )
+    }
+}
+
+/** How tall the widget is drawn in its preview, in dp: tall enough for its two columns of times. */
+private const val WIDGET_PREVIEW_HEIGHT = 180f
+
 
 /** Asks the home screen to place [widget]; where it can't, says how to add it by hand. */
 private fun addWidget(context: Context, widget: Class<*>) {
@@ -746,21 +940,22 @@ private fun SummaryCard(context: Context, settings: AlarmSettings, tick: Int, on
         DateTimeFormatter.ofPattern("EEEE d MMM", locale).withDecimalStyle(DecimalStyle.of(locale))
     }
     val today = now.toLocalDate()
-    // The one filled card in the app: the accent, with the text that goes on it.
-    val onHero = MaterialTheme.colorScheme.onPrimary
+    // The page's one filled card, with the text that goes on it.
+    val hero = heroColors()
+    val onHero = hero.content
 
     Box(
         Modifier
             .fillMaxWidth()
             .clip(MaterialTheme.shapes.large)
-            .background(MaterialTheme.colorScheme.primary),
+            .background(hero.container),
     ) {
         Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
                     stringResource(if (settings.enabled) R.string.next_alarm else R.string.alarm_off),
-                    style = MaterialTheme.typography.labelMedium,
-                    color = onHero.copy(alpha = 0.75f),
+                    style = MaterialTheme.typography.titleMedium,
+                    color = onHero.copy(alpha = 0.86f),
                     modifier = Modifier.weight(1f),
                 )
                 Switch(
@@ -768,7 +963,7 @@ private fun SummaryCard(context: Context, settings: AlarmSettings, tick: Int, on
                     onCheckedChange = onEnabledChange,
                     colors = SwitchDefaults.colors(
                         checkedTrackColor = onHero,
-                        checkedThumbColor = MaterialTheme.colorScheme.primary,
+                        checkedThumbColor = hero.container,
                         checkedIconColor = onHero,
                         checkedBorderColor = onHero,
                         uncheckedTrackColor = Color.Transparent,
@@ -810,8 +1005,8 @@ private fun SummaryCard(context: Context, settings: AlarmSettings, tick: Int, on
             if (times != null) {
                 Spacer(Modifier.height(12.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    TimePill(stringResource(R.string.anchor_fajr), fmt(times.fajr), Modifier.weight(1f))
-                    TimePill(stringResource(R.string.anchor_sunrise), fmt(times.sunrise), Modifier.weight(1f))
+                    TimePill(stringResource(R.string.anchor_fajr), fmt(times.fajr), onHero, Modifier.weight(1f))
+                    TimePill(stringResource(R.string.anchor_sunrise), fmt(times.sunrise), onHero, Modifier.weight(1f))
                 }
                 Text(
                     when (times.date) {
@@ -880,15 +1075,15 @@ private fun LastAlarmCard(context: Context, tick: Int) {
 }
 
 @Composable
-private fun TimePill(label: String, value: String, modifier: Modifier = Modifier) {
+private fun TimePill(label: String, value: String, ink: Color, modifier: Modifier = Modifier) {
     Column(
         modifier
             .clip(MaterialTheme.shapes.medium)
-            .background(MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.14f))
+            .background(ink.copy(alpha = 0.14f))
             .padding(horizontal = 14.dp, vertical = 10.dp),
     ) {
-        Text(label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.8f))
-        Text(value, style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.onPrimary)
+        Text(label, style = MaterialTheme.typography.labelMedium, color = ink.copy(alpha = 0.8f))
+        Text(value, style = MaterialTheme.typography.titleLarge, color = ink)
     }
 }
 
@@ -910,18 +1105,14 @@ internal fun Section(title: String?, summary: String? = null, content: @Composab
                 .padding(horizontal = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Text(
-                title.uppercase(Locale.getDefault()),
-                style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.weight(1f),
-            )
+            Text(title, style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
             if (summary != null) FoldArrow(open)
         }
         Card(
             shape = MaterialTheme.shapes.large,
             colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
-            modifier = Modifier.fillMaxWidth(),
+            // Opening and closing, and anything inside that opens, moves what is under it rather than jumping.
+            modifier = Modifier.fillMaxWidth().animateContentSize(),
         ) {
             if (open) {
                 Column(Modifier.padding(horizontal = 20.dp, vertical = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -969,16 +1160,20 @@ internal fun Fold(title: String, summary: String? = null, content: @Composable (
         }
         FoldArrow(open)
     }
-    if (open) content()
+    AnimatedVisibility(open, enter = expandVertically() + fadeIn(), exit = shrinkVertically() + fadeOut()) {
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) { content() }
+    }
 }
 
+/** An arrow that points down while its fold is closed and turns to point up as it opens. */
 @Composable
 private fun FoldArrow(open: Boolean) {
+    val turn by animateFloatAsState(if (open) 180f else 0f, label = "fold arrow")
     Icon(
-        if (open) Icons.Rounded.KeyboardArrowUp else Icons.Rounded.KeyboardArrowDown,
+        Icons.Rounded.KeyboardArrowDown,
         contentDescription = null,
-        tint = MaterialTheme.colorScheme.primary,
-        modifier = Modifier.size(20.dp),
+        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier.size(20.dp).rotate(turn),
     )
 }
 
@@ -1045,7 +1240,8 @@ private fun ValueWithChevron(value: String) {
 /**
  * A setting chosen from a list: its title and the choice, which opens the list when
  * tapped. [stacked] puts the choice under the title rather than beside it, for
- * choices too long to share a line.
+ * choices too long to share a line. A [note] on what the choices mean is under them
+ * in the list, where it is wanted, rather than on the page.
  */
 @Composable
 internal fun <T> ChoiceRow(
@@ -1054,6 +1250,7 @@ internal fun <T> ChoiceRow(
     options: List<T>,
     label: @Composable (T) -> String,
     stacked: Boolean = false,
+    note: String? = null,
     onSelect: (T) -> Unit,
 ) {
     var open by remember { mutableStateOf(false) }
@@ -1108,6 +1305,14 @@ internal fun <T> ChoiceRow(
                             Spacer(Modifier.width(8.dp))
                             Text(label(opt))
                         }
+                    }
+                    if (note != null) {
+                        Text(
+                            note,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(top = 12.dp),
+                        )
                     }
                 }
             },

@@ -210,10 +210,10 @@ val EndKind.reminder: Int
 @get:StringRes
 val EndKind.timeLeft: Int
     get() = when (this) {
-        EndKind.TIME -> R.string.time_left
-        EndKind.PREFERRED -> R.string.time_left_preferred
-        EndKind.RECOMMENDED -> R.string.time_left_recommended
-        EndKind.DISLIKED -> R.string.time_left_disliked
+        EndKind.TIME -> R.string.left_time
+        EndKind.PREFERRED -> R.string.left_preferred
+        EndKind.RECOMMENDED -> R.string.left_recommended
+        EndKind.DISLIKED -> R.string.left_disliked
     }
 
 /** In the list, under a prayer's start: "until 4:31 PM". %1$s the clock time. */
@@ -271,6 +271,7 @@ val WidgetTheme.label: Int
         WidgetTheme.GLASS -> R.string.widget_theme_glass
         WidgetTheme.FROST -> R.string.widget_theme_frost
         WidgetTheme.COBALT -> R.string.widget_theme_cobalt
+        WidgetTheme.EMERALD -> R.string.widget_theme_emerald
         WidgetTheme.SYSTEM -> R.string.widget_theme_system
         WidgetTheme.CUSTOM -> R.string.widget_theme_custom
     }

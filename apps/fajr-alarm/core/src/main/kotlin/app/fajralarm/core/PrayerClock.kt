@@ -44,7 +44,50 @@ data class PrayerNow(
      */
     fun endKind(moment: PrayerMoment?): EndKind =
         spans.firstOrNull { it.moment == moment }?.kind ?: EndKind.TIME
+
+    /**
+     * The day [now] is in as a band, from the last Fajr to the next one: each of the five
+     * prayers with when its time starts and when it is over, and the point chosen inside
+     * Asr's or Isha's time where the settings have one. Null where there is no Fajr on
+     * either side to go by.
+     */
+    fun bandAt(now: ZonedDateTime): DayBand? {
+        val prayers = spans.filter { it.moment.prayer.obligatory }
+        val first = prayers.indexOfLast { it.moment.prayer == PrayerTime.FAJR && !it.moment.at.isAfter(now) }
+        if (first < 0) return null
+        val last = (first + 1 until prayers.size).firstOrNull { prayers[it].moment.prayer == PrayerTime.FAJR } ?: return null
+        val segments = (first until last).mapNotNull { i ->
+            val span = prayers[i]
+            // Fajr's time is over at sunrise, which is where its span ends; any other prayer's when the next one starts.
+            val over = if (span.moment.prayer == PrayerTime.FAJR) span.ends else prayers[i + 1].moment.at
+            over?.let { end ->
+                BandSegment(span.moment.prayer, span.moment.at, end, span.ends?.takeIf { it.isBefore(end) }, span.kind)
+            }
+        }
+        return DayBand(prayers[first].moment.at, prayers[last].moment.at, segments)
+    }
 }
+
+/** A day from one Fajr to the next, as [PrayerNow.bandAt] lays it out. */
+data class DayBand(val start: ZonedDateTime, val end: ZonedDateTime, val segments: List<BandSegment>) {
+    /** How far along the band [moment] is, from 0 at its start to 1 at its end. */
+    fun share(moment: ZonedDateTime): Float {
+        val whole = java.time.Duration.between(start, end).toMillis().coerceAtLeast(1)
+        return (java.time.Duration.between(start, moment).toMillis().toFloat() / whole).coerceIn(0f, 1f)
+    }
+}
+
+/**
+ * One prayer on the band: its time runs from [start] to [end]. [chosenEnd] is the point
+ * inside it that the settings count down to, where there is one, and [kind] what that point is.
+ */
+data class BandSegment(
+    val prayer: PrayerTime,
+    val start: ZonedDateTime,
+    val end: ZonedDateTime,
+    val chosenEnd: ZonedDateTime?,
+    val kind: EndKind,
+)
 
 /**
  * A time of the day and, for a prayer, when its time runs out as the settings have it,

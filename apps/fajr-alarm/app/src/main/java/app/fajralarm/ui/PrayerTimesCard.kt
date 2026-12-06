@@ -1,5 +1,7 @@
 package app.fajralarm.ui
 
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.height
@@ -24,7 +26,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -47,75 +48,44 @@ import app.fajralarm.R
 import app.fajralarm.core.AlarmSettings
 import app.fajralarm.core.AlertSound
 import app.fajralarm.core.EndKind
-import app.fajralarm.core.PrayerClock
+import app.fajralarm.core.PrayerNow
 import app.fajralarm.core.PrayerTime
-import java.time.Duration
 import java.time.ZonedDateTime
 import java.time.format.DateTimeFormatter
 import java.time.format.DecimalStyle
 import java.util.Locale
-import kotlinx.coroutines.delay
 
 /**
- * The day's times: which prayer it is and how long it has left, then every time with
- * when it starts and ends and a bell that turns its notification on. Shows nothing
- * until a location is set.
+ * The day's times in a card: every time with when it starts and ends and an icon that
+ * sets what the phone does about it. The row of the prayer whose time it is, is tinted.
+ * [state] is where [now] falls among them.
  */
 @Composable
 internal fun PrayerTimesCard(
+    state: PrayerNow,
+    now: ZonedDateTime,
     settings: AlarmSettings,
-    tick: Int,
-    onChange: (AlarmSettings) -> Unit,
     onAlertsChange: (Map<PrayerTime, PrayerAlert>) -> Unit,
 ) {
     val context = LocalContext.current
-    val params = settings.calcParams() ?: return
-    var now by remember(tick) { mutableStateOf(ZonedDateTime.now()) }
-    LaunchedEffect(Unit) {
-        while (true) {
-            delay(15_000)
-            now = ZonedDateTime.now()
-        }
-    }
-    val state = remember(params, now) { PrayerClock.at(now, params) } ?: return
     val current = state.current
-    val ends = state.currentEnds
     val dayFmt = remember {
         val locale = Locale.getDefault()
         DateTimeFormatter.ofPattern("EEEE d MMM", locale).withDecimalStyle(DecimalStyle.of(locale))
     }
 
-    Section(stringResource(R.string.section_prayers)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f)) {
-                Text(
-                    stringResource((current ?: state.next).label),
-                    style = MaterialTheme.typography.headlineSmall,
-                    color = MaterialTheme.colorScheme.primary,
-                )
-                Text(
-                    if (current != null && ends != null) {
-                        stringResource(state.endKind(current).timeLeft, Duration.between(now, ends).describe(context))
-                    } else {
-                        stringResource(R.string.starts_in, Duration.between(now, state.next.at).describe(context))
-                    },
-                    style = MaterialTheme.typography.titleMedium,
-                )
-            }
+    Section(title = null) {
+        // In the small hours the list is still the day before's, and says so.
+        val listedDay = state.day.date
+        val today = now.toLocalDate()
+        if (listedDay != today) {
             Text(
-                stringResource(R.string.next_prayer, stringResource(state.next.label), state.next.at.clockTime(context)),
-                style = MaterialTheme.typography.bodyMedium,
+                if (listedDay == today.plusDays(1)) stringResource(R.string.prayer_times_tomorrow)
+                else stringResource(R.string.prayer_times_date, listedDay.format(dayFmt)),
+                style = MaterialTheme.typography.labelLarge,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
-
-        Text(
-            (if (state.day.date == now.toLocalDate()) stringResource(R.string.today) else state.day.date.format(dayFmt)) +
-                " · " + hijriDate(context, state.hijriDay, settings.hijriAdjustDays),
-            style = MaterialTheme.typography.labelLarge,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.padding(top = 8.dp),
-        )
         Column {
             // One bell for every time at once. It shows what they share; where they differ it says so.
             val listed = PrayerTime.values().toList()
@@ -149,11 +119,17 @@ internal fun PrayerTimesCard(
             state.day.moments().forEach { moment ->
                 val isCurrent = moment == current
                 val passed = !isCurrent && !moment.at.isAfter(now)
+                // The tint leaves one row and comes to the next as the prayer changes.
+                val tint by animateColorAsState(
+                    if (isCurrent) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0f),
+                    animationSpec = tween(600),
+                    label = "current row",
+                )
                 Row(
                     Modifier
                         .fillMaxWidth()
                         .clip(MaterialTheme.shapes.small)
-                        .background(if (isCurrent) MaterialTheme.colorScheme.primaryContainer else Color.Transparent)
+                        .background(tint)
                         .padding(start = 12.dp, end = 4.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
@@ -228,55 +204,57 @@ internal fun PrayerTimesCard(
                 }
             }
         }
-        // How long before a time arrives, and before a prayer's time runs out, the reminders come.
-        val leads = listOf(5, 10, 15, 20, 30, 45, 60)
-        ChoiceRow(
-            title = stringResource(R.string.alert_before_lead),
-            current = settings.alertBeforeMinutes,
-            options = (leads + settings.alertBeforeMinutes).distinct().sorted(),
-            label = { pluralStringResource(R.plurals.minutes, it, it) },
-            stacked = true,
-            onSelect = { onChange(settings.copy(alertBeforeMinutes = it)) },
-        )
-        ChoiceRow(
-            title = stringResource(R.string.alert_ending_lead),
-            current = settings.alertEndingMinutes,
-            options = (leads + settings.alertEndingMinutes).distinct().sorted(),
-            label = { pluralStringResource(R.plurals.minutes, it, it) },
-            stacked = true,
-            onSelect = { onChange(settings.copy(alertEndingMinutes = it)) },
-        )
-        // How long a time's notification stays in the shade if it isn't cleared.
-        ChoiceRow(
-            title = stringResource(R.string.alert_keep),
-            current = settings.alertKeepMinutes,
-            options = (listOf(5, 10, 15, 30, 45, 60, 120) + settings.alertKeepMinutes).distinct().sorted(),
-            label = { pluralStringResource(R.plurals.minutes, it, it) },
-            stacked = true,
-            onSelect = { onChange(settings.copy(alertKeepMinutes = it)) },
-        )
-        // How long a full-screen notice stays up before it closes by itself.
-        ChoiceRow(
-            title = stringResource(R.string.alert_screen_close),
-            current = settings.alertScreenSeconds,
-            options = (listOf(15, 30, 60, 120, 300, 600) + settings.alertScreenSeconds).distinct().sorted(),
-            label = {
-                if (it % 60 == 0) pluralStringResource(R.plurals.minutes, it / 60, it / 60)
-                else pluralStringResource(R.plurals.seconds, it, it)
-            },
-            stacked = true,
-            onSelect = { onChange(settings.copy(alertScreenSeconds = it)) },
-        )
-        // What the bells, the optional times and the icons mean: there when wanted, out of the way otherwise.
-        Fold(stringResource(R.string.times_about)) {
-            for (hint in listOf(R.string.alerts_hint, R.string.optional_times_hint, R.string.nafl_hint)) {
-                Text(
-                    stringResource(hint),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-        }
+    }
+}
+
+/** How long before a time arrives, and before a prayer's time runs out, the reminders come. */
+@Composable
+internal fun ReminderLeads(settings: AlarmSettings, onChange: (AlarmSettings) -> Unit) {
+    val leads = listOf(5, 10, 15, 20, 30, 45, 60)
+    ChoiceRow(
+        title = stringResource(R.string.alert_before_lead),
+        current = settings.alertBeforeMinutes,
+        options = (leads + settings.alertBeforeMinutes).distinct().sorted(),
+        label = { pluralStringResource(R.plurals.minutes, it, it) },
+        onSelect = { onChange(settings.copy(alertBeforeMinutes = it)) },
+    )
+    ChoiceRow(
+        title = stringResource(R.string.alert_ending_lead),
+        current = settings.alertEndingMinutes,
+        options = (leads + settings.alertEndingMinutes).distinct().sorted(),
+        label = { pluralStringResource(R.plurals.minutes, it, it) },
+        onSelect = { onChange(settings.copy(alertEndingMinutes = it)) },
+    )
+}
+
+/** How long a time's notification stays in the shade if it isn't cleared, and a full-screen notice on the screen. */
+@Composable
+internal fun ArrivalSettings(settings: AlarmSettings, onChange: (AlarmSettings) -> Unit) {
+    ChoiceRow(
+        title = stringResource(R.string.alert_keep),
+        current = settings.alertKeepMinutes,
+        options = (listOf(5, 10, 15, 30, 45, 60, 120) + settings.alertKeepMinutes).distinct().sorted(),
+        label = { pluralStringResource(R.plurals.minutes, it, it) },
+        onSelect = { onChange(settings.copy(alertKeepMinutes = it)) },
+    )
+    ChoiceRow(
+        title = stringResource(R.string.alert_screen_close),
+        current = settings.alertScreenSeconds,
+        options = (listOf(15, 30, 60, 120, 300, 600) + settings.alertScreenSeconds).distinct().sorted(),
+        label = {
+            if (it % 60 == 0) pluralStringResource(R.plurals.minutes, it / 60, it / 60)
+            else pluralStringResource(R.plurals.seconds, it, it)
+        },
+        stacked = true,
+        onSelect = { onChange(settings.copy(alertScreenSeconds = it)) },
+    )
+}
+
+/** What the icons beside a time, the optional times and the icons before a name mean. */
+@Composable
+internal fun AboutTimes() {
+    for (hint in listOf(R.string.alerts_hint, R.string.optional_times_hint, R.string.nafl_hint)) {
+        Text(stringResource(hint), style = MaterialTheme.typography.bodyMedium)
     }
 }
 

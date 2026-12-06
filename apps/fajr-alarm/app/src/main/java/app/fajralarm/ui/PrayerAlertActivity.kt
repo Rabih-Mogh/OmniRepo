@@ -11,6 +11,8 @@ import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -30,12 +32,14 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
@@ -143,7 +147,7 @@ private val VERSE_SIZE = 56.dp
 
 /** A hairline with a small diamond in its middle, as over and under a heading in a mushaf. */
 @Composable
-private fun VerseRule(colour: Color) {
+internal fun VerseRule(colour: Color) {
     Canvas(Modifier.fillMaxWidth(0.7f).height(12.dp)) {
         val y = size.height / 2
         val gap = 10.dp.toPx()
@@ -172,7 +176,10 @@ private fun PrayerVerse(pale: Color, dim: Color) {
     // screen would cut them, so they stay whole on their one line.
     val hand = FontFamily(Font(R.font.uthmanic_hafs))
     val measurer = rememberTextMeasurer()
-    BoxWithConstraints(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+    // The one movement on this screen: the verse comes up out of the black as the screen opens.
+    val shown = remember { Animatable(0f) }
+    LaunchedEffect(Unit) { shown.animateTo(1f, tween(900)) }
+    BoxWithConstraints(Modifier.fillMaxWidth().graphicsLayer { alpha = shown.value }, contentAlignment = Alignment.Center) {
         val size = with(LocalDensity.current) {
             val trial = 100f
             val width = measurer.measure(

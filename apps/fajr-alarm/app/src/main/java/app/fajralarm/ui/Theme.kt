@@ -11,6 +11,8 @@ import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -76,7 +78,19 @@ private val EmeraldDark = Look(
     error = c(0xFFB4AB), onError = c(0x690005), errorSoft = c(0x4A1F1B), onErrorSoft = c(0xFFDAD6),
 ).scheme()
 
-private val base = Typography()
+/** Figures of one width, so that a column of times lines up and a running countdown doesn't shift. */
+private const val EVEN_FIGURES = "tnum"
+
+private val base = Typography().let { t ->
+    fun TextStyle.even() = copy(fontFeatureSettings = EVEN_FIGURES)
+    t.copy(
+        displayLarge = t.displayLarge.even(), displayMedium = t.displayMedium.even(), displaySmall = t.displaySmall.even(),
+        headlineLarge = t.headlineLarge.even(), headlineMedium = t.headlineMedium.even(), headlineSmall = t.headlineSmall.even(),
+        titleLarge = t.titleLarge.even(), titleMedium = t.titleMedium.even(), titleSmall = t.titleSmall.even(),
+        bodyLarge = t.bodyLarge.even(), bodyMedium = t.bodyMedium.even(), bodySmall = t.bodySmall.even(),
+        labelLarge = t.labelLarge.even(), labelMedium = t.labelMedium.even(), labelSmall = t.labelSmall.even(),
+    )
+}
 
 private val FajrTypography = Typography(
     displayLarge = base.displayLarge.copy(fontWeight = FontWeight.Light, letterSpacing = (-1).sp),
@@ -87,8 +101,9 @@ private val FajrTypography = Typography(
     headlineSmall = base.headlineSmall.copy(fontWeight = FontWeight.SemiBold),
     titleLarge = base.titleLarge.copy(fontWeight = FontWeight.SemiBold),
     titleMedium = base.titleMedium.copy(fontWeight = FontWeight.SemiBold),
+    titleSmall = base.titleSmall.copy(fontWeight = FontWeight.SemiBold),
     labelLarge = base.labelLarge.copy(fontWeight = FontWeight.SemiBold, letterSpacing = 0.2.sp),
-    labelMedium = base.labelMedium.copy(fontWeight = FontWeight.SemiBold, letterSpacing = 0.8.sp),
+    labelMedium = base.labelMedium.copy(fontWeight = FontWeight.SemiBold, letterSpacing = 0.3.sp),
 )
 
 private val FajrShapes = Shapes(
@@ -105,6 +120,23 @@ val DawnGradient = Brush.verticalGradient(
     0.6f to Color(0xFF0E1A16),
     1f to Color(0xFF0F3D30),
 )
+
+/** The colours of the one filled card at the top of a page, and of what is written on it. */
+class HeroColors(val container: Color, val content: Color)
+
+/**
+ * A page's filled card is the accent itself by day. By night the accent is a bright mint,
+ * too bright for a card that size, so the card takes the deep emerald under it.
+ */
+@Composable
+fun heroColors(): HeroColors {
+    val scheme = MaterialTheme.colorScheme
+    return if (scheme.background.luminance() < 0.5f) {
+        HeroColors(scheme.primaryContainer, scheme.onPrimaryContainer)
+    } else {
+        HeroColors(scheme.primary, scheme.onPrimary)
+    }
+}
 
 /** Light or dark with the phone, unless a screen says which: the ringing screen is always [dark]. */
 @Composable
