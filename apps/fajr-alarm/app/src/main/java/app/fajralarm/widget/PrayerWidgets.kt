@@ -102,6 +102,8 @@ object PrayerWidgets {
     // "Asr's preferred time ends in" is too long for one line of a widget two cells wide.
     // From this height it has a second line; lower than that it is the name and a word or two.
     private const val CURRENT_LONG_HEADLINE_HEIGHT = 88f
+    // The day's band goes under the countdown from here, where there is no table to show the day instead.
+    private const val CURRENT_BAND_HEIGHT = 100f
     private const val CURRENT_DATE_HEIGHT = 125f
     private const val CURRENT_TABLE_HEIGHT = 190f
     private const val CURRENT_TABLE_WIDTH = 220f
@@ -110,7 +112,10 @@ object PrayerWidgets {
     internal val CURRENT_SIZES = listOf(
         SizeF(40f, 40f),
         SizeF(CURRENT_SENTENCE_WIDTH, 40f), SizeF(CURRENT_SENTENCE_WIDTH, CURRENT_NEXT_HEIGHT),
-        SizeF(CURRENT_SENTENCE_WIDTH, CURRENT_LONG_HEADLINE_HEIGHT), SizeF(CURRENT_SENTENCE_WIDTH, CURRENT_DATE_HEIGHT),
+        SizeF(CURRENT_SENTENCE_WIDTH, CURRENT_LONG_HEADLINE_HEIGHT),
+        // The band is a picture stretched to the widget's width, so it has a drawing for a wide widget too.
+        SizeF(CURRENT_SENTENCE_WIDTH, CURRENT_BAND_HEIGHT), SizeF(CURRENT_TABLE_WIDTH, CURRENT_BAND_HEIGHT),
+        SizeF(CURRENT_SENTENCE_WIDTH, CURRENT_DATE_HEIGHT), SizeF(CURRENT_TABLE_WIDTH, CURRENT_DATE_HEIGHT),
         SizeF(CURRENT_TABLE_WIDTH, CURRENT_TABLE_HEIGHT),
         SizeF(CURRENT_ONE_COLUMN_WIDTH, CURRENT_ONE_COLUMN_HEIGHT), SizeF(CURRENT_TABLE_WIDTH, CURRENT_ONE_COLUMN_HEIGHT),
     )
@@ -119,6 +124,33 @@ object PrayerWidgets {
     fun anyPlaced(context: Context): Boolean {
         val manager = AppWidgetManager.getInstance(context) ?: return false
         return providers(context).any { manager.getAppWidgetIds(it).isNotEmpty() }
+    }
+
+    /** Whether a Current prayer widget of this size has the table of the day's times. */
+    private fun currentHasTable(size: SizeF): Boolean =
+        (size.height >= CURRENT_ONE_COLUMN_HEIGHT && size.width >= CURRENT_ONE_COLUMN_WIDTH) ||
+            (size.height >= CURRENT_TABLE_HEIGHT && size.width >= CURRENT_TABLE_WIDTH)
+
+    /** Whether a Current prayer widget of this size has the day's band: tall enough for it, and with no table. */
+    internal fun showsBand(size: SizeF): Boolean =
+        size.width >= CURRENT_SENTENCE_WIDTH && size.height >= CURRENT_BAND_HEIGHT && !currentHasTable(size)
+
+    /**
+     * Whether a Current prayer widget that shows the band is on a home screen. The mark
+     * on the band is where the day had got to when it was drawn, so such a widget is
+     * drawn again every so often, which no other widget needs.
+     */
+    fun bandPlaced(context: Context): Boolean {
+        val manager = AppWidgetManager.getInstance(context) ?: return false
+        return manager.getAppWidgetIds(ComponentName(context, CurrentPrayerWidget::class.java)).any { id ->
+            val options = manager.getAppWidgetOptions(id)
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && choosesSize(options)) {
+                @Suppress("DEPRECATION")
+                options.getParcelableArrayList<SizeF>(AppWidgetManager.OPTION_APPWIDGET_SIZES).orEmpty().any(::showsBand)
+            } else {
+                sizeOf(context, options)?.let(::showsBand) == true
+            }
+        }
     }
 
     /** Redraws every placed widget for [state]; null means there is no location to go by. */
@@ -244,7 +276,8 @@ object PrayerWidgets {
             val palette = WidgetPalette.of(settings)
             val sentence = size.width >= CURRENT_SENTENCE_WIDTH
             val oneColumn = size.height >= CURRENT_ONE_COLUMN_HEIGHT && size.width >= CURRENT_ONE_COLUMN_WIDTH
-            val table = oneColumn || (size.height >= CURRENT_TABLE_HEIGHT && size.width >= CURRENT_TABLE_WIDTH)
+            val table = currentHasTable(size)
+            val band = state?.takeIf { showsBand(size) }?.let { s -> s.asOf?.let { now -> s.bandAt(now)?.let { it to now } } }
             setOnClickPendingIntent(R.id.widget_root, openApp(context))
             background(context, palette)
             paint(context, R.id.widget_headline, TEXT, palette.accent)
@@ -253,7 +286,7 @@ object PrayerWidgets {
             paint(context, R.id.widget_date, TEXT, palette.muted)
             paint(context, R.id.widget_hijri, TEXT, palette.muted)
             // One cell has no room to spare at its edges.
-            val edge = context.resources.displayMetrics.density.let { ((if (sentence) 10 else 3) * it).toInt() to (6 * it).toInt() }
+            val edge = context.resources.displayMetrics.density.let { ((if (sentence) CURRENT_EDGE else 3) * it).toInt() to (6 * it).toInt() }
             setViewPadding(R.id.widget_content, edge.first, edge.second, edge.first, edge.second)
             show(R.id.widget_countdown, state != null)
             // With no prayer current the next one is in the headline; its clock time is then in the table.
@@ -261,6 +294,7 @@ object PrayerWidgets {
                 R.id.widget_next,
                 state != null && sentence && size.height >= CURRENT_NEXT_HEIGHT && (state.current != null || !table),
             )
+            show(R.id.widget_band, band != null)
             show(R.id.widget_date, state != null && sentence && size.height >= CURRENT_DATE_HEIGHT)
             show(R.id.widget_hijri_line, state != null && sentence && size.height >= CURRENT_DATE_HEIGHT)
             show(R.id.widget_table, state != null && table)
@@ -289,6 +323,21 @@ object PrayerWidgets {
                 },
             )
             setCountdown(R.id.widget_countdown, text.countsDownTo)
+            // The day as a band under the countdown, in the colour of the text. It is drawn as wide as this
+            // size's own content and stretched to the widget's.
+            band?.let { (day, now) ->
+                val density = context.resources.displayMetrics.density
+                setImageViewBitmap(
+                    R.id.widget_band,
+                    BandMark.draw(
+                        day, now,
+                        widthPx = ((size.width - 2 * CURRENT_EDGE) * density).toInt(),
+                        heightPx = (CURRENT_BAND_THICKNESS * density).toInt(),
+                        rtl = context.resources.configuration.layoutDirection == View.LAYOUT_DIRECTION_RTL,
+                    ),
+                )
+                paint(context, R.id.widget_band, TINT, palette.text)
+            }
             // One cell tall there is little room over and under the countdown, one cell wide beside it.
             setTextViewTextSize(
                 R.id.widget_countdown, TypedValue.COMPLEX_UNIT_SP,
@@ -324,6 +373,10 @@ object PrayerWidgets {
                 clearTable()
             }
         }
+
+    /** The space at each side of the Current prayer widget where it has a sentence, and how tall the band's picture is, in dp. */
+    private const val CURRENT_EDGE = 10
+    private const val CURRENT_BAND_THICKNESS = 10
 
     private const val TEXT = "setTextColor"
     private const val TINT = "setColorFilter"

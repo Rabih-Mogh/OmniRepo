@@ -14,6 +14,9 @@ import android.view.View
 import android.view.ViewGroup
 import android.widget.Chronometer
 import android.widget.FrameLayout
+import android.graphics.Bitmap
+import android.graphics.Color as AndroidColor
+import android.graphics.drawable.BitmapDrawable
 import android.widget.ImageView
 import android.widget.TextView
 import androidx.activity.ComponentActivity
@@ -35,6 +38,7 @@ import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import app.fajralarm.core.AlarmSettings
+import app.fajralarm.core.DayBand
 import app.fajralarm.core.AlertSound
 import app.fajralarm.core.AsrEnd
 import app.fajralarm.core.EndKind
@@ -1315,7 +1319,101 @@ class PrayerTimesTest {
             PrayerWidgets.currentViews(app, at(14, 30, school), school, size(156, 90)).apply(app, FrameLayout(app)), 156, 90,
             asOf = ZonedDateTime.of(LocalDate.of(2026, 11, 25), LocalTime.of(14, 30), ZoneId.of("Asia/Beirut")),
         )
+        // Taller, it has the day's band under the countdown, running from the right.
+        picture(
+            "ar-widget-band",
+            PrayerWidgets.currentViews(app, at(14, 30, school), school, size(156, 130)).apply(app, FrameLayout(app)), 156, 130,
+            asOf = ZonedDateTime.of(LocalDate.of(2026, 11, 25), LocalTime.of(14, 30), ZoneId.of("Asia/Beirut")),
+        )
         assertTrue(rows(emptyTimes).isEmpty())
+    }
+
+    @Test
+    fun `the Current prayer widget has the day as a band where there is room and no table`() {
+        fun current(state: PrayerNow, settings: AlarmSettings, width: Int, height: Int) =
+            PrayerWidgets.currentViews(app, state, settings, size(width, height)).apply(app, FrameLayout(app))
+        fun View.band() = findViewById<ImageView>(R.id.widget_band)
+        val asr = at(15, 0)
+
+        // From 100dp tall, under the countdown; not in one cell, not where the table shows the day instead.
+        for ((width, height) in listOf(156 to 100, 156 to 130, 156 to 180, 330 to 130)) {
+            assertEquals("$width x $height", View.VISIBLE, current(asr, beirut, width, height).band().visibility)
+        }
+        for ((width, height) in listOf(156 to 90, 60 to 120, 330 to 200, 200 to 320)) {
+            assertEquals("$width x $height", View.GONE, current(asr, beirut, width, height).band().visibility)
+        }
+        assertTrue("drawn for a narrow widget and for a wide one", PrayerWidgets.CURRENT_SIZES.containsAll(listOf(size(110, 100), size(220, 100))))
+
+        // The picture: the day from Fajr to Fajr, with a mark at now that stands clear of the band.
+        val noon = at(12, 50)
+        val now = noon.asOf!!
+        val day = noon.bandAt(now)!!
+        val (fajr, dhuhr, _, _, isha) = day.segments
+        fun middle(a: ZonedDateTime, b: ZonedDateTime) = a.plus(Duration.between(a, b).dividedBy(2))
+        fun Bitmap.at(moment: ZonedDateTime, of: DayBand = day) =
+            AndroidColor.alpha(getPixel((width * of.share(moment)).toInt().coerceIn(0, width - 1), height / 2))
+        val picture = (current(noon, beirut, 156, 110).band().drawable as BitmapDrawable).bitmap
+        assertEquals("what has gone by of Dhuhr is solid", 255, picture.at(middle(dhuhr.start, now)))
+        assertTrue("what is ahead of it is paler", picture.at(middle(now, dhuhr.end)) in 120..200)
+        assertTrue("Fajr has passed and is quieter", picture.at(middle(fajr.start, fajr.end)) in 80..119)
+        assertTrue("Isha is to come and quieter still", picture.at(middle(isha.start, isha.end)) in 30..79)
+        val nowX = (picture.width * day.share(now)).toInt()
+        assertEquals("the mark is the height of the picture", 255, AndroidColor.alpha(picture.getPixel(nowX, 0)))
+        assertEquals("with nothing beside it over the band", 0, AndroidColor.alpha(picture.getPixel(nowX + 4, 0)))
+
+        // Where Isha is counted down to a point inside its time, the band is hatched after that point.
+        val school = beirut.copy(asrEnd = AsrEnd.SUN_YELLOWS_PREFERRED, ishaEnd = IshaEnd.FIRST_THIRD)
+        val preferred = at(15, 0, school)
+        val chosenDay = preferred.bandAt(preferred.asOf!!)!!
+        val chosenIsha = chosenDay.segments.single { it.prayer == PrayerTime.ISHA }
+        val hatched = (current(preferred, school, 156, 110).band().drawable as BitmapDrawable).bitmap
+        assertTrue("solid up to the point", hatched.at(middle(chosenIsha.start, chosenIsha.chosenEnd!!), chosenDay) in 30..79)
+        val from = (hatched.width * chosenDay.share(chosenIsha.chosenEnd!!)).toInt() + 2
+        val to = (hatched.width * chosenDay.share(chosenIsha.end)).toInt() - 3
+        val after = (from..to).map { AndroidColor.alpha(hatched.getPixel(it, hatched.height / 2)) }
+        assertTrue("lines and gaps after it: $after", after.size > 10 && after.distinct().size > 1 && after.all { it in 1..254 })
+
+        // It is in the colour of the widget's text, whatever the theme.
+        val emerald = beirut.copy(widgetTheme = WidgetTheme.EMERALD)
+        for ((name, width, height) in listOf(Triple("low", 156, 100), Triple("dates", 156, 130), Triple("square", 156, 180), Triple("wide", 330, 130))) {
+            picture("widget-band-$name", current(preferred, school, width, height), width, height, asOf = preferred.asOf)
+        }
+        picture("widget-band-emerald", current(at(15, 0, emerald), emerald, 250, 110), 250, 110, asOf = preferred.asOf)
+        picture("widget-band-isha", current(at(19, 0, school), school, 156, 130), 156, 130, asOf = at(19, 0).asOf)
+        picture("widget-band-morning", current(at(9, 0), beirut, 156, 130), 156, 130, asOf = at(9, 0).asOf)
+    }
+
+    @Test
+    fun `a widget with the band is drawn again every quarter of an hour, without waking the phone`() {
+        store.save(beirut)
+        val manager = AppWidgetManager.getInstance(app)
+        val widgets = shadowOf(manager)
+        val id = widgets.createWidget(CurrentPrayerWidget::class.java, R.layout.widget_current)
+        assertFalse("its size isn't known yet", PrayerWidgets.bandPlaced(app))
+        assertEquals(listOf(now().nextChange.toInstant().toEpochMilli() to false), queued())
+
+        val sized = Bundle().apply {
+            putInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 156)
+            putInt(AppWidgetManager.OPTION_APPWIDGET_MAX_WIDTH, 300)
+            putInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT, 110)
+            putInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT, 130)
+        }
+        manager.updateAppWidgetOptions(id, sized)
+        val before = System.currentTimeMillis()
+        CurrentPrayerWidget().onAppWidgetOptionsChanged(app, manager, id, sized)
+        assertTrue(PrayerWidgets.bandPlaced(app))
+        assertEquals(View.VISIBLE, widgets.getViewFor(id).findViewById<View>(R.id.widget_band).visibility)
+        val (at, wakes) = queued().single()
+        assertFalse("it waits for the phone to be awake", wakes)
+        val soonest = minOf(before + 15 * 60_000L, now().nextChange.toInstant().toEpochMilli())
+        assertTrue("in a quarter of an hour, or at the next time if that is sooner", at in soonest..soonest + 5_000)
+
+        // One too small for the band goes back to being drawn only when something changes.
+        val small = Bundle(sized).apply { putInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT, 90) }
+        manager.updateAppWidgetOptions(id, small)
+        CurrentPrayerWidget().onAppWidgetOptionsChanged(app, manager, id, small)
+        assertFalse(PrayerWidgets.bandPlaced(app))
+        assertEquals(listOf(now().nextChange.toInstant().toEpochMilli() to false), queued())
     }
 
     @Test
