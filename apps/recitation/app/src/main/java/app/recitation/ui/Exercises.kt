@@ -190,7 +190,7 @@ fun TajweedExercises(
                         val learned = tally.learned(topic)
                         Column(Modifier.weight(1f)) {
                             Row(
-                                Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).clickable(role = Role.Button) { onLesson(topic, "") }.padding(vertical = 11.dp).testTag("lesson-${topic.name}"),
+                                Modifier.fillMaxWidth().clip(RoundedCornerShape(Corner.medium)).clickable(role = Role.Button) { onLesson(topic, "") }.padding(vertical = 11.dp).testTag("lesson-${topic.name}"),
                                 verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp),
                             ) {
                                 Box(Modifier.size(10.dp).background(tajweed.ink(topic.rule()!!.family), CircleShape))
@@ -268,7 +268,7 @@ fun TajweedExercises(
 fun PracticeTile(title: String, body: String, modifier: Modifier = Modifier, enabled: Boolean = true, trailing: String? = null, onClick: () -> Unit) {
     val colors = MaterialTheme.colorScheme
     Column(
-        modifier.clip(RoundedCornerShape(16.dp)).border(1.dp, colors.outlineVariant, RoundedCornerShape(16.dp)).clickable(enabled = enabled, role = Role.Button, onClick = onClick)
+        modifier.clip(RoundedCornerShape(Corner.medium)).border(1.dp, colors.outlineVariant, RoundedCornerShape(Corner.medium)).clickable(enabled = enabled, role = Role.Button, onClick = onClick)
             .padding(horizontal = 14.dp, vertical = 12.dp),
         verticalArrangement = Arrangement.spacedBy(3.dp),
     ) {
@@ -469,7 +469,7 @@ fun DrillVerdict(drill: Drill, went: Went, onHear: (() -> Unit)? = null, verse: 
     )
     val ink = when (went) { Went.SOUND -> colors.primary; Went.MISSED -> colors.error; Went.UNHEARD -> colors.outline }
     Row(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(ink.copy(alpha = 0.1f)).padding(12.dp).testTag("drill-verdict"),
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(Corner.medium)).background(ink.copy(alpha = 0.1f)).padding(12.dp).testTag("drill-verdict"),
         verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         Icon(when (went) { Went.SOUND -> AppIcons.Check; Went.MISSED -> AppIcons.Warning; Went.UNHEARD -> AppIcons.Ear }, null, Modifier.size(22.dp), tint = ink)
@@ -509,7 +509,7 @@ fun WrongVerdict(drill: Drill, went: Went, verse: Verse?, words: List<WordRecite
     )
     val ink = if (went == Went.MISSED) colors.primary else colors.outline
     Row(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(ink.copy(alpha = 0.1f)).padding(12.dp).testTag("wrong-verdict"),
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(Corner.medium)).background(ink.copy(alpha = 0.1f)).padding(12.dp).testTag("wrong-verdict"),
         verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         Icon(if (went == Went.MISSED) AppIcons.Ear else AppIcons.Hourglass, null, Modifier.size(22.dp), tint = ink)
@@ -614,12 +614,12 @@ fun MaddContent(
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             Text(stringResource(R.string.madd_how), style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant)
             // What to aim for: how long each madd is.
-            Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(colors.surfaceContainerLow).padding(12.dp).testTag("madd-table"), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(Corner.medium)).background(colors.surfaceContainerLow).padding(12.dp).testTag("madd-table"), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Text(stringResource(R.string.madd_table), style = MaterialTheme.typography.labelLarge, color = colors.primary)
                 for ((topic, length) in MADD_LENGTHS) {
                     // Each can be heard as a reciter holds it, where a recording on the phone has one.
                     Row(
-                        Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp))
+                        Modifier.fillMaxWidth().clip(RoundedCornerShape(Corner.small))
                             .then(if (onHearMadd != null) Modifier.clickable(role = Role.Button, onClickLabel = stringResource(R.string.madd_hear)) { onHearMadd(topic) } else Modifier)
                             .padding(vertical = 4.dp).testTag("madd-row-${topic.name}"),
                         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp),
@@ -804,7 +804,7 @@ fun SpotContent(spots: List<Spot>, onPlay: (Spot) -> Unit, onBack: () -> Unit) =
                             else -> colors.outlineVariant
                         }
                         Row(
-                            Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).border(if (edge == colors.outlineVariant) 1.dp else 2.dp, edge, RoundedCornerShape(14.dp))
+                            Modifier.fillMaxWidth().clip(RoundedCornerShape(Corner.medium)).border(if (edge == colors.outlineVariant) 1.dp else 2.dp, edge, RoundedCornerShape(Corner.medium))
                                 .clickable(enabled = !answered, role = Role.RadioButton) {
                                     picked = family
                                     if (isRight) right++
@@ -822,7 +822,7 @@ fun SpotContent(spots: List<Spot>, onPlay: (Spot) -> Unit, onBack: () -> Unit) =
                     if (picked != null) {
                         val family = spot.family.named()
                         val rule = spot.rule?.named()
-                        Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(colors.surfaceContainerLow).padding(14.dp).testTag("spot-note"), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(Corner.medium)).background(colors.surfaceContainerLow).padding(14.dp).testTag("spot-note"), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                             Text(if (rule != null) (if (arabic) rule.arabic else rule.latin) else (if (arabic) family.arabic else family.latin), style = MaterialTheme.typography.titleSmall, color = tajweed.ink(spot.family))
                             Text(stringResource(rule?.meaning ?: family.note), style = MaterialTheme.typography.bodyMedium, color = colors.onSurface)
                         }

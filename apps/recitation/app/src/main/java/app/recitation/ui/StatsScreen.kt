@@ -273,7 +273,7 @@ fun SurahStars(map: SurahMap, modifier: Modifier = Modifier) {
 }
 
 /** The eight-pointed star a verse's number is written in, its points [radius] from ([cx], [cy]). */
-private fun eightPointed(cx: Float, cy: Float, radius: Float): androidx.compose.ui.graphics.Path {
+internal fun eightPointed(cx: Float, cy: Float, radius: Float): androidx.compose.ui.graphics.Path {
     val notch = radius * (kotlin.math.cos(Math.toRadians(45.0)) / kotlin.math.cos(Math.toRadians(22.5))).toFloat()
     return androidx.compose.ui.graphics.Path().apply {
         for (k in 0 until 16) {

@@ -144,6 +144,10 @@
     <string name="range_from">Start at verse</string>
     <string name="range_to">End after verse</string>
     <string name="range_whole">Whole surah</string>
+    <string name="range_again">Say them</string>
+    <string name="range_once">Once</string>
+    <string name="range_times">%1$d times</string>
+    <string name="range_forever">Until stopped</string>
     <string name="done">Done</string>
 
     <!-- Reading along -->
@@ -221,6 +225,7 @@
     <string name="verse_go_title">Go to a verse</string>
     <string name="verse_go_in">%1$s, %2$d verses</string>
     <string name="verse_go">Go to %1$d</string>
+    <string name="verse_say">Say the verse instead</string>
     <string name="verse_before">The verse before</string>
     <string name="verse_after">The verse after</string>
     <string name="appearance_auto">Auto</string>

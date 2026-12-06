@@ -1,5 +1,15 @@
 package app.recitation.ui
 
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.Box
+import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.runtime.key
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.Animatable
 import app.recitation.data.Verse
 import app.recitation.data.Marks
 import app.recitation.widget.StreakWidgets
@@ -218,6 +228,8 @@ private fun Screens(model: AppModel, choices: Choices) {
 
     // What the app is at goes down to every screen, each of which shows it in one of its bars.
     CompositionLocalProvider(LocalDoing provides status?.let { Doing(it, actions) }) {
+    // A screen gone to comes in from the side reading goes to. Only it is drawn while it does: the one left is gone at once.
+    ScreenEntering(model.screen::class) {
     when (val screen = model.screen) {
         Screen.Home -> HomeContent(
             tab = model.tab,
@@ -262,7 +274,7 @@ private fun Screens(model: AppModel, choices: Choices) {
                     space, modifier,
                     // Heard to its end: every verse of it has been heard at least once. With a recitation: one of it can be played.
                     map = SurahMap(
-                        listening.heard.filter { (surah, verses) -> SURAHS.getOrNull(surah - 1)?.verses == verses.size }.keys,
+                        listening.heardInFull(),
                         tracks.filter { it.canPlay }.map { it.surah }.toSet(),
                     ),
                 )
@@ -408,6 +420,7 @@ private fun Screens(model: AppModel, choices: Choices) {
         }
     }
     }
+    }
 
     model.link?.let { link ->
         AddPlaylistDialog(
@@ -486,6 +499,7 @@ private fun SurahScreen(
             appearance = page.appearance, onAppearance = page.onAppearance,
             tajweed = page.tajweed, onTajweed = page.onTajweed,
             onSurah = { model.openSurah(it) },
+            onVerse = { surah, verse -> model.openVerse(VerseRef(surah, verse)) },
             withoutRecitation = {
                 // Looked up afresh each time the playlists change, so the bar keeps up with the download.
                 val recording = remember(playlists, screen.number) { model.anyRecordingOf(screen.number) }
@@ -866,9 +880,12 @@ private fun PlayingReader(
     // screen can only see how far the recitation has got while it is on show, and the
     // recitation carries on with the phone locked.
     val stopAt = endOf(range)
-    LaunchedEffect(controller, mine, stopAt) {
+    // How many times the verses chosen are said: once, some times over, or (0) until stopped by hand. The player goes back by itself.
+    var repeats by remember(track.id) { mutableIntStateOf(1) }
+    val backTo = startOf(range)
+    LaunchedEffect(controller, mine, stopAt, backTo, repeats) {
         if (controller != null && mine) {
-            controller.sendCustomCommand(PlaybackService.STOP_AT, PlaybackService.stopAt(track.id, if (stopAt == Int.MAX_VALUE) -1L else stopAt.toLong()))
+            controller.sendCustomCommand(PlaybackService.STOP_AT, PlaybackService.stopAt(track.id, if (stopAt == Int.MAX_VALUE) -1L else stopAt.toLong(), backTo.toLong(), repeats))
         }
     }
 
@@ -878,7 +895,8 @@ private fun PlayingReader(
         while (true) {
             position.intValue = if (mine) player.currentPosition.toInt() else startMs ?: 0
             // The last verse asked for has been recited: stop there.
-            if (playing && mine && position.intValue >= endOf(range)) player.pause()
+            // (Said more than once, the player sees to it itself: it goes back there, and pauses after the last time.)
+            if (playing && mine && repeats == 1 && position.intValue >= endOf(range)) player.pause()
             if (playing) withFrameMillis { } else delay(200)
         }
     }
@@ -920,10 +938,12 @@ private fun PlayingReader(
             appearance = page.appearance, onAppearance = page.onAppearance,
             tajweed = page.tajweed, onTajweed = page.onTajweed,
             onSurah = { model.openSurah(it) },
+            onVerse = { surah, verse -> model.openVerse(VerseRef(surah, verse)) },
             listening = listening,
             speed = working?.takeIf { it.trackId == track.id }?.speed ?: 0f,
             listeningAt = working?.takeIf { it.trackId == track.id && it.step == Step.LISTEN }?.atMs ?: -1,
             waiting = waitingAt != null,
+            repeats = repeats, onRepeats = { repeats = it },
             range = range,
             onRange = { chosen ->
                 range = chosen
@@ -948,5 +968,22 @@ private fun PlayingReader(
                 }
             },
         )
+    }
+}
+
+/**
+ * A screen as it is gone to: it comes in over a quarter of a second, from a little to the
+ * side reading goes to, growing solid as it comes. [which] tells one kind of screen from
+ * another: going from a surah to another surah is no change of screen. The screen left is
+ * not kept on show while this one comes in, so nothing in it runs beside its successor.
+ * With the phone's animations turned off it is simply there.
+ */
+@Composable
+private fun ScreenEntering(which: Any, content: @Composable () -> Unit) {
+    key(which) {
+        val come = remember { Animatable(0f) }
+        LaunchedEffect(Unit) { come.animateTo(1f, tween(Motion.BASE)) }
+        val way = if (LocalLayoutDirection.current == LayoutDirection.Rtl) -1f else 1f
+        Box(Modifier.fillMaxSize().graphicsLayer { alpha = come.value; translationX = way * (1f - come.value) * 28.dp.toPx() }) { content() }
     }
 }

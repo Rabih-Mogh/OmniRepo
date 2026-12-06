@@ -86,7 +86,7 @@ class MarkActions(
 /** A verse's pins and collections, opened by holding the verse or tapping its number. */
 @Composable
 fun VerseMarksDialog(verse: VerseRef, pins: List<Pin>, collections: List<VerseCollection>, actions: MarkActions, onDismiss: () -> Unit) {
-    AlertDialog(
+    SheetDialog(
         onDismissRequest = onDismiss,
         title = { Text(verseName(verse)) },
         text = { VerseMarksContent(verse, pins, collections, actions) },

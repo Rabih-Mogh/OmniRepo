@@ -1,5 +1,6 @@
 package app.recitation
 
+import android.os.Build
 import app.recitation.widget.StreakWidgets
 import android.content.Intent
 import android.content.res.Configuration
@@ -16,9 +17,14 @@ import androidx.compose.material3.Surface
 import androidx.compose.ui.Modifier
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.core.view.WindowCompat
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import app.recitation.data.Appearance
@@ -29,6 +35,7 @@ import app.recitation.ui.App
 import app.recitation.ui.Choices
 import app.recitation.ui.BandsBelow
 import app.recitation.ui.ClearOfTheSides
+import app.recitation.ui.OpeningScene
 import app.recitation.ui.RecitationTheme
 
 class MainActivity : ComponentActivity() {
@@ -37,6 +44,13 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        // The starting screen (the icon on its own dark ground, from Android 12) doesn't cut to the
+        // app: it fades away over the opening, which begins with the icon as and where it was.
+        if (Build.VERSION.SDK_INT >= 31) {
+            splashScreen.setOnExitAnimationListener { starting ->
+                starting.animate().alpha(0f).setDuration(STARTING_FADE_MS).withEndAction { starting.remove() }.start()
+            }
+        }
         // Before anything is started: the listening goes on only while the app is on the screen.
         PrepareWorker.seen(true)
         // The app draws its own bars behind the phone's status bar and navigation buttons.
@@ -47,7 +61,11 @@ class MainActivity : ComponentActivity() {
         // The widget on the home screen, if there is one, as things stand now.
         runCatching { StreakWidgets.refresh(applicationContext) }
         if (savedInstanceState == null) shared(intent)
+        // Opened from its icon, the app begins with its opening, the sky of surahs; not when it comes back turned
+        // on its side, nor when it was opened to do something (a playlist shared, a notice pressed).
+        val opens = savedInstanceState == null && intent?.action == Intent.ACTION_MAIN
         setContent {
+            var opening by rememberSaveable { mutableStateOf(opens) }
             val arabic = LocalConfiguration.current.locales[0].language == "ar"
             val choices = remember { Choices(applicationContext, arabic) }
             // Light or dark as the reader chose in the menu; as the phone is set, until they do.
@@ -60,7 +78,7 @@ class MainActivity : ComponentActivity() {
             // is always one of the app's bars, which are dark by day as well as by night, so
             // the icons there are light. At the bottom it is a bar on some screens and the
             // page on others.
-            val barBelow = BandsBelow.count > 0
+            val barBelow = BandsBelow.count > 0 || opening
             DisposableEffect(dark, barBelow) {
                 val onBar = SystemBarStyle.dark(Color.TRANSPARENT)
                 val onPage = if (dark) onBar else SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT)
@@ -76,6 +94,10 @@ class MainActivity : ComponentActivity() {
             RecitationTheme(dark) {
                 Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
                     ClearOfTheSides { App(model, choices) }
+                    if (opening) {
+                        val listening by model.stats.listening.collectAsStateWithLifecycle()
+                        OpeningScene(listening.heardInFull(), onDone = { opening = false })
+                    }
                 }
             }
         }
@@ -128,3 +150,6 @@ class MainActivity : ComponentActivity() {
         }
     }
 }
+
+/** How long the starting screen takes to fade away over the app's first page, in ms. */
+private const val STARTING_FADE_MS = 280L

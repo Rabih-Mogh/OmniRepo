@@ -80,4 +80,34 @@ class StopAtTest {
         assertFalse(player.isPlaying)
         assertEquals("c", player.currentMediaItem!!.mediaId)
     }
+
+    @Test
+    fun versesToBeSaidThreeTimesAreGoneBackToTwiceAndThenItStops() {
+        var wentBack = 0
+        player.addListener(object : Player.Listener {
+            override fun onPositionDiscontinuity(old: Player.PositionInfo, new: Player.PositionInfo, reason: Int) {
+                if (reason == Player.DISCONTINUITY_REASON_SEEK) wentBack++
+            }
+        })
+        stop.set("a", 4_000, backTo = 1_000, times = 3)
+        playUntilItStops()
+        assertEquals(2, wentBack)
+        assertTrue("stopped at ${player.currentPosition}", player.currentPosition in 4_000..4_300)
+        // Played from their start once more, they are said three times again.
+        player.seekTo(1_000)
+        playUntilItStops()
+        assertEquals(5, wentBack) // the reader's own going back, and two more of the player's
+    }
+
+    @Test
+    fun versesSaidUntilStoppedKeepBeingGoneBackTo() {
+        stop.set("a", 3_000, backTo = 500, times = 0)
+        player.play()
+        repeat(4) { TestPlayerRunHelper.runUntilPositionDiscontinuity(player, Player.DISCONTINUITY_REASON_SEEK) }
+        assertTrue(player.playWhenReady)
+        assertEquals("a", player.currentMediaItem!!.mediaId)
+        // And how many times is a plain sum.
+        assertTrue(StopAt.saidAgain(times = 0, said = 99))
+        assertTrue(StopAt.saidAgain(times = 3, said = 2) && !StopAt.saidAgain(times = 3, said = 3) && !StopAt.saidAgain(times = 1, said = 1))
+    }
 }

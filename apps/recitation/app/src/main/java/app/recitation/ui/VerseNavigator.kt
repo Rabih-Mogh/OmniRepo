@@ -43,10 +43,11 @@ import kotlin.math.roundToInt
 @Composable
 fun VerseNavigatorDialog(
     surah: String, verses: Int, current: Int, pins: Map<Int, List<String>>, later: Set<Int>, onGo: (Int) -> Unit, onDismiss: () -> Unit,
+    onSay: (() -> Unit)? = null,
 ) {
     val colors = MaterialTheme.colorScheme
     var verse by remember { mutableIntStateOf(current.coerceIn(0, verses - 1)) }
-    AlertDialog(
+    SheetDialog(
         onDismissRequest = onDismiss,
         title = {
             Column {
@@ -73,6 +74,15 @@ fun VerseNavigatorDialog(
                 }
                 for (at in later.sorted().take(6)) {
                     Kept(AppIcons.Flag, gilding(), stringResource(R.string.collection_later), at) { verse = at }
+                }
+                // Or the verse is said, and the page goes to it: for one whose number isn't known.
+                if (onSay != null) {
+                    HorizontalDivider(color = colors.outlineVariant)
+                    Row(Modifier.fillMaxWidth().clickable(role = Role.Button, onClick = onSay).padding(vertical = 10.dp).testTag("verse-say"), verticalAlignment = Alignment.CenterVertically) {
+                        Icon(AppIcons.Mic, null, Modifier.size(20.dp), tint = colors.primary)
+                        Spacer(Modifier.width(10.dp))
+                        Text(stringResource(R.string.verse_say), style = MaterialTheme.typography.bodyLarge, color = colors.primary)
+                    }
                 }
             }
         },
