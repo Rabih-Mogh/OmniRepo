@@ -29,12 +29,16 @@ import java.time.ZonedDateTime
  *
  * The phone is only woken for a time whose bell is on, to put the lock screen
  * notification up, or for every time while it is up. Widgets alone never wake it: their alarm waits until
- * the phone is awake anyway, which is before anyone can look at a home screen.
+ * the phone is awake anyway, which is before anyone can look at a home screen. That holds for the
+ * redraw that moves the mark on the Current prayer widget's band too.
  */
 object PrayerTicker {
 
     private const val REQ_WAKE = 21
     private const val REQ_REDRAW = 24
+
+    /** How often a widget with the day's band is redrawn to move its mark: a quarter of an hour is a hundredth of the band. */
+    private const val BAND_REDRAW_MS = 15 * 60_000L
 
     /** A time that came this long ago still gets its notification; later than that it is stale. */
     private const val ALERT_GRACE_MS = 10 * 60_000L
@@ -94,7 +98,10 @@ object PrayerTicker {
         val noticeUp = noticeFrom != null && nowMillis >= noticeFrom
         val noticeWake = if (noticeUp) changeAt else noticeFrom
         val wakeAt = listOfNotNull(nextNotice?.at?.millis(), noticeWake).minOrNull()
-        val redrawAt = changeAt?.takeIf { it != wakeAt && PrayerWidgets.anyPlaced(context) }
+        // The band in the Current prayer widget has a mark at now, which is only where the day had got to
+        // when it was drawn: where one is on a home screen the widgets are drawn again every quarter of an hour.
+        val markAt = (nowMillis + BAND_REDRAW_MS).takeIf { state != null && PrayerWidgets.bandPlaced(context) }
+        val redrawAt = listOfNotNull(changeAt?.takeIf { it != wakeAt && PrayerWidgets.anyPlaced(context) }, markAt).minOrNull()
         queue(context, REQ_WAKE, AlarmManager.RTC_WAKEUP, wakeAt)
         queue(context, REQ_REDRAW, AlarmManager.RTC, redrawAt)
 

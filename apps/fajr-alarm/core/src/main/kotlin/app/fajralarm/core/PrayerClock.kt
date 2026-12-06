@@ -31,6 +31,8 @@ data class PrayerNow(
     val hijriDay: LocalDate,
     /** Every time from yesterday's to those two days ahead, in order, each with when it runs out if it does. */
     val spans: List<PrayerSpan> = emptyList(),
+    /** The moment all of this is true of. */
+    val asOf: ZonedDateTime? = null,
 ) {
     /** When what is shown next goes out of date: at [nextEvent], or sooner if the countdown runs out first. */
     val nextChange: ZonedDateTime
@@ -169,6 +171,6 @@ object PrayerClock {
         val spans = timeline.map { (m, itsDay) ->
             PrayerSpan(m, shownEndOf(m, itsDay), chosenEndOf(m, itsDay)?.second ?: EndKind.TIME)
         }
-        return PrayerNow(current, currentEnds, next, nextEvent, day, dayEnds, upcoming, hijriDay, spans)
+        return PrayerNow(current, currentEnds, next, nextEvent, day, dayEnds, upcoming, hijriDay, spans, now)
     }
 }
