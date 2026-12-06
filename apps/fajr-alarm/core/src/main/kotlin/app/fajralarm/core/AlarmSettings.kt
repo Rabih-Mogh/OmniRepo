@@ -73,6 +73,9 @@ enum class WidgetTheme {
     /** A deep blue pane with white text and a green highlight. */
     COBALT,
 
+    /** The app's own near-black and emerald. */
+    EMERALD,
+
     /** [LIGHT] while the phone is in light mode, [NIGHT] in dark mode. */
     SYSTEM,
 

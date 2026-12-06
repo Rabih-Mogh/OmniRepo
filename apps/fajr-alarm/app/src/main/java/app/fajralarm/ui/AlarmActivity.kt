@@ -1,5 +1,10 @@
 package app.fajralarm.ui
 
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.tween
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.graphics.Brush
 import android.Manifest
 import android.content.Context
 import android.content.Intent
@@ -146,6 +151,12 @@ private fun effectiveMission(context: Context, s: AlarmSettings): Pair<DismissMi
     }
 }
 
+/** How long the dawn behind the ringing screen takes to come up. */
+private const val DAWN_MILLIS = 40_000
+
+/** The green the foot of the ringing screen brightens towards. */
+private val DawnLight = Color(0xFF2FA37F)
+
 @Composable
 private fun AlarmScreen(
     settings: AlarmSettings,
@@ -165,8 +176,13 @@ private fun AlarmScreen(
         }
     }
 
+    // While it rings the green at the foot of the night slowly rises and brightens, as the sky does before Fajr.
+    val dawn = remember { Animatable(0f) }
+    LaunchedEffect(Unit) { dawn.animateTo(1f, tween(DAWN_MILLIS, easing = LinearEasing)) }
     Surface(
-        modifier = Modifier.fillMaxSize().background(DawnGradient),
+        modifier = Modifier.fillMaxSize().background(DawnGradient).drawBehind {
+            drawRect(Brush.verticalGradient(0.3f to Color.Transparent, 1f to DawnLight.copy(alpha = 0.5f * dawn.value)))
+        },
         color = Color.Transparent,
         contentColor = MaterialTheme.colorScheme.onBackground,
     ) {
@@ -180,12 +196,6 @@ private fun AlarmScreen(
             verticalArrangement = if (mission == DismissMission.SINK_PHOTO) Arrangement.Top else Arrangement.Center,
         ) {
             val compact = mission == DismissMission.SINK_PHOTO
-            Text(
-                DateFormat.getTimeInstance(DateFormat.SHORT).format(Date(now)),
-                fontSize = if (compact) 48.sp else 72.sp,
-                fontWeight = FontWeight.Light,
-            )
-            Text(stringResource(R.string.alarm_title), style = MaterialTheme.typography.headlineMedium)
             // The camera needs the room, so the sink screen keeps only the clock and title.
             if (!compact) {
                 Text(
@@ -193,6 +203,19 @@ private fun AlarmScreen(
                     style = MaterialTheme.typography.bodyLarge,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
+            }
+            // The clock is written as it is on a prayer's full-screen notice: large and thin, over the same rule.
+            Text(
+                DateFormat.getTimeInstance(DateFormat.SHORT).format(Date(now)),
+                fontSize = if (compact) 48.sp else 72.sp,
+                fontWeight = FontWeight.Thin,
+            )
+            if (!compact) {
+                VerseRule(Color.White)
+                Spacer(Modifier.height(12.dp))
+            }
+            Text(stringResource(R.string.alarm_title), style = MaterialTheme.typography.headlineMedium)
+            if (!compact) {
                 Text(
                     stringResource(R.string.prayer_better_than_sleep),
                     style = MaterialTheme.typography.titleMedium,

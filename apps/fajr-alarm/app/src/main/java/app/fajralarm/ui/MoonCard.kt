@@ -79,7 +79,7 @@ internal fun MoonCard(latitude: Double?, tick: Int) {
             val day = stringResource(R.string.moon_day, phase.ageDays.toInt() + 1, MOON_CYCLE_DAYS)
             MoonDial(phase, southern, 96.dp, stringResource(R.string.moon_picture, name) + ", " + day)
             Column {
-                Text(name, style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.primary)
+                Text(name, style = MaterialTheme.typography.titleLarge)
                 Text(
                     stringResource(R.string.moon_lit, Math.round(phase.illumination * 100).toInt()),
                     style = MaterialTheme.typography.bodyLarge,
@@ -156,10 +156,10 @@ private fun MoonDial(phase: MoonPhase, southern: Boolean, size: Dp, description:
  * 180 full. Seen from north of the equator it fills from the right and empties to the left.
  */
 @Composable
-private fun MoonDisc(elongation: Double, southern: Boolean, size: Dp) {
+internal fun MoonDisc(elongation: Double, southern: Boolean, size: Dp, description: String? = null) {
     val colors = moonColors()
     val face = ImageBitmap.imageResource(R.drawable.moon_near_side)
-    Canvas(Modifier.size(size)) {
+    Canvas(Modifier.size(size).then(if (description != null) Modifier.semantics { contentDescription = description } else Modifier)) {
         drawMoon(this.size.minDimension / 2, elongation, southern, face, colors)
     }
 }

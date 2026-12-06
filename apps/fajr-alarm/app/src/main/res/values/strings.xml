@@ -32,8 +32,8 @@
     </plurals>
 
     <!-- Main screen: next alarm -->
-    <string name="next_alarm">NEXT ALARM</string>
-    <string name="alarm_off">ALARM OFF</string>
+    <string name="next_alarm">Next alarm</string>
+    <string name="alarm_off">Alarm off</string>
     <string name="summary_set_location">Set your location to calculate Fajr.</string>
     <string name="summary_no_days">No days selected.</string>
     <string name="summary_polar">Fajr can\'t be determined at this location right now (polar day/night).</string>
@@ -273,7 +273,6 @@
     <string name="prayer_last_third_short">Qiyam</string>
 
     <!-- Main screen: Times of the day. %1$s a time of the day, %2$s a clock time or a length of time -->
-    <string name="section_prayers">Times of the day</string>
     <string name="times_about">About these times</string>
     <string name="verse_prayer_meaning">And establish prayer for My remembrance.</string>
     <string name="verse_prayer_source">Qur\'an · Ta-Ha 14</string>
@@ -282,9 +281,6 @@
     <string name="alert_sound_vibrate">Vibration only</string>
     <string name="alert_sound_silent">Silent</string>
     <!-- The side menu and the pages it leads to; the page for the place and the method has the two section_ strings as headings inside it -->
-    <string name="menu">Menu</string>
-    <string name="tab_prayers">Prayers</string>
-    <string name="page_location_calculation">Location &amp; calculation</string>
     <string name="tab_fajr_alarm">Fajr alarm</string>
     <!-- Main screen: Moon. moon_lit: a percentage. moon_day: the day of the cycle and how many it has. moon_picture: a phase -->
     <string name="section_moon">Moon</string>
@@ -299,11 +295,6 @@
     <string name="moon_lit">%1$d%% lit</string>
     <string name="moon_day">Day %1$d of %2$d</string>
     <string name="moon_picture">The moon: %1$s</string>
-    <string name="time_left">%1$s left</string>
-    <string name="time_left_preferred">%1$s left of its preferred time</string>
-    <string name="time_left_recommended">%1$s left of its recommended time</string>
-    <string name="time_left_disliked">%1$s until its disliked time</string>
-    <string name="starts_in">in %1$s</string>
     <string name="next_prayer">Next: %1$s %2$s</string>
     <!-- A countdown follows it -->
     <string name="next_prayer_in">Next: %1$s in</string>
@@ -326,8 +317,8 @@
     <string name="alert_mixed">Set one by one</string>
     <!-- Fajr's button: its start is the alarm, so the menu has only the reminders. %1$s the prayer -->
     <string name="alert_reminders_for">Reminders for %1$s</string>
-    <string name="alert_before_lead">Remind before a time starts</string>
-    <string name="alert_ending_lead">Remind before a prayer ends</string>
+    <string name="alert_before_lead">Before a time starts</string>
+    <string name="alert_ending_lead">Before a prayer ends</string>
     <!-- The reminders' notifications. %1$s the time's name, %2$s a clock time -->
     <string name="remind_before_title">%1$s starts at %2$s</string>
     <string name="remind_ending_title">%1$s ends at %2$s</string>
@@ -341,7 +332,7 @@
     <string name="alert_notification">Notification only</string>
     <string name="alert_full_screen">Notification + full-screen notice</string>
     <string name="alert_alarm">The alarm rings</string>
-    <string name="alert_keep">Keep a notification for</string>
+    <string name="alert_keep">Keep the notification for</string>
     <!-- The full-screen notice of a time closes by itself after this long -->
     <string name="alert_screen_close">Close a full-screen notice after</string>
     <plurals name="seconds">
@@ -370,7 +361,6 @@
 
     <!-- Lock screen notification and widgets. %1$s a prayer, %2$s a clock time; a countdown follows "ends in" and "starts in".
          The "preferred" ones are for Asr or Isha counted down to an end chosen inside its time. -->
-    <string name="section_lock_widgets">Lock screen &amp; widgets</string>
     <string name="lock_screen_countdown">Current prayer on the lock screen</string>
     <string name="lock_screen_countdown_hint">A silent notification with the current prayer and a live countdown of the time it has left. It stays on the lock screen and in the notification bar, all the time or only for the last 15 minutes before the prayer\'s time runs out.</string>
     <string name="lock_notice_off">Off</string>
@@ -399,7 +389,7 @@
     <string name="widget_add_by_hand">Touch and hold an empty spot on the home screen, choose Widgets, then Prayer Times.</string>
     <string name="widget_set_location">Open Prayer Times to set your location</string>
     <string name="widget_times">Times in the widgets</string>
-    <string name="widget_theme">Widget colours</string>
+    <string name="widget_theme">Theme</string>
     <string name="widget_theme_night">Night: the app\'s blue and gold</string>
     <string name="widget_theme_black">Black</string>
     <string name="widget_theme_light">Light</string>
@@ -438,4 +428,35 @@
     <string name="isha_end_first_third_recommended">After the first third of the night: the end of the recommended time (Hanafi)</string>
     <string name="isha_end_midnight_preferred">At midnight: the end of the preferred time (a view in the Shafi\'i, Maliki and Hanbali schools)</string>
     <string name="ends_hint">In the four schools Asr\'s time lasts until Maghrib and Isha\'s until Fajr, and each school sets a point inside it. For some it is the end of the preferred time: the Maliki and Hanbali schools hold delaying past it without an excuse to be a sin, the Shafi\'i school allows it. For others it is the end of the recommended time, or where delaying becomes disliked. Some scholars hold that Isha\'s time itself ends at midnight. Choose the one you follow: the list, the widgets, the countdown and the reminders take it as the end and word it as what it is. From then until the next prayer starts none is shown as current, and the countdown is to that next one. The schools named are my reading of their books: check the choice with a scholar you trust.</string>
+
+    <!-- The three pages on the bar at the bottom, and the pages under Settings. -->
+    <string name="tab_settings">Settings</string>
+    <string name="page_notifications">Notifications</string>
+    <string name="page_widgets">Widgets</string>
+    <string name="back">Back</string>
+    <!-- One line in place of several warnings; %d how many. -->
+    <plurals name="warnings_count">
+        <item quantity="one">%d thing can stop your alarm</item>
+        <item quantity="other">%d things can stop your alarm</item>
+    </plurals>
+    <string name="hide">Hide</string>
+    <!-- Under the large countdown on the Today page, e.g. "1 h 14 min" over "left of its preferred time". -->
+    <string name="left_time">left</string>
+    <string name="left_preferred">left of its preferred time</string>
+    <string name="left_recommended">left of its recommended time</string>
+    <string name="left_disliked">until its disliked time</string>
+    <string name="left_until_start">until it starts</string>
+    <string name="set_location">Set location</string>
+    <string name="day_band">The day from Fajr to Fajr, with the time now marked on it</string>
+    <string name="notif_reminders">Reminders</string>
+    <string name="notif_arrival">When a time arrives</string>
+    <string name="notif_lock_screen">Lock screen</string>
+    <string name="notif_bells_note">Which times notify you is set on the Today page, with the icon beside each time.</string>
+    <!-- %1$s and %2$s are lengths of time, e.g. "10 minutes". -->
+    <string name="settings_reminders_summary">%1$s before a time starts, %2$s before a prayer ends</string>
+    <string name="about_times_summary">What the icons and the optional times mean</string>
+    <string name="widget_preview">How the “All times” widget looks with these settings</string>
+    <string name="widget_colours">Colours</string>
+    <string name="widget_add">Add to the home screen</string>
+    <string name="widget_theme_emerald">Emerald: the app\'s own colours</string>
 </resources>

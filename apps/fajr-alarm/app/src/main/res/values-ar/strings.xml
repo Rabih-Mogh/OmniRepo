@@ -289,7 +289,6 @@
     <string name="prayer_last_third_short">قيام الليل</string>
 
     <!-- Main screen: Times of the day. %1$s a time of the day, %2$s a clock time or a length of time -->
-    <string name="section_prayers">أوقات اليوم</string>
     <string name="times_about">عن هذه الأوقات</string>
     <string name="verse_prayer_meaning"></string>
     <string name="verse_prayer_source">سورة طه · الآية ١٤</string>
@@ -298,9 +297,6 @@
     <string name="alert_sound_vibrate">اهتزاز فقط</string>
     <string name="alert_sound_silent">صامت</string>
     <!-- The side menu and the pages it leads to; the page for the place and the method has the two section_ strings as headings inside it -->
-    <string name="menu">القائمة</string>
-    <string name="tab_prayers">الصلوات</string>
-    <string name="page_location_calculation">الموقع والحساب</string>
     <string name="tab_fajr_alarm">منبّه الفجر</string>
     <!-- Main screen: Moon. moon_lit: a percentage. moon_day: the day of the cycle and how many it has. moon_picture: a phase -->
     <string name="section_moon">القمر</string>
@@ -315,11 +311,6 @@
     <string name="moon_lit">مضاء %1$d%%</string>
     <string name="moon_day">اليوم %1$d من %2$d</string>
     <string name="moon_picture">القمر: %1$s</string>
-    <string name="time_left">بقي %1$s</string>
-    <string name="time_left_preferred">بقي %1$s من وقت الاختيار</string>
-    <string name="time_left_recommended">بقي %1$s من الوقت المستحبّ</string>
-    <string name="time_left_disliked">بقي %1$s لوقت الكراهة</string>
-    <string name="starts_in">بعد %1$s</string>
     <string name="next_prayer">التالية: %1$s %2$s</string>
     <!-- A countdown follows it -->
     <string name="next_prayer_in">التالية: %1$s بعد</string>
@@ -342,8 +333,8 @@
     <string name="alert_mixed">مضبوطة كلٌّ على حدة</string>
     <!-- Fajr's button: its start is the alarm, so the menu has only the reminders. %1$s the prayer -->
     <string name="alert_reminders_for">تذكيرات %1$s</string>
-    <string name="alert_before_lead">التذكير قبل دخول الوقت بـ</string>
-    <string name="alert_ending_lead">التذكير قبل انتهاء وقت الصلاة بـ</string>
+    <string name="alert_before_lead">قبل دخول الوقت بـ</string>
+    <string name="alert_ending_lead">قبل انتهاء وقت الصلاة بـ</string>
     <!-- The reminders' notifications. %1$s the time's name, %2$s a clock time -->
     <string name="remind_before_title">يدخل وقت %1$s عند %2$s</string>
     <string name="remind_ending_title">ينتهي وقت %1$s عند %2$s</string>
@@ -393,7 +384,6 @@
     <string name="alert_last_third">بدأ الثلث الأخير من الليل: وقت قيام الليل.</string>
 
     <!-- Lock screen notification and widgets. %1$s a prayer, %2$s a clock time; a countdown follows "ends in" and "starts in" -->
-    <string name="section_lock_widgets">شاشة القفل والأدوات</string>
     <string name="lock_screen_countdown">الصلاة الحالية على شاشة القفل</string>
     <string name="lock_screen_countdown_hint">إشعار صامت فيه الصلاة الحالية وعدّ تنازلي حيّ للوقت المتبقي لها. يبقى على شاشة القفل وفي شريط الإشعارات، دائماً أو في آخر 15 دقيقة فقط قبل انتهاء وقت الصلاة.</string>
     <string name="lock_notice_off">متوقف</string>
@@ -422,7 +412,7 @@
     <string name="widget_add_by_hand">اضغط مطوّلاً على مكان فارغ في الشاشة الرئيسية، واختر «الأدوات» ثم «مواقيت الصلاة».</string>
     <string name="widget_set_location">افتح مواقيت الصلاة لتحديد موقعك</string>
     <string name="widget_times">الأوقات في الأدوات</string>
-    <string name="widget_theme">ألوان الأدوات</string>
+    <string name="widget_theme">النمط</string>
     <string name="widget_theme_night">ليلي: أزرق التطبيق وذهبيّه</string>
     <string name="widget_theme_black">أسود</string>
     <string name="widget_theme_light">فاتح</string>
@@ -461,4 +451,35 @@
     <string name="isha_end_first_third_recommended">بعد ثلث الليل الأول: نهاية الوقت المستحبّ (الحنفي)</string>
     <string name="isha_end_midnight_preferred">عند منتصف الليل: نهاية وقت الاختيار (قول عند الشافعية والمالكية والحنابلة)</string>
     <string name="ends_hint">يمتدّ وقت العصر إلى المغرب ووقت العشاء إلى الفجر في المذاهب الأربعة، ولكلّ مذهب حدّ داخل الوقت. فهو عند بعضهم نهاية وقت الاختيار: يأثم من أخّر الصلاة عنه بلا عذر عند المالكية والحنابلة، ويجوز التأخير عند الشافعية. وهو عند غيرهم نهاية الوقت المستحبّ، أو بداية وقت الكراهة. ويرى بعض أهل العلم أنّ وقت العشاء نفسه ينتهي بمنتصف الليل. اختر ما تتبعه: تعتمده القائمة والأدوات والعدّ التنازلي والتذكيرات نهايةً، وتسمّيه باسمه. ومن بعده حتى دخول الصلاة التالية لا تُعرض صلاة حالية، ويكون العدّ التنازلي إلى الصلاة التالية. نسبة الأقوال إلى المذاهب من قراءتي لكتبها: راجع اختيارك مع عالم تثق به.</string>
+
+    <string name="tab_settings">الإعدادات</string>
+    <string name="page_notifications">الإشعارات</string>
+    <string name="page_widgets">الأدوات</string>
+    <string name="back">رجوع</string>
+    <plurals name="warnings_count">
+        <item quantity="zero">لا شيء يمنع المنبّه</item>
+        <item quantity="one">أمر واحد قد يمنع المنبّه</item>
+        <item quantity="two">أمران قد يمنعان المنبّه</item>
+        <item quantity="few">%d أمور قد تمنع المنبّه</item>
+        <item quantity="many">%d أمراً قد تمنع المنبّه</item>
+        <item quantity="other">%d أمر قد تمنع المنبّه</item>
+    </plurals>
+    <string name="hide">إخفاء</string>
+    <string name="left_time">حتى نهاية الوقت</string>
+    <string name="left_preferred">حتى نهاية وقت الاختيار</string>
+    <string name="left_recommended">حتى نهاية الوقت المستحبّ</string>
+    <string name="left_disliked">حتى وقت الكراهة</string>
+    <string name="left_until_start">حتى دخول الوقت</string>
+    <string name="set_location">حدّد الموقع</string>
+    <string name="day_band">اليوم من الفجر إلى الفجر، وعليه الوقت الآن</string>
+    <string name="notif_reminders">التذكيرات</string>
+    <string name="notif_arrival">عند دخول الوقت</string>
+    <string name="notif_lock_screen">شاشة القفل</string>
+    <string name="notif_bells_note">الأوقات التي تُنبَّه إليها تُحدَّد في صفحة اليوم، من الأيقونة بجانب كل وقت.</string>
+    <string name="settings_reminders_summary">%1$s قبل دخول الوقت، و%2$s قبل انتهاء وقت الصلاة</string>
+    <string name="about_times_summary">معاني الأيقونات والأوقات الاختيارية</string>
+    <string name="widget_preview">هكذا تبدو أداة «كل الأوقات» بهذه الإعدادات</string>
+    <string name="widget_colours">الألوان</string>
+    <string name="widget_add">الإضافة إلى الشاشة الرئيسية</string>
+    <string name="widget_theme_emerald">زمرّدي: ألوان التطبيق نفسها</string>
 </resources>

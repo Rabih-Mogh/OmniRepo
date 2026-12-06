@@ -7,7 +7,10 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onFirst
-import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
@@ -71,29 +74,47 @@ class LanguageTest {
     @Config(qualifiers = "ar-rLB-w411dp-h4400dp-420dpi")
     fun mainScreenInArabic() {
         open<MainActivity>("ar-main") {
-            // The first page: the moon, then the day's prayers.
-            compose.onNodeWithText("مواقيت الصلاة").assertIsDisplayed()
+            // The first page: the date, the prayer whose time it is, the day's times, then the moon.
             compose.onNodeWithText("القمر").assertIsDisplayed()
-            compose.onNodeWithText("أوقات اليوم").assertIsDisplayed()
             compose.onNodeWithText("الإمساك").assertIsDisplayed()
             compose.onNodeWithText("قيام الليل (الثلث الأخير)").assertIsDisplayed()
-            assertTrue("the title starts from the right", startsFromTheRight("مواقيت الصلاة"))
+            // The pages are on the bar at the bottom, the first of them on the right.
+            listOf("اليوم", "المنبّه", "الإعدادات").forEach { compose.onNode(tab(it)).assertIsDisplayed() }
+            assertTrue(
+                "the bar runs from the right",
+                compose.onNode(tab("اليوم")).fetchSemanticsNode().boundsInRoot.left >
+                    compose.onNode(tab("الإعدادات")).fetchSemanticsNode().boundsInRoot.left,
+            )
         }
         open<MainActivity>("ar-fajr") {
-            // The alarm for Fajr has a page of its own, reached from the side menu.
-            goTo("منبّه الفجر")
+            // The alarm for Fajr has a page of its own.
+            goTo("المنبّه")
+            compose.onNodeWithText("منبّه الفجر").assertIsDisplayed()
+            assertTrue("the page's name starts from the right", startsFromTheRight("منبّه الفجر"))
             compose.onNodeWithText("المنبّه القادم").assertIsDisplayed()
             compose.onNodeWithText("قبل الفجر بـ", substring = true).assertIsDisplayed()
             compose.onNodeWithText("وأُوقف بحلّ المسألة الحسابية", substring = true).assertIsDisplayed()
             compose.onNodeWithText("جرّب المنبّه الآن").assertIsDisplayed()
-            compose.onNodeWithText("أوقات اليوم").assertDoesNotExist()
+            compose.onNodeWithText("القمر").assertDoesNotExist()
+        }
+        open<MainActivity>("ar-settings") {
+            // Settings is a list of what is set, each row a page of its own.
+            goTo("الإعدادات")
+            listOf("الموقع", "الحساب", "الإشعارات", "الأدوات", "عن هذه الأوقات").forEach {
+                compose.onNodeWithText(it).assertIsDisplayed()
+            }
         }
         open<MainActivity>("ar-widgets") {
-            goTo("شاشة القفل والأدوات")
+            goTo("الإعدادات", "الأدوات")
+            compose.onNodeWithText("الإضافة إلى الشاشة الرئيسية").assertIsDisplayed()
+            compose.onNodeWithContentDescription("رجوع").assertIsDisplayed()
+        }
+        open<MainActivity>("ar-notifications") {
+            goTo("الإعدادات", "الإشعارات")
             compose.onNodeWithText("الصلاة الحالية على شاشة القفل").assertIsDisplayed()
         }
         open<MainActivity>("ar-location") {
-            goTo("الموقع والحساب")
+            goTo("الإعدادات", "الموقع")
             compose.onNodeWithText("الموقع الحالي", substring = true).assertIsDisplayed()
         }
     }
@@ -102,50 +123,84 @@ class LanguageTest {
     @Config(qualifiers = "en-rUS-w411dp-h4400dp-420dpi")
     fun mainScreenInEnglish() {
         open<MainActivity>("en-main") {
-            // The first page: the moon at the top, then the day's prayers. No settings here.
-            compose.onNodeWithText("Prayer Times").assertIsDisplayed()
+            // The first page: the prayer, the day's times straight under it, the moon after. No settings here.
             compose.onNodeWithText("Imsak").assertIsDisplayed()
             compose.onNodeWithText("Shuruq").assertIsDisplayed()
             compose.onNodeWithText("Qiyam (last third)").assertIsDisplayed()
-            assertTrue("the moon comes before the times", top("MOON") < top("TIMES OF THE DAY"))
-            compose.onNodeWithText("NEXT ALARM").assertDoesNotExist()
+            assertTrue("the times come before the moon", top("Imsak") < top("Moon"))
+            compose.onNodeWithContentDescription("The day from Fajr to Fajr, with the time now marked on it").assertIsDisplayed()
+            compose.onNodeWithText("Next alarm").assertDoesNotExist()
             compose.onNodeWithText("Use my current location").assertDoesNotExist()
             compose.onNodeWithText("Method").assertDoesNotExist()
-            assertTrue("the title starts from the left", !startsFromTheRight("Prayer Times"))
-            // The side menu lists the other pages.
-            compose.onNodeWithContentDescription("Menu").performClick()
-            listOf("Prayers", "Fajr alarm", "Location & calculation", "Lock screen & widgets").forEach {
-                compose.onNodeWithText(it).assertIsDisplayed()
-            }
+            compose.onNodeWithText("Keep the notification for").assertDoesNotExist()
+            // What can stop an alarm is one line that says how many there are, and opens to show them.
+            compose.onNodeWithText("4 things can stop your alarm").assertIsDisplayed()
+            compose.onNodeWithText("Exact alarms are not allowed; the alarm may ring late.").assertDoesNotExist()
+            assertTrue("the warning comes before the prayer", top("4 things can stop your alarm") < top("Imsak"))
+            // The bar at the bottom has the three pages.
+            listOf("Today", "Alarm", "Settings").forEach { compose.onNode(tab(it)).assertIsDisplayed() }
+        }
+        open<MainActivity>("en-warnings") {
+            compose.onNodeWithText("Fix").performClick()
+            compose.waitForIdle()
+            compose.onNodeWithText("Exact alarms are not allowed; the alarm may ring late.").assertIsDisplayed()
+            compose.onNodeWithText("Battery optimisation is on, so the phone may put the alarm to sleep.").assertIsDisplayed()
+            compose.onNodeWithText("Hide").assertIsDisplayed()
         }
         open<MainActivity>("en-fajr") {
             // The alarm for Fajr: its settings are folded up to a line each and open when tapped.
-            goTo("Fajr alarm")
-            compose.onNodeWithText("NEXT ALARM").assertIsDisplayed()
+            goTo("Alarm")
+            compose.onNodeWithText("Fajr alarm").assertIsDisplayed()
+            assertTrue("the page's name starts from the left", !startsFromTheRight("Fajr alarm"))
+            compose.onNodeWithText("Next alarm").assertIsDisplayed()
             compose.onNodeWithText("15 min before Fajr").assertIsDisplayed()
             compose.onNodeWithText("and turned off by solving the sum at", substring = true).assertIsDisplayed()
             compose.onNodeWithText("Solve a sum").assertIsDisplayed()
             compose.onNodeWithText("Test the alarm now").assertIsDisplayed()
             compose.onNodeWithText("Qiyam (last third)").assertDoesNotExist()
-            compose.onNodeWithText("ALARM").performClick()
+            compose.onNode(hasText("Alarm") and !tab("Alarm")).performClick()
+            compose.waitForIdle()
             compose.onNodeWithText("Ring relative to").assertIsDisplayed()
         }
-        open<MainActivity>("en-location-calculation") {
-            // One page for where the times are for and how they are worked out, the place first.
-            goTo("Location & calculation")
+        open<MainActivity>("en-settings") {
+            // Settings: a list that says what is set in each group.
+            goTo("Settings")
+            listOf("Location", "Calculation", "Notifications", "Widgets", "About these times").forEach {
+                compose.onNodeWithText(it).assertIsDisplayed()
+            }
+            compose.onNodeWithText("Current location: 33.89, 35.50").assertIsDisplayed()
+            compose.onNodeWithText("Dar al-Fatwa, Lebanon, Standard (Shafi'i, Maliki, Hanbali)").assertIsDisplayed()
+            compose.onNodeWithText("10 minutes before a time starts, 15 minutes before a prayer ends").assertIsDisplayed()
+            compose.onNodeWithText("Frost: white with blue").assertIsDisplayed()
+            compose.onNodeWithText("Check for updates").assertIsDisplayed()
+        }
+        open<MainActivity>("en-location") {
+            goTo("Settings", "Location")
+            compose.onNodeWithContentDescription("Back").assertIsDisplayed()
             compose.onNodeWithText("Current location: 33.8938, 35.5018").assertIsDisplayed()
             compose.onNodeWithText("Use my current location").assertIsDisplayed()
-            assertTrue("the place comes before the method", top("LOCATION") < top("CALCULATION"))
-            // The adjustments inside the page open in turn.
+            compose.onNodeWithText("Method").assertDoesNotExist()
+            // Back goes to the list again.
+            compose.onNodeWithContentDescription("Back").performClick()
+            compose.waitForIdle()
+            compose.onNodeWithText("Calculation").assertIsDisplayed()
+        }
+        open<MainActivity>("en-calculation") {
+            // How the times are worked out: a list of choices, with the adjustments folded up.
+            goTo("Settings", "Calculation")
             compose.onNodeWithText("Method").assertIsDisplayed()
             compose.onNodeWithText("Imsak before Fajr").assertIsDisplayed()
             compose.onNodeWithText("Fajr +2").assertIsDisplayed()
+            // What the choices mean is in their lists, not on the page.
+            compose.onNodeWithText("In the four schools", substring = true).assertDoesNotExist()
+            compose.onNodeWithText("Lebanon's official Sunni timetable", substring = true).assertDoesNotExist()
             compose.onNodeWithText("Minute adjustments").performClick()
+            compose.waitForIdle()
             compose.onNodeWithText("+2 min").assertIsDisplayed()
         }
         open<MainActivity>("en-asr-ends") {
             // Where Asr's and Isha's time is shown as ending: each choice says what that moment is and whose view it is.
-            goTo("Location & calculation")
+            goTo("Settings", "Calculation")
             compose.onNodeWithText("Asr ends").performScrollTo().performClick()
             compose.waitForIdle()
             listOf(
@@ -154,9 +209,10 @@ class LanguageTest {
                 "20 minutes before sunset, as the sun yellows: disliked after it (Hanafi, Shafi'i)",
             ).forEach { compose.onNodeWithText(it).assertIsDisplayed() }
             compose.onAllNodesWithText("At Maghrib: the end of its time").assertCountEquals(2)
+            compose.onNodeWithText("In the four schools", substring = true).assertExists()
         }
         open<MainActivity>("en-isha-ends") {
-            goTo("Location & calculation")
+            goTo("Settings", "Calculation")
             compose.onNodeWithText("Isha ends").performScrollTo().performClick()
             compose.waitForIdle()
             listOf(
@@ -174,11 +230,40 @@ class LanguageTest {
             compose.onNodeWithText("Isha ends").performScrollTo().performClick()
             compose.waitForIdle()
         }
+        open<MainActivity>("en-notifications") {
+            // The reminders' lead times, how long a notice stays, and the lock screen's own notification.
+            goTo("Settings", "Notifications")
+            listOf(
+                "Before a time starts", "Before a prayer ends", "Keep the notification for",
+                "Close a full-screen notice after", "Current prayer on the lock screen",
+            ).forEach { compose.onNodeWithText(it).assertIsDisplayed() }
+            compose.onNodeWithText("Before a time starts").performClick()
+            compose.waitForIdle()
+            compose.onNodeWithText("20 minutes").performClick()
+            compose.waitForIdle()
+            assertEquals(20, SettingsStore(context).load().alertBeforeMinutes)
+        }
+        open<MainActivity>("en-about") {
+            goTo("Settings", "About these times")
+            compose.onNodeWithText("A pink one is a voluntary prayer", substring = true).assertIsDisplayed()
+        }
         open<MainActivity>("en-widgets") {
-            goTo("Lock screen & widgets")
-            compose.onNodeWithText("Current prayer on the lock screen").assertIsDisplayed()
+            goTo("Settings", "Widgets")
+            // The widget itself is drawn at the top, as it looks with these settings.
+            compose.onNodeWithContentDescription("How the “All times” widget looks with these settings").assertIsDisplayed()
             compose.onNodeWithText("Add the “All times” widget").assertIsDisplayed()
             compose.onNodeWithText("Frost: white with blue").assertIsDisplayed()
+            // The app's own colours are one of the themes.
+            compose.onNodeWithText("Frost: white with blue").performClick()
+            compose.waitForIdle()
+            compose.onNodeWithText("Emerald: the app's own colours").performClick()
+            compose.waitForIdle()
+            assertEquals(WidgetTheme.EMERALD, SettingsStore(context).load().widgetTheme)
+            captureScreenRoboImage("build/screens/en-widgets-emerald.png")
+            compose.onNodeWithText("Emerald: the app's own colours").performClick()
+            compose.waitForIdle()
+            compose.onNodeWithText("Frost: white with blue").performClick()
+            compose.waitForIdle()
             // Each of the widget's colours is picked from a palette, starting from the theme in use.
             compose.onNodeWithText("Highlight: the current prayer").performScrollTo().performClick()
             compose.waitForIdle()
@@ -214,10 +299,24 @@ class LanguageTest {
     @Test
     @Config(qualifiers = "en-rUS-w411dp-h1500dp-night-420dpi")
     fun mainScreenOnADarkPhone() {
-        // The app follows the phone: the same page, in its dark colours.
+        // The app follows the phone: the same pages, in their dark colours.
         open<MainActivity>("en-main-dark") {
-            compose.onNodeWithText("Prayer Times").assertIsDisplayed()
-            compose.onNodeWithText("MOON").assertIsDisplayed()
+            compose.onNodeWithText("Moon").assertIsDisplayed()
+            compose.onNode(tab("Today")).assertIsDisplayed()
+        }
+        open<MainActivity>("en-fajr-dark") {
+            goTo("Alarm")
+            compose.onNodeWithText("Next alarm").assertIsDisplayed()
+        }
+    }
+
+    @Test
+    @Config(qualifiers = "en-rUS-w360dp-h780dp-420dpi")
+    fun mainScreenOnAPhoneSizedScreen() {
+        // As it opens on a phone: the prayer and its countdown are on the first screen, over the bar.
+        open<MainActivity>("en-main-phone") {
+            compose.onNodeWithContentDescription("The day from Fajr to Fajr, with the time now marked on it").assertIsDisplayed()
+            compose.onNode(tab("Settings")).assertIsDisplayed()
         }
     }
 
@@ -225,7 +324,7 @@ class LanguageTest {
     @Config(qualifiers = "ar-rLB-w411dp-h891dp-420dpi")
     fun methodListInArabic() {
         open<MainActivity>("ar-methods") {
-            goTo("الموقع والحساب")
+            goTo("الإعدادات", "الحساب")
             compose.onNodeWithText("الطريقة").performScrollTo().performClick()
             // The method the app starts with: on its row as the one in use, and in the list.
             compose.onAllNodesWithText("دار الفتوى – لبنان", substring = true).assertCountEquals(2)
@@ -265,12 +364,17 @@ class LanguageTest {
         }
     }
 
-    /** Opens the side menu and goes to the page called [page]. */
-    private fun goTo(page: String) {
-        compose.onNode(hasContentDescription("Menu") or hasContentDescription("القائمة")).performClick()
+    /** The button for [page] on the bar at the bottom. */
+    private fun tab(page: String) = hasText(page) and SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Tab)
+
+    /** Goes to [page] from the bar at the bottom, and from the list there to [inside] if there is one. */
+    private fun goTo(page: String, inside: String? = null) {
+        compose.onNode(tab(page)).performClick()
         compose.waitForIdle()
-        compose.onNodeWithText(page).performClick()
-        compose.waitForIdle()
+        if (inside != null) {
+            compose.onNodeWithText(inside).performClick()
+            compose.waitForIdle()
+        }
     }
 
     private fun top(text: String): Float = compose.onNodeWithText(text).fetchSemanticsNode().boundsInRoot.top

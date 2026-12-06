@@ -82,6 +82,14 @@ internal class WidgetPalette(
             nafl = Tone(0xFFFFC2DA), naflPassed = Tone(0xFFC29AB6),
         )
 
+        /** The app's own colours, as on its icon: near-black with emerald for the current prayer. */
+        private val EMERALD = WidgetPalette(
+            background = Tone(0xFF0C0F0E), backgroundAlpha = 242,
+            text = Tone(0xFFE9EEEB), muted = Tone(0xFFC9D2CD), passed = Tone(0xFF9AA6A0),
+            accent = Tone(0xFF4FD1A5), highlight = Tone(0xFF4FD1A5), onGold = Tone(0xFF00382A),
+            nafl = Tone(0xFFF0A3C0), naflPassed = Tone(0xFFB08A9C),
+        )
+
         /** [LIGHT] by day and [NIGHT] by night, colour by colour. */
         private val SYSTEM = WidgetPalette(
             background = LIGHT.background or NIGHT.background, backgroundAlpha = 242,
@@ -99,6 +107,7 @@ internal class WidgetPalette(
             WidgetTheme.GLASS -> GLASS
             WidgetTheme.FROST -> FROST
             WidgetTheme.COBALT -> COBALT
+            WidgetTheme.EMERALD -> EMERALD
             WidgetTheme.SYSTEM -> SYSTEM
             WidgetTheme.CUSTOM -> custom(settings.widgetColors)
         }

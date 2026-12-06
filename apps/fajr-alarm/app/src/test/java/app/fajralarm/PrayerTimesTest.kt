@@ -129,8 +129,7 @@ class PrayerTimesTest {
         store.save(beirut)
         ActivityScenario.launch(MainActivity::class.java).use {
             compose.waitForIdle()
-            compose.onNodeWithText("TIMES OF THE DAY").assertIsDisplayed()
-            compose.onNodeWithText("MOON").assertIsDisplayed()
+            compose.onNodeWithText("Moon").assertIsDisplayed()
             // The noon prayer goes by Jumu'ah when the day listed is a Friday.
             val noon = if (now().day.date.dayOfWeek == DayOfWeek.FRIDAY) "Jumu'ah" else "Dhuhr"
             listOf("Imsak", "Shuruq", "Duha", noon, "Asr", "Maghrib", "Isha", "Midnight", "Qiyam (last third)").forEach {
@@ -1086,7 +1085,7 @@ class PrayerTimesTest {
             compose.onAllNodes(starting("until ")).assertCountEquals(5)
             // Over the list, the time left is of the preferred time while one of the two is current.
             val now = PrayerClock.at(ZonedDateTime.now(), school.calcParams()!!)!!
-            compose.onAllNodes(ending(" left of its preferred time"))
+            compose.onAllNodes(ending("left of its preferred time"))
                 .assertCountEquals(if (now.endKind(now.current) == EndKind.PREFERRED) 1 else 0)
             menuOf("Asr", "15 minutes before its preferred time ends")
             captureScreenRoboImage("build/screens/en-preferred-menu.png")
@@ -1103,9 +1102,9 @@ class PrayerTimesTest {
             compose.onAllNodes(starting("recommended until ")).assertCountEquals(1)
             compose.onAllNodes(starting("until ")).assertCountEquals(5)
             val now = PrayerClock.at(ZonedDateTime.now(), mixed.calcParams()!!)!!
-            compose.onAllNodes(ending(" until its disliked time"))
+            compose.onAllNodes(ending("until its disliked time"))
                 .assertCountEquals(if (now.endKind(now.current) == EndKind.DISLIKED) 1 else 0)
-            compose.onAllNodes(ending(" left of its recommended time"))
+            compose.onAllNodes(ending("left of its recommended time"))
                 .assertCountEquals(if (now.endKind(now.current) == EndKind.RECOMMENDED) 1 else 0)
             menuOf("Asr", "15 minutes before its disliked time starts")
             close()

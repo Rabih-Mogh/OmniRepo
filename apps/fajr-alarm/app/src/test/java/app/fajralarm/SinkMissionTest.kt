@@ -4,7 +4,10 @@ import android.app.Application
 import android.os.Looper
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
-import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.semantics.SemanticsActions
@@ -177,13 +180,13 @@ class SinkMissionTest {
         sunriseIn(300)
         ActivityScenario.launch(MainActivity::class.java).use {
             compose.waitForIdle()
-            compose.onNodeWithContentDescription("Menu").performClick()
+            // The alarm's page is the second on the bar at the bottom.
+            compose.onNode(hasText("Alarm") and SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Tab))
+                .performSemanticsAction(SemanticsActions.OnClick)
             compose.waitForIdle()
-            compose.onNodeWithText("Fajr alarm").performSemanticsAction(SemanticsActions.OnClick)
-            compose.waitForIdle()
-            compose.onNodeWithText("SOUND & WAKE-UP").performScrollTo().performClick()
+            compose.onNodeWithText("Sound & wake-up").performScrollTo().performClick()
             compose.onNodeWithText("Max snoozes").assertExists()
-            compose.onNodeWithText("TO TURN THE ALARM OFF").performScrollTo().performClick()
+            compose.onNodeWithText("To turn the alarm off").performScrollTo().performClick()
             compose.onNodeWithText("Snooze turns off once sunrise is close", substring = true).assertExists()
         }
     }
