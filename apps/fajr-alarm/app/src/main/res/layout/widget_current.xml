@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- The current prayer and a countdown of the time it has left. Made bigger, it adds the date and then the table of the day's times. -->
+<!-- The current prayer and a countdown of the time it has left, from two cells high. Everything starts from one side: the prayer's icon and name, the countdown, what it counts, and under them the day as a band. Wide, the next prayer is at the other end; bigger, it adds the dates and then the table of the day's times. One cell and one row have layouts of their own. -->
 <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@+id/widget_root"
     android:layout_width="match_parent"
@@ -18,81 +18,197 @@
         android:id="@+id/widget_content"
         android:layout_width="match_parent"
         android:layout_height="match_parent"
-        android:gravity="center"
+        android:gravity="center_vertical"
         android:orientation="vertical"
         android:paddingHorizontal="10dp"
-        android:paddingVertical="6dp">
+        android:paddingVertical="5dp">
 
-        <TextView
-            android:id="@+id/widget_headline"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:ellipsize="end"
-            android:gravity="center"
-            android:includeFontPadding="false"
-            android:maxLines="2"
-            android:textColor="@color/widget_gold"
-            android:textSize="12sp"
-            android:textStyle="bold" />
-
-        <Chronometer
-            android:id="@+id/widget_countdown"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:includeFontPadding="false"
-            android:maxLines="1"
-            android:textColor="@color/widget_text"
-            android:textSize="22sp"
-            android:textStyle="bold" />
-
-        <!-- The day as a band with now marked on it: a picture, drawn and tinted by the app. -->
-        <ImageView
-            android:id="@+id/widget_band"
+        <LinearLayout
+            android:id="@+id/widget_head"
             android:layout_width="match_parent"
-            android:layout_height="10dp"
+            android:layout_height="wrap_content"
+            android:baselineAligned="false"
+            android:orientation="horizontal">
+
+            <!-- Now: which prayer, how long, and of what. -->
+            <LinearLayout
+                android:id="@+id/widget_now"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:orientation="vertical">
+
+                <LinearLayout
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal">
+
+                    <ImageView
+                        android:id="@+id/widget_icon"
+                        android:layout_width="15dp"
+                        android:layout_height="15dp"
+                        android:layout_marginEnd="4dp"
+                        android:importantForAccessibility="no"
+                        android:visibility="gone" />
+
+                    <TextView
+                        android:id="@+id/widget_headline"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:ellipsize="end"
+                        android:fontFamily="sans-serif-medium"
+                        android:includeFontPadding="false"
+                        android:maxLines="3"
+                        android:textAlignment="viewStart"
+                        android:textColor="@color/widget_text"
+                        android:textSize="13sp" />
+                </LinearLayout>
+
+                <Chronometer
+                    android:id="@+id/widget_countdown"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:fontFamily="sans-serif-light"
+                    android:fontFeatureSettings="tnum"
+                    android:includeFontPadding="false"
+                    android:maxLines="1"
+                    android:textColor="@color/widget_text"
+                    android:textSize="26sp" />
+
+                <TextView
+                    android:id="@+id/widget_caption"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:ellipsize="end"
+                    android:includeFontPadding="false"
+                    android:maxLines="1"
+                    android:textColor="@color/widget_muted"
+                    android:textSize="11sp"
+                    android:visibility="gone" />
+            </LinearLayout>
+
+            <!-- Then: the next prayer and when it starts, at the other end of a wide widget. -->
+            <LinearLayout
+                android:id="@+id/widget_then"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="8dp"
+                android:gravity="end"
+                android:orientation="vertical"
+                android:visibility="gone">
+
+                <TextView
+                    android:id="@+id/widget_then_name"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:includeFontPadding="false"
+                    android:maxLines="1"
+                    android:textColor="@color/widget_muted"
+                    android:textSize="12sp" />
+
+                <TextView
+                    android:id="@+id/widget_then_time"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="1dp"
+                    android:fontFeatureSettings="tnum"
+                    android:includeFontPadding="false"
+                    android:maxLines="1"
+                    android:textColor="@color/widget_text"
+                    android:textSize="18sp" />
+            </LinearLayout>
+        </LinearLayout>
+
+        <!-- The day as a band with now marked on it: two pictures drawn by the app, one tinted with the text's colour and over it the prayer that is on in the highlight colour. As high as the pictures are. -->
+        <FrameLayout
+            android:id="@+id/widget_band_box"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
             android:layout_marginTop="3dp"
-            android:layout_marginBottom="2dp"
-            android:importantForAccessibility="no"
-            android:scaleType="fitXY"
-            android:visibility="gone" />
+            android:layout_marginBottom="1dp"
+            android:visibility="gone">
+
+            <ImageView
+                android:id="@+id/widget_band"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:importantForAccessibility="no"
+                android:scaleType="fitXY" />
+
+            <ImageView
+                android:id="@+id/widget_band_on"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:importantForAccessibility="no"
+                android:scaleType="fitXY" />
+        </FrameLayout>
+
         <TextView
             android:id="@+id/widget_next"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:maxLines="1"
-            android:textColor="@color/widget_muted"
-            android:textSize="11sp" />
-
-        <TextView
-            android:id="@+id/widget_date"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:gravity="center"
+            android:ellipsize="end"
+            android:includeFontPadding="false"
             android:maxLines="1"
             android:textColor="@color/widget_muted"
             android:textSize="11sp"
             android:visibility="gone" />
 
-        <!-- The Hijri date under it, after tonight's moon. -->
-        <LinearLayout
-            android:id="@+id/widget_hijri_line"
+        <include layout="@layout/widget_table" />
+
+        <!-- The date on a line of its own where the widget is too narrow for the two dates side by side. -->
+        <TextView
+            android:id="@+id/widget_date_alone"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
+            android:ellipsize="end"
+            android:includeFontPadding="false"
+            android:maxLines="1"
+            android:textColor="@color/widget_muted"
+            android:textSize="11sp"
+            android:visibility="gone" />
+
+        <!-- The bottom line: the date at one end, and at the other the Hijri date after tonight's moon. -->
+        <LinearLayout
+            android:id="@+id/widget_foot"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="1dp"
             android:gravity="center_vertical"
             android:orientation="horizontal"
             android:visibility="gone">
 
-            <include layout="@layout/widget_moon" />
-
             <TextView
-                android:id="@+id/widget_hijri"
-                android:layout_width="wrap_content"
+                android:id="@+id/widget_date"
+                android:layout_width="0dp"
                 android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:ellipsize="end"
+                android:includeFontPadding="false"
                 android:maxLines="1"
+                android:textAlignment="viewStart"
                 android:textColor="@color/widget_muted"
                 android:textSize="11sp" />
-        </LinearLayout>
 
-        <include layout="@layout/widget_table" />
+            <LinearLayout
+                android:id="@+id/widget_hijri_line"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:gravity="center_vertical"
+                android:orientation="horizontal">
+
+                <include layout="@layout/widget_moon" />
+
+                <TextView
+                    android:id="@+id/widget_hijri"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:includeFontPadding="false"
+                    android:maxLines="1"
+                    android:textColor="@color/widget_muted"
+                    android:textSize="11sp" />
+            </LinearLayout>
+        </LinearLayout>
     </LinearLayout>
 </FrameLayout>

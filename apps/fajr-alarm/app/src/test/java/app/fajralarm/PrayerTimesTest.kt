@@ -60,6 +60,7 @@ import app.fajralarm.core.WidgetTheme
 import app.fajralarm.data.SettingsStore
 import app.fajralarm.prayer.PrayerTicker
 import app.fajralarm.ui.MainActivity
+import app.fajralarm.ui.clockTime
 import app.fajralarm.ui.label
 import app.fajralarm.ui.PrayerAlertActivity
 import app.fajralarm.widget.CurrentPrayerWidget
@@ -847,7 +848,10 @@ class PrayerTimesTest {
         assertEquals("Jumu'ah in", waitIn(onFriday)!!.band.text(R.id.wait_name))
         assertEquals("ic_prayer_dhuhr", rows(onFriday).single { it.name() == "Jumu'ah" }.icon())
         assertEquals("Jumu'ah", PrayerWidgets.currentViews(app, friday, beirut, size(60, 60)).apply(app, FrameLayout(app)).text(R.id.widget_headline))
-        assertEquals("Jumu'ah starts in", PrayerWidgets.currentViews(app, friday, beirut, size(156, 84)).apply(app, FrameLayout(app)).text(R.id.widget_headline))
+        PrayerWidgets.currentViews(app, friday, beirut, size(156, 84)).apply(app, FrameLayout(app)).let {
+            assertEquals("Jumu'ah", it.text(R.id.widget_headline))
+            assertEquals("until it starts", it.text(R.id.widget_caption))
+        }
         assertEquals(R.string.prayer_jumuah, friday.next.label)
         assertEquals(R.string.prayer_dhuhr, afternoon.day.moments().single { it.prayer == PrayerTime.DHUHR }.label)
 
@@ -978,11 +982,11 @@ class PrayerTimesTest {
     @Test
     fun `an end chosen inside Asr's or Isha's time is worded as what it is`() {
         val school = beirut.copy(asrEnd = AsrEnd.SUN_YELLOWS_PREFERRED, ishaEnd = IshaEnd.FIRST_THIRD)
-        fun current(state: PrayerNow, settings: AlarmSettings, width: Int = 156, height: Int = 84) =
+        fun current(state: PrayerNow, settings: AlarmSettings, width: Int = 156, height: Int = 50) =
             PrayerWidgets.currentViews(app, state, settings, size(width, height)).apply(app, FrameLayout(app))
         fun said(hour: Int, settings: AlarmSettings) = CurrentPrayerText.of(app, at(hour, 0, settings))
         fun View.headline() = text(R.id.widget_headline)
-        fun View.headlineLines() = findViewById<TextView>(R.id.widget_headline).maxLines
+        fun View.caption() = text(R.id.widget_caption)
 
         // The lock screen notification and the Current prayer widget: Asr's time doesn't end there, its preferred time does.
         val asr = at(15, 0, school)
@@ -991,22 +995,28 @@ class PrayerTimesTest {
             assertTrue(it.plain, it.plain.startsWith("Asr's preferred time until "))
             assertEquals(asr.currentEnds, it.countsDownTo)
         }
-        // In the widget the sentence may take a second line, and its last word is never left alone on it.
-        assertEquals("Asr's preferred time ends\u00A0in", current(asr, school, 156, 90).headline())
-        assertEquals("Asr's preferred time ends\u00A0in", current(asr, school, 330, 200).headline())
-        assertEquals(2, current(asr, school, 156, 90).headlineLines())
-        // Too low for a second line, it is the name and the word on one line; in one cell the name alone, as before.
-        for ((width, height) in listOf(156 to 84, 156 to 50, 110 to 40)) {
-            val low = current(asr, school, width, height)
-            assertEquals("$width x $height", "Asr · preferred", low.headline())
-            assertEquals("$width x $height", 1, low.headlineLines())
+        // In the widget the name stands alone, and what is counted is said under the countdown in the words of the app's first page.
+        for ((width, height) in listOf(156 to 90, 156 to 130, 330 to 130, 330 to 200, 200 to 320)) {
+            val drawn = current(asr, school, width, height)
+            assertEquals("$width x $height", "Asr", drawn.headline())
+            assertEquals("$width x $height", "left of its preferred time", drawn.caption())
+            assertEquals("$width x $height", 1, drawn.findViewById<TextView>(R.id.widget_headline).maxLines)
         }
-        assertEquals("Asr", current(asr, school, 60, 60).headline())
-        assertTrue("a size of its own from where the sentence fits", PrayerWidgets.CURRENT_SIZES.contains(size(110, 88)))
+        // One row high there is room for a word or two of it; in one cell the name alone, as before.
+        for ((width, height) in listOf(156 to 83, 156 to 50, 110 to 40, 330 to 60)) {
+            val low = current(asr, school, width, height)
+            assertEquals("$width x $height", "Asr", low.headline())
+            assertEquals("$width x $height", "preferred time", low.caption())
+        }
+        current(asr, school, 60, 60).let {
+            assertEquals("Asr", it.headline())
+            assertNull("no room for what is counted", it.findViewById<View>(R.id.widget_caption))
+        }
         val isha = at(19, 0, school)
         assertEquals("Isha's preferred time ends in", said(19, school).headline)
-        assertEquals("Isha's preferred time ends\u00A0in", current(isha, school, 156, 90).headline())
-        assertEquals("Isha · preferred", current(isha, school).headline())
+        assertEquals("Isha", current(isha, school, 156, 90).headline())
+        assertEquals("left of its preferred time", current(isha, school, 156, 90).caption())
+        assertEquals("preferred time", current(isha, school).caption())
 
         // The same two moments under the choices that take them as where delaying becomes disliked.
         val disliked = beirut.copy(asrEnd = AsrEnd.SUN_YELLOWS, ishaEnd = IshaEnd.MIDNIGHT)
@@ -1016,8 +1026,8 @@ class PrayerTimesTest {
             assertEquals("the sun yellows when it does, whatever it is called", asr.currentEnds, it.countsDownTo)
         }
         assertEquals("Isha's disliked time starts in", said(19, disliked).headline)
-        assertEquals("Asr's disliked time starts\u00A0in", current(at(15, 0, disliked), disliked, 156, 90).headline())
-        assertEquals("Asr · disliked in", current(at(15, 0, disliked), disliked).headline())
+        assertEquals("until its disliked time", current(at(15, 0, disliked), disliked, 156, 90).caption())
+        assertEquals("until disliked", current(at(15, 0, disliked), disliked).caption())
         // The first third as the end of the time Isha is recommended in.
         val recommended = beirut.copy(ishaEnd = IshaEnd.FIRST_THIRD_RECOMMENDED)
         said(19, recommended).let {
@@ -1025,7 +1035,8 @@ class PrayerTimesTest {
             assertTrue(it.plain, it.plain.startsWith("Isha's recommended time until "))
             assertEquals(isha.currentEnds, it.countsDownTo)
         }
-        assertEquals("Isha · recommended", current(at(19, 0, recommended), recommended).headline())
+        assertEquals("left of its recommended time", current(at(19, 0, recommended), recommended, 156, 90).caption())
+        assertEquals("recommended time", current(at(19, 0, recommended), recommended).caption())
         // Midnight as the end of the preferred time, and as the end of Isha's time itself: that one is worded as any end is.
         assertEquals("Isha's preferred time ends in", said(19, beirut.copy(ishaEnd = IshaEnd.MIDNIGHT_PREFERRED)).headline)
         said(19, beirut.copy(ishaEnd = IshaEnd.MIDNIGHT_END)).let {
@@ -1035,12 +1046,17 @@ class PrayerTimesTest {
         // Left to end at Maghrib and at Fajr they end as any prayer does, and so does every other prayer either way.
         assertEquals("Asr ends in", said(15, beirut).headline)
         assertEquals("Isha ends in", said(19, beirut).headline)
-        assertEquals("Asr ends in", current(at(15, 0), beirut).headline())
-        assertEquals(2, current(at(15, 0), beirut).headlineLines())
+        assertEquals("left", current(at(15, 0), beirut, 156, 90).caption())
+        assertEquals("time left", current(at(15, 0), beirut).caption())
         assertEquals("Dhuhr ends in", said(12, school).headline)
         assertEquals("Maghrib ends in", said(17, disliked).headline)
         // Past the chosen end nothing ends: the wait is for the next prayer.
         assertEquals("Maghrib starts in", CurrentPrayerText.of(app, at(16, 20, school)).headline)
+        current(at(16, 20, school), school, 156, 90).let {
+            assertEquals("Maghrib", it.headline())
+            assertEquals("until it starts", it.caption())
+        }
+        assertEquals("until it starts", current(at(16, 20, school), school).caption())
 
         // The reminder before the end says the same.
         fun reminder(prayer: PrayerTime, settings: AlarmSettings): String {
@@ -1158,44 +1174,114 @@ class PrayerTimesTest {
 
     @Test
     @Config(qualifiers = "en-rUS-w411dp-h891dp-420dpi")
-    fun `the current prayer widget grows into the date and then the table`() {
+    fun `the current prayer widget grows into the band, the dates and then the table`() {
         val state = at(15, 0)
         fun draw(width: Int, height: Int, of: PrayerNow = state) =
             PrayerWidgets.currentViews(app, of, beirut, size(width, height)).apply(app, FrameLayout(app))
-        fun View.shows(id: Int) = findViewById<View>(id).visibility == View.VISIBLE
+        // A view that a size's layout doesn't have isn't shown either.
+        fun View.shows(id: Int) = findViewById<View>(id)?.visibility == View.VISIBLE
+        fun View.sp(id: Int) = findViewById<TextView>(id).let { it.textSize / it.resources.displayMetrics.scaledDensity }
+        val density = app.resources.displayMetrics.density
+        fun laid(view: View, width: Int, height: Int) = view.apply {
+            measure(
+                View.MeasureSpec.makeMeasureSpec((width * density).toInt(), View.MeasureSpec.EXACTLY),
+                View.MeasureSpec.makeMeasureSpec((height * density).toInt(), View.MeasureSpec.EXACTLY),
+            )
+            layout(0, 0, measuredWidth, measuredHeight)
+        }
+        // Where a view is across the widget; it isn't in a window, so its place is added up from its parents'.
+        fun View.leftIn(root: View): Int = generateSequence(this) { (it.parent as? View)?.takeIf { _ -> it !== root } }.filter { it !== root }.sumOf { it.left }
+        fun View.rightIn(root: View): Int = leftIn(root) + width
+        fun View.tint(id: Int) = shadowOf(findViewById<ImageView>(id).colorFilter as android.graphics.PorterDuffColorFilter).color
+        val frost = palette(WidgetTheme.FROST)
 
-        // One cell: the prayer's name over the countdown.
+        // One cell: the prayer's name over the countdown, and from 56dp tall a line under them.
         val cell = draw(60, 60)
         assertEquals("Asr", cell.text(R.id.widget_headline))
-        assertTrue(cell.shows(R.id.widget_countdown))
-        assertFalse(cell.shows(R.id.widget_next) || cell.shows(R.id.widget_date) || cell.shows(R.id.widget_table))
+        assertTrue(cell.shows(R.id.widget_countdown) && cell.shows(R.id.widget_band_box))
+        assertFalse(cell.shows(R.id.widget_icon) || cell.shows(R.id.widget_next) || cell.shows(R.id.widget_foot) || cell.shows(R.id.widget_table))
+        assertFalse("too low for the line", draw(60, 50).shows(R.id.widget_band_box))
+        assertTrue("room for the icon from 72dp wide", draw(73, 73).shows(R.id.widget_icon))
         assertEquals("with no prayer current it is the next one", "Dhuhr", draw(60, 60, at(9, 0)).text(R.id.widget_headline))
 
-        // One cell tall and two wide, squeezed: the sentence and the countdown.
-        val tiny = draw(150, 50)
-        assertEquals("Asr ends in", tiny.text(R.id.widget_headline))
-        assertTrue(tiny.shows(R.id.widget_countdown))
-        assertFalse(tiny.shows(R.id.widget_next) || tiny.shows(R.id.widget_date) || tiny.shows(R.id.widget_table))
+        // One row high and two cells wide: the name and what is counted at one end, the countdown at the other, over the band.
+        val strip = draw(150, 50)
+        assertEquals("Asr", strip.text(R.id.widget_headline))
+        assertEquals("time left", strip.text(R.id.widget_caption))
+        assertTrue(strip.shows(R.id.widget_icon) && strip.shows(R.id.widget_countdown) && strip.shows(R.id.widget_band_box))
+        assertFalse(strip.shows(R.id.widget_next) || strip.shows(R.id.widget_foot) || strip.shows(R.id.widget_table))
+        val name = strip.findViewById<View>(R.id.widget_headline)
+        val count = strip.findViewById<View>(R.id.widget_countdown)
+        laid(strip, 150, 50)
+        assertTrue(
+            "side by side: the name ${name.leftIn(strip)} to ${name.rightIn(strip)}, the countdown ${count.leftIn(strip)} to ${count.rightIn(strip)} of ${strip.width}",
+            name.rightIn(strip) <= count.leftIn(strip) && count.width > 0,
+        )
 
+        // From 84dp tall they are one under the other, with the band under them.
         val small = draw(156, 84)
-        assertTrue(small.shows(R.id.widget_next) && !small.shows(R.id.widget_date) && !small.shows(R.id.widget_table))
-        assertTrue(small.text(R.id.widget_next).startsWith("Next: Maghrib "))
+        assertEquals("left", small.text(R.id.widget_caption))
+        assertTrue(small.shows(R.id.widget_band_box) && !small.shows(R.id.widget_next) && !small.shows(R.id.widget_foot))
+        assertEquals(26f, small.sp(R.id.widget_countdown), 0.01f)
+        // The highlight colour is on the icon of a prayer whose time is on; the name is in the colour of the text.
+        assertEquals(frost.accent.light, small.tint(R.id.widget_icon))
+        assertEquals(frost.text.light, small.findViewById<TextView>(R.id.widget_headline).currentTextColor)
+        assertEquals("while the wait is for the next prayer there is none", frost.muted.light, draw(156, 84, at(9, 0)).tint(R.id.widget_icon))
 
+        // From 100dp the next prayer under the band, from 125dp the two dates, one under the other.
+        val low = draw(156, 100)
+        assertTrue(low.shows(R.id.widget_next) && !low.shows(R.id.widget_foot) && !low.shows(R.id.widget_then))
+        assertTrue(low.text(R.id.widget_next).startsWith("Next: Maghrib "))
         val square = draw(156, 180)
-        assertTrue(square.shows(R.id.widget_date) && !square.shows(R.id.widget_table))
-        assertTrue(rows(square).isEmpty())
+        assertTrue(square.shows(R.id.widget_next) && square.shows(R.id.widget_date_alone) && square.shows(R.id.widget_foot))
+        assertFalse("the date has a line of its own", square.shows(R.id.widget_date))
+        assertEquals("Wed 25 Nov", square.text(R.id.widget_date_alone))
+        assertEquals("15 Jumada al-Akhirah", square.text(R.id.widget_hijri))
+        assertTrue(!square.shows(R.id.widget_table) && rows(square).isEmpty())
 
+        // Four cells wide: the next prayer at the other end from the name, and the two dates on one line under the band.
+        val four = draw(330, 130)
+        assertTrue(four.shows(R.id.widget_then) && !four.shows(R.id.widget_next))
+        assertEquals("Next: Maghrib", four.text(R.id.widget_then_name))
+        assertEquals(state.next.at.clockTime(app), four.text(R.id.widget_then_time))
+        assertTrue(four.shows(R.id.widget_foot) && four.shows(R.id.widget_date) && !four.shows(R.id.widget_date_alone))
+        assertEquals("15 Jumada al-Akhirah 1448", four.text(R.id.widget_hijri))
+        assertEquals("the countdown has the room", 32f, four.sp(R.id.widget_countdown), 0.01f)
+        laid(four, 330, 130)
+        assertTrue("the name starts at one side", four.findViewById<View>(R.id.widget_icon).leftIn(four) < 330 * 0.1 * density)
+        assertTrue("the next prayer ends at the other", four.findViewById<View>(R.id.widget_then_time).rightIn(four) > 330 * 0.9 * density)
+        // The band is as high as its pictures: the icons over a band of 10dp.
+        assertEquals(((12 + 2 + 10) * density).toInt().toFloat(), four.findViewById<View>(R.id.widget_band).height.toFloat(), 3f)
+        assertTrue("no dates yet at 84dp", draw(330, 84).let { it.shows(R.id.widget_then) && !it.shows(R.id.widget_foot) })
+        assertTrue("from 100dp", draw(330, 100).shows(R.id.widget_foot))
+
+        // Then the table, under the same head and band.
         val wide = draw(330, 200)
-        assertTrue(wide.shows(R.id.widget_table) && wide.shows(R.id.table_end) && wide.shows(R.id.widget_next))
+        assertTrue(wide.shows(R.id.widget_table) && wide.shows(R.id.table_end) && wide.shows(R.id.widget_then))
+        assertTrue(wide.shows(R.id.widget_band_box) && wide.shows(R.id.widget_foot))
         assertEquals(5, rows(wide, R.id.table_start).size)
         assertEquals(5, rows(wide, R.id.table_end).size)
         assertTrue("the big countdown is enough", rows(wide).none { it.counts() })
-        assertFalse("the headline already names the next prayer", draw(330, 200, at(9, 0)).shows(R.id.widget_next))
+        assertTrue("the next prayer's clock time stays while waiting for it", draw(330, 200, at(9, 0)).shows(R.id.widget_then))
 
         val tall = draw(200, 320)
-        assertTrue(tall.shows(R.id.widget_table) && !tall.shows(R.id.table_end))
+        assertTrue(tall.shows(R.id.widget_table) && !tall.shows(R.id.table_end) && tall.shows(R.id.widget_band_box))
+        assertFalse("the table has the next prayer", tall.shows(R.id.widget_next) || tall.shows(R.id.widget_then))
         assertEquals(names, rows(tall, R.id.table_start).map { it.name() })
         assertEquals(1, rows(tall).count { it.gold() })
+
+        // A home screen that lists the sizes a widget really has gets a drawing for each, before the sizes kept for while it is resized.
+        val listed = Bundle().apply {
+            putParcelableArrayList(AppWidgetManager.OPTION_APPWIDGET_SIZES, arrayListOf(size(343, 131), size(520, 96)))
+        }
+        val drawn = PrayerWidgets.drawnSizes(listed, PrayerWidgets.CURRENT_SIZES, ownSizes = true)
+        assertEquals(listOf(size(343, 131), size(520, 96)), drawn.take(2))
+        assertTrue(drawn.containsAll(PrayerWidgets.CURRENT_SIZES) && drawn.size <= 16)
+        val many = Bundle().apply {
+            putParcelableArrayList(AppWidgetManager.OPTION_APPWIDGET_SIZES, ArrayList((1..9).map { size(300 + it, 130) }))
+        }
+        assertEquals("never more than a home screen takes", 16, PrayerWidgets.drawnSizes(many, PrayerWidgets.CURRENT_SIZES, ownSizes = true).size)
+        assertEquals(PrayerWidgets.TIMES_SIZES, PrayerWidgets.drawnSizes(listed, PrayerWidgets.TIMES_SIZES, ownSizes = false))
 
         fun shot(name: String, width: Int, height: Int) = picture(
             name, PrayerWidgets.currentViews(app, now(), beirut, size(width, height)).apply(app, FrameLayout(app)), width, height,
@@ -1252,7 +1338,7 @@ class PrayerTimesTest {
             assertEquals(View.VISIBLE, it.findViewById<View>(R.id.widget_hijri_line).visibility)
         }
         // Too small for the dates: no moon either. And none with no location to go by.
-        assertEquals(View.GONE, PrayerWidgets.currentViews(app, state, beirut, size(156, 84)).apply(app, FrameLayout(app)).findViewById<View>(R.id.widget_hijri_line).visibility)
+        assertEquals(View.GONE, PrayerWidgets.currentViews(app, state, beirut, size(156, 84)).apply(app, FrameLayout(app)).findViewById<View>(R.id.widget_foot).visibility)
         assertEquals(View.GONE, times(null, 300, 200).findViewById<View>(R.id.widget_moon).visibility)
         // The 15th of the month is a full moon, or all but.
         assertTrue(Moon.phaseAt(state.nextEvent.at.toInstant()).illumination > 0.95)
@@ -1305,10 +1391,22 @@ class PrayerTimesTest {
         val hanafi = beirut.copy(asrEnd = AsrEnd.SUN_YELLOWS, ishaEnd = IshaEnd.FIRST_THIRD_RECOMMENDED)
         assertEquals("يدخل وقت كراهة العصر بعد", CurrentPrayerText.of(app, at(15, 0, hanafi)).headline)
         assertEquals("ينتهي وقت استحباب العشاء بعد", CurrentPrayerText.of(app, at(19, 0, hanafi)).headline)
+        PrayerWidgets.currentViews(app, at(15, 0, hanafi), hanafi, size(156, 72)).apply(app, FrameLayout(app)).let {
+            assertEquals("العصر", it.text(R.id.widget_headline))
+            assertEquals("قبل الكراهة", it.text(R.id.widget_caption))
+        }
         assertEquals(
-            "العصر · قبل الكراهة",
-            PrayerWidgets.currentViews(app, at(15, 0, hanafi), hanafi, size(156, 72)).apply(app, FrameLayout(app)).text(R.id.widget_headline),
+            "حتى وقت الكراهة",
+            PrayerWidgets.currentViews(app, at(15, 0, hanafi), hanafi, size(156, 110)).apply(app, FrameLayout(app)).text(R.id.widget_caption),
         )
+        // Arabic's lines are taller, so a widget has to be taller before it is given one more of them.
+        fun arabic(width: Int, height: Int) = PrayerWidgets.currentViews(app, at(15, 0), beirut, size(width, height)).apply(app, FrameLayout(app))
+        fun View.shows(id: Int) = findViewById<View>(id)?.visibility == View.VISIBLE
+        assertFalse("one row still at 90dp", arabic(156, 90).shows(R.id.widget_next) || arabic(156, 90).findViewById<View>(R.id.widget_table) != null)
+        assertTrue(arabic(156, 125).let { it.shows(R.id.widget_next) && !it.shows(R.id.widget_foot) })
+        assertTrue(arabic(156, 152).shows(R.id.widget_foot))
+        assertTrue(arabic(330, 200).let { it.shows(R.id.widget_foot) && !it.shows(R.id.widget_table) })
+        assertTrue(arabic(330, 230).shows(R.id.widget_table))
         picture(
             "ar-widget-current-disliked",
             PrayerWidgets.currentViews(app, at(15, 0, hanafi), hanafi, size(156, 90)).apply(app, FrameLayout(app)), 156, 90,
@@ -1319,32 +1417,37 @@ class PrayerTimesTest {
             PrayerWidgets.currentViews(app, at(14, 30, school), school, size(156, 90)).apply(app, FrameLayout(app)), 156, 90,
             asOf = ZonedDateTime.of(LocalDate.of(2026, 11, 25), LocalTime.of(14, 30), ZoneId.of("Asia/Beirut")),
         )
-        // Taller, it has the day's band under the countdown, running from the right.
-        picture(
-            "ar-widget-band",
-            PrayerWidgets.currentViews(app, at(14, 30, school), school, size(156, 130)).apply(app, FrameLayout(app)), 156, 130,
-            asOf = ZonedDateTime.of(LocalDate.of(2026, 11, 25), LocalTime.of(14, 30), ZoneId.of("Asia/Beirut")),
-        )
+        // The day's band is under the countdown, running from the right.
+        for ((name, width, height) in listOf(Triple("ar-widget-band", 156, 130), Triple("ar-widget-band-dates", 156, 160), Triple("ar-widget-band-wide", 330, 130),
+            Triple("ar-widget-band-icons", 330, 160), Triple("ar-widget-band-table", 330, 240), Triple("ar-widget-band-strip", 156, 50),
+        )) {
+            picture(
+                name,
+                PrayerWidgets.currentViews(app, at(14, 30, school), school, size(width, height)).apply(app, FrameLayout(app)), width, height,
+                asOf = ZonedDateTime.of(LocalDate.of(2026, 11, 25), LocalTime.of(14, 30), ZoneId.of("Asia/Beirut")),
+            )
+        }
         assertTrue(rows(emptyTimes).isEmpty())
     }
 
     @Test
-    fun `the Current prayer widget has the day as a band where there is room and no table`() {
+    fun `the Current prayer widget has the day as a band, with the prayer that is on in the highlight colour`() {
         fun current(state: PrayerNow, settings: AlarmSettings, width: Int, height: Int) =
             PrayerWidgets.currentViews(app, state, settings, size(width, height)).apply(app, FrameLayout(app))
-        fun View.band() = findViewById<ImageView>(R.id.widget_band)
+        fun View.box() = findViewById<View>(R.id.widget_band_box)
+        fun View.plain() = (findViewById<ImageView>(R.id.widget_band).drawable as BitmapDrawable).bitmap
+        fun View.lit() = (findViewById<ImageView>(R.id.widget_band_on).drawable as BitmapDrawable).bitmap
+        fun View.tint(id: Int) = shadowOf(findViewById<ImageView>(id).colorFilter as android.graphics.PorterDuffColorFilter).color
         val asr = at(15, 0)
 
-        // From 100dp tall, under the countdown; not in one cell, not where the table shows the day instead.
-        for ((width, height) in listOf(156 to 100, 156 to 130, 156 to 180, 330 to 130)) {
-            assertEquals("$width x $height", View.VISIBLE, current(asr, beirut, width, height).band().visibility)
+        // At every size from two cells wide, the table's sizes too; in one cell a line stands for it.
+        for ((width, height) in listOf(156 to 50, 156 to 90, 156 to 130, 156 to 180, 330 to 130, 330 to 200, 200 to 320, 60 to 60)) {
+            assertEquals("$width x $height", View.VISIBLE, current(asr, beirut, width, height).box().visibility)
         }
-        for ((width, height) in listOf(156 to 90, 60 to 120, 330 to 200, 200 to 320)) {
-            assertEquals("$width x $height", View.GONE, current(asr, beirut, width, height).band().visibility)
-        }
-        assertTrue("drawn for a narrow widget and for a wide one", PrayerWidgets.CURRENT_SIZES.containsAll(listOf(size(110, 100), size(220, 100))))
+        assertEquals("one cell too low for its line", View.GONE, current(asr, beirut, 60, 50).box().visibility)
+        assertTrue(PrayerWidgets.showsBand(size(110, 40)) && PrayerWidgets.showsBand(size(60, 60)) && !PrayerWidgets.showsBand(size(60, 50)))
 
-        // The picture: the day from Fajr to Fajr, with a mark at now that stands clear of the band.
+        // Two pictures, one over the other: the day in the colour of the text, and the prayer that is on in the highlight colour.
         val noon = at(12, 50)
         val now = noon.asOf!!
         val day = noon.bandAt(now)!!
@@ -1352,35 +1455,79 @@ class PrayerTimesTest {
         fun middle(a: ZonedDateTime, b: ZonedDateTime) = a.plus(Duration.between(a, b).dividedBy(2))
         fun Bitmap.at(moment: ZonedDateTime, of: DayBand = day) =
             AndroidColor.alpha(getPixel((width * of.share(moment)).toInt().coerceIn(0, width - 1), height / 2))
-        val picture = (current(noon, beirut, 156, 110).band().drawable as BitmapDrawable).bitmap
-        assertEquals("what has gone by of Dhuhr is solid", 255, picture.at(middle(dhuhr.start, now)))
-        assertTrue("what is ahead of it is paler", picture.at(middle(now, dhuhr.end)) in 120..200)
-        assertTrue("Fajr has passed and is quieter", picture.at(middle(fajr.start, fajr.end)) in 80..119)
-        assertTrue("Isha is to come and quieter still", picture.at(middle(isha.start, isha.end)) in 30..79)
-        val nowX = (picture.width * day.share(now)).toInt()
-        assertEquals("the mark is the height of the picture", 255, AndroidColor.alpha(picture.getPixel(nowX, 0)))
-        assertEquals("with nothing beside it over the band", 0, AndroidColor.alpha(picture.getPixel(nowX + 4, 0)))
+        val drawn = current(noon, beirut, 156, 110)
+        val frost = palette(WidgetTheme.FROST)
+        assertEquals(frost.text.light, drawn.tint(R.id.widget_band))
+        assertEquals(frost.accent.light, drawn.tint(R.id.widget_band_on))
+        val plain = drawn.plain()
+        val lit = drawn.lit()
+        assertEquals(plain.width to plain.height, lit.width to lit.height)
+        assertEquals("what has gone by of Dhuhr is solid, in the highlight colour", 255, lit.at(middle(dhuhr.start, now)))
+        assertTrue("what is ahead of it is paler", lit.at(middle(now, dhuhr.end)) in 60..140)
+        assertEquals("and it isn't in the other picture", 0, plain.at(middle(dhuhr.start, now)))
+        assertTrue("Fajr has passed and is quiet", plain.at(middle(fajr.start, fajr.end)) in 80..119)
+        assertTrue("Isha is to come and quieter still", plain.at(middle(isha.start, isha.end)) in 30..79)
+        assertEquals("only the prayer that is on is lit", 0, lit.at(middle(fajr.start, fajr.end)) + lit.at(middle(isha.start, isha.end)))
+        val nowX = (plain.width * day.share(now)).toInt()
+        assertEquals("the mark is the height of the picture", 255, AndroidColor.alpha(plain.getPixel(nowX, 0)))
+        assertEquals("with nothing beside it over the band", 0, AndroidColor.alpha(plain.getPixel(nowX + 4, 0)) + AndroidColor.alpha(lit.getPixel(nowX + 4, 0)))
+        // The picture says how fine it was drawn, so the view is as high as was meant: 10dp.
+        assertEquals(app.resources.displayMetrics.densityDpi, plain.density)
+        assertEquals((10 * app.resources.displayMetrics.density).toInt(), plain.height)
+
+        // While the wait is for the next prayer nothing is lit.
+        val morning = current(at(9, 0), beirut, 156, 110).lit()
+        assertTrue((0 until morning.width).all { AndroidColor.alpha(morning.getPixel(it, morning.height / 2)) == 0 })
 
         // Where Isha is counted down to a point inside its time, the band is hatched after that point.
         val school = beirut.copy(asrEnd = AsrEnd.SUN_YELLOWS_PREFERRED, ishaEnd = IshaEnd.FIRST_THIRD)
         val preferred = at(15, 0, school)
         val chosenDay = preferred.bandAt(preferred.asOf!!)!!
         val chosenIsha = chosenDay.segments.single { it.prayer == PrayerTime.ISHA }
-        val hatched = (current(preferred, school, 156, 110).band().drawable as BitmapDrawable).bitmap
+        val hatched = current(preferred, school, 156, 110).plain()
         assertTrue("solid up to the point", hatched.at(middle(chosenIsha.start, chosenIsha.chosenEnd!!), chosenDay) in 30..79)
         val from = (hatched.width * chosenDay.share(chosenIsha.chosenEnd!!)).toInt() + 2
         val to = (hatched.width * chosenDay.share(chosenIsha.end)).toInt() - 3
         val after = (from..to).map { AndroidColor.alpha(hatched.getPixel(it, hatched.height / 2)) }
         assertTrue("lines and gaps after it: $after", after.size > 10 && after.distinct().size > 1 && after.all { it in 1..254 })
+        // Past the point Asr is counted down to, the wait is for Maghrib and Asr is no longer lit.
+        val past = current(at(16, 20, school), school, 156, 110).lit()
+        assertTrue((0 until past.width).all { AndroidColor.alpha(past.getPixel(it, past.height / 2)) == 0 })
 
-        // It is in the colour of the widget's text, whatever the theme.
+        // Wide and with no table to name them, the prayers' icons are over the band: the picture is taller by them.
+        val icons = current(asr, beirut, 330, 130)
+        val density = app.resources.displayMetrics.density
+        assertEquals(((10 * density).toInt() + (12 * density).toInt() + (2 * density).toInt()), icons.plain().height)
+        fun Bitmap.inked(rows: IntRange) = (0 until width).count { x -> rows.any { y -> AndroidColor.alpha(getPixel(x, y)) > 0 } }
+        val over = 0 until (12 * density).toInt()
+        assertTrue("four icons in the colour of the text", icons.plain().inked(over) > 30 * density)
+        assertTrue("and Asr's lit", icons.lit().inked(over) in (4 * density).toInt()..(13 * density).toInt())
+        assertEquals("none over a table", (10 * density).toInt(), current(asr, beirut, 330, 200).plain().height)
+        assertEquals("the strip's band is lower", (8 * density).toInt(), current(asr, beirut, 156, 50).plain().height)
+
+        // One cell: how much has gone by of what the countdown counts, lit while a prayer's time is on.
+        val line = current(noon, beirut, 60, 60)
+        val share = Duration.between(dhuhr.start, now).toMillis().toFloat() / Duration.between(dhuhr.start, dhuhr.end).toMillis()
+        val gone = (line.lit().width * share).toInt()
+        assertEquals(255, AndroidColor.alpha(line.lit().getPixel(gone / 2, line.lit().height / 2)))
+        assertEquals(0, AndroidColor.alpha(line.lit().getPixel((gone + line.lit().width) / 2, line.lit().height / 2)))
+        assertTrue(AndroidColor.alpha(line.plain().getPixel((gone + line.plain().width) / 2, line.plain().height / 2)) in 30..79)
+        val waited = current(at(9, 0), beirut, 60, 60)
+        assertTrue("the wait is in the colour of the text", AndroidColor.alpha(waited.plain().getPixel(3, waited.plain().height / 2)) > 100)
+        assertEquals(0, AndroidColor.alpha(waited.lit().getPixel(3, waited.lit().height / 2)))
+
         val emerald = beirut.copy(widgetTheme = WidgetTheme.EMERALD)
-        for ((name, width, height) in listOf(Triple("low", 156, 100), Triple("dates", 156, 130), Triple("square", 156, 180), Triple("wide", 330, 130))) {
+        for ((name, width, height) in listOf(
+            Triple("strip", 156, 50), Triple("low", 156, 100), Triple("dates", 156, 130), Triple("square", 156, 180), Triple("wide", 330, 130),
+            Triple("wide-low", 330, 100), Triple("table", 330, 200), Triple("tall", 200, 320), Triple("cell", 72, 72),
+        )) {
             picture("widget-band-$name", current(preferred, school, width, height), width, height, asOf = preferred.asOf)
         }
-        picture("widget-band-emerald", current(at(15, 0, emerald), emerald, 250, 110), 250, 110, asOf = preferred.asOf)
+        picture("widget-band-emerald", current(at(15, 0, emerald), emerald, 330, 130), 330, 130, asOf = preferred.asOf)
         picture("widget-band-isha", current(at(19, 0, school), school, 156, 130), 156, 130, asOf = at(19, 0).asOf)
         picture("widget-band-morning", current(at(9, 0), beirut, 156, 130), 156, 130, asOf = at(9, 0).asOf)
+        picture("widget-band-morning-wide", current(at(9, 0), beirut, 330, 130), 330, 130, asOf = at(9, 0).asOf)
+        picture("widget-band-waiting-maghrib", current(at(16, 20, school), school, 330, 130), 330, 130, asOf = at(16, 20).asOf)
     }
 
     @Test
@@ -1408,8 +1555,11 @@ class PrayerTimesTest {
         val soonest = minOf(before + 15 * 60_000L, now().nextChange.toInstant().toEpochMilli())
         assertTrue("in a quarter of an hour, or at the next time if that is sooner", at in soonest..soonest + 5_000)
 
-        // One too small for the band goes back to being drawn only when something changes.
-        val small = Bundle(sized).apply { putInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT, 90) }
+        // One cell too low for its line goes back to being drawn only when something changes.
+        val small = Bundle(sized).apply {
+            putInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 60)
+            putInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT, 50)
+        }
         manager.updateAppWidgetOptions(id, small)
         CurrentPrayerWidget().onAppWidgetOptionsChanged(app, manager, id, small)
         assertFalse(PrayerWidgets.bandPlaced(app))
@@ -1427,7 +1577,7 @@ class PrayerTimesTest {
         assertNull(store.awaitedPrayer)
 
         val small = widgets.createWidget(CurrentPrayerWidget::class.java, R.layout.widget_current)
-        assertTrue(texts(widgets.getViewFor(small)).any { it.startsWith("Next: ") })
+        assertEquals(View.VISIBLE, widgets.getViewFor(small).findViewById<View>(R.id.widget_countdown).visibility)
         assertFalse(notifications.any { it.channelId == FajrAlarmApp.CHANNEL_PRAYER })
     }
 

@@ -368,11 +368,14 @@
     <string name="lock_notice_ending">Only the last 15 minutes before the next prayer</string>
     <string name="now_ends_in">%1$s ends in</string>
     <string name="now_preferred_ends_in">%1$s\'s preferred time ends in</string>
-    <string name="now_preferred_short">%1$s · preferred</string>
+    <string name="strip_preferred">preferred time</string>
     <string name="now_recommended_ends_in">%1$s\'s recommended time ends in</string>
-    <string name="now_recommended_short">%1$s · recommended</string>
+    <string name="strip_recommended">recommended time</string>
     <string name="now_disliked_starts_in">%1$s\'s disliked time starts in</string>
-    <string name="now_disliked_short">%1$s · disliked in</string>
+    <string name="strip_disliked">until disliked</string>
+    <string name="strip_time">time left</string>
+    <string name="strip_until_start">until it starts</string>
+    <string name="next_prayer_name">Next: %1$s</string>
     <string name="now_starts_in">%1$s starts in</string>
     <string name="now_until">%1$s until %2$s</string>
     <string name="now_preferred_until">%1$s\'s preferred time until %2$s</string>

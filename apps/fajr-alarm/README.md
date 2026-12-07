@@ -78,7 +78,9 @@ How it works and its limits:
 
 **Colours and movement.** The app is neutral greys with one emerald accent, light or dark with the phone. Emerald is kept for the current prayer and for what can be changed: section names and titles are in the text's own colour. Each of Today and Alarm has one filled card, emerald by day and a deeper emerald by night. Figures are all one width, so a column of times lines up. Things move only in answer to something: a section opens and closes rather than jumping, its arrow turns, the tint leaves one row of the list for the next as the prayer changes, the verse on a full-screen notice comes up out of the black once, and the green at the foot of the ringing alarm slowly brightens. With the phone's animations turned off these happen at once.
 
-**The times.** The card under it lists the day from Imsak to Qiyam, the night prayer, with the current prayer's row tinted and times that have passed quieter. Each prayer, obligatory or voluntary, has its icon before its name, when it starts and, under that, when its time runs out. The icons of the two voluntary prayers (nafl), Duha and Qiyam, are pink. Imsak, Shuruq (sunrise) and midnight are not prayers: their icons are quieter (a fork and knife struck through, the whole sun clear of the peaks it was behind at Fajr, a disc half dark) and they are single moments with no end. What the icons mean is under **Settings → About these times**.
+**The times.** The card under it lists the day from Imsak to Qiyam, the night prayer, with the current prayer's row tinted and times that have passed quieter. Each prayer, obligatory or voluntary, has its icon before its name, when it starts and, under that, when its time runs out. The icons of the two voluntary prayers (nafl), Duha and Qiyam, are pink. Imsak, Shuruq (sunrise) and midnight are not prayers: their icons are quieter (a fork struck through, the sun half up on the horizon, a disc half dark) and they are single moments with no end. What the icons mean is under **Settings → About these times**.
+
+**The icons.** The ten are one set, drawn on one grid with one round stroke, and they follow the sun against the horizon: light fanning up from under it at Fajr with no sun yet, the sun half up at Shuruq, the whole sun just clear of the horizon and left of centre at Duha, the full sun with no horizon at Dhuhr, the sun past its height with the horizon back in sight and right of centre at Asr, the sun half down and sinking into lines at Maghrib, the moon at Isha, and the moon with a star for Qiyam. Each is drawn to be told from the others at 12 dp, the size they have over the widget's band.
 
 | Time | How it is worked out |
 |---|---|
@@ -116,14 +118,15 @@ The countdown runs to the chosen point. From then until the next prayer starts n
 
 | | The end of its time | The end of the preferred time | The end of the recommended time | Disliked after it |
 |---|---|---|---|---|
-| Lock screen notification, Current prayer widget | Asr ends in | Asr's preferred time ends in | Isha's recommended time ends in | Asr's disliked time starts in |
-| A Current prayer widget under 88 dp tall | Asr ends in | Asr · preferred | Isha · recommended | Asr · disliked in |
+| Lock screen notification | Asr ends in | Asr's preferred time ends in | Isha's recommended time ends in | Asr's disliked time starts in |
+| Current prayer widget, under the countdown | left | left of its preferred time | left of its recommended time | until its disliked time |
+| A Current prayer widget one row high, under the name | time left | preferred time | recommended time | until disliked |
 | The reminder | Asr ends at 4:09 PM | Asr's preferred time ends at 4:09 PM | Isha's recommended time ends at 8:35 PM | Asr's disliked time starts at 4:09 PM |
 | The list, under the prayer | until 4:09 PM | preferred until 4:09 PM | recommended until 8:35 PM | disliked from 4:09 PM |
 | The list, over it while the prayer is current | 1 h 10 min left | 1 h 10 min left of its preferred time | 1 h 10 min left of its recommended time | 1 h 10 min until its disliked time |
 | The bell's menu | 15 minutes before it ends | 15 minutes before its preferred time ends | 15 minutes before its recommended time ends | 15 minutes before its disliked time starts |
 
-Asr left to end at Maghrib, Isha at Fajr, and Isha with midnight taken as the end of its time are worded as every other prayer is. Where a chosen end falls back to the end of the time, as with Hanafi Asr above, it is worded as that too. A widget too low for the longer sentence has the short form on one line.
+Asr left to end at Maghrib, Isha at Fajr, and Isha with midnight taken as the end of its time are worded as every other prayer is. Where a chosen end falls back to the end of the time, as with Hanafi Asr above, it is worded as that too. The widget has the prayer's name alone and says what is counted under the countdown; one row high, in a word or two.
 
 **What the phone does at each time.** Beside every time is an icon that shows what the phone will do about it, and opens the choice when tapped:
 
@@ -154,7 +157,7 @@ Android fixes a notification category's sound when the category is first made, s
 
 **Widgets.** Add them from **Settings → Widgets** in the app, where the “All times” widget is drawn at the top as it looks with the settings under it, or by touching and holding the home screen and choosing Widgets.
 - **All times** (4 × 2 to begin with): tonight's moon, the Hijri date and the day's date, over a table of the day's times in the order they come. The current prayer's row is highlighted, with the time left at its right, and the times that have passed are quieter.
-- **Current prayer** (2 × 1 to begin with): the current prayer, the countdown, and the next prayer's time. It shrinks to one cell, with just the prayer's name over the countdown.
+- **Current prayer** (2 × 1 to begin with): the current prayer's icon and name, the countdown, what it counts, and the day as a band. It shrinks to one cell, with the prayer's name over the countdown and a line of how much of the count has gone by.
 
 Both show more when you make them bigger (touch and hold the widget, then drag its edges):
 
@@ -180,7 +183,20 @@ In both widgets, at every size, each time has the same icon before its name as i
 
 **Colours.** **Settings → Widgets → Theme** chooses the theme for both widgets: Frost (a white pane with blue text and a blue highlight; the default), Cobalt (deep blue with a green highlight), Emerald (the app's own near-black and emerald, as on its icon), See-through (a dark pane the wallpaper shows through), Night (dark blue and gold), Black, Light, Follow the phone, which is Light in light mode and Night in dark mode, or **Your own colours**. Under the choice are the three colours in use, the background, the text and the highlight behind the current prayer, and a slider for how solid the background is. Tapping a colour opens a palette of greys and eleven hues in six shades, and for the background also **Transparent**, which leaves the widget with no background at all; picking one starts from the theme in use, changes that colour and makes the theme your own. The quieter shades are mixed from the text and background colours. In every built-in theme a passed time is quieter than one to come but still well clear of the background; a test holds the contrast. On Android 12 and later the home screen switches "Follow the phone" by itself; before that it changes the next time the widget is drawn.
 
-**Current prayer** adds the day as a band under the countdown at 100 dp tall, the day's date and the Hijri date at 125 dp tall, the table in two columns at 190 dp tall and 220 dp wide, and the table in one column at 290 dp tall and 160 dp wide (with the prayers' ends from 220 dp wide). How many cells that is depends on the phone: two cells are usually 150 to 220 dp tall.
+**Current prayer** is set out from one side, as the card at the top of Today is: the prayer's icon and name, the countdown under it in light figures, and under that what it counts, in the app's own words (**left of its preferred time**, **until it starts**). The name is the prayer's alone and is in the colour of the text. The highlight colour is kept for a prayer whose time is on: its icon and its stretch of the band. While the wait is for the next prayer nothing in the widget is highlighted. By size:
+
+| Size | What it has |
+|---|---|
+| One cell | The name over the countdown, centred; from 56 dp tall a line of how much of the count has gone by, and from 72 dp wide the icon |
+| From 110 dp wide, one row high | Icon and name at one end with a word or two of what is counted under them, the countdown at the other, the band along the bottom |
+| From 84 dp tall | Icon and name, the countdown, what it counts, and the band, one under the other |
+| From 100 dp tall | The next prayer and its time under the band |
+| From 125 dp tall | The day's date and the Hijri date, one under the other |
+| From 220 dp wide | The next prayer and its time at the other end from the name, larger; the two dates on one line under the band from 100 dp tall, and the prayers' icons over the band from 125 dp tall |
+| From 190 dp tall and 220 dp wide | The table in two columns, under the same head and band |
+| From 290 dp tall and 160 dp wide | The table in one column, with the prayers' ends from 220 dp wide |
+
+How many cells that is depends on the phone: two cells are usually 150 to 220 dp tall. In Arabic, whose lines stand taller than Latin ones of the same size, each of these heights is a fifth more, so a line is never added before there is room for it.
 
 On Android 12 and later the app hands the home screen a drawing for each of these sizes and the home screen shows the biggest one that fits, so resizing costs nothing. A home screen that doesn't do that tells the app the new size, and the widget is drawn again once.
 
@@ -197,7 +213,7 @@ Both widgets are also marked as allowed on the lock screen for the devices whose
 - A time set to do something wakes the phone once, at that time.
 - The lock screen notification, set to Always, wakes it at each of the ten times of the day, so it is right the moment the screen lights up. Set to the last 15 minutes, it wakes it twice for each prayer: to put the notification up and to take it down.
 - Widgets never wake the phone. Their alarm waits until the phone is awake anyway, and the countdown inside them is drawn by Android, not by the app.
-- **The band in the Current prayer widget** is the one on the Today page, without the icons: the day from Fajr to Fajr, each prayer a length of it, what has gone by of the current one solid, the rest of it paler, hatched after a point chosen inside Asr's or Isha's time, with a mark at now. It is in the colour of the widget's text, runs from the right in Arabic, and is left out where the widget has the table, which shows the day itself. The mark is where the day had got to when the widget was last drawn, so a widget that shows the band is drawn again every 15 minutes, a hundredth of the band. That redraw waits for the phone to be awake like the others.
+- **The band in the Current prayer widget** is the one on the Today page: the day from Fajr to Fajr, each prayer a length of it, hatched after a point chosen inside Asr's or Isha's time, with a mark at now. It is two pictures, one over the other: the day in the colour of the widget's text, and over it the prayer whose time is on in the highlight colour, what has gone by of it solid and the rest paler. In a wide widget with no table the five prayers' icons are over it, each where its length starts. It runs from the right in Arabic. On Android 12 and later the home screen says how big a widget really is, and the band is drawn to that width; the other sizes are kept for while the widget is being resized, when the band is stretched to fit. The mark is where the day had got to when the widget was last drawn, so a Current prayer widget is drawn again every 15 minutes, a hundredth of the band, unless it is one cell under 56 dp tall, which has no line. That redraw waits for the phone to be awake like the others.
 - The widgets don't use Android's periodic widget refresh, which would wake the phone on a timer.
 
 None of this adds a library: the widgets and notifications use what Android has built in. The app's size is still set almost entirely by the sink detector (about 10 MB as published in 1.51).
