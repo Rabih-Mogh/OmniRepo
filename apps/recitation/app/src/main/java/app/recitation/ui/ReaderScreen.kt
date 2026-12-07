@@ -1888,14 +1888,30 @@ internal fun PlayButton(playing: Boolean, onClick: () -> Unit) {
 private fun TitlePage(surah: Surah, minHeight: Dp, basmalaSize: TextUnit, count: Int = surah.verses) {
     val colors = MaterialTheme.colorScheme
     val arabic = LocalConfiguration.current.locales[0].language == "ar"
+    val quran = !inPassages(surah.number)
+    // Behind a surah's title, in the whole of its space: olive boughs, as a mist of themselves, that come in from off the screen, go round
+    // the name and its lines, and fill what room is left above and below. Where the title stands in its space is told to them as it is
+    // laid out: how far down the rule above the name is, the rule under the name's lines, and the foot of the last line. The adhkar are
+    // not a surah, and have none.
+    val space = remember { TitleSpace() }
     Column(
-        Modifier.fillMaxWidth().heightIn(min = minHeight).padding(horizontal = 16.dp, vertical = 12.dp),
+        Modifier.fillMaxWidth().heightIn(min = minHeight)
+            .onGloballyPositioned { space.block = it }
+            .then(if (quran) Modifier.oliveBoughs(surah.number, { space.name }, { space.lines }, { space.text }).testTag("title-boughs") else Modifier)
+            .padding(horizontal = 16.dp, vertical = 12.dp),
         horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center,
     ) {
+        Column(
+            Modifier.fillMaxWidth().onGloballyPositioned {
+                space.name = space.down(it) ?: return@onGloballyPositioned
+                space.lines = space.name + it.size.height
+                if (!space.basmala) space.text = space.lines
+            },
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
         // The rules are as wide as the rules between the verses below, so the page lines up.
         HeadingRule(Modifier.fillMaxWidth().padding(horizontal = 8.dp))
         SurahTitle(surah, 54.sp, colors.primary, Modifier.padding(top = 12.dp, bottom = 10.dp), withWord = true)
-        val quran = !inPassages(surah.number)
         if (!arabic) {
             Text(stringResource(R.string.name_and_meaning, if (quran) stringResource(R.string.surah_chip, surah.number, surah.latin) else surah.latin, surah.meaning), style = MaterialTheme.typography.titleMedium, textAlign = TextAlign.Center)
         }
@@ -1911,11 +1927,13 @@ private fun TitlePage(surah: Surah, minHeight: Dp, basmalaSize: TextUnit, count:
             style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant, textAlign = TextAlign.Center,
         )
         HeadingRule(Modifier.fillMaxWidth().padding(horizontal = 8.dp))
+        }
         // A surah opens with the basmala: all but At-Tawbah, which has none, and Al-Fatihah,
         // whose first verse it is, so that it isn't on the page twice.
-        if (quran && surah.number != 9 && surah.number != 1) {
+        space.basmala = quran && surah.number != 9 && surah.number != 1
+        if (space.basmala) {
             Text(
-                "\uFDFD", Modifier.fillMaxWidth().padding(top = 18.dp).semantics { contentDescription = Recital.BASMALA },
+                "\uFDFD", Modifier.fillMaxWidth().padding(top = 18.dp).onGloballyPositioned { space.text = (space.down(it) ?: return@onGloballyPositioned) + it.size.height }.semantics { contentDescription = Recital.BASMALA },
                 textAlign = TextAlign.Center, fontFamily = QuranFont, fontSize = basmalaSize, lineHeight = basmalaSize * 2,
                 maxLines = 1, softWrap = false, color = colors.primary,
             )
@@ -2201,4 +2219,21 @@ fun ReaderLoading(failed: Boolean, onRetry: () -> Unit, onBack: () -> Unit) {
 fun clock(ms: Int): String {
     val s = ms / 1000
     return if (s >= 3600) "%d:%02d:%02d".format(s / 3600, s / 60 % 60, s % 60) else "%d:%02d".format(s / 60, s % 60)
+}
+
+/**
+ * Where a surah's title stands in its space, in px from the space's top, as it was last laid
+ * out: the rule above the name, the rule under the name's lines, and the foot of its last
+ * line. They are the same while the page is scrolled, so the boughs are not grown again.
+ */
+private class TitleSpace {
+    /** The space itself, to measure the rest from. */
+    var block: LayoutCoordinates? = null
+
+    /** How far down the space [part] of it begins; null while the space isn't on the page. */
+    fun down(part: LayoutCoordinates): Float? = block?.takeIf { it.isAttached && part.isAttached }?.localPositionOf(part, Offset.Zero)?.y
+    var basmala = false
+    var name by mutableFloatStateOf(0f)
+    var lines by mutableFloatStateOf(0f)
+    var text by mutableFloatStateOf(0f)
 }
