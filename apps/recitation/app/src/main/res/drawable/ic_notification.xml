@@ -1,12 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- The launcher's arch in white for the status bar, with three bars of sound: five would run together at this size. -->
+<!-- The mushaf from the front, in white, for the status bar: its cover with the flower of the run of days left open on it, and its spine beside it. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="24dp" android:height="24dp"
     android:viewportWidth="24" android:viewportHeight="24">
-    <path android:strokeColor="#FFFFFFFF" android:strokeWidth="1.7"
-        android:strokeLineJoin="round" android:strokeLineCap="round"
-        android:pathData="M3.2,22 V11.6 Q3.2,5.6 12,2 Q20.8,5.6 20.8,11.6 V22" />
-    <path android:strokeColor="#FFFFFFFF" android:strokeWidth="1.8"
-        android:strokeLineCap="round"
-        android:pathData="M8.4,12.6 V17.4 M12,9.4 V20.6 M15.6,12.6 V17.4" />
+    <path android:fillColor="#FFFFFFFF" android:fillType="evenOdd"
+        android:pathData="M4.800000000000001,2.2 H16.7 Q18.3,2.2 18.3,3.8000000000000003 V20.2 Q18.3,21.8 16.7,21.8 H4.800000000000001 Q3.2,21.8 3.2,20.2 V3.8000000000000003 Q3.2,2.2 4.800000000000001,2.2 Z M11.00,8.40 L12.05,9.45 L13.55,9.45 L13.55,10.95 L14.60,12.00 L13.55,13.05 L13.55,14.55 L12.05,14.55 L11.00,15.60 L9.95,14.55 L8.45,14.55 L8.45,13.05 L7.40,12.00 L8.45,10.95 L8.45,9.45 L9.95,9.45 Z M12.38,8.67 Q14.36,8.27 13.41,6.18 Q11.27,6.99 12.38,8.67 Z M14.33,10.62 Q16.01,11.73 16.82,9.59 Q14.73,8.64 14.33,10.62 Z M14.33,13.38 Q14.73,15.36 16.82,14.41 Q16.01,12.27 14.33,13.38 Z M12.38,15.33 Q11.27,17.01 13.41,17.82 Q14.36,15.73 12.38,15.33 Z M9.62,15.33 Q7.64,15.73 8.59,17.82 Q10.73,17.01 9.62,15.33 Z M7.67,13.38 Q5.99,12.27 5.18,14.41 Q7.27,15.36 7.67,13.38 Z M7.67,10.62 Q7.27,8.64 5.18,9.59 Q5.99,11.73 7.67,10.62 Z M9.62,8.67 Q10.73,6.99 8.59,6.18 Q7.64,8.27 9.62,8.67 Z M9.25,12.00 a1.75,1.75 0 1 0 3.50,0 a1.75,1.75 0 1 0 -3.50,0 Z M11.00,11.10 L11.90,12.00 L11.00,12.90 L10.10,12.00 Z" />
+    <path android:fillColor="#FFFFFFFF"
+        android:pathData="M20.299999999999997,2.2 H20.5 Q21.4,2.2 21.4,3.1 V20.900000000000002 Q21.4,21.8 20.5,21.8 H20.299999999999997 Q19.4,21.8 19.4,20.900000000000002 V3.1 Q19.4,2.2 20.299999999999997,2.2 Z" />
 </vector>

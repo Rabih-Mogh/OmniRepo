@@ -13,6 +13,7 @@ import app.recitation.ui.OpeningScene
 import app.recitation.ui.RecitationTheme
 import com.github.takahirom.roborazzi.captureRoboImage
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -27,6 +28,19 @@ class OpeningTest {
     val compose = createComposeRule()
 
     private var done = 0
+
+    @Test
+    fun itIsShownOnceEachTimeTheAppIsStartedAfreshHoweverItWasReached() {
+        // From its icon, and from its widget, which names no action.
+        assertTrue(opensWith(android.content.Intent.ACTION_MAIN, shown = false))
+        assertTrue(opensWith(null, shown = false))
+        // Not again while the app stays in memory: turned on its side, or its window made again.
+        assertTrue(!opensWith(android.content.Intent.ACTION_MAIN, shown = true))
+        // Nor when it was opened to do a thing.
+        assertTrue(!opensWith(android.content.Intent.ACTION_SEND, shown = false))
+        assertTrue(!opensWith(app.recitation.player.PlaybackService.OPEN_RECITING, shown = false))
+        assertTrue(!opensWith(app.recitation.prepare.Reminder.OPEN_PRACTICE, shown = false))
+    }
 
     /** Al-Fatihah, Al-Baqarah, Al-Kahf, Ya-Sin and the last part of the Quran: forty surahs. */
     private val heard = setOf(1, 2, 18, 36) + (79..114)

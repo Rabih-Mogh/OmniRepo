@@ -28,6 +28,9 @@ class SurahProgress(val heard: Int = 0, val said: Int = 0, val verses: Int = 0, 
     /** The part of it heard, 0 to 1. */
     val heardShare: Float get() = if (verses > 0) heard.toFloat() / verses else 0f
 
+    /** The part of it said to the phone, 0 to 1: all of it where it was marked completed by hand. */
+    val saidShare: Float get() = if (marked) 1f else if (verses > 0) said.toFloat() / verses else 0f
+
     /** Heard to its end. */
     val heardWhole: Boolean get() = verses > 0 && heard >= verses
 

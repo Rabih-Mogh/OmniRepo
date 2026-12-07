@@ -55,7 +55,7 @@ class StreakWidgetTest {
     /** The widget as the home screen would show it at [widthDp] by [heightDp], kept as a picture. */
     private fun shown(picture: String, summary: Summary, widthDp: Int, heightDp: Int): View {
         val shape = StreakWidgets.shapeOf(widthDp, heightDp)
-        val view = StreakWidgets.views(context, summary, shape).apply(context, FrameLayout(context))
+        val view = StreakWidgets.views(context, summary, shape, widthDp).apply(context, FrameLayout(context))
         val density = context.resources.displayMetrics.density
         val w = (widthDp * density).toInt()
         val h = (heightDp * density).toInt()
@@ -82,6 +82,16 @@ class StreakWidgetTest {
         assertEquals(WidgetShape.TALL, StreakWidgets.shapeOf(249, 100))
         assertEquals(WidgetShape.WIDE, StreakWidgets.shapeOf(250, 100))
         assertEquals(WidgetShape.TALL, StreakWidgets.shapeOf(0, 0))
+    }
+
+    @Test
+    fun theDaysAreNamedInShortWhereThereIsRoomAndByTheirLettersWhereThereIsNot() {
+        val days = java.time.DayOfWeek.entries
+        assertEquals(listOf("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"), StreakWidgets.named(days, java.util.Locale.ENGLISH) { true })
+        assertEquals(listOf("M", "T", "W", "T", "F", "S", "S"), StreakWidgets.named(days, java.util.Locale.ENGLISH) { it.length < 3 })
+        // In Arabic a day's short name is the whole word, which no widget has room for seven of: its letter stands for it.
+        val arabic = StreakWidgets.named(days, java.util.Locale.forLanguageTag("ar")) { it.length < 3 }
+        assertTrue(arabic.toString(), arabic.all { it.length <= 2 } && arabic.toSet().size >= 6)
     }
 
     @Test
@@ -147,6 +157,10 @@ class StreakWidgetTest {
             // The whole week is inside the widget, after the number, with room on both sides of it.
             val count = row.findViewById<View>(R.id.widget_count)
             assertTrue("week from ${week.left} to ${week.right} in ${row.width}, the number ends at ${count.right}", week.left >= count.right && week.right <= row.width && week.width > 0)
+            // It was drawn for the room it has, so it is shown as drawn, not made smaller: the days' names under their marks stay as large as they were written.
+            val density = context.resources.displayMetrics.density
+            assertTrue("drawn ${week.drawable.intrinsicWidth} x ${week.drawable.intrinsicHeight} in ${week.width} x ${week.height}", week.drawable.intrinsicWidth <= week.width && week.drawable.intrinsicHeight <= week.height)
+            assertTrue("${week.drawable.intrinsicHeight}", week.drawable.intrinsicHeight > 20 * density)
             // What the number counts is said to a screen reader, there being no room to write it.
             assertNull(row.findViewById<View>(R.id.widget_label))
             assertEquals("12 days in a row. Today counts.", row.contentDescription.toString())

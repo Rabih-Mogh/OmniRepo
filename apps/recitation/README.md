@@ -41,12 +41,15 @@ while the surah is being worked on, an hourglass while it waits its turn, and th
 bars followed by dots when the listening was left off part-way.
 
 That is what the app has done with a surah. What the reader has done with it is a mark of
-its own at the far end of its row (`SurahMark` in `ui/Khatma.kt`): the eight-pointed star.
-The star is the listening: it fills from its foot as the surah's verses are heard, and is
-gold when all of them have been. Its heart is the completing: a ring once reciting the
-surah to the phone has begun, and the ring with the dot in it once every verse has been
-recited, or the reader has marked the surah completed by hand. A surah nothing has been
-done with has no mark. A long press on a surah brings up where it stands (verses heard,
+its own at the far end of its row (`SurahMark` in `ui/Khatma.kt`): a flower of two rings,
+read as a chart that goes round is. The outer ring is the listening: eight petals that
+turn gold from the top round, clockwise, as far as the surah's verses have been heard, all
+eight when all have. The inner ring is the completing: an arc that grows the same way as
+the surah is recited to the phone, and closes into a ring with the dot in it once every
+verse has been recited, or the reader has marked the surah completed by hand. What isn't
+gold yet is in faint line. A surah nothing has been done with has no mark. (In 1.118 the
+mark was the eight-pointed star filling from its foot, with a ring and a dot at its heart:
+how far the listening had got was hard to read off it.) A long press on a surah brings up where it stands (verses heard,
 verses recited), **Mark as completed** for one read or recited away from the phone,
 **Clear this surah's marks** (asked for twice, since it can't be put back), and what the
 marks mean. At the head of the list are the khatma on a line (which it is, how many surahs
@@ -65,9 +68,11 @@ is now one more of its surah said (not one recited for an exercise on a single r
 (`Listening`, `SurahProgress`, `Khatma` and `Stats.newKhatma` in `data/Stats.kt`).
 
 The tab showing, at the
-bottom of the first screen, has a short line at the top edge of the bar, and is bright where the others are faint.
-Verse numbers sit in an eight-point
-star. A verse's words are laid out as blocks that share the verse's whole width between
+bottom of the first screen, has its icon in a soft pill, lighter than the bar, and its name in bold; the others are faint.
+(Until 1.118 it had a short line at the top edge of the bar, which was easy to miss.)
+A verse's number sits in the flower the run of days is drawn with: the eight-pointed star
+in line, the number at its heart, and a petal between each two of its points (until 1.118
+the star alone, as two crossed squares; `StarNumber` in `ui/Ornaments.kt`). A verse's words are laid out as blocks that share the verse's whole width between
 them, touching one another and stopping a small margin short of the screen's edges; the
 block of the word being recited, its meaning included, is filled in the app's colour,
 with no line round it; on a verse's first and last rows the fill reaches the rules above
@@ -106,14 +111,14 @@ of days and the search button at the far end:
   translation. Words are searched in the surahs already on the phone. Tapping a result
   opens the surah, at the verse found.
 
-Below it are four tabs, at the bottom: Quran, Adhkar, Practise and Progress. (There were
-five until 1.109: Saved had a tab of its own, and Progress was called Stats.)
+Below it are five tabs, at the bottom: Quran, Adhkar, Saved, Practise and Progress. (In
+1.116 to 1.118 there were four, and what was saved was a third list of the Quran's page.)
 
-**Quran** has three lists, named at its top with a line under the one showing: **Surahs**,
-**Playlists** (where the Quran's recitations come from, see below) and **Saved** (the
-pins, the verses saved for later and the collections, see
-[Pins and collections](#pins-and-collections)). The adhkar are never among them: they have
-their own tab. Surahs lists the 114 surahs, under a card that offers to **move to last read**: the
+**Quran** has two lists, on one rounded track at its top with the one showing filled in the
+app's colour: **Surahs** and **Playlists** (where the Quran's recitations come from, see
+below). (Until 1.118 they were words with a line under the one showing.) The adhkar are
+never among them: they have their own tab. **Saved** is the pins, the verses saved for
+later and the collections (see [Pins and collections](#pins-and-collections)). Surahs lists the 114 surahs, under a card that offers to **move to last read**: the
 surah and verse where the last recitation was left. Tap one to read it, whether or not a recitation of it has
 been downloaded; a play mark shows the ones that have. The bar at the bottom of a surah
 says how its recitation stands (none in the playlists, not downloaded, downloading,
@@ -161,7 +166,11 @@ seven days marked as on the card. Made wide, it also says whether today counts y
 one row high and three cells or more across (from 180 dp), it is the ornament, the number
 and the seven days side by side, the days drawn smaller where the row is short of room;
 one row high and narrower than that, it is the ornament beside the number. (Until 1.117 a
-widget of one row never had the days, however wide.) A tap opens the app. It is in the colours of the app's top bar, light or dark
+widget of one row never had the days, however wide.) Wherever the seven days are shown,
+each is named under its mark, today's name the brighter: in short ("Mon") where a day has
+room for it, and by its letter where it hasn't, as in Arabic, where a day's short name is
+the whole word. The week is drawn for the width the widget has, so its names are never
+shrunk with it: in a short row the days stand closer and their marks are smaller. A tap opens the app. It is in the colours of the app's top bar, light or dark
 as the app is set. It is drawn again when a day begins to count and with every verse
 recited, when the app is opened, at the start of each day (by an alarm that doesn't wake
 the phone), when the clock, its zone or the phone's language changes, and every six hours
@@ -1310,7 +1319,7 @@ its translation under it, and where it is from.
   colour of its own, since saving for later is what is done most and in passing.)
 - **A collection** is a set of verses the reader names; a verse can be in several, and
   shows a bookmark on its rule.
-- **Saved**, the third list of the Quran's page, has the three apart, each under its mark:
+- **Saved**, on its own tab, has the three apart, each under its mark:
   every pin with the verse it is on, every verse saved for later by itself, and every
   collection. Tapping a pin, a verse saved for later, or a verse inside a collection opens
   its surah at that verse; if a recitation of the surah is loaded, it is moved to that
@@ -1356,10 +1365,23 @@ a second from a little to the side reading goes to (`ScreenEntering` in `ui/App.
 it is drawn while it does, the screen left being gone at once, so nothing of a screen runs
 beside its successor. With the phone's animations turned off, a screen is simply there.
 
-The launcher icon was touched up in 1.117: the arch is four deep where it was six, so the
-nearer pillar no longer shows so much of its side that it looks twice the other, and the
-star on the mushaf's cover has the calligrapher's dot at its heart, as the star for the
-run of days has.
+The launcher icon was touched up in 1.117 (the arch four deep where it was six, and the
+calligrapher's dot at the heart of the star on the mushaf's cover), and retouched in 1.122.
+Until then the arch was drawn so large that a launcher showed only pieces of it, a pillar
+at one side and a curve at the other, with the floor's edge cutting across behind the
+book: at the size of an icon they read as odd teal shapes round a small book. Now the
+whole of it is inside what a launcher shows: the arch stands behind the mushaf as a niche
+does, so the book and its stand are seen whole in front of it, on a small round floor of
+their own with the dark all round. The one-colour icon for Android's themed icons is the
+same drawing (`retouch.py` beside `launcher_icon.py`, which draws both).
+
+The icon in the status bar and on the app's notices (a recitation playing, the listening,
+the daily reminder) was still the arch with three bars of sound, from the icon the app had
+before its mushaf. It is now the mushaf alone, seen from the front: its cover, with the
+flower the run of days is drawn with left open on it (the eight-pointed star with its round
+window and the dot at its heart, and the petals between its points), and its spine beside
+the cover, at the side an Arabic book has it, so that it reads as a book and not a card
+(`drawable/ic_notification.xml`).
 
 The screen the phone shows while the app starts (from Android 12: the app's icon on a
 screen of its own) is the colour the icon stands on, by day and by night, so the icon is
@@ -1381,9 +1403,14 @@ It begins with the icon exactly as large, and where, the phone's starting screen
 seen to move, where it used to cut to the app. The icon then draws back a little over 0.6 s
 and is seen whole, the stars come out around it one after another over 0.8 s, the nearest
 first, and the name comes up. After 1.6 s the whole fades away over the first page, which
-has been drawing itself underneath; a touch sends it away at once. It is shown only when
-the app is opened from its icon: not when the phone is turned, nor when the app is opened
-by a playlist shared to it or by a notice pressed. On a screen with little height (a phone
+has been drawing itself underneath; a touch sends it away at once. It is shown once each
+time the app is started afresh, however it was reached (its icon, its widget, the phone
+bringing it back after putting it away): not when the phone is only turned, nor when the
+app is opened by a playlist shared to it or by a notice pressed. (In 1.117 and 1.118 it
+was shown only where the app's window was made new from its icon; but the icon brings back
+the window the app already has, and a window the phone makes again after putting the app
+away is not a new one, so after the first time it was hardly ever seen. `opensWith` in
+`MainActivity.kt`.) On a screen with little height (a phone
 on its side) the sky is smaller, so the name still stands under it. With the phone's
 animations turned off, everything is simply there for that time.
 

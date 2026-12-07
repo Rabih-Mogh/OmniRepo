@@ -1,5 +1,7 @@
 package app.recitation.ui
 
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Box
@@ -75,9 +77,11 @@ fun SurahTitle(surah: Surah, size: TextUnit, color: Color, modifier: Modifier = 
 }
 
 /**
- * A number inside the eight-point star made of two crossed squares: a verse's number. The
- * star is solid, in [ground] (the page's colour unless told otherwise), so whatever lies
- * behind it doesn't show through between its lines.
+ * A verse's number in the flower the run of days is drawn with: the eight-pointed star
+ * with the number at its heart, and a petal between each two of its points. The star is
+ * drawn in line and is solid inside, in [ground] (the page's colour unless told
+ * otherwise), so whatever lies behind it doesn't show through; its petals are filled.
+ * (Until 1.118 it was the star alone, as two crossed squares.)
  */
 @Composable
 fun StarNumber(
@@ -89,15 +93,39 @@ fun StarNumber(
 ) {
     Box(modifier.size(size), contentAlignment = Alignment.Center) {
         Canvas(Modifier.size(size)) {
-            val side = this.size.minDimension * 0.62f
-            val corner = Offset((this.size.width - side) / 2, (this.size.height - side) / 2)
-            val stroke = Stroke(1.3.dp.toPx())
-            drawRect(ground, corner, Size(side, side))
-            rotate(45f) { drawRect(ground, corner, Size(side, side)) }
-            drawRect(color, corner, Size(side, side), style = stroke)
-            rotate(45f) { drawRect(color, corner, Size(side, side), style = stroke) }
+            val reach = this.size.minDimension / 2
+            val cx = this.size.width / 2
+            val cy = this.size.height / 2
+            // The star is most of it, so that a number of three figures has room at its heart; the petals stand in
+            // the hollows between its points, clear of its line.
+            val star = eightPointed(cx, cy, reach * STAR_OF_FLOWER)
+            drawPath(star, ground)
+            drawPath(star, color, style = Stroke(1.3.dp.toPx(), join = StrokeJoin.Round))
+            for (k in 0 until 8) drawPath(petalOf(cx, cy, k * 45f + 22.5f, reach * 0.67f, reach, 0.56f), color)
         }
         Text(stringResource(R.string.number, number), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurface)
+    }
+}
+
+/** How far the star's points reach in a verse's number, as a part of the whole flower. */
+private const val STAR_OF_FLOWER = 0.78f
+
+/** A petal drawn to a point, from [from] to [to] out from ([cx], [cy]) along [turned] degrees from straight up; [fat] is its width against its length. */
+internal fun petalOf(cx: Float, cy: Float, turned: Float, from: Float, to: Float, fat: Float): Path {
+    val a = Math.toRadians(turned.toDouble())
+    val outX = kotlin.math.sin(a).toFloat()
+    val outY = -kotlin.math.cos(a).toFloat()
+    val length = to - from
+    val baseX = cx + outX * from
+    val baseY = cy + outY * from
+    // Widest a little below its middle.
+    val midX = baseX + outX * length * 0.42f
+    val midY = baseY + outY * length * 0.42f
+    return Path().apply {
+        moveTo(baseX, baseY)
+        quadraticBezierTo(midX - outY * length * fat, midY + outX * length * fat, cx + outX * to, cy + outY * to)
+        quadraticBezierTo(midX + outY * length * fat, midY - outX * length * fat, baseX, baseY)
+        close()
     }
 }
 

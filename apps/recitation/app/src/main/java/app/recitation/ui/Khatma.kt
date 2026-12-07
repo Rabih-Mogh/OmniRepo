@@ -37,6 +37,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeJoin
@@ -72,46 +76,71 @@ import java.time.format.FormatStyle
  *
  * What the app has done with a surah (its recitation downloaded, listened through, lined
  * up) is said by its number and the bars under it. What the reader has done with it is
- * said by a mark of its own, at the far end of its row: the eight-pointed star a verse's
- * number is written in. The star is the listening: it fills from its foot as the surah's
- * verses are heard, and is gold when all of them have been. Its heart is the completing:
- * a ring once reciting the surah to the phone has begun, and the ring with the
- * calligrapher's dot in it once every verse has been recited, or the reader has marked the
- * surah completed by hand. A surah nothing has been done with has no mark at all.
+ * said by a mark of its own, at the far end of its row: a flower of two rings, read as a
+ * chart that goes round is. The outer ring is the listening: eight petals that turn gold
+ * from the top round, clockwise, as far as the surah's verses have been heard, all eight
+ * when all have. The inner ring is the completing: an arc that grows the same way as the
+ * surah is recited to the phone, and closes into a ring with the calligrapher's dot in it
+ * once every verse has been recited, or the reader has marked the surah completed by
+ * hand. A surah nothing has been done with has no mark at all. (In 1.118 the mark was the
+ * eight-pointed star, filling from its foot, with a ring and a dot at its heart.)
  *
  * The marks are of the khatma the reader is in. Starting a new one clears them all.
  */
 
-/** The reader's mark on a surah, [size] across: nothing at all until something has been done with it. */
+/** The reader's mark on a surah, [size] across: nothing at all until something has been done with it, unless [always], which draws it empty. */
 @Composable
-fun SurahMark(progress: SurahProgress, modifier: Modifier = Modifier, size: Dp = 22.dp, ground: Color = MaterialTheme.colorScheme.background) {
+fun SurahMark(progress: SurahProgress, modifier: Modifier = Modifier, size: Dp = 22.dp, always: Boolean = false) {
     val gold = gilding()
-    Canvas(modifier.size(size)) { surahMark(this.size.width / 2, this.size.height / 2, this.size.minDimension / 2, progress, gold, ground) }
+    // What isn't gold yet is to be seen, but quietly: the outline's colour, thinned.
+    val faint = MaterialTheme.colorScheme.outline.copy(alpha = 0.6f)
+    Canvas(modifier.size(size)) { surahMark(this.size.width / 2, this.size.height / 2, this.size.minDimension / 2, progress, gold, faint, always) }
 }
 
 /**
- * The mark itself, its points [r] from ([cx], [cy]); [ground] is what it is drawn on, which
- * shows through its heart. A surah heard in part never looks whole: its star stops short of full.
+ * The mark itself, its petals reaching [r] from ([cx], [cy]): what isn't gold yet is drawn
+ * in [faint] line. A surah heard in part never looks whole: its gold stops short of the turn.
  */
-internal fun DrawScope.surahMark(cx: Float, cy: Float, r: Float, progress: SurahProgress, gold: Color, ground: Color) {
-    if (!progress.begun) return
-    val star = eightPointed(cx, cy, r)
-    if (progress.heardWhole) {
-        drawPath(star, gold)
-    } else {
-        if (progress.heard > 0) {
-            val share = progress.heardShare.coerceIn(0.12f, 0.85f)
-            clipRect(top = cy + r - 2 * r * share) { drawPath(star, gold) }
+internal fun DrawScope.surahMark(cx: Float, cy: Float, r: Float, progress: SurahProgress, gold: Color, faint: Color, always: Boolean = false) {
+    if (!progress.begun && !always) return
+    // The outer ring: eight petals, gold round from the top as far as the listening has got.
+    val petals = Path().apply { for (k in 0 until 8) addPath(petalOf(cx, cy, k * 45f, r * 0.56f, r, 0.74f)) }
+    val line = maxOf(1.dp.toPx(), r * 0.085f)
+    drawPath(petals, faint, style = Stroke(line, join = StrokeJoin.Round))
+    if (progress.heard > 0) {
+        val share = if (progress.heardWhole) 1f else progress.heardShare.coerceIn(0.04f, 0.94f)
+        clipPath(turn(cx, cy, r * 1.2f, share)) {
+            drawPath(petals, gold)
+            drawPath(petals, gold, style = Stroke(line, join = StrokeJoin.Round))
         }
-        drawPath(star, gold, style = Stroke(maxOf(1.dp.toPx(), r * 0.11f), join = StrokeJoin.Round))
     }
-    if (progress.completing != Completing.NONE) {
-        drawCircle(ground, r * 0.43f, Offset(cx, cy))
-        if (!progress.heardWhole) drawCircle(gold, r * 0.43f, Offset(cx, cy), style = Stroke(maxOf(1.dp.toPx(), r * 0.09f)))
-        if (progress.completing == Completing.WHOLE) {
-            val dot = r * 0.23f
+    // The inner ring: an arc for the reciting, which closes with the dot in it when the surah is completed.
+    val ring = r * 0.36f
+    val width = maxOf(1.4.dp.toPx(), r * 0.13f)
+    drawCircle(faint, ring, Offset(cx, cy), style = Stroke(width * 0.6f))
+    when (progress.completing) {
+        Completing.NONE -> {}
+        Completing.BEGUN -> drawArc(
+            gold, -90f, 360f * progress.saidShare.coerceIn(0.06f, 0.92f), false, Offset(cx - ring, cy - ring), Size(ring * 2, ring * 2),
+            style = Stroke(width, cap = StrokeCap.Round),
+        )
+        Completing.WHOLE -> {
+            drawCircle(gold, ring, Offset(cx, cy), style = Stroke(width))
+            val dot = r * 0.15f
             drawPath(Path().apply { moveTo(cx, cy - dot); lineTo(cx + dot, cy); lineTo(cx, cy + dot); lineTo(cx - dot, cy); close() }, gold)
         }
+    }
+}
+
+/** The part of a circle of [reach] round ([cx], [cy]) from straight up round to [share] of a turn, clockwise. */
+private fun turn(cx: Float, cy: Float, reach: Float, share: Float): Path = Path().apply {
+    if (share >= 1f) {
+        addOval(Rect(cx - reach, cy - reach, cx + reach, cy + reach))
+    } else {
+        moveTo(cx, cy)
+        lineTo(cx, cy - reach)
+        arcTo(Rect(cx - reach, cy - reach, cx + reach, cy + reach), -90f, 360f * share, false)
+        close()
     }
 }
 
@@ -207,7 +236,7 @@ fun SurahFilters(filter: SurahFilter, listening: Listening, onFilter: (SurahFilt
 
 /** What the marks mean: one line for each thing a mark can say. */
 @Composable
-fun MarkLegend(modifier: Modifier = Modifier, ground: Color = MaterialTheme.colorScheme.background) {
+fun MarkLegend(modifier: Modifier = Modifier) {
     val lines = listOf(
         SurahProgress(1, 0, 2) to R.string.legend_fills,
         SurahProgress(2, 0, 2) to R.string.legend_heard,
@@ -217,7 +246,7 @@ fun MarkLegend(modifier: Modifier = Modifier, ground: Color = MaterialTheme.colo
     Column(modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
         for ((progress, says) in lines) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                SurahMark(progress, size = 18.dp, ground = ground)
+                SurahMark(progress, size = 18.dp)
                 Spacer(Modifier.width(12.dp))
                 Text(stringResource(says), style = MaterialTheme.typography.bodyMedium)
             }
@@ -241,11 +270,8 @@ fun SurahSheet(surah: Surah, progress: SurahProgress, onMark: (Boolean) -> Unit,
         text = {
             Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState())) {
                 Row(Modifier.padding(horizontal = 24.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                    // Where there is no mark yet, the place of one: the star as it is before anything fills it.
-                    Box(Modifier.size(32.dp), contentAlignment = Alignment.Center) {
-                        if (progress.begun) SurahMark(progress, size = 32.dp, ground = ground)
-                        else Canvas(Modifier.size(32.dp)) { drawPath(eightPointed(size.width / 2, size.height / 2, size.minDimension / 2), colors.outlineVariant, style = Stroke(1.2.dp.toPx(), join = StrokeJoin.Round)) }
-                    }
+                    // Where there is no mark yet, the flower as it is before anything is gold in it.
+                    SurahMark(progress, size = 34.dp, always = true)
                     Spacer(Modifier.width(16.dp))
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                         Share(stringResource(R.string.surah_heard_of, progress.heard, progress.verses), progress.heardShare)
@@ -262,7 +288,7 @@ fun SurahSheet(surah: Surah, progress: SurahProgress, onMark: (Boolean) -> Unit,
                     SheetRow(
                         if (progress.marked) stringResource(R.string.unmark_completed) else stringResource(R.string.mark_completed),
                         if (progress.marked) null else stringResource(R.string.mark_completed_note), "surah-mark",
-                        lead = { SurahMark(SurahProgress(2, 2, 2), size = 22.dp, ground = ground) },
+                        lead = { SurahMark(SurahProgress(2, 2, 2), size = 22.dp) },
                     ) { onMark(!progress.marked) }
                 }
                 if (progress.begun) {
@@ -274,7 +300,7 @@ fun SurahSheet(surah: Surah, progress: SurahProgress, onMark: (Boolean) -> Unit,
                 }
                 HorizontalDivider(Modifier.padding(vertical = 8.dp), color = colors.outlineVariant)
                 Text(stringResource(R.string.marks_mean), Modifier.padding(horizontal = 24.dp, vertical = 6.dp), style = MaterialTheme.typography.titleSmall, color = colors.primary)
-                MarkLegend(Modifier.padding(horizontal = 24.dp).padding(bottom = 8.dp), ground = ground)
+                MarkLegend(Modifier.padding(horizontal = 24.dp).padding(bottom = 8.dp))
             }
         },
         confirmButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.close)) } },
@@ -337,6 +363,7 @@ fun KhatmaCard(listening: Listening, has: Set<Int>, onNew: () -> Unit, modifier:
             val says = stringResource(R.string.stats_surahs_heard, heard, SURAHS.size)
             val dot = colors.primary
             val faint = colors.outlineVariant
+            val unlit = colors.outline.copy(alpha = 0.6f)
             Canvas(Modifier.fillMaxWidth().padding(vertical = 10.dp).aspectRatio(12f / 10f).testTag("surah-stars").clearAndSetSemantics { contentDescription = says }) {
                 val cell = size.width / 12
                 val rtl = layoutDirection == LayoutDirection.Rtl
@@ -345,12 +372,12 @@ fun KhatmaCard(listening: Listening, has: Set<Int>, onNew: () -> Unit, modifier:
                     val x = (if (rtl) 11 - column else column) * cell + cell / 2
                     val y = ((surah.number - 1) / 12) * cell + cell / 2
                     val progress = listening.progress(surah.number)
-                    if (progress.begun) surahMark(x, y, cell * 0.36f, progress, gold, ground)
+                    if (progress.begun) surahMark(x, y, cell * 0.38f, progress, gold, unlit)
                     else drawCircle(if (surah.number in has) dot else faint, cell * 0.07f, Offset(x, y))
                 }
             }
             Text(stringResource(R.string.stats_verses_heard, listening.heard.values.sumOf { it.size }, allVerses), style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant)
-            MarkLegend(Modifier.padding(vertical = 8.dp), ground = ground)
+            MarkLegend(Modifier.padding(vertical = 8.dp))
             ThemeButton(stringResource(R.string.khatma_new), onNew, Modifier.fillMaxWidth().testTag("khatma-new"), filled = listening.khatmaWhole)
             // The ones before, the last first.
             for (one in listening.past.asReversed()) PastKhatma(one)

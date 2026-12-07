@@ -941,8 +941,8 @@
     <string name="clear_surah">Clear this surah\'s marks</string>
     <string name="clear_surah_sure">Press again to clear: it can\'t be put back</string>
     <string name="marks_mean">What the marks mean</string>
-    <string name="legend_fills">The star fills as its verses are heard</string>
+    <string name="legend_fills">The petals turn gold, round from the top, as its verses are heard</string>
     <string name="legend_heard">Heard to its end</string>
-    <string name="legend_begun">Reciting it has begun</string>
+    <string name="legend_begun">The inner ring grows as you recite it</string>
     <string name="legend_completed">Completed: recited in full, or marked by you</string>
 </resources>

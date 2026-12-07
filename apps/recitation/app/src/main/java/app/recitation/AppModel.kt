@@ -160,7 +160,7 @@ class AppModel(app: Application) : AndroidViewModel(app) {
     var screen by mutableStateOf<Screen>(Screen.Home)
         private set
 
-    /** The tab of the first screen: 0 the Quran, 1 the playlists, 2 the pins and collections, 3 the stats. */
+    /** The tab of the first screen: 0 the Quran's surahs, 1 its playlists, 2 what was saved, 3 the progress, 4 practising, 5 the adhkar. */
     var tab by mutableIntStateOf(0)
 
     /** What is typed in the search box; null when it isn't open. */

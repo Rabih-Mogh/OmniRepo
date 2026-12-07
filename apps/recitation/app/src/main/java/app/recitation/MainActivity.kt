@@ -20,7 +20,6 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.core.view.WindowCompat
@@ -61,11 +60,13 @@ class MainActivity : ComponentActivity() {
         // The widget on the home screen, if there is one, as things stand now.
         runCatching { StreakWidgets.refresh(applicationContext) }
         if (savedInstanceState == null) shared(intent)
-        // Opened from its icon, the app begins with its opening, the sky of surahs; not when it comes back turned
-        // on its side, nor when it was opened to do something (a playlist shared, a notice pressed).
-        val opens = savedInstanceState == null && intent?.action == Intent.ACTION_MAIN
+        // Each time the app is started afresh it begins with its opening, the sky of surahs, however it was reached
+        // (its icon, its widget, the phone bringing it back after putting it away); not when it is only turned on
+        // its side, nor when it was opened to do something (a playlist shared, a notice pressed).
+        val opens = opensWith(intent?.action, openingShown)
+        openingShown = true
         setContent {
-            var opening by rememberSaveable { mutableStateOf(opens) }
+            var opening by remember { mutableStateOf(opens) }
             val arabic = LocalConfiguration.current.locales[0].language == "ar"
             val choices = remember { Choices(applicationContext, arabic) }
             // Light or dark as the reader chose in the menu; as the phone is set, until they do.
@@ -153,3 +154,19 @@ class MainActivity : ComponentActivity() {
 
 /** How long the starting screen takes to fade away over the app's first page, in ms. */
 private const val STARTING_FADE_MS = 280L
+
+/** Whether the opening has been shown since the app was last started: kept for as long as the app stays in the phone's memory. */
+private var openingShown = false
+
+/**
+ * Whether the app's window, as it is made, begins with the opening: once for each time the
+ * app is started afresh ([shown] is whether it has been since then), unless it was opened
+ * to do a thing ([action]): a playlist shared to it, or a notice pressed.
+ *
+ * (In 1.117 and 1.118 it was shown only where the window was made new from the app's icon.
+ * But the icon brings back the window the app already has, and when the phone has put the
+ * app away meanwhile it makes that window again from what it kept of it, which is not a
+ * new one: so after the first time the opening was hardly ever seen.)
+ */
+internal fun opensWith(action: String?, shown: Boolean): Boolean =
+    !shown && action != Intent.ACTION_SEND && action != PlaybackService.OPEN_RECITING && action != Reminder.OPEN_PRACTICE

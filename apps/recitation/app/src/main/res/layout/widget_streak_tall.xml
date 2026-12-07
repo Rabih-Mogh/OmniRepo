@@ -47,9 +47,9 @@
     <ImageView
         android:id="@+id/widget_week"
         android:layout_width="match_parent"
-        android:layout_height="16dp"
+        android:layout_height="wrap_content"
         android:layout_marginTop="6dp"
         android:importantForAccessibility="no"
-        android:scaleType="fitCenter"
+        android:scaleType="centerInside"
         android:src="@drawable/widget_week_preview" />
 </LinearLayout>
