@@ -382,16 +382,16 @@
     <string name="now_recommended_until">%1$s\'s recommended time until %2$s</string>
     <string name="now_disliked_from">%1$s\'s disliked time from %2$s</string>
     <string name="now_at">%1$s at %2$s</string>
-    <string name="widgets_intro">Two widgets for the home screen: every time of the day as a table, and the current prayer with its countdown. Make a widget bigger and it shows more: the next prayer, when each prayer ends, the times that notify you, and the next alarm.</string>
+    <string name="widgets_intro">One widget for the home screen. From four cells by two it is every time of the day as a table; smaller than that it is the current prayer with its countdown. Make it bigger and it shows more: the next prayer, when each prayer ends, and the next alarm.</string>
     <string name="widget_times_name">All times</string>
-    <string name="widget_times_description">Every prayer time of the day as a table, the optional ones included. Make it bigger to see more</string>
+    <string name="widget_times_description">Every prayer time of the day as a table, the optional ones included. Make it bigger to see more, or smaller for the current prayer alone</string>
     <string name="widget_now_name">Current prayer</string>
-    <string name="widget_now_description">The current prayer and a countdown of the time it has left. Make it bigger to see the day\'s times</string>
-    <string name="widget_add_times">Add the “All times” widget</string>
-    <string name="widget_add_now">Add the “Current prayer” widget</string>
+    <string name="widget_now_description">The current prayer and a countdown of the time it has left. Make it bigger for the table of the day\'s times</string>
+    <string name="widget_add_times">Add it as “All times”, four cells by two</string>
+    <string name="widget_add_now">Add it as “Current prayer”, two cells by one</string>
     <string name="widget_add_by_hand">Touch and hold an empty spot on the home screen, choose Widgets, then Prayer Times.</string>
     <string name="widget_set_location">Open Prayer Times to set your location</string>
-    <string name="widget_times">Times in the widgets</string>
+    <string name="widget_times">Times in the widget</string>
     <string name="widget_theme">Theme</string>
     <string name="widget_theme_night">Night: the app\'s blue and gold</string>
     <string name="widget_theme_black">Black</string>
@@ -458,7 +458,7 @@
     <!-- %1$s and %2$s are lengths of time, e.g. "10 minutes". -->
     <string name="settings_reminders_summary">%1$s before a time starts, %2$s before a prayer ends</string>
     <string name="about_times_summary">What the icons and the optional times mean</string>
-    <string name="widget_preview">How the “All times” widget looks with these settings</string>
+    <string name="widget_preview">How the widget looks with these settings, at four cells by two</string>
     <string name="widget_colours">Colours</string>
     <string name="widget_add">Add to the home screen</string>
     <string name="widget_theme_emerald">Emerald: the app\'s own colours</string>

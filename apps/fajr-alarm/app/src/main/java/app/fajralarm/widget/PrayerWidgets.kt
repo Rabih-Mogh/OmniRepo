@@ -38,15 +38,19 @@ import java.time.format.DateTimeFormatter
 import java.time.format.DecimalStyle
 import java.util.Locale
 
-/** The home screen widget with every time of the day. */
+/**
+ * The home screen widget as the widget list has it starting four cells by two, "All times":
+ * the table of every time of the day. It and [CurrentPrayerWidget] were two widgets and are
+ * one now, listed for its two starting sizes: each resizes to every size the other has.
+ */
 class PrayerTimesWidget : PrayerWidget()
 
-/** The home screen widget with the current prayer and its countdown. */
+/** The same widget as the list has it starting two cells by one, "Current prayer": the current prayer and its countdown. */
 class CurrentPrayerWidget : PrayerWidget()
 
 /**
- * Both widgets are drawn by [PrayerWidgets] from [PrayerTicker.refresh], which also
- * keeps them on the right prayer as the day goes on.
+ * The widget is drawn by [PrayerWidgets] from [PrayerTicker.refresh], which also
+ * keeps it on the right prayer as the day goes on.
  */
 abstract class PrayerWidget : AppWidgetProvider() {
     override fun onUpdate(context: Context, manager: AppWidgetManager, ids: IntArray) = PrayerTicker.refresh(context)
@@ -61,14 +65,19 @@ abstract class PrayerWidget : AppWidgetProvider() {
 }
 
 /**
- * Draws the widgets. Each one shows the table of the day's times, and more of it the
- * bigger it is made: [TIMES_SIZES] and [CURRENT_SIZES] are the sizes where something
- * is added, and what is added is decided from the size alone. The colours come from
- * the theme chosen in the settings.
+ * Draws the widget. There is one: from four cells by two it is the table of every time of
+ * the day, "All times" ([timesViews]), and smaller than that the current prayer and its
+ * countdown ([currentViews]). It shows more the bigger it is made: [SIZES] are sizes
+ * where something is added, and what is added is decided from the size alone. The
+ * colours come from the theme chosen in the settings.
  */
 object PrayerWidgets {
 
     private const val REQ_OPEN = 23
+
+    // From 220dp wide and 110dp tall the widget is "All times", the table of every time.
+    private const val ALL_TIMES_WIDTH = 220f
+    private const val ALL_TIMES_HEIGHT = 110f
 
     // "All times", by height: under 250dp the ten times sit in two columns, from
     // 250dp in one. 170dp adds a countdown to the next prayer where the current one ends
@@ -89,21 +98,16 @@ object PrayerWidgets {
     private const val ROOMY_TWO_COLUMNS = 360f
     private const val ROOMY_ONE_COLUMN = 280f
     private const val FULL_RANGE_WIDTH = 340f
-    internal val TIMES_SIZES = listOf(110f, ROOMIER_ROWS_HEIGHT, NEXT_LINE_HEIGHT).flatMap { height ->
-        listOf(220f, YEAR_WIDTH, ROOMY_TWO_COLUMNS).map { SizeF(it, height) }
-    } + listOf(ONE_COLUMN_HEIGHT, FOOTER_HEIGHT).flatMap { height ->
-        listOf(220f, ROOMY_ONE_COLUMN, FULL_RANGE_WIDTH).map { SizeF(it, height) }
-    }
-
-    // "Current prayer": everything starts from one side. One cell holds the prayer's name,
+    // Smaller than "All times" it is "Current prayer": everything starts from one side. One cell holds the prayer's name,
     // the countdown and, from 56dp tall, a line of how much of what is counted has gone by;
     // from 72dp wide the prayer's icon too. From 110dp wide it has the day as a band: one
     // row high the name and the countdown side by side over it, and from 84dp tall the
     // name, the countdown and what it counts one under the other. From 100dp tall there is
     // a line under the band, the next prayer, and from 125dp the two dates. From 220dp wide
     // the next prayer is at the other end from the name, the two dates share the line under
-    // the band, and from 125dp tall the prayers' icons are over it. Then the table: in two
-    // columns where it is 220dp wide, in one from 290dp tall.
+    // the band. Two cells wide and from 290dp tall it has the table under its countdown, in
+    // one column. (Drawn on its own, as a test may, it carries on past 110dp tall where it
+    // is 220dp wide: the prayers' icons over the band from 125dp, then the table in two columns.)
     private const val CURRENT_BAND_WIDTH = 110f
     private const val CURRENT_CELL_LINE_HEIGHT = 56f
     private const val CURRENT_CELL_ICON_WIDTH = 72f
@@ -116,22 +120,31 @@ object PrayerWidgets {
     private const val CURRENT_ONE_COLUMN_WIDTH = 160f
     // The Hijri date has its year where the two dates and it fit on one line.
     private const val CURRENT_YEAR_WIDTH = 300f
-    internal val CURRENT_SIZES = listOf(
+    // The sizes where the widget changes. Not every one: a home screen from Android 12 is
+    // also given a drawing for the size the widget really has, so these are for while it is resized.
+    internal val SIZES = listOf(
         SizeF(40f, 40f), SizeF(40f, CURRENT_CELL_LINE_HEIGHT),
         SizeF(CURRENT_BAND_WIDTH, 40f),
         SizeF(CURRENT_BAND_WIDTH, CURRENT_STACK_HEIGHT), SizeF(CURRENT_TABLE_WIDTH, CURRENT_STACK_HEIGHT),
         SizeF(CURRENT_BAND_WIDTH, CURRENT_NEXT_HEIGHT), SizeF(CURRENT_TABLE_WIDTH, CURRENT_NEXT_HEIGHT),
-        SizeF(CURRENT_BAND_WIDTH, CURRENT_DATE_HEIGHT), SizeF(CURRENT_TABLE_WIDTH, CURRENT_DATE_HEIGHT),
-        SizeF(CURRENT_TABLE_WIDTH, CURRENT_TABLE_HEIGHT),
-        SizeF(CURRENT_ONE_COLUMN_WIDTH, CURRENT_ONE_COLUMN_HEIGHT), SizeF(CURRENT_TABLE_WIDTH, CURRENT_ONE_COLUMN_HEIGHT),
+        SizeF(CURRENT_BAND_WIDTH, CURRENT_DATE_HEIGHT),
+        SizeF(CURRENT_ONE_COLUMN_WIDTH, CURRENT_ONE_COLUMN_HEIGHT),
+        SizeF(ALL_TIMES_WIDTH, ALL_TIMES_HEIGHT), SizeF(ROOMY_TWO_COLUMNS, ALL_TIMES_HEIGHT),
+        SizeF(ALL_TIMES_WIDTH, NEXT_LINE_HEIGHT),
+        SizeF(ALL_TIMES_WIDTH, ONE_COLUMN_HEIGHT),
+        SizeF(ALL_TIMES_WIDTH, FOOTER_HEIGHT),
     )
+
+    // What a widget is drawn as before the home screen has said how big it is: the size its entry in the widget list starts at.
+    private val ALL_TIMES_START = SizeF(250f, 110f)
+    private val CURRENT_START = SizeF(110f, 50f)
 
     // A home screen can be given a drawing for each of 16 sizes at most. The sizes it says a widget
     // really has come first, so that the band is drawn as wide as it is shown; the rest are for while it is resized.
     private const val MOST_SIZES = 16
     private const val MOST_OWN_SIZES = 4
 
-    /** Whether either widget is on a home screen. */
+    /** Whether a widget is on a home screen. */
     fun anyPlaced(context: Context): Boolean {
         val manager = AppWidgetManager.getInstance(context) ?: return false
         return providers(context).any { manager.getAppWidgetIds(it).isNotEmpty() }
@@ -142,18 +155,21 @@ object PrayerWidgets {
         (size.height >= CURRENT_ONE_COLUMN_HEIGHT && size.width >= CURRENT_ONE_COLUMN_WIDTH) ||
             (size.height >= CURRENT_TABLE_HEIGHT && size.width >= CURRENT_TABLE_WIDTH)
 
-    /** Whether a Current prayer widget of this size has the day's band, or in one cell the line that stands for it. */
+    /** Whether a widget of this size is "All times", the table of every time of the day. */
+    internal fun hasAllTimes(size: SizeF): Boolean = size.width >= ALL_TIMES_WIDTH && size.height >= ALL_TIMES_HEIGHT
+
+    /** Whether a widget of this size has the day's band, or in one cell the line that stands for it. "All times" has neither. */
     internal fun showsBand(size: SizeF): Boolean =
-        size.width >= CURRENT_BAND_WIDTH || size.height >= CURRENT_CELL_LINE_HEIGHT
+        !hasAllTimes(size) && (size.width >= CURRENT_BAND_WIDTH || size.height >= CURRENT_CELL_LINE_HEIGHT)
 
     /**
-     * Whether a Current prayer widget that shows the band, or the line of one cell, is on
-     * a home screen. The mark on the band is where the day had got to when it was drawn,
-     * so such a widget is drawn again every so often, which no other widget needs.
+     * Whether a widget that shows the band, or the line of one cell, is on a home screen.
+     * The mark on the band is where the day had got to when it was drawn, so such a widget
+     * is drawn again every so often, which one at a size without the band doesn't need.
      */
     fun bandPlaced(context: Context): Boolean {
         val manager = AppWidgetManager.getInstance(context) ?: return false
-        return manager.getAppWidgetIds(ComponentName(context, CurrentPrayerWidget::class.java)).any { id ->
+        return providers(context).flatMap { manager.getAppWidgetIds(it).toList() }.any { id ->
             val options = manager.getAppWidgetOptions(id)
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && choosesSize(options)) {
                 listedSizes(options).any(::showsBand)
@@ -167,9 +183,16 @@ object PrayerWidgets {
     fun update(context: Context, state: PrayerNow?, settings: AlarmSettings) {
         val manager = AppWidgetManager.getInstance(context) ?: return
         val (times, current) = providers(context)
-        draw(context, manager, times, TIMES_SIZES, ownSizes = false) { timesViews(context, state, settings, it) }
-        draw(context, manager, current, CURRENT_SIZES, ownSizes = true) { currentViews(context, state, settings, it) }
+        draw(context, manager, times, ALL_TIMES_START) { views(context, state, settings, it) }
+        draw(context, manager, current, CURRENT_START) { views(context, state, settings, it) }
     }
+
+    /**
+     * The widget as it is drawn at [size], in dp: the table of every time of the day where
+     * there is room for it, and where there isn't, the current prayer and its countdown.
+     */
+    internal fun views(context: Context, state: PrayerNow?, settings: AlarmSettings, size: SizeF): RemoteViews =
+        if (hasAllTimes(size)) timesViews(context, state, settings, size) else currentViews(context, state, settings, size)
 
     private fun providers(context: Context) = listOf(
         ComponentName(context, PrayerTimesWidget::class.java),
@@ -177,15 +200,15 @@ object PrayerWidgets {
     )
 
     /**
-     * Draws every placed widget of [provider]. With [ownSizes] a widget also has a drawing
-     * for each size the home screen says it really has, for what is drawn to the width.
+     * Draws every placed widget of [provider]. A widget also has a drawing for each size
+     * the home screen says it really has, for what is drawn to the width. One whose size
+     * the home screen hasn't said is drawn at [start], the size its entry begins at.
      */
     private fun draw(
         context: Context,
         manager: AppWidgetManager,
         provider: ComponentName,
-        sizes: List<SizeF>,
-        ownSizes: Boolean,
+        start: SizeF,
         views: (SizeF) -> RemoteViews,
     ) {
         for (id in manager.getAppWidgetIds(provider)) {
@@ -193,19 +216,17 @@ object PrayerWidgets {
             val drawing = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && choosesSize(options)) {
                 // One drawing for each size: the home screen shows the biggest that fits,
                 // and changes between them by itself while the widget is resized.
-                RemoteViews(drawnSizes(options, sizes, ownSizes).associateWith(views))
+                RemoteViews(drawnSizes(options, SIZES).associateWith(views))
             } else {
-                views(sizeOf(context, options) ?: sizes.first())
+                views(sizeOf(context, options) ?: start)
             }
             manager.updateAppWidget(id, drawing)
         }
     }
 
-    /** The sizes a widget is given a drawing for: with [ownSizes] the ones the home screen lists for it first, then [sizes]. */
-    internal fun drawnSizes(options: Bundle, sizes: List<SizeF>, ownSizes: Boolean): List<SizeF> {
-        val own = if (ownSizes) listedSizes(options).take(MOST_OWN_SIZES) else emptyList()
-        return (own + sizes).distinct().take(MOST_SIZES)
-    }
+    /** The sizes a widget is given a drawing for: the ones the home screen lists for it first, then [sizes]. */
+    internal fun drawnSizes(options: Bundle, sizes: List<SizeF>): List<SizeF> =
+        (listedSizes(options).take(MOST_OWN_SIZES) + sizes).distinct().take(MOST_SIZES)
 
     /** The sizes, in dp, a home screen from Android 12 says a widget has: one for each way the phone is held. */
     @Suppress("DEPRECATION")
@@ -232,7 +253,7 @@ object PrayerWidgets {
         return if (width > 0 && height > 0) SizeF(width.toFloat(), height.toFloat()) else null
     }
 
-    /** The "All times" widget as it is drawn at [size], in dp. */
+    /** The widget as "All times", as it is drawn at [size], in dp: from four cells by two. */
     internal fun timesViews(context: Context, state: PrayerNow?, settings: AlarmSettings, size: SizeF): RemoteViews =
         RemoteViews(context.packageName, R.layout.widget_times).apply {
             val palette = WidgetPalette.of(settings)
@@ -294,7 +315,7 @@ object PrayerWidgets {
         }
 
     /**
-     * The "Current prayer" widget as it is drawn at [size], in dp. The name is the prayer's
+     * The widget as "Current prayer", as it is drawn at [size], in dp: smaller than "All times". The name is the prayer's
      * alone, with its icon before it; what the countdown under it counts is said in the
      * words the app's first page uses. The highlight colour is kept for a prayer whose time
      * is on: its icon and its stretch of the band. While the wait is for the next prayer

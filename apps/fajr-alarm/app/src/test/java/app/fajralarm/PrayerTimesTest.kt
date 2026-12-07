@@ -882,9 +882,9 @@ class PrayerTimesTest {
         store.save(five)
         assertEquals(five.widgetTimes, store.load().widgetTimes)
 
-        // Every size the home screen is offered draws all the times.
-        PrayerWidgets.TIMES_SIZES.forEach { size ->
-            val view = PrayerWidgets.timesViews(app, afternoon, beirut, size).apply(app, FrameLayout(app))
+        // Every size from four cells by two that the home screen is offered draws all the times.
+        PrayerWidgets.SIZES.filter(PrayerWidgets::hasAllTimes).also { assertEquals(5, it.size) }.forEach { size ->
+            val view = PrayerWidgets.views(app, afternoon, beirut, size).apply(app, FrameLayout(app))
             assertEquals("$size", names, rows(view).map { it.name() }.filter { it.isNotEmpty() })
         }
 
@@ -1274,14 +1274,13 @@ class PrayerTimesTest {
         val listed = Bundle().apply {
             putParcelableArrayList(AppWidgetManager.OPTION_APPWIDGET_SIZES, arrayListOf(size(343, 131), size(520, 96)))
         }
-        val drawn = PrayerWidgets.drawnSizes(listed, PrayerWidgets.CURRENT_SIZES, ownSizes = true)
+        val drawn = PrayerWidgets.drawnSizes(listed, PrayerWidgets.SIZES)
         assertEquals(listOf(size(343, 131), size(520, 96)), drawn.take(2))
-        assertTrue(drawn.containsAll(PrayerWidgets.CURRENT_SIZES) && drawn.size <= 16)
+        assertTrue(drawn.containsAll(PrayerWidgets.SIZES) && drawn.size <= 16)
         val many = Bundle().apply {
             putParcelableArrayList(AppWidgetManager.OPTION_APPWIDGET_SIZES, ArrayList((1..9).map { size(300 + it, 130) }))
         }
-        assertEquals("never more than a home screen takes", 16, PrayerWidgets.drawnSizes(many, PrayerWidgets.CURRENT_SIZES, ownSizes = true).size)
-        assertEquals(PrayerWidgets.TIMES_SIZES, PrayerWidgets.drawnSizes(listed, PrayerWidgets.TIMES_SIZES, ownSizes = false))
+        assertEquals("never more than a home screen takes", 16, PrayerWidgets.drawnSizes(many, PrayerWidgets.SIZES).size)
 
         fun shot(name: String, width: Int, height: Int) = picture(
             name, PrayerWidgets.currentViews(app, now(), beirut, size(width, height)).apply(app, FrameLayout(app)), width, height,
@@ -1531,6 +1530,84 @@ class PrayerTimesTest {
     }
 
     @Test
+    @Config(qualifiers = "en-rUS-w411dp-h891dp-420dpi")
+    fun `there is one widget, all times from four cells by two and the current prayer when smaller`() {
+        val state = at(15, 0)
+        fun draw(width: Int, height: Int, of: PrayerNow = state) =
+            PrayerWidgets.views(app, of, beirut, size(width, height)).apply(app, FrameLayout(app))
+        fun View.shows(id: Int) = findViewById<View>(id)?.visibility == View.VISIBLE
+
+        // From 220dp wide and 110dp tall it is "All times" with all it had: the dates over the table, and the time left in the gold row.
+        for ((width, height) in listOf(220 to 110, 300 to 150, 370 to 180, 250 to 270, 350 to 350)) {
+            val big = draw(width, height)
+            assertEquals("$width x $height", names, rows(big).map { it.name() }.filter { it.isNotEmpty() })
+            assertTrue("$width x $height: the time left is in the gold row", rows(big).single { it.gold() }.let { it.name() == "Asr" && it.counts() })
+            assertTrue(big.text(R.id.widget_headline).startsWith("15 Jumada al-Akhirah"))
+            assertEquals("Wed 25 Nov", big.text(R.id.widget_date))
+            assertNull("the band is the smaller sizes'", big.findViewById<View>(R.id.widget_band))
+            assertFalse(PrayerWidgets.showsBand(size(width, height)))
+        }
+        draw(350, 350).let { full ->
+            assertEquals(View.GONE, full.findViewById<View>(R.id.table_end).visibility)
+            assertTrue("each prayer's start and end", " – " in rows(full).single { it.name() == "Fajr" }.text(R.id.row_time))
+            assertTrue(full.shows(R.id.widget_footer) && full.text(R.id.widget_footer).startsWith("Alarm: "))
+        }
+        assertTrue("the next prayer's own countdown, at dawn", draw(300, 200, at(5, 30)).shows(R.id.widget_next_line))
+        assertEquals("the wait is written between the rows", "Dhuhr in", waitIn(draw(300, 150, at(9, 0)))!!.band.text(R.id.wait_name))
+
+        // Smaller than that it is "Current prayer": the name, the countdown and the day as a band, or in one cell its line.
+        for ((width, height) in listOf(60 to 60, 150 to 50, 156 to 100, 156 to 180, 330 to 50, 330 to 100, 200 to 320)) {
+            val small = draw(width, height)
+            assertEquals("$width x $height", "Asr", small.text(R.id.widget_headline))
+            assertTrue("$width x $height", small.shows(R.id.widget_countdown) && small.shows(R.id.widget_band_box))
+            assertTrue(PrayerWidgets.showsBand(size(width, height)))
+        }
+        assertTrue("four cells wide and low: now at one end, next at the other", draw(330, 100).let { it.shows(R.id.widget_then) && it.shows(R.id.widget_foot) })
+        assertTrue("two cells wide and tall: the table under the countdown", draw(200, 320).let { it.shows(R.id.widget_table) && rows(it).size == 10 })
+
+        // Either entry of the widget list is this widget. Before the home screen says how big one is, each is drawn as its entry starts.
+        store.save(beirut)
+        val manager = AppWidgetManager.getInstance(app)
+        val widgets = shadowOf(manager)
+        val times = widgets.createWidget(PrayerTimesWidget::class.java, R.layout.widget_times)
+        val current = widgets.createWidget(CurrentPrayerWidget::class.java, R.layout.widget_current)
+        assertEquals(10, rows(widgets.getViewFor(times)).size)
+        assertTrue(widgets.getViewFor(current).let { it.shows(R.id.widget_countdown) && it.findViewById<View>(R.id.table_start) == null })
+        fun sized(width: Int, height: Int) = Bundle().apply {
+            putInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, width)
+            putInt(AppWidgetManager.OPTION_APPWIDGET_MAX_WIDTH, width + 150)
+            putInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT, height - 20)
+            putInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT, height)
+        }
+        // "All times" made small is the current prayer, with the band, so it is drawn again as the day goes on.
+        assertFalse(PrayerWidgets.bandPlaced(app))
+        manager.updateAppWidgetOptions(times, sized(156, 100))
+        PrayerTimesWidget().onAppWidgetOptionsChanged(app, manager, times, sized(156, 100))
+        assertTrue(widgets.getViewFor(times).let { it.shows(R.id.widget_band_box) && !it.shows(R.id.widget_table) })
+        assertTrue(PrayerWidgets.bandPlaced(app))
+        // "Current prayer" made big is all times.
+        manager.updateAppWidgetOptions(current, sized(330, 200))
+        CurrentPrayerWidget().onAppWidgetOptionsChanged(app, manager, current, sized(330, 200))
+        widgets.getViewFor(current).let {
+            assertEquals(names, rows(it).map { row -> row.name() })
+            assertNull(it.findViewById<View>(R.id.widget_band))
+        }
+
+        fun shot(name: String, width: Int, height: Int) = picture(
+            name, PrayerWidgets.views(app, now(), beirut, size(width, height)).apply(app, FrameLayout(app)), width, height,
+        )
+        shot("widget-one-cell", 72, 72)
+        shot("widget-one-two-by-one", 156, 60)
+        shot("widget-one-two-by-two", 156, 160)
+        shot("widget-one-two-by-four", 170, 340)
+        shot("widget-one-four-by-one", 330, 60)
+        shot("widget-one-four-low", 330, 100)
+        shot("widget-one-four-by-two", 330, 160)
+        shot("widget-one-four-by-three", 330, 240)
+        shot("widget-one-four-by-four", 330, 340)
+    }
+
+    @Test
     fun `a widget with the band is drawn again every quarter of an hour, without waking the phone`() {
         store.save(beirut)
         val manager = AppWidgetManager.getInstance(app)
@@ -1610,7 +1687,12 @@ class PrayerTimesTest {
         assertTrue(PrayerWidgets.choosesSize(listed))
         manager.updateAppWidgetOptions(id, listed)
         PrayerTicker.refresh(app)
-        assertTrue(texts(widgets.getViewFor(id)).containsAll(listOf("Fajr", "Qiyam")))
+        // It is given a drawing for each of those sizes first, and both are the table. A real home screen shows the
+        // one for the size the widget has; the one in this test shows the smallest of all the drawings, one cell.
+        val own = PrayerWidgets.drawnSizes(listed, PrayerWidgets.SIZES).take(2)
+        assertEquals(listOf(size(330, 350), size(600, 200)), own)
+        assertTrue(own.all(PrayerWidgets::hasAllTimes))
+        assertEquals(View.VISIBLE, widgets.getViewFor(id).findViewById<View>(R.id.widget_countdown).visibility)
     }
 
     private fun size(width: Int, height: Int) = SizeF(width.toFloat(), height.toFloat())
