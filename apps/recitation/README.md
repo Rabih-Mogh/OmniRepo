@@ -169,8 +169,12 @@ one row high and narrower than that, it is the ornament beside the number. (Unti
 widget of one row never had the days, however wide.) Wherever the seven days are shown,
 each is named under its mark, today's name the brighter: in short ("Mon") where a day has
 room for it, and by its letter where it hasn't, as in Arabic, where a day's short name is
-the whole word. The week is drawn for the width the widget has, so its names are never
-shrunk with it: in a short row the days stand closer and their marks are smaller. A tap opens the app. It is in the colours of the app's top bar, light or dark
+the whole word. The week is drawn for the room the widget has, across and down, so nothing
+in it is scaled afterwards and its stars are as large as that room lets them be: on a
+widget made wide the days stand further apart and their stars are larger, their names a
+little larger too; in a short row the days stand closer and their stars are smaller, and
+the names stay as large as they were. (Until 1.122 a star was never more than 16 dp,
+however large the widget.) A tap opens the app. It is in the colours of the app's top bar, light or dark
 as the app is set. It is drawn again when a day begins to count and with every verse
 recited, when the app is opened, at the start of each day (by an alarm that doesn't wake
 the phone), when the clock, its zone or the phone's language changes, and every six hours
@@ -336,6 +340,29 @@ a playlist is for and offers the same button):
      calligraphic piece. (Not for Al-Fatihah, whose first verse is the basmala, nor for
      At-Tawbah, which has none.) The
      title page fills the top half, so the first verse starts at the middle of the page.
+   - Behind the title, in the whole of its space, are olive boughs, as a mist of
+     themselves: every leaf nearly the one pale tint, a shade off the page, so that they
+     are barely there. They are grown, not kept as a picture (`ui/OliveBoughs.kt`): a stem
+     that tapers; leaves in near-opposite pairs that get smaller toward the tip, each with
+     a rib and a slight bend, some turned to show their paler side; twigs, a few olives,
+     sprays of small blossom. Each surah grows its own leaves from its number, so no two
+     title pages are quite the same, and a surah's is the same every time. They have
+     depth: an echo of each bough larger and out of focus far behind it, another a little
+     soft nearer, the bough itself, and nearest two short twigs of larger leaves.
+     Where they are set and which way they turn is kept neat, and is the same for every
+     surah. A bough's course is one clean arc: it comes in from off the screen, rises, and
+     levels to its tip. One comes in from the left and bends over the name; a second, the
+     first turned half round, comes in from the right and bends under the name's lines,
+     so the two go round the title as a wreath would. Each of those two has one twig, at
+     its middle, on the side toward the title; a bough that only fills room has none, and
+     no blossom, so that the boughs themselves are what is seen. Wherever the title's space has more room than the
+     two boughs take, above the name or below its lines (most below Al-Fatihah's and
+     At-Tawbah's, which have no basmala), the same bough is set again for each band of it,
+     from the left and the right by turns, each the same distance from the last: the space
+     is never made larger for them. A bough's echoes lie exactly behind it, and the two
+     nearest twigs stand opposite each other across the title. Behind the title's words
+     the boughs are thinned to about a third so that the words are what is read, and they
+     die away at the foot of the space, where the verses begin. The adhkar's page has none.
    - The surah's name in the top bar is also the way to another surah: a tap opens the
      list of all of them at the one that is open. Opening another surah doesn't stop a
      recitation that is playing: it carries on, and is given up for the new surah's own

@@ -117,13 +117,13 @@ object StreakWidgets {
             val options = manager.getAppWidgetOptions(id)
             // Held upright a widget is as narrow and as tall as it gets: the room it is sure to have across, and the most it has down.
             val shape = shapeOf(options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH), options.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT))
-            manager.updateAppWidget(id, views(app, summary, shape, options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH)))
+            manager.updateAppWidget(id, views(app, summary, shape, options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH), options.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT)))
         }
         wakeAtNewDay(app)
     }
 
-    /** One widget's picture of [summary]; [widthDp] is how wide it is sure to be (0 where the home screen doesn't say). */
-    internal fun views(context: Context, summary: Summary, shape: WidgetShape, widthDp: Int = 0): RemoteViews {
+    /** One widget's picture of [summary]; [widthDp] is how wide it is sure to be and [heightDp] how tall (0 where the home screen doesn't say). */
+    internal fun views(context: Context, summary: Summary, shape: WidgetShape, widthDp: Int = 0, heightDp: Int = 0): RemoteViews {
         val colors = colors(context)
         val density = context.resources.displayMetrics.density
         val layout = when (shape) {
@@ -151,11 +151,18 @@ object StreakWidgets {
                 // The room the week has across, in dp: the widget's width less its margins and what stands beside the week.
                 val room = when {
                     widthDp <= 0 -> Float.MAX_VALUE
-                    shape == WidgetShape.WIDE -> widthDp - 24f - 80f - 12f
+                    shape == WidgetShape.WIDE -> widthDp - 24f - 80f - 12f - 2f
                     shape == WidgetShape.ROW -> widthDp - 20f - ROW_ORNAMENT_DP - 6f - context.getString(R.string.number, summary.streak).length * ROW_DIGIT_DP - 10f
-                    else -> widthDp - 24f
+                    else -> widthDp - 24f - 2f
                 }
-                setImageViewBitmap(R.id.widget_week, week(summary, colors, density, rtl, room, context.resources.configuration.locales[0], context.resources.configuration.fontScale))
+                // And the room it has down: the row's own height; beside the ornament, what the number and the words leave; under it, a third of the widget.
+                val tall = when {
+                    heightDp <= 0 -> Float.MAX_VALUE
+                    shape == WidgetShape.ROW -> heightDp - 12f
+                    shape == WidgetShape.WIDE -> heightDp - 24f - 66f
+                    else -> heightDp * 0.34f
+                }
+                setImageViewBitmap(R.id.widget_week, week(summary, colors, density, rtl, room, context.resources.configuration.locales[0], context.resources.configuration.fontScale, tall))
             }
             if (shape == WidgetShape.WIDE) {
                 setTextViewText(R.id.widget_today, today)
@@ -182,13 +189,17 @@ object StreakWidgets {
         return bitmap
     }
 
-    private const val DAY_DP = 16
-
-    /** How much room a day has across where there is plenty, in dp: its mark, and its name under it. */
+    /** How large a day's mark is, and how much room the day has across, where the home screen doesn't say how large the widget is: in dp. */
+    private const val DAY_DP = 16f
     private const val SLOT_DP = 26f
 
-    /** The size a day's name is written at, in sp; a phone set to large text makes it larger, to a point. */
+    /** The most room a day is given across, however wide the widget, and the least its mark is drawn at: in dp. */
+    private const val SLOT_MOST_DP = 60f
+    private const val DAY_LEAST_DP = 7f
+
+    /** The size a day's name is written at, in sp, from the least to the most: larger where the days have more room, and where the phone is set to large text. */
     private const val NAME_SP = 9.5f
+    private const val NAME_MOST_SP = 13f
 
     /** In one row: how wide the ornament is, and each figure of the number, in dp. */
     private const val ROW_ORNAMENT_DP = 44f
@@ -200,22 +211,34 @@ object StreakWidgets {
      * at its heart if its target of verses was recited; the star not gilded if it didn't,
      * today's the heavier) and named under its mark, today's name the brighter.
      *
-     * It is drawn to the [room] it has across, in dp, so nothing in it is scaled down
-     * afterwards: with little room the days stand closer and their marks are smaller, and
-     * the names stay as large as they were. A day is named in short ("Mon") where every
-     * name fits the room a day has, and by its letter where one wouldn't, as in Arabic.
+     * It is drawn for the room it has, [room] across and [tall] down, in dp, so nothing in
+     * it is scaled afterwards, and the marks are as large as that room lets them be: on a
+     * widget made wide the days stand further apart and their stars are larger, with their
+     * names a little larger too; with little room the days stand closer and their stars
+     * are smaller, and the names stay as large as they were. (Until 1.122 a star was never
+     * more than 16 dp, however large the widget.) A day is named in short ("Mon") where
+     * every name fits the room a day has, and by its letter where one wouldn't, as in Arabic.
      */
-    internal fun week(summary: Summary, colors: WidgetColors, density: Float, rtl: Boolean, room: Float = Float.MAX_VALUE, locale: Locale = Locale.getDefault(), fontScale: Float = 1f): Bitmap {
+    internal fun week(
+        summary: Summary, colors: WidgetColors, density: Float, rtl: Boolean, room: Float = Float.MAX_VALUE,
+        locale: Locale = Locale.getDefault(), fontScale: Float = 1f, tall: Float = Float.MAX_VALUE,
+    ): Bitmap {
         val n = summary.week.size
+        val across = if (room == Float.MAX_VALUE) SLOT_DP else minOf(SLOT_MOST_DP, room / n)
         // A whole number of pixels, so that no day is cut at its edge.
-        val slot = floor(minOf(SLOT_DP, room / n) * density).coerceAtLeast(1f)
-        val day = minOf(ceil(DAY_DP * density), floor(slot * 0.85f))
-        val name = Paint(Paint.ANTI_ALIAS_FLAG).apply { textSize = NAME_SP * density * fontScale.coerceIn(1f, 1.3f); textAlign = Paint.Align.CENTER }
+        val slot = floor(across * density).coerceAtLeast(1f)
+        val name = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            textSize = (across * 0.36f).coerceIn(NAME_SP, NAME_MOST_SP) * density * fontScale.coerceIn(1f, 1.3f)
+            textAlign = Paint.Align.CENTER
+        }
         val today = Paint(name).apply { typeface = Typeface.DEFAULT_BOLD; color = colors.content }
         name.color = colors.quiet
         val names = named(summary.week.map { it.first.dayOfWeek }, locale) { today.measureText(it) <= slot - 2 * density }
         val line = name.fontMetrics
         val under = ceil(3 * density)
+        // As large as the day's room across lets it be, and as what is left down once its name is under it.
+        val down = if (tall == Float.MAX_VALUE) (if (room == Float.MAX_VALUE) DAY_DP * density else Float.MAX_VALUE) else tall * density - under - (line.descent - line.ascent)
+        val day = floor(minOf(slot * 0.85f, down)).coerceAtLeast(minOf(floor(DAY_LEAST_DP * density), floor(slot * 0.85f)))
         val bitmap = Bitmap.createBitmap((n * slot).toInt(), ceil(day + under + line.descent - line.ascent).toInt(), Bitmap.Config.ARGB_8888)
         val canvas = Canvas(bitmap)
         for (i in 0 until n) {

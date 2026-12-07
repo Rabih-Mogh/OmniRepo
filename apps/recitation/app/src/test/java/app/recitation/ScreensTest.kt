@@ -155,6 +155,7 @@ import app.recitation.ui.ink
 import app.recitation.ui.TajweedRulesPage
 import app.recitation.ui.LocalTajweedRules
 import app.recitation.ui.ReaderContent
+import app.recitation.ui.OliveBoughs
 import app.recitation.ui.RecitationTheme
 import app.recitation.ui.RecordingsContent
 import app.recitation.ui.RecordingStats
@@ -1460,6 +1461,45 @@ class ScreensTest {
     fun theLastWordIsCentred() {
         show("en-day-reader-last-word") { Reader(17_500) }
         assertTrue("last word off by ${offCentre("we ask for help")} px", abs(offCentre("we ask for help")) < 60f)
+    }
+
+    @Test
+    @Config(qualifiers = "en-rUS-w411dp-h891dp-420dpi")
+    fun aSurahsNameHasTwoOliveBoughsRoundItAsAMistOfThemselves() {
+        show("en-day-title-boughs") { Reader(0, playing = false) }
+        // They are behind the whole of the title's space, and take no room of their own.
+        val boughs = compose.onNodeWithTag("title-boughs").assertIsDisplayed().fetchSemanticsNode().boundsInRoot
+        val name = compose.onNodeWithText("1 · Al-Fatihah · The Opener").fetchSemanticsNode().boundsInRoot
+        val screen = compose.onRoot().fetchSemanticsNode().boundsInRoot
+        assertTrue("boughs $boughs, name $name", boughs.top < name.top && boughs.bottom > name.bottom && boughs.width == screen.width)
+        // Each surah grows its own from its number, the same every time; no two are alike.
+        val kahf = OliveBoughs.leaves(18)
+        val again = OliveBoughs.leaves(18)
+        assertTrue(kahf.size > 100 && kahf.size == again.size && kahf.indices.all { kahf[it].turned == again[it].turned && kahf[it].length == again[it].length })
+        val baqarah = OliveBoughs.leaves(2)
+        assertTrue(baqarah.zip(kahf).any { (a, b) -> a.turned != b.turned })
+        // A leaf is a leaf: none longer than the longest a bough is given, none a speck.
+        assertTrue(kahf.all { it.length in 5f..27f && it.width < it.length * 0.3f })
+        // Two boughs go round the name. Where the title's space has more room above the name or below its lines, more come in to fill it;
+        // the space is not made larger for them, and where there is no room there are the two alone.
+        assertEquals(2, OliveBoughs.boughs(OliveBoughs.Space(name = 42f, lines = 210f, text = 210f, foot = 250f)))
+        val roomy = OliveBoughs.Space(name = 110f, lines = 278f, text = 278f, foot = 470f)
+        assertTrue("${OliveBoughs.boughs(roomy)}", OliveBoughs.boughs(roomy) >= 5)
+        val filled = OliveBoughs.leaves(18, roomy)
+        assertTrue(filled.any { it.y < 60f } && filled.any { it.y > 400f } && filled.all { it.y < 470f + 30f })
+        // Behind the name they are thinned to about a third, at the screen's edge they are whole, and at the foot of the space they are gone.
+        val space = OliveBoughs.Space()
+        assertEquals(0.36f, OliveBoughs.shows(205.5f, 126f, space), 0.01f)
+        assertEquals(1f, OliveBoughs.shows(4f, 60f, space), 0.001f)
+        assertEquals(0f, OliveBoughs.shows(200f, 340f, space), 0.001f)
+        assertTrue(OliveBoughs.shows(4f, 332f, space) < 0.3f)
+    }
+
+    @Test
+    @Config(qualifiers = "ar-rLB-w411dp-h891dp-night-420dpi")
+    fun theBoughsByNightInArabic() {
+        show("ar-night-title-boughs") { Reader(0, meanings = false, playing = false) }
+        compose.onNodeWithTag("title-boughs").assertIsDisplayed()
     }
 
     @Test

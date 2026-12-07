@@ -55,7 +55,7 @@ class StreakWidgetTest {
     /** The widget as the home screen would show it at [widthDp] by [heightDp], kept as a picture. */
     private fun shown(picture: String, summary: Summary, widthDp: Int, heightDp: Int): View {
         val shape = StreakWidgets.shapeOf(widthDp, heightDp)
-        val view = StreakWidgets.views(context, summary, shape, widthDp).apply(context, FrameLayout(context))
+        val view = StreakWidgets.views(context, summary, shape, widthDp, heightDp).apply(context, FrameLayout(context))
         val density = context.resources.displayMetrics.density
         val w = (widthDp * density).toInt()
         val h = (heightDp * density).toInt()
@@ -82,6 +82,30 @@ class StreakWidgetTest {
         assertEquals(WidgetShape.TALL, StreakWidgets.shapeOf(249, 100))
         assertEquals(WidgetShape.WIDE, StreakWidgets.shapeOf(250, 100))
         assertEquals(WidgetShape.TALL, StreakWidgets.shapeOf(0, 0))
+    }
+
+    @Test
+    @Config(qualifiers = "en-rUS-w411dp-h891dp-420dpi")
+    fun theDaysStarsAreAsLargeAsTheWidgetHasRoomFor() {
+        Settings.setAppearance(context, Appearance.LIGHT)
+        val density = context.resources.displayMetrics.density
+        fun weekOf(picture: String, width: Int, height: Int): ImageView {
+            val week = shown(picture, growing, width, height).findViewById<ImageView>(R.id.widget_week)
+            // Whatever its size, it is shown as it was drawn, whole.
+            assertTrue("$picture: drawn ${week.drawable.intrinsicWidth} x ${week.drawable.intrinsicHeight} in ${week.width} x ${week.height}", week.drawable.intrinsicWidth <= week.width && week.drawable.intrinsicHeight <= week.height)
+            return week
+        }
+        // Made wider and taller, a widget has larger stars: more than the 16 dp they stopped at.
+        val wide = weekOf("en-day-widget-wide", 300, 120).drawable.intrinsicHeight
+        val large = weekOf("en-day-widget-wide-large", 420, 220).drawable.intrinsicHeight
+        assertTrue("wide $wide, large $large", large > wide * 1.3f && large > (16 + 16) * density)
+        // In one row, the wider the row the larger they are, up to what the row's height lets them be.
+        val row = weekOf("en-day-widget-row", 270, 56).drawable.intrinsicHeight
+        val long = weekOf("en-day-widget-row-long", 400, 56).drawable.intrinsicHeight
+        assertTrue("row $row, long $long", long > row && long <= (56 - 12) * density)
+        // Narrow and tall, they are held by the width.
+        weekOf("en-day-widget-tall", 160, 170)
+        weekOf("en-day-widget-tall-large", 240, 300)
     }
 
     @Test
