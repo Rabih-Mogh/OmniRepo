@@ -2275,19 +2275,18 @@ class ScreensTest {
 
     @Test
     @Config(qualifiers = "en-rUS-w411dp-h891dp-420dpi")
-    fun theTitleBandHasTheNameTheSettingsButtonAndASearchButton() {
+    fun theTitleBandHasTheNameAMenuButtonAndASearchButton() {
         var searching: String? = null
         show("en-day-title-band") {
             HomeContent(0, {}, emptyList(), null, StatusActions(), recited = setOf(1), onSurah = {}, onOpen = {}, onAdd = {}, onQuery = { searching = it })
         }
         compose.onNodeWithText("Tilawah").assertIsDisplayed()
-        compose.onNodeWithContentDescription("Settings").assertIsDisplayed()
-        // The name is first, at the left; the settings and the search are at the far end, the search last.
+        compose.onNodeWithContentDescription("Menu").assertIsDisplayed()
+        // The name is at the left, right beside the menu button.
         val name = compose.onNodeWithText("Tilawah").fetchSemanticsNode().boundsInRoot
-        val settings = compose.onNodeWithContentDescription("Settings").fetchSemanticsNode().boundsInRoot
-        val search = compose.onNodeWithContentDescription("Search").fetchSemanticsNode().boundsInRoot
-        assertTrue(name.left < 80f && settings.left > name.right && search.left >= settings.right)
-        // No emblem and no second line: the band is the name and its buttons.
+        val menu = compose.onNodeWithContentDescription("Menu").fetchSemanticsNode().boundsInRoot
+        assertTrue(name.left >= menu.right && name.left - menu.right < 60f)
+        // No emblem and no second line: the band is the name between its two buttons.
         compose.onNodeWithText("Read the Quran word by word, and follow a recitation as you listen.").assertDoesNotExist()
         compose.onNodeWithContentDescription("Search").performClick()
         assertTrue(searching == "")
@@ -2295,7 +2294,7 @@ class ScreensTest {
 
     @Test
     @Config(qualifiers = "en-rUS-w411dp-h891dp-night-420dpi")
-    fun theSettingsButtonOpensTheSettingsAsAPage() {
+    fun theMenuButtonOpensTheMenu() {
         var appearance: Appearance? = null
         var opened: Kind? = null
         val chosen = mapOf(Kind.SCRIPT to Pack.of(Script.MADINAH), Kind.MEANINGS to Pack.ENGLISH, Kind.TRANSLATION to Pack.SAHEEH, Kind.EXEGESIS to null)
@@ -2308,9 +2307,9 @@ class ScreensTest {
                 }
             }
         }
-        compose.onNodeWithContentDescription("Settings").performClick()
+        compose.onNodeWithContentDescription("Menu").performClick()
         compose.waitForIdle()
-        compose.onRoot().captureRoboImage("build/screens/en-night-settings.png")
+        compose.onRoot().captureRoboImage("build/screens/en-night-menu.png")
         // What belongs to the whole app is here: how it looks, and its version.
         compose.onNodeWithText("Read the Quran word by word, and follow a recitation as you listen.").assertIsDisplayed()
         compose.onNodeWithText("Dark").performClick()
@@ -2324,15 +2323,15 @@ class ScreensTest {
         // What is turned to while reading is in a surah's own menu, not here as well.
         compose.onNodeWithText("Word meanings").assertDoesNotExist()
         compose.onNodeWithText("Text size").assertDoesNotExist()
-        // It is a page of its own, under its name: the first screen's tabs are not on it.
-        compose.onNodeWithTag("settings").assertIsDisplayed()
-        compose.onNodeWithText("Settings").assertIsDisplayed()
-        compose.onNodeWithText("Practise").assertDoesNotExist()
-        // Its arrow leaves it, and the first screen comes back.
-        compose.onNodeWithContentDescription("Back").performClick()
+        // The panel stands beside the page, which has gone aside by the panel's width: nothing of it lies under the panel.
+        val panel = compose.onNodeWithTag("menu").fetchSemanticsNode().boundsInRoot
+        val button = compose.onNodeWithContentDescription("Menu").fetchSemanticsNode().boundsInRoot
+        assertTrue("panel $panel, the page's menu button $button", panel.left <= 1f && button.left >= panel.right)
+        // Its cross closes it, and the page comes back.
+        compose.onNodeWithContentDescription("Close").performClick()
         compose.waitForIdle()
-        compose.onNodeWithTag("settings").assertDoesNotExist()
-        compose.onNodeWithContentDescription("Settings").assertIsDisplayed()
+        compose.onNodeWithTag("menu").assertDoesNotExist()
+        assertTrue(compose.onNodeWithContentDescription("Menu").fetchSemanticsNode().boundsInRoot.left < 40f)
     }
 
     @Composable
@@ -2770,6 +2769,8 @@ class ScreensTest {
         // A sheet as wide as the screen that comes up from its foot, under the name of what it holds: not a small menu under the button.
         val panel = compose.onNodeWithTag("reader-menu").fetchSemanticsNode().boundsInRoot
         assertTrue("sheet at $panel on $screen", panel.width >= screen.width * 0.95f)
+        // Long as it is, it doesn't come up to the top: the top fifth of the screen is left to the page, and its handle is clear of the phone's camera.
+        assertTrue("sheet at $panel on $screen", panel.top >= screen.height * 0.2f)
         compose.onNodeWithText("Reading").assertIsDisplayed()
         compose.onNodeWithText("Word meanings").performClick()
         assertTrue(meanings == true)
@@ -2925,7 +2926,7 @@ class ScreensTest {
         stats = { modifier ->
             StatsTab(
                 week, RecordingStats(12, 114, 9 * 3_600_000L + 20 * 60_000L), SavedStats(2, 3, 17), space, modifier,
-                map = app.recitation.ui.SurahMap(heard = setOf(1, 112), has = setOf(1, 2, 3, 18, 36, 67, 112, 113, 114)),
+                listening = Listening(heard = mapOf(1 to (1..7).toSet(), 2 to (1..141).toSet(), 112 to (1..4).toSet())), has = setOf(1, 2, 3, 18, 36, 67, 112, 113, 114),
             )
         },
     )

@@ -1,5 +1,9 @@
 package app.recitation.ui
 
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.combinedClickable
+import app.recitation.data.Listening
+import app.recitation.data.SurahProgress
 import app.recitation.data.Verse
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.foundation.border
@@ -190,23 +194,34 @@ fun HomeContent(
     adhkar: @Composable (Modifier) -> Unit = {},
     onPlay: (Track) -> Unit = {},
     onGet: (List<Track>) -> Unit = {},
+    listening: Listening = Listening(),
+    onMark: (Int, Boolean) -> Unit = { _, _ -> },
+    onClear: (Int) -> Unit = {},
 ) {
     // Where the work is: the surah being worked on shows the work's picture under its number.
     val workingOn = status as? Status.Working
+    // The surah whose own marks are being looked at: a long press on its row brings them up.
+    var about by rememberSaveable { mutableStateOf<Int?>(null) }
     val row: @Composable (Surah) -> Unit = { surah ->
         SurahRow(
             surah, recited = surah.number in recited, heard = surah.number !in unheard, queued = surah.number in queued,
             working = workingOn?.onSurah(surah.number), onClick = { onSurah(surah.number) },
+            progress = listening.progress(surah.number), onLong = { about = surah.number },
         )
     }
-    // What belongs to the whole app (light or dark, what a page is made of, the version) is a page of its own, gone into from the band.
-    var settings by rememberSaveable { mutableStateOf(false) }
-    if (settings) {
-        SettingsPage(onBack = { settings = false }) { menu() }
-        return
+    // Which of the surahs are listed: all, or those at one place in the khatma.
+    var filter by rememberSaveable { mutableStateOf(SurahFilter.ALL) }
+    about?.let { number ->
+        SURAHS.getOrNull(number - 1)?.let { surah ->
+            SurahSheet(surah, listening.progress(number), onMark = { onMark(number, it) }, onClear = { onClear(number); about = null }, onDismiss = { about = null })
+        }
     }
+    // The menu's panel comes in beside the page when its button is pressed, pushing the page
+    // aside; its cross, a tap on the page, or Back closes it. (In 1.116 and 1.117 it was a page of its own.)
+    var menuOpen by rememberSaveable { mutableStateOf(false) }
+    SidePanel(open = menuOpen, onClose = { menuOpen = false }, title = stringResource(R.string.app_name), panel = { menu() }) {
     Column(Modifier.fillMaxSize()) {
-        TitleBand(query, onQuery, onSettings = { settings = true }, streak = streak)
+        TitleBand(query, onQuery, onMenu = { menuOpen = true }, streak = streak)
         // The Quran's page is its surahs, the playlists its recitations come from, and what was saved of it: one of the three, chosen at its top.
         if (query == null && tab in QURAN_TABS) QuranViews(tab, onTab)
         if (query != null) {
@@ -214,8 +229,13 @@ fun HomeContent(
         } else if (tab == 0) {
             LazyColumn(Modifier.weight(1f).fillMaxWidth(), contentPadding = PaddingValues(bottom = 24.dp)) {
                 // What the app is at is in the top bar here, and opens from there: the list is for the surahs.
-                if (lastRead != null) item { Box(Modifier.padding(horizontal = 16.dp, vertical = 12.dp)) { LastReadCard(lastRead, onLastRead) } }
-                items(SURAHS, key = { it.number }) { surah ->
+                if (lastRead != null && filter == SurahFilter.ALL) item { Box(Modifier.padding(horizontal = 16.dp).padding(top = 12.dp)) { LastReadCard(lastRead, onLastRead) } }
+                // The khatma the reader is in, on a line that leads to the whole of it; and under it, which surahs to list.
+                item { KhatmaLine(listening, onOpen = { onTab(PROGRESS_TAB) }, Modifier.padding(horizontal = 16.dp).padding(top = 12.dp)) }
+                item { SurahFilters(filter, listening, onFilter = { filter = it }, Modifier.padding(vertical = 10.dp)) }
+                val listed = SURAHS.filter { filter.holds(listening.progress(it.number)) }
+                if (listed.isEmpty()) item { Text(stringResource(R.string.filter_none), Modifier.padding(24.dp), style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+                items(listed, key = { it.number }) { surah ->
                     row(surah)
                     // A faint line between surahs, the same margin at either end. A whole dp thick: a
                     // thinner one lands on the screen's pixels unevenly, and the lines come out unlike.
@@ -249,6 +269,7 @@ fun HomeContent(
         } else {
             Spacer(Modifier.windowInsetsPadding(WindowInsets.navigationBars))
         }
+    }
     }
 }
 
@@ -611,15 +632,20 @@ fun LastReadCard(place: LastRead, onGo: () -> Unit) {
 /**
  * One surah in the Quran tab: its number under a pointed arch and its name in calligraphy.
  * The mark under its number says a recitation of it is on the phone, and whether it has been listened to the end ([heard]),
- * is waiting its turn ([queued]) or is being worked on right now ([working]).
+ * is waiting its turn ([queued]) or is being worked on right now ([working]). At the far end is the reader's own
+ * mark on it ([progress]: see `Khatma.kt`); a long press ([onLong]) brings up what that mark stands on.
  */
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun SurahRow(surah: Surah, recited: Boolean, heard: Boolean, queued: Boolean, working: Status.Working?, onClick: () -> Unit) {
+private fun SurahRow(
+    surah: Surah, recited: Boolean, heard: Boolean, queued: Boolean, working: Status.Working?, onClick: () -> Unit,
+    progress: SurahProgress = SurahProgress(), onLong: (() -> Unit)? = null,
+) {
     val arabic = LocalConfiguration.current.locales[0].language == "ar"
     val verses = lengthOf(surah)
     val colors = MaterialTheme.colorScheme
     // Room to breathe: the rows are the page, so each gets a comfortable height.
-    Row(Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 12.dp, vertical = 15.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(Modifier.fillMaxWidth().combinedClickable(onClick = onClick, onLongClick = onLong).padding(horizontal = 12.dp, vertical = 15.dp).testTag("surah-${surah.number}"), verticalAlignment = Alignment.CenterVertically) {
         // A surah with a recitation downloaded is told apart by its number: in colour, with the bars of sound under it.
         // Until it has been listened to the end the mark says where it stands: being worked on, waiting, or left off.
         SurahNumber(surah.number, Modifier.width(44.dp), recitation = recited, heard = heard, queued = queued, working = working?.picture(), workSays = working?.says())
@@ -639,6 +665,11 @@ private fun SurahRow(surah: Surah, recited: Boolean, heard: Boolean, queued: Boo
                 // (The adhkar's name says what they are; what it means would crowd the name out.)
                 Text(if (inPassages(surah.number)) verses else "${surah.meaning} · $verses", style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
             }
+        }
+        // What the reader has done with it, at the far end: its place is kept in every row, so the names stand in one line.
+        val says = markSays(progress)
+        Box(Modifier.padding(start = 10.dp).size(22.dp).then(if (says != null) Modifier.semantics { contentDescription = says }.testTag("mark-${surah.number}") else Modifier)) {
+            SurahMark(progress)
         }
     }
 }

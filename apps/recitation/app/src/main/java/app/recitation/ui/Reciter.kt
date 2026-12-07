@@ -427,7 +427,8 @@ class Reciter(private val context: Context, private val scope: CoroutineScope, p
                     // Kept for the exercises: what was corrected, and what has been put right.
                     Mistakes.get(context).note(surah, verse, it.words, only)
                     // And for the day: a verse recited, sound or not.
-                    if (it.words.isNotEmpty()) Stats.get(context).recited(it.words.all { word -> word.sound })
+                    // And, recited whole and not for an exercise on one thing, it is one more verse of its surah said.
+                    if (it.words.isNotEmpty()) Stats.get(context).recited(it.words.all { word -> word.sound }, if (only == null) surah else 0, verse)
                 }
             }
         }
@@ -506,7 +507,7 @@ class Reciter(private val context: Context, private val scope: CoroutineScope, p
                 for (verse in finished) {
                     heard[verse.verse + 1] = verse.words
                     Mistakes.get(context).note(surah, verse.verse + 1, verse.words)
-                    if (verse.words.isNotEmpty()) Stats.get(context).recited(verse.words.all { it.sound })
+                    if (verse.words.isNotEmpty()) Stats.get(context).recited(verse.words.all { it.sound }, surah, verse.verse + 1)
                 }
                 // Dropped from the front of what is kept; more has come in at the back meanwhile.
                 var drop = cut

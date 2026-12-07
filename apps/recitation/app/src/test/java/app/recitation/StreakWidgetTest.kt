@@ -73,8 +73,11 @@ class StreakWidgetTest {
 
     @Test
     fun whatItShowsGoesByTheRoomItHas() {
-        // One row of the home screen; two rows, narrow; two rows, wide. A home screen that gives no size gets the one it is placed as.
-        assertEquals(WidgetShape.SMALL, StreakWidgets.shapeOf(180, 56))
+        // One row of the home screen, two cells across; one row, three cells or more; two rows, narrow; two rows, wide. A home screen that gives no size gets the one it is placed as.
+        assertEquals(WidgetShape.SMALL, StreakWidgets.shapeOf(140, 56))
+        assertEquals(WidgetShape.SMALL, StreakWidgets.shapeOf(179, 56))
+        assertEquals(WidgetShape.ROW, StreakWidgets.shapeOf(180, 56))
+        assertEquals(WidgetShape.ROW, StreakWidgets.shapeOf(270, 56))
         assertEquals(WidgetShape.TALL, StreakWidgets.shapeOf(160, 160))
         assertEquals(WidgetShape.TALL, StreakWidgets.shapeOf(249, 100))
         assertEquals(WidgetShape.WIDE, StreakWidgets.shapeOf(250, 100))
@@ -123,12 +126,31 @@ class StreakWidgetTest {
         assertEquals("12", text(tall, R.id.widget_count))
         assertNotNull(tall.findViewById<ImageView>(R.id.widget_week))
         assertNull(tall.findViewById<View>(R.id.widget_today))
-        val small = shown("en-day-widget-small", waiting, 180, 56)
+        val small = shown("en-day-widget-small", waiting, 170, 56)
         assertEquals("4", text(small, R.id.widget_count))
         assertEquals("days in a row", text(small, R.id.widget_label))
         assertNull(small.findViewById<View>(R.id.widget_week))
         // One day is a day.
-        assertEquals("day in a row", text(shown("en-day-widget-small-one", summary(1, listOf(false, false, false, false, false, false, true)), 180, 56), R.id.widget_label))
+        assertEquals("day in a row", text(shown("en-day-widget-small-one", summary(1, listOf(false, false, false, false, false, false, true)), 170, 56), R.id.widget_label))
+    }
+
+    @Test
+    @Config(qualifiers = "en-rUS-w411dp-h891dp-420dpi")
+    fun inOneRowThreeCellsAcrossItHasTheWeekBesideTheDays() {
+        Settings.setAppearance(context, Appearance.LIGHT)
+        // Three cells of a home screen with four across, and of one with five: the week is there in both, drawn smaller where the row is shorter.
+        for ((picture, width) in listOf("en-day-widget-row" to 270, "en-day-widget-row-narrow" to 190)) {
+            val row = shown(picture, growing, width, 56)
+            assertEquals("12", text(row, R.id.widget_count))
+            val week = row.findViewById<ImageView>(R.id.widget_week)
+            assertNotNull(week.drawable)
+            // The whole week is inside the widget, after the number, with room on both sides of it.
+            val count = row.findViewById<View>(R.id.widget_count)
+            assertTrue("week from ${week.left} to ${week.right} in ${row.width}, the number ends at ${count.right}", week.left >= count.right && week.right <= row.width && week.width > 0)
+            // What the number counts is said to a screen reader, there being no room to write it.
+            assertNull(row.findViewById<View>(R.id.widget_label))
+            assertEquals("12 days in a row. Today counts.", row.contentDescription.toString())
+        }
     }
 
     @Test
@@ -141,7 +163,10 @@ class StreakWidgetTest {
         // The ornament is at the right, where reading starts.
         assertTrue(wide.findViewById<View>(R.id.widget_ornament).left > wide.findViewById<View>(R.id.widget_count).left)
         shown("ar-night-widget-tall", waiting, 160, 170)
-        shown("ar-night-widget-small", waiting, 180, 56)
+        shown("ar-night-widget-small", waiting, 170, 56)
+        // In one row with the week, the week is at the left, the end reading goes to.
+        val row = shown("ar-night-widget-row", waiting, 270, 56)
+        assertTrue(row.findViewById<View>(R.id.widget_week).right <= row.findViewById<View>(R.id.widget_count).left)
     }
 
     @Test

@@ -51,8 +51,12 @@ class StreakWidget : AppWidgetProvider() {
 /** The colours a widget is drawn in, as ARGB: the app's bar, by day and by night. */
 internal class WidgetColors(val ground: Int, val content: Int, val quiet: Int, val ink: Int, val gold: Int, val faint: Int)
 
-/** What a widget shows for the room it has: [SMALL] is one row of the home screen, [TALL] more than one, and [WIDE] has room for words beside the ornament. */
-internal enum class WidgetShape { SMALL, TALL, WIDE }
+/**
+ * What a widget shows for the room it has: [SMALL] is one row of the home screen and narrow,
+ * [ROW] one row with room for the week beside the number of days, [TALL] more than one row,
+ * and [WIDE] has room for words beside the ornament.
+ */
+internal enum class WidgetShape { SMALL, ROW, TALL, WIDE }
 
 /**
  * Draws every [StreakWidget] on the home screen from what [Stats] holds. It is asked to
@@ -71,6 +75,9 @@ object StreakWidgets {
     /** From this width, in dp, a widget of more than one row has its words beside the ornament. */
     internal const val WIDE_FROM = 250
 
+    /** From this width, in dp, a widget of one row has the last seven days beside the number: three cells of a home screen, on any grid. */
+    internal const val ROW_FROM = 180
+
     private val Day = WidgetColors(
         ground = 0xFF0E5E6F.toInt(), content = 0xFFFFFFFF.toInt(), quiet = 0xFFCFDFE2.toInt(),
         ink = 0xFFFFFFFF.toInt(), gold = 0xFFFFC24A.toInt(), faint = 0xFF86AEB7.toInt(),
@@ -81,7 +88,7 @@ object StreakWidgets {
     )
 
     internal fun shapeOf(widthDp: Int, heightDp: Int): WidgetShape = when {
-        heightDp in 1 until TALL_FROM -> WidgetShape.SMALL
+        heightDp in 1 until TALL_FROM -> if (widthDp >= ROW_FROM) WidgetShape.ROW else WidgetShape.SMALL
         widthDp >= WIDE_FROM -> WidgetShape.WIDE
         else -> WidgetShape.TALL
     }
@@ -115,6 +122,7 @@ object StreakWidgets {
         val density = context.resources.displayMetrics.density
         val layout = when (shape) {
             WidgetShape.SMALL -> R.layout.widget_streak_small
+            WidgetShape.ROW -> R.layout.widget_streak_row
             WidgetShape.TALL -> R.layout.widget_streak_tall
             WidgetShape.WIDE -> R.layout.widget_streak_wide
         }
@@ -124,11 +132,14 @@ object StreakWidgets {
             setInt(R.id.widget_root, "setBackgroundResource", if (colors === Night) R.drawable.widget_ground_night else R.drawable.widget_ground)
             setContentDescription(R.id.widget_root, "$days. $today")
             // In one row it is small: its shapes alone, as in the app's top bar.
-            setImageViewBitmap(R.id.widget_ornament, ornament(summary, colors, (ORNAMENT_DP * density).toInt(), flat = shape == WidgetShape.SMALL))
+            setImageViewBitmap(R.id.widget_ornament, ornament(summary, colors, (ORNAMENT_DP * density).toInt(), flat = shape == WidgetShape.SMALL || shape == WidgetShape.ROW))
             setTextViewText(R.id.widget_count, context.getString(R.string.number, summary.streak))
             setTextColor(R.id.widget_count, if (summary.todayDone) colors.content else colors.quiet)
-            setTextViewText(R.id.widget_label, context.resources.getQuantityString(R.plurals.widget_days, summary.streak))
-            setTextColor(R.id.widget_label, colors.quiet)
+            // In one row with the week there is no room for what the number counts: the widget's description says it.
+            if (shape != WidgetShape.ROW) {
+                setTextViewText(R.id.widget_label, context.resources.getQuantityString(R.plurals.widget_days, summary.streak))
+                setTextColor(R.id.widget_label, colors.quiet)
+            }
             if (shape != WidgetShape.SMALL) {
                 val rtl = context.resources.configuration.layoutDirection == View.LAYOUT_DIRECTION_RTL
                 setImageViewBitmap(R.id.widget_week, week(summary, colors, density, rtl))
