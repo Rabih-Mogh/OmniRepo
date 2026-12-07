@@ -75,4 +75,40 @@ class DayBandTest {
         assertTrue(now.isAfter(band.start) && now.isBefore(band.end))
         assertEquals(PrayerTime.ISHA, band.segments.last { !it.start.isAfter(now) }.prayer)
     }
+
+    @Test
+    fun theTimesUnderTheBandAreThePrayersStartsAndWhatTheCountRunsTo() {
+        val (band, _) = at(15, 0)
+        val (fajr, dhuhr, asr, maghrib, isha) = band.segments
+        // Asr's count runs to Maghrib, which is one of the starts: five times, that one marked.
+        val inAsr = band.times(maghrib.start)
+        assertEquals(band.segments.map { it.start }, inAsr.map { it.at })
+        assertEquals(band.segments.map { it.prayer }, inAsr.map { it.starts })
+        assertEquals(listOf(PrayerTime.MAGHRIB), inAsr.filter { it.counted }.map { it.starts })
+        // Fajr's runs to sunrise, which is no prayer's start: it is there as well, in its order.
+        val inFajr = band.times(fajr.end)
+        assertEquals(listOf(fajr.start, fajr.end, dhuhr.start, asr.start, maghrib.start, isha.start), inFajr.map { it.at })
+        assertEquals(BandTime(fajr.end, starts = null, counted = true), inFajr[1])
+        // Isha's runs to the next Fajr, the band's end.
+        assertEquals(BandTime(band.end, starts = null, counted = true), band.times(band.end).last())
+        // With nothing counted, or a moment off the band, the starts alone.
+        assertEquals(5, band.times(null).size)
+        assertTrue(band.times(band.end.plusHours(2)).none { it.counted })
+    }
+
+    @Test
+    fun labelsAreSetUnderTheirPlacesAndOnesThatWouldCrowdAreMovedOrLeftOut() {
+        fun place(wanted: List<Float>, kept: Set<Int> = emptySet(), width: Float = 300f) =
+            BandLabels.place(width, wanted, wanted.map { 30f }, wanted.indices.map { it in kept }, gap = 4f, slack = 18f)
+        assertEquals(listOf(0f, 90f, 130f, 170f), place(listOf(0f, 90f, 130f, 170f)), "with room each is at its place")
+        assertEquals(listOf(0f, 90f, 124f, 158f), place(listOf(0f, 90f, 120f, 150f)), "moved along to stand clear of the one before")
+        assertEquals(listOf(0f, 90f, null, 124f), place(listOf(0f, 90f, 100f, 110f)), "one that would move too far is left out, and the next has its room")
+        assertEquals(listOf(0f, 270f), place(listOf(0f, 300f)), "the last is kept inside the band")
+        assertEquals(listOf(0f, null), place(listOf(0f, 10f), width = 40f), "and left out where there is no room inside it")
+        // The one the count runs to stays: a label in its way before it goes instead, and it may move as far as it takes.
+        assertEquals(listOf(0f, null, 100f, 134f), place(listOf(0f, 90f, 100f, 130f), kept = setOf(2)))
+        assertEquals(listOf(0f, 90f, 124f), place(listOf(0f, 90f, 115f), kept = setOf(2)), "but it moves along a little like any other")
+        assertEquals(listOf(0f, 34f), place(listOf(0f, 5f), kept = setOf(0, 1)))
+        assertEquals(listOf(null, 270f), place(listOf(260f, 300f), kept = setOf(1)))
+    }
 }

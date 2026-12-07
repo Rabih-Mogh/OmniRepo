@@ -38,17 +38,20 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.drawscope.clipRect
-import androidx.compose.ui.layout.layout
+import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import app.fajralarm.R
 import app.fajralarm.core.AlarmSettings
+import app.fajralarm.core.BandLabels
 import app.fajralarm.core.DayBand
 import app.fajralarm.core.Moon
 import app.fajralarm.core.PrayerAlert
@@ -201,8 +204,10 @@ private val BAND_THICKNESS = 8.dp
  * now; the stretch of the current prayer still ahead is paler. Where the settings count
  * down to a point inside Asr's or Isha's time, the band is solid up to that point and
  * hatched after it, so the two parts of the time can be told apart. The morning, when no
- * prayer's time is on, is a dotted line. Under the band is the clock time the count runs
- * [until], at its place. In Arabic the day runs from the right.
+ * prayer's time is on, is a dotted line. Under the band are the clock times, each starting
+ * at its place: when each prayer starts, quietly, and the one the count runs [until],
+ * which stands out. One that would crowd the one before it is moved along a little or
+ * left out. In Arabic the day runs from the right.
  */
 @Composable
 private fun DayBandView(band: DayBand, now: ZonedDateTime, until: ZonedDateTime, hero: HeroColors) {
@@ -292,20 +297,33 @@ private fun DayBandView(band: DayBand, now: ZonedDateTime, until: ZonedDateTime,
             drawRoundRect(ground, Offset(nowX - half - halo, 0f), Size((half + halo) * 2, size.height), CornerRadius(half + halo))
             drawRoundRect(ink, Offset(nowX - half, 1.dp.toPx()), Size(half * 2, size.height - 2.dp.toPx()), CornerRadius(half))
         }
-        // The clock time the count runs to, under its place on the band and kept inside it.
-        val share = band.share(until)
-        Text(
-            until.clockTime(context),
-            style = MaterialTheme.typography.labelMedium,
-            color = ink.copy(alpha = 0.86f),
-            maxLines = 1,
-            modifier = Modifier.fillMaxWidth().layout { measurable, constraints ->
-                val text = measurable.measure(constraints.copy(minWidth = 0))
-                val width = constraints.maxWidth
-                val left = (width * share - text.width / 2f).roundToInt().coerceIn(0, (width - text.width).coerceAtLeast(0))
-                layout(width, text.height) { text.placeRelative(left, 0) }
+        // The clock times under their places on the band. Only the one the count runs to is read out: the list below has the rest.
+        val times = remember(band, until) { band.times(until) }
+        Layout(
+            content = {
+                times.forEach { time ->
+                    Text(
+                        time.at.shortClockTime(context),
+                        style = MaterialTheme.typography.labelMedium,
+                        fontWeight = if (time.counted) FontWeight.SemiBold else null,
+                        color = ink.copy(alpha = if (time.counted) 0.95f else 0.62f),
+                        maxLines = 1,
+                        modifier = if (time.counted) Modifier else Modifier.clearAndSetSemantics {},
+                    )
+                }
             },
-        )
+            modifier = Modifier.fillMaxWidth(),
+        ) { measurables, constraints ->
+            val texts = measurables.map { it.measure(constraints.copy(minWidth = 0, minHeight = 0)) }
+            val width = constraints.maxWidth
+            val lefts = BandLabels.place(
+                width.toFloat(), times.map { width * band.share(it.at) }, texts.map { it.width.toFloat() }, times.map { it.counted },
+                gap = 4.dp.toPx(), slack = (texts.maxOfOrNull { it.width } ?: 0) * 0.6f,
+            )
+            layout(width, texts.maxOfOrNull { it.height } ?: 0) {
+                texts.forEachIndexed { i, text -> lefts[i]?.let { text.placeRelative(it.roundToInt(), 0) } }
+            }
+        }
     }
 }
 

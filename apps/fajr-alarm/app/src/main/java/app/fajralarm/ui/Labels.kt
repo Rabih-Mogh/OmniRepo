@@ -313,6 +313,13 @@ val PrayerTime.alertText: Int
 fun ZonedDateTime.clockTime(context: Context): String =
     android.text.format.DateFormat.getTimeFormat(context).format(Date.from(toInstant()))
 
+/** A clock time without AM or PM, e.g. "4:31", for where several of them have to fit side by side. */
+fun ZonedDateTime.shortClockTime(context: Context): String {
+    val locale = java.util.Locale.getDefault()
+    val pattern = if (android.text.format.DateFormat.is24HourFormat(context)) "HH:mm" else "h:mm"
+    return format(java.time.format.DateTimeFormatter.ofPattern(pattern, locale).withDecimalStyle(java.time.format.DecimalStyle.of(locale)))
+}
+
 /** e.g. "1 h 12 min", "12 min". Rounded up, so it never says 0 min before the time has come. */
 fun Duration.describe(context: Context): String {
     val minutes = (seconds + 59) / 60
