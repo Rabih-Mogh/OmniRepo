@@ -9,7 +9,6 @@ import android.content.Intent
 import android.content.res.Configuration
 import android.os.Build
 import android.os.Bundle
-import android.text.format.DateFormat
 import android.util.SizeF
 import android.util.TypedValue
 import android.view.View
@@ -29,6 +28,7 @@ import app.fajralarm.ui.clockTime
 import app.fajralarm.ui.hijriDate
 import app.fajralarm.ui.icon
 import app.fajralarm.ui.label
+import app.fajralarm.ui.shortClockTime
 import app.fajralarm.ui.shortLabel
 import app.fajralarm.ui.shortLeft
 import app.fajralarm.ui.timeLeft
@@ -77,8 +77,10 @@ object PrayerWidgets {
     // In one column each prayer has its start and its end: as "4:52 – 6:20", or from
     // 340dp wide with AM and PM, "4:52 AM – 6:20 AM".
     //
-    // Under the dates is the day as a band, as "Current prayer" has it, 8dp high in two
-    // columns and 10dp in one, but only where the rows have room to spare: see timesHasBand.
+    // Under the dates is the day as a band, as "Current prayer" has it, but only where the
+    // rows have room to spare, and it is given what they can spare: first room over and
+    // under it, then the prayers' icons over it, then the clock times under it, then all
+    // of it bigger. See TimesBand.
     //
     // By width: the Hijri date has its year from 280dp. The gold row has the time left
     // at its right, the size of the clock times. Where the widget is narrower than
@@ -160,21 +162,54 @@ object PrayerWidgets {
         if (hasAllTimes(size)) timesHasBand(size, rows) else size.width >= CURRENT_BAND_WIDTH || size.height >= CURRENT_CELL_LINE_HEIGHT
 
     /**
-     * Whether "All times" at this size has the day's band under its dates: where every row of
-     * a table of [rows] times would still be [SPARE_ROW] high with the band over it and the wait
-     * for the next prayer between two rows. It goes by the size and the times listed alone, so
-     * it doesn't come and go through the day.
+     * How the day's band of "All times" is set out, in dp, from the least room to the most:
+     * the room [over] it, the prayers' icons ([icon] high, none at 0) and the [gap] under
+     * them, the [band] itself, the clock times under it ([time] high, none at 0), and the
+     * room [under] that. Each is for a table whose rows would still be [row] high with it
+     * over them: the rows don't need more than that, so what they can spare goes to the band
+     * before they grow themselves. The roomier ways ask for rows that still hold their
+     * biggest icons.
      */
-    internal fun timesHasBand(size: SizeF, rows: Int): Boolean {
-        val oneColumn = size.height >= ONE_COLUMN_HEIGHT
-        val perColumn = (if (oneColumn) rows else (rows + 1) / 2).coerceAtLeast(1)
-        val taken = TIMES_TAKEN + timesBand(oneColumn) + TIMES_BAND_OVER + TIMES_BAND_UNDER + WAIT_BAND +
-            (if (size.height >= FOOTER_HEIGHT) TIMES_FOOTER else 0f)
-        return (size.height - taken) / perColumn >= SPARE_ROW
+    internal enum class TimesBand(
+        val over: Int, val icon: Int, val gap: Int, val band: Int, val time: Int, val under: Int, val row: Float,
+    ) {
+        /** The band alone, with room over and under it. */
+        BAR(over = 4, icon = 0, gap = 0, band = 10, time = 0, under = 4, row = 17f),
+
+        /** The prayers' icons over it, each where its time starts. */
+        ICONS(over = 3, icon = 12, gap = 1, band = 8, time = 0, under = 3, row = 17f),
+
+        /** And the clock times under it, each where it is on the band. */
+        TIMES(over = 4, icon = 12, gap = 2, band = 8, time = 11, under = 3, row = 18f),
+
+        /** The same with more room. */
+        TIMES_ROOMY(over = 5, icon = 14, gap = 3, band = 10, time = 12, under = 5, row = 21.5f),
+
+        /** The same again. */
+        TIMES_LARGE(over = 7, icon = 16, gap = 3, band = 12, time = 13, under = 7, row = 23.5f),
+
+        /** And the tallest widgets' way. */
+        TIMES_LARGEST(over = 8, icon = 20, gap = 4, band = 14, time = 15, under = 9, row = 27f);
+
+        /** The height it takes from the rows. */
+        val room: Int get() = over + icon + gap + band + time + under
     }
 
-    /** How high the band of "All times" is, in dp. */
-    private fun timesBand(oneColumn: Boolean): Int = if (oneColumn) CURRENT_BAND else CURRENT_STRIP_BAND
+    /**
+     * How "All times" at this size has the day's band under its dates, or null where it has
+     * none: the roomiest way that leaves every row of a table of [rows] times as high as that
+     * way asks, with the wait for the next prayer between two rows. It goes by the size and
+     * the times listed alone, so the band doesn't come and go, or change, through the day.
+     */
+    internal fun timesBand(size: SizeF, rows: Int): TimesBand? {
+        val oneColumn = size.height >= ONE_COLUMN_HEIGHT
+        val perColumn = (if (oneColumn) rows else (rows + 1) / 2).coerceAtLeast(1)
+        val left = size.height - TIMES_TAKEN - WAIT_BAND - (if (size.height >= FOOTER_HEIGHT) TIMES_FOOTER else 0f)
+        return TimesBand.values().lastOrNull { (left - it.room) / perColumn >= it.row }
+    }
+
+    /** Whether "All times" at this size has the day's band. */
+    internal fun timesHasBand(size: SizeF, rows: Int): Boolean = timesBand(size, rows) != null
 
     /**
      * Whether a widget that shows the band, or the line of one cell, is on a home screen.
@@ -272,10 +307,10 @@ object PrayerWidgets {
             val footer = size.height >= FOOTER_HEIGHT
             val density = context.resources.displayMetrics.density
             fun px(dp: Number) = (dp.toFloat() * density).toInt()
-            // The day's band is only for a table whose rows have room to spare.
+            // The day's band is only for a table whose rows have room to spare, and has what they can spare.
             val rows = state?.day?.moments()?.count { it.prayer in settings.widgetTimes } ?: 0
-            val day = state?.asOf?.takeIf { timesHasBand(size, rows) }?.let { now -> state.bandAt(now)?.let { it to now } }
-            val bandDp = timesBand(oneColumn)
+            val form = timesBand(size, rows)
+            val day = state?.asOf?.takeIf { form != null }?.let { now -> state.bandAt(now)?.let { it to now } }
             setOnClickPendingIntent(R.id.widget_root, openApp(context))
             background(context, palette)
             show(R.id.widget_band_box, day != null)
@@ -302,18 +337,35 @@ object PrayerWidgets {
             )
             setTextViewText(R.id.widget_date, state.day.date.format(dayFormat()))
             // The day as a band under the dates, as wide as the top line: the prayers in the colour of the
-            // text, and over them the one whose time is on in the highlight colour. The table names them.
-            if (day != null) {
+            // text, and over them the one whose time is on in the highlight colour. Where the rows can
+            // spare the room each prayer's icon is over where its time starts, and the clock times are
+            // under it: each prayer's start, and what the countdown runs to.
+            if (day != null && form != null) {
                 val (span, now) = day
                 val layers = BandMark.draw(
                     span, now,
                     widthPx = px(size.width - 2 * (TIMES_SIDE + TIMES_INSET)),
-                    bandPx = px(bandDp),
+                    bandPx = px(form.band),
                     rtl = context.resources.configuration.layoutDirection == View.LAYOUT_DIRECTION_RTL,
                     on = state.current != null,
                     densityDpi = context.resources.displayMetrics.densityDpi,
+                    icons = form.takeIf { it.icon > 0 }?.let {
+                        BandMark.Icons(px(it.icon), px(it.gap)) { prayer -> ContextCompat.getDrawable(context, prayer.icon) }
+                    },
+                    times = form.takeIf { it.time > 0 }?.let {
+                        val until = state.currentEnds.takeIf { state.current != null } ?: state.next.at
+                        BandMark.Times(
+                            px(it.time), (it.time - 2) * density,
+                            span.times(until).map { time ->
+                                BandMark.Time(
+                                    time.at.shortClockTime(context), span.share(time.at),
+                                    lit = time.starts != null && time.starts == state.current?.prayer, counted = time.counted,
+                                )
+                            },
+                        )
+                    },
                 )
-                setViewPadding(R.id.widget_band_box, px(TIMES_INSET), px(TIMES_BAND_OVER), px(TIMES_INSET), px(TIMES_BAND_UNDER))
+                setViewPadding(R.id.widget_band_box, px(TIMES_INSET), px(form.over), px(TIMES_INSET), px(form.under))
                 setImageViewBitmap(R.id.widget_band, layers.plain)
                 setImageViewBitmap(R.id.widget_band_on, layers.lit)
                 paint(context, R.id.widget_band, TINT, palette.text)
@@ -336,7 +388,7 @@ object PrayerWidgets {
                     size, oneColumn, rows,
                     // The edges and the top line, the day's band, then the lines that only some sizes
                     // have, and the wait between two rows while no listed prayer's time is on.
-                    taken = TIMES_TAKEN + (if (day != null) bandDp + TIMES_BAND_OVER + TIMES_BAND_UNDER else 0) +
+                    taken = TIMES_TAKEN + (if (day != null && form != null) form.room else 0) +
                         (if (nextLine) 16f else 0f) + (if (footer) TIMES_FOOTER else 0f) +
                         (if (marked(state, settings) == null) WAIT_BAND else 0f),
                 ),
@@ -547,15 +599,11 @@ object PrayerWidgets {
     private const val CURRENT_CELL_LINE_INSET = 5
 
     // "All times", in dp: the space at its sides, how far the top line and the band stand in from
-    // them, the room over and under the band, the height its edges and its top line take, and its
-    // bottom line's. A row with room to spare is as high as its words and a little more.
+    // them, the height its edges and its top line take, and its bottom line's.
     private const val TIMES_SIDE = 10
     private const val TIMES_INSET = 4
-    private const val TIMES_BAND_OVER = 3
-    private const val TIMES_BAND_UNDER = 1
     private const val TIMES_TAKEN = 32f
     private const val TIMES_FOOTER = 18f
-    private const val SPARE_ROW = 18f
 
     private const val TEXT = "setTextColor"
     private const val TINT = "setColorFilter"
@@ -822,10 +870,10 @@ object PrayerWidgets {
     private fun iconSize(size: SizeF, oneColumn: Boolean, rows: Int, taken: Float): Int {
         val perColumn = (if (oneColumn) rows else (rows + 1) / 2).coerceAtLeast(1)
         val rowHeight = (size.height - taken) / perColumn
-        // An icon with 2 or 3dp to spare in its row.
+        // An icon with a little to spare in its row.
         val byHeight = when {
-            rowHeight >= 27 -> LARGE_ICON
-            rowHeight >= 22 -> MEDIUM_ICON
+            rowHeight >= 25 -> LARGE_ICON
+            rowHeight >= 21 -> MEDIUM_ICON
             else -> SMALL_ICON
         }
         val byWidth = when {
@@ -843,13 +891,6 @@ object PrayerWidgets {
             ?: return context.getString(R.string.widget_alarm_off)
         val day = alarm.format(DateTimeFormatter.ofPattern("EEE", Locale.getDefault()))
         return context.getString(R.string.widget_alarm, "$day ${alarm.clockTime(context)}")
-    }
-
-    /** A clock time without AM or PM, e.g. "4:31", for where two of them have to fit side by side. */
-    private fun ZonedDateTime.shortClockTime(context: Context): String {
-        val locale = Locale.getDefault()
-        val pattern = if (DateFormat.is24HourFormat(context)) "HH:mm" else "h:mm"
-        return format(DateTimeFormatter.ofPattern(pattern, locale).withDecimalStyle(DecimalStyle.of(locale)))
     }
 
     private fun dayFormat(): DateTimeFormatter {

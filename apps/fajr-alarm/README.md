@@ -73,7 +73,7 @@ How it works and its limits:
 - what has gone by is filled, a mark stands at now, and the part of the current prayer still ahead is paler;
 - where **Asr ends** or **Isha ends** puts a point inside the prayer's time, the band is solid up to that point and hatched after it;
 - the morning between sunrise and Dhuhr, when no prayer's time is on, is a dotted line;
-- under the band is the clock time the count runs to, at its place;
+- under the band are the clock times, each starting at its place and written without AM or PM: when each prayer starts, quietly, and the time the count runs to, which stands out (sunrise during Fajr, and a point chosen inside Asr's or Isha's time, are there as well). A time that would touch the one before it is moved along a little; one that would have to move further than that is left out, but never the one the count runs to. Until 1.121 only that one was there;
 - as the page opens the mark runs from Fajr to now, once. In Arabic the day runs from the right.
 
 **Colours and movement.** The app is neutral greys with one emerald accent, light or dark with the phone. Emerald is kept for the current prayer and for what can be changed: section names and titles are in the text's own colour. Each of Today and Alarm has one filled card, emerald by day and a deeper emerald by night. Figures are all one width, so a column of times lines up. Things move only in answer to something: a section opens and closes rather than jumping, its arrow turns, the tint leaves one row of the list for the next as the prayer changes, the verse on a full-screen notice comes up out of the black once, and the green at the foot of the ringing alarm slowly brightens. With the phone's animations turned off these happen at once.
@@ -168,7 +168,9 @@ It shows more when you make it bigger (touch and hold the widget, then drag its 
 | "All times" at least | Shows |
 |---|---|
 | 110 dp tall | The dates and the table in two columns, read down the first and then the second, with each time's start. Clock times are shown without AM/PM to fit |
-| About 152 dp tall | Also the day as a band under the dates (see **The band**) |
+| About 153 dp tall | Also the day as a band under the dates (see **The band**) |
+| About 162 dp tall | The prayers' icons over the band |
+| About 180 dp tall | The clock times under the band; all of it is bigger from about 207 dp and again from about 226 dp |
 | 170 dp tall | Also a countdown to the next prayer, when the current one ends before it starts: Fajr, which ends at sunrise, or an end chosen in the settings |
 | 250 dp tall | The table in one column, each prayer with its start and end as "4:52 – 6:20" |
 | 250 dp tall and 340 dp wide | The same with AM/PM: "4:52 AM – 6:20 AM" |
@@ -176,7 +178,24 @@ It shows more when you make it bigger (touch and hold the widget, then drag its 
 
 **The dates.** The top line has the Hijri date, with its year from 280 dp wide, and the day's date. The Hijri date comes from the Umm al-Qura calendar built into Android, which is calculated, and moves on at Maghrib, when the Islamic day begins. **Settings → Calculation → Hijri date adjustment** adds or takes off up to two days where a country announced the month differently. The same date is at the top of **Today** in the app.
 
-**The band.** Under the dates, where the rows have room to spare, is the day as a band, the one the smaller sizes and the Today page have: each of the five prayers a length of it, with a mark at now. It is as wide as the line of the dates and has no icons, since the table under it names the times. It is 8 dp high in two columns and 10 dp in one. A current prayer's stretch is in the highlight colour, as its row is; in a wait nothing on it is. Room to spare means every row would still be 18 dp high with the band over the table and the wait for the next prayer between two rows: with all ten times listed that is from 152 dp tall, and in one column always; with fewer times listed it comes sooner. It goes by the size and the times listed alone, so the band doesn't come and go through the day. Under that the widget is as it was, with no band.
+**The band.** Under the dates, where the rows have room to spare, is the day as a band, the one the smaller sizes and the Today page have: each of the five prayers a length of it, with a mark at now. It is as wide as the line of the dates. A current prayer's stretch is in the highlight colour, as its row is, and so is its icon; in a wait nothing on it is.
+
+The rows of the table don't need all the height a bigger widget gives them, so what they can spare goes to the band before the rows grow themselves. It is set out in six ways, and the widget has the roomiest one that leaves every row as high as that way asks, counted with the wait for the next prayer between two rows:
+
+| The band | Takes | Rows at least | Two columns, ten times | One column, ten times |
+|---|---|---|---|---|
+| Alone, 10 dp high, with 4 dp over and under it | 18 dp | 17 dp | from 153 dp tall | |
+| 12 dp icons over an 8 dp band, each prayer's where its time starts | 27 dp | 17 dp | from 162 dp | from 250 dp |
+| The same with the clock times under it | 40 dp | 18 dp | from 180 dp | from 270 dp |
+| 14 dp icons, a 10 dp band and bigger times, with more room round them | 49 dp | 21.5 dp | from 207 dp | from about 314 dp |
+| 16 dp icons and a 12 dp band | 58 dp | 23.5 dp | from 226 dp | from about 361 dp |
+| 20 dp icons and a 14 dp band | 70 dp | 27 dp | | from about 408 dp |
+
+The roomier ways ask for taller rows so that the rows keep their own biggest icons. With fewer times listed each comes sooner: with the five prayers alone the band is there from 119 dp tall. Past the biggest the rows take the rest. Two icons that would touch are moved apart, as on the smaller sizes.
+
+**The times under the band** are the ones under the band on Today: when each prayer starts, each starting at its place and written without AM or PM, and the time the countdown runs to at full strength. The start of the prayer whose time is on is in the highlight colour, with its icon and its stretch. A time that would touch the one before it is moved along a little, and one that would have to move further than that is left out, which is what happens to Maghrib or Isha on a narrow widget; the table under the band has every time in any case.
+
+It all goes by the size and the times listed alone, so the band doesn't come and go, or change its size, through the day. Under the lowest of these the widget has no band. In 1.121 the band was a thin line close under the dates at every size, with no icons or times.
 
 **The time left.** While a prayer is current its row is highlighted and has a live countdown at its right, the size of the clock times: the time that prayer has left, to the end chosen for it in the settings, on a pill filled with the colour of the row's text and behind an hourglass. Where the widget is wide enough (360 dp in two columns, 280 dp in one) the row keeps its clock time as well and the pill has its icon; narrower than that, the countdown takes the clock time's place. Nothing else in the widget repeats it.
 

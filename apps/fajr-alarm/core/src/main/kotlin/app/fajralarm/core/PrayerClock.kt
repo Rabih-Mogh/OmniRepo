@@ -77,6 +77,59 @@ data class DayBand(val start: ZonedDateTime, val end: ZonedDateTime, val segment
         val whole = java.time.Duration.between(start, end).toMillis().coerceAtLeast(1)
         return (java.time.Duration.between(start, moment).toMillis().toFloat() / whole).coerceIn(0f, 1f)
     }
+
+    /**
+     * The clock times to write under the band, in the order they come: when each prayer's
+     * time starts, and the moment the countdown runs [until], which is marked. That is one
+     * of the starts unless it is sunrise, the next Fajr, or a point chosen inside a prayer's time.
+     */
+    fun times(until: ZonedDateTime?): List<BandTime> {
+        val starts = segments.map { BandTime(it.start, it.prayer, counted = it.start == until) }
+        val other = until
+            ?.takeIf { moment -> !moment.isBefore(start) && !moment.isAfter(end) && segments.none { it.start == moment } }
+            ?.let { BandTime(it, starts = null, counted = true) }
+        return (starts + listOfNotNull(other)).sortedBy { it.at }
+    }
+}
+
+/**
+ * A clock time under the band: the moment, the prayer whose time [starts] then, where one
+ * does, and whether it is the moment the countdown runs to.
+ */
+data class BandTime(val at: ZonedDateTime, val starts: PrayerTime?, val counted: Boolean)
+
+/** Sets words out along a band, each under its own place on it. */
+object BandLabels {
+
+    /**
+     * Where each of a row of labels starts, measured from the start of a band [width] wide,
+     * or null for one that is left out. Label i wants to start at [wanted] i and is [widths] i
+     * wide; they are given in the order they come. One that would touch the label before it
+     * is moved along until there is [gap] between them, and one at the end is moved back
+     * inside the band. A label that would have to move along more than [slack]
+     * would no longer say where its time is, so it is left out, unless it is one that is
+     * [kept]: that one stays, and labels before it that would push it further than that go instead.
+     */
+    fun place(width: Float, wanted: List<Float>, widths: List<Float>, kept: List<Boolean>, gap: Float, slack: Float): List<Float?> {
+        val at = arrayOfNulls<Float>(wanted.size)
+        val placed = ArrayDeque<Int>()
+        fun edge() = placed.lastOrNull()?.let { at[it]!! + widths[it] + gap } ?: 0f
+        for (i in wanted.indices) {
+            val most = (width - widths[i]).coerceAtLeast(0f)
+            val place = wanted[i].coerceIn(0f, most)
+            if (kept[i]) {
+                while (placed.isNotEmpty() && !kept[placed.last()] && edge() - place > slack) at[placed.removeLast()] = null
+                at[i] = maxOf(place, edge()).coerceAtMost(most)
+                placed.addLast(i)
+                continue
+            }
+            val left = maxOf(place, edge())
+            if (left > most || left - place > slack) continue
+            at[i] = left
+            placed.addLast(i)
+        }
+        return at.toList()
+    }
 }
 
 /**

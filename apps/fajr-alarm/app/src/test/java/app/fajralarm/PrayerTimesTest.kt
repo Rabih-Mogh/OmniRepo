@@ -770,7 +770,7 @@ class PrayerTimesTest {
         assertEquals("taller rows", listOf(20), iconsAt(300, 200))
         assertEquals("taller and wider", listOf(24), iconsAt(370, 200))
         assertEquals("narrow: held back however tall the rows", listOf(16), iconsAt(250, 200))
-        assertEquals("one column, just tall enough for it", listOf(20), iconsAt(250, 270))
+        assertEquals("one column, just tall enough for it", listOf(20), iconsAt(250, 286))
         assertEquals("one column with room", listOf(24), iconsAt(350, 350))
         val prayersOnly = beirut.copy(widgetTimes = PrayerTime.values().filter { it.obligatory }.toSet())
         assertEquals("fewer times listed leave each row taller", listOf(20), iconsAt(300, 120, prayersOnly))
@@ -1563,8 +1563,25 @@ class PrayerTimesTest {
         fun View.bottomIn(root: View): Int = topIn(root) + height
 
         // From 220dp wide and 110dp tall it is "All times" with all it had: the dates over the table, and the time left
-        // in the gold row. Where the rows have room to spare it has the day as a band under the dates, as the smaller sizes do.
-        val spare = listOf(370 to 180, 330 to 160, 250 to 270, 350 to 350)
+        // in the gold row. Where the rows have room to spare it has the day as a band under the dates, as the smaller sizes do,
+        // and the band has what they can spare: room over and under it, then the prayers' icons over it, then the clock
+        // times under it, then all of it bigger.
+        val forms = mapOf(
+            (330 to 160) to PrayerWidgets.TimesBand.BAR,
+            (330 to 170) to PrayerWidgets.TimesBand.ICONS,
+            (370 to 180) to PrayerWidgets.TimesBand.TIMES,
+            (330 to 200) to PrayerWidgets.TimesBand.TIMES,
+            (330 to 210) to PrayerWidgets.TimesBand.TIMES_ROOMY,
+            (330 to 230) to PrayerWidgets.TimesBand.TIMES_LARGE,
+            (250 to 250) to PrayerWidgets.TimesBand.ICONS,
+            (250 to 270) to PrayerWidgets.TimesBand.TIMES,
+            (300 to 335) to PrayerWidgets.TimesBand.TIMES_ROOMY,
+            (350 to 350) to PrayerWidgets.TimesBand.TIMES_ROOMY,
+            (350 to 370) to PrayerWidgets.TimesBand.TIMES_LARGE,
+            (350 to 420) to PrayerWidgets.TimesBand.TIMES_LARGEST,
+        )
+        val spare = forms.keys.toList()
+        for ((at, form) in forms) assertEquals("${at.first} x ${at.second}", form, PrayerWidgets.timesBand(size(at.first, at.second), 10))
         for ((width, height) in listOf(220 to 110, 300 to 150)) {
             assertFalse("$width x $height: no room to spare", draw(width, height).shows(R.id.widget_band_box))
             assertFalse("nor in the morning's wait", draw(width, height, at(9, 0)).shows(R.id.widget_band_box))
@@ -1574,6 +1591,7 @@ class PrayerTimesTest {
         val prayersOnly = beirut.copy(widgetTimes = PrayerTime.values().filter { it.obligatory }.toSet())
         assertTrue(PrayerWidgets.timesViews(app, state, prayersOnly, size(300, 120)).apply(app, FrameLayout(app)).shows(R.id.widget_band_box))
         assertTrue(PrayerWidgets.showsBand(size(300, 120), prayersOnly.widgetTimes.size))
+        assertEquals(PrayerWidgets.TimesBand.TIMES_LARGE, PrayerWidgets.timesBand(size(300, 180), prayersOnly.widgetTimes.size))
         for ((width, height) in spare) {
             assertTrue("$width x $height in a wait", draw(width, height, at(9, 0)).shows(R.id.widget_band_box))
         }
@@ -1598,8 +1616,26 @@ class PrayerTimesTest {
             assertTrue(laid.findViewById<View>(R.id.widget_headline).bottomIn(laid) <= band.topIn(laid))
             assertTrue(band.bottomIn(laid) <= laid.findViewById<View>(R.id.widget_table).topIn(laid))
             assertEquals(((width - 28) * density), band.width.toFloat(), 2f)
-            val high = if (height < 250) 8 else 10
-            assertEquals("$width x $height", high * density, band.height.toFloat(), 2f)
+            // It is as high as the band, the icons over it and the times under it, with the room that goes with them over and under it.
+            val form = forms.getValue(width to height)
+            assertEquals("$width x $height", (form.icon + form.gap + form.band + form.time) * density, band.height.toFloat(), 4f)
+            val box = laid.findViewById<View>(R.id.widget_band_box)
+            assertEquals((form.over * density).toInt() to (form.under * density).toInt(), box.paddingTop to box.paddingBottom)
+            // The icons are in the top of the picture; without them the picture is the band alone.
+            val drawn = (laid.findViewById<ImageView>(R.id.widget_band).drawable as BitmapDrawable).bitmap
+            val overBand = ((form.icon - 2) * density).toInt().coerceAtLeast(0)
+            assertEquals(
+                "$width x $height: the prayers' icons",
+                form.icon > 0,
+                (0 until drawn.width).any { x -> (0 until overBand).any { y -> drawn.getPixel(x, y) ushr 24 != 0 } },
+            )
+            // The clock times are in the bottom of it: the time the count runs to, Maghrib's start, is written at full strength.
+            val underBand = ((form.icon + form.gap + form.band + 1) * density).toInt()
+            assertEquals(
+                "$width x $height: the clock times",
+                form.time > 0,
+                (0 until drawn.width).any { x -> (underBand until drawn.height).any { y -> drawn.getPixel(x, y) ushr 24 == 255 } },
+            )
             assertTrue(
                 "$width x $height: a row is still as high as its words",
                 rows(laid).first().let { it.height >= it.findViewById<TextView>(R.id.row_name).lineHeight * 0.9f },
@@ -1671,7 +1707,7 @@ class PrayerTimesTest {
         // As it was at three in the afternoon and at nine in the morning, in the white and blue theme and the night one.
         for ((theme, settings) in listOf("frost" to beirut.copy(widgetTheme = WidgetTheme.FROST), "night" to beirut.copy(widgetTheme = WidgetTheme.NIGHT))) {
             for ((time, of) in listOf("asr" to state, "morning" to at(9, 0))) {
-                for ((width, height) in listOf(250 to 110, 330 to 160, 330 to 200, 330 to 420)) {
+                for ((width, height) in listOf(250 to 110, 330 to 160, 330 to 170, 330 to 180, 330 to 210, 330 to 230, 330 to 270, 330 to 420)) {
                     picture(
                         "widget-strip-$theme-$time-${width}x$height",
                         PrayerWidgets.views(app, of, settings, size(width, height)).apply(app, FrameLayout(app)), width, height, asOf = of.asOf,
