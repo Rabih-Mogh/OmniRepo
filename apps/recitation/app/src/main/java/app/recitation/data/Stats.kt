@@ -14,12 +14,66 @@ import java.time.LocalDate
 /** The verses recited to the phone on a day: how many, and how many of them had nothing to correct. */
 class Recited(val verses: Int = 0, val sound: Int = 0)
 
+/** A khatma that was closed: its [number], the days it ran [from] (if known) and [to], and how many surahs were [heard] to their end and [completed] in it. */
+class Khatma(val number: Int, val from: LocalDate?, val to: LocalDate, val heard: Int, val completed: Int)
+
+/** How far the reader has got with a surah's completing: reciting it to the phone, or marking it by hand. */
+enum class Completing { NONE, BEGUN, WHOLE }
+
+/**
+ * Where the reader stands with one surah in this khatma: how many of its [verses] have been
+ * [heard] and how many [said] to the phone, and whether it was [marked] completed by hand.
+ */
+class SurahProgress(val heard: Int = 0, val said: Int = 0, val verses: Int = 0, val marked: Boolean = false) {
+    /** The part of it heard, 0 to 1. */
+    val heardShare: Float get() = if (verses > 0) heard.toFloat() / verses else 0f
+
+    /** Heard to its end. */
+    val heardWhole: Boolean get() = verses > 0 && heard >= verses
+
+    val completing: Completing get() = when {
+        marked || (verses > 0 && said >= verses) -> Completing.WHOLE
+        said > 0 -> Completing.BEGUN
+        else -> Completing.NONE
+    }
+
+    /** Whether anything at all has been done with it. */
+    val begun: Boolean get() = heard > 0 || completing != Completing.NONE
+}
+
 /**
  * What has been listened to: how long on each day, and which verses of each surah
  * (numbered from 1) have been heard at least once. And what has been recited to the
  * phone: how many verses on each day ([recited]).
+ *
+ * What is kept of each surah belongs to the khatma the reader is in, the [khatma]th, begun
+ * on [begun] (null where it began before khatmas were kept): the verses [heard], the verses
+ * [said] to the phone, and the surahs [marked] completed by hand. A new khatma clears the
+ * three and puts the one left into [past]; the days, and so the run of them, are not touched.
  */
-class Listening(val days: Map<LocalDate, Long> = emptyMap(), val heard: Map<Int, Set<Int>> = emptyMap(), val recited: Map<LocalDate, Recited> = emptyMap()) {
+class Listening(
+    val days: Map<LocalDate, Long> = emptyMap(), val heard: Map<Int, Set<Int>> = emptyMap(), val recited: Map<LocalDate, Recited> = emptyMap(),
+    val said: Map<Int, Set<Int>> = emptyMap(), val marked: Set<Int> = emptySet(), val khatma: Int = 1, val begun: LocalDate? = null, val past: List<Khatma> = emptyList(),
+) {
+
+    /** The same with what is given changed. */
+    fun but(
+        days: Map<LocalDate, Long> = this.days, heard: Map<Int, Set<Int>> = this.heard, recited: Map<LocalDate, Recited> = this.recited,
+        said: Map<Int, Set<Int>> = this.said, marked: Set<Int> = this.marked, khatma: Int = this.khatma, begun: LocalDate? = this.begun, past: List<Khatma> = this.past,
+    ) = Listening(days, heard, recited, said, marked, khatma, begun, past)
+
+    /** Where the reader stands with [surah]. */
+    fun progress(surah: Int): SurahProgress =
+        SurahProgress(heard[surah]?.size ?: 0, said[surah]?.size ?: 0, SURAHS.getOrNull(surah - 1)?.verses ?: 0, surah in marked)
+
+    /** The surahs completed, by number: every verse of each recited to the phone, or the surah marked by hand. */
+    fun completed(): Set<Int> = marked + said.filter { (surah, verses) -> SURAHS.getOrNull(surah - 1)?.verses == verses.size }.keys
+
+    /** Whether the khatma is whole: every surah heard to its end, or every surah completed. */
+    val khatmaWhole: Boolean get() = heardInFull().size == SURAHS.size || completed().size == SURAHS.size
+
+    /** The day the khatma began, as far as it is known: where it began before khatmas were kept, the first day anything was listened to or recited. */
+    val khatmaBegun: LocalDate? get() = begun ?: (days.keys + recited.keys).minOrNull()?.takeIf { past.isEmpty() }
 
     /** The surahs heard to their end, by number: every verse of each has been heard at least once. */
     fun heardInFull(): Set<Int> = heard.filter { (surah, verses) -> SURAHS.getOrNull(surah - 1)?.verses == verses.size }.keys
@@ -114,21 +168,55 @@ class Stats(private val file: File, private val grew: () -> Unit = {}, private v
         val now = _listening.value
         val day = today()
         val heard = now.heard[surah].orEmpty() + verses.map { it + 1 }.filter { it in 1..(SURAHS.getOrNull(surah - 1)?.verses ?: 0) }
-        _listening.value = Listening(now.days + (day to (now.days[day] ?: 0L) + ms), now.heard + (surah to heard), now.recited)
+        _listening.value = now.but(days = now.days + (day to (now.days[day] ?: 0L) + ms), heard = now.heard + (surah to heard))
         save()
         if (!now.counts(day) && _listening.value.counts(day)) grew()
     }
 
-    /** Notes a verse recited to the phone today; [sound] if nothing in it was corrected. */
+    /**
+     * Notes a verse recited to the phone today; [sound] if nothing in it was corrected. Where it is
+     * known which it was, [verse] of [surah] (both counted from 1) is one more of that surah said.
+     */
     @Synchronized
-    fun recited(sound: Boolean) {
+    fun recited(sound: Boolean, surah: Int = 0, verse: Int = 0) {
         val now = _listening.value
         val day = today()
         val before = now.recited[day] ?: Recited()
-        _listening.value = Listening(now.days, now.heard, now.recited + (day to Recited(before.verses + 1, before.sound + if (sound) 1 else 0)))
+        val said = if (verse in 1..(SURAHS.getOrNull(surah - 1)?.verses ?: 0)) now.said + (surah to now.said[surah].orEmpty() + verse) else now.said
+        _listening.value = now.but(recited = now.recited + (day to Recited(before.verses + 1, before.sound + if (sound) 1 else 0)), said = said)
         save()
         // The widget shows the day's target met as well as the day counting.
         grew()
+    }
+
+    /** Marks [surah] completed by hand ([on]), for one read or recited away from the phone; or takes that mark off. */
+    @Synchronized
+    fun markCompleted(surah: Int, on: Boolean) {
+        if (surah !in 1..SURAHS.size) return
+        val now = _listening.value
+        _listening.value = now.but(marked = if (on) now.marked + surah else now.marked - surah)
+        save()
+    }
+
+    /** Clears what is kept of [surah] in this khatma: what was heard of it, what was said, and its mark by hand. */
+    @Synchronized
+    fun clearSurah(surah: Int) {
+        val now = _listening.value
+        _listening.value = now.but(heard = now.heard - surah, said = now.said - surah, marked = now.marked - surah)
+        save()
+    }
+
+    /**
+     * Closes the khatma the reader is in, as it stands, and begins the next: what was heard, said
+     * and marked of every surah is cleared. The days listened and recited on are kept, and so is their run.
+     */
+    @Synchronized
+    fun newKhatma() {
+        val now = _listening.value
+        val day = today()
+        val closed = Khatma(now.khatma, now.khatmaBegun, day, now.heardInFull().size, now.completed().size)
+        _listening.value = now.but(heard = emptyMap(), said = emptyMap(), marked = emptySet(), khatma = now.khatma + 1, begun = day, past = now.past + closed)
+        save()
     }
 
     private fun load(): Listening = if (!file.exists()) Listening() else try {
@@ -136,10 +224,24 @@ class Stats(private val file: File, private val grew: () -> Unit = {}, private v
         val days = json.getJSONObject("days")
         val heard = json.getJSONObject("heard")
         val recited = json.optJSONObject("recited")
+        // What 1.117 and earlier kept has none of these: it is the first khatma, begun before khatmas were kept.
+        val said = json.optJSONObject("said")
+        val marked = json.optJSONArray("marked")
+        val past = json.optJSONArray("past")
         Listening(
             days.keys().asSequence().associate { LocalDate.parse(it) to days.getLong(it) },
             heard.keys().asSequence().associate { it.toInt() to ranges(heard.getString(it)) },
             recited?.keys()?.asSequence()?.associate { day -> recited.getJSONArray(day).let { LocalDate.parse(day) to Recited(it.getInt(0), it.getInt(1)) } }.orEmpty(),
+            said?.keys()?.asSequence()?.associate { it.toInt() to ranges(said.getString(it)) }.orEmpty(),
+            marked?.let { all -> (0 until all.length()).map(all::getInt).toSet() }.orEmpty(),
+            json.optInt("khatma", 1).coerceAtLeast(1),
+            json.optString("begun").takeIf { it.isNotEmpty() }?.let(LocalDate::parse),
+            past?.let { all ->
+                (0 until all.length()).map { i ->
+                    val one = all.getJSONArray(i)
+                    Khatma(one.getInt(0), one.getString(1).takeIf { it.isNotEmpty() }?.let(LocalDate::parse), LocalDate.parse(one.getString(2)), one.getInt(3), one.getInt(4))
+                }
+            }.orEmpty(),
         )
     } catch (_: Exception) {
         // One that can't be read: start counting afresh, but not by writing over it.
@@ -153,6 +255,11 @@ class Stats(private val file: File, private val grew: () -> Unit = {}, private v
             .put("days", JSONObject().apply { for ((day, ms) in now.days) put(day.toString(), ms) })
             .put("heard", JSONObject().apply { for ((surah, verses) in now.heard) put(surah.toString(), written(verses)) })
             .put("recited", JSONObject().apply { for ((day, done) in now.recited) put(day.toString(), org.json.JSONArray().put(done.verses).put(done.sound)) })
+            .put("said", JSONObject().apply { for ((surah, verses) in now.said) put(surah.toString(), written(verses)) })
+            .put("marked", org.json.JSONArray(now.marked.sorted()))
+            .put("khatma", now.khatma)
+            .put("begun", now.begun?.toString().orEmpty())
+            .put("past", org.json.JSONArray().apply { for (one in now.past) put(org.json.JSONArray().put(one.number).put(one.from?.toString().orEmpty()).put(one.to.toString()).put(one.heard).put(one.completed)) })
         // With the storage full it can't be kept; the next note tries again. The recitation isn't stopped for it.
         try {
             file.writeWhole(json.toString())

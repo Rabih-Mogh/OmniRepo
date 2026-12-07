@@ -155,6 +155,8 @@ private fun Screens(model: AppModel, choices: Choices) {
     val pins by model.marks.pins.collectAsStateWithLifecycle()
     val collections by model.marks.collections.collectAsStateWithLifecycle()
     val listening by model.stats.listening.collectAsStateWithLifecycle()
+    // For what is written to the phone at a press: a surah marked, its marks cleared, a new khatma begun.
+    val scope = rememberCoroutineScope()
     // How many verses the reader means to recite each day: the streak, the Stats tab and the Practise tab all show it.
     var target by remember { mutableIntStateOf(Settings.reciteTarget(context)) }
     val mistakes by model.mistakes.tally.collectAsStateWithLifecycle()
@@ -255,6 +257,10 @@ private fun Screens(model: AppModel, choices: Choices) {
             // still on the phone is looked up when the place or the playlists change, not
             // each time the screen is drawn.
             streak = listening.summary(LocalDate.now(), target),
+            // The reader's own marks on the surahs, of the khatma they are in.
+            listening = listening,
+            onMark = { surah, on -> scope.launch(Dispatchers.IO) { model.stats.markCompleted(surah, on) } },
+            onClear = { surah -> scope.launch(Dispatchers.IO) { model.stats.clearSurah(surah) } },
             lastRead = remember(model.lastRead, playlists) { model.lastReadable() }
                 ?.takeIf { it.trackId != playback.trackId }?.let { place -> surahOf(place.surah)?.let { LastRead(it, place.verse) } },
             onLastRead = { model.lastReadable()?.let(model::continueFrom) },
@@ -272,11 +278,9 @@ private fun Screens(model: AppModel, choices: Choices) {
                     RecordingStats(tracks.count { it.ready }, tracks.size, tracks.filter { it.ready }.sumOf { it.seconds * 1000L }),
                     SavedStats(pins.size, collections.size, collections.sumOf { it.verses.size }),
                     space, modifier,
-                    // Heard to its end: every verse of it has been heard at least once. With a recitation: one of it can be played.
-                    map = SurahMap(
-                        listening.heardInFull(),
-                        tracks.filter { it.canPlay }.map { it.surah }.toSet(),
-                    ),
+                    // The khatma the reader is in, and the surahs with a recitation: one of it can be played.
+                    listening = listening, has = tracks.filter { it.canPlay }.map { it.surah }.toSet(),
+                    onNewKhatma = { scope.launch(Dispatchers.IO) { model.stats.newKhatma() } },
                 )
             },
             practice = { modifier ->

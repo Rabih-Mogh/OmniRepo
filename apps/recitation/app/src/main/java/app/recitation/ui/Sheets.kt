@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
@@ -22,6 +23,7 @@ import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -35,6 +37,10 @@ import androidx.compose.ui.unit.dp
  * [confirmButton] and [dismissButton] stand at its foot, at the end. It is left by
  * dragging it down, by a touch on the page above it, or by Back. [padded] is for a sheet
  * whose rows bring their own margins.
+ *
+ * However much it holds, it comes up no further than leaves the top fifth of the screen to
+ * the page: its handle stays well under the phone's camera and status bar, where it can be
+ * taken hold of, and there is always page left to touch. What doesn't fit is scrolled.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -52,7 +58,7 @@ fun SheetDialog(
         onDismissRequest = onDismissRequest, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
         shape = RoundedCornerShape(topStart = Corner.large, topEnd = Corner.large), containerColor = colors.surfaceContainerLow, tonalElevation = 0.dp,
     ) {
-        Column(Modifier.fillMaxWidth().padding(bottom = 12.dp).testTag(tag)) {
+        Column(Modifier.fillMaxWidth().heightIn(max = LocalConfiguration.current.screenHeightDp.dp * SHEET_REACH).padding(bottom = 12.dp).testTag(tag)) {
             Box(Modifier.padding(horizontal = 24.dp).semantics { heading() }) { ProvideTextStyle(MaterialTheme.typography.titleLarge) { title() } }
             Spacer(Modifier.height(10.dp))
             Box(Modifier.weight(1f, fill = false).padding(horizontal = if (padded) 24.dp else 0.dp)) {
@@ -66,6 +72,9 @@ fun SheetDialog(
         }
     }
 }
+
+/** How much of the screen's height a sheet's contents may take, under its handle. */
+private const val SHEET_REACH = 0.72f
 
 /**
  * A page with a sheet of its own that comes up over it when asked for: what belongs to

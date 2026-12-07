@@ -38,7 +38,33 @@ whose sound is on the phone) is told apart by its number: in teal, with small ba
 sound under it, where the others are grey. Until one of its recordings has been listened
 to the end, another mark stands in place of the bars: the picture of the work in its ring
 while the surah is being worked on, an hourglass while it waits its turn, and the first
-bars followed by dots when the listening was left off part-way. The tab showing, at the
+bars followed by dots when the listening was left off part-way.
+
+That is what the app has done with a surah. What the reader has done with it is a mark of
+its own at the far end of its row (`SurahMark` in `ui/Khatma.kt`): the eight-pointed star.
+The star is the listening: it fills from its foot as the surah's verses are heard, and is
+gold when all of them have been. Its heart is the completing: a ring once reciting the
+surah to the phone has begun, and the ring with the dot in it once every verse has been
+recited, or the reader has marked the surah completed by hand. A surah nothing has been
+done with has no mark. A long press on a surah brings up where it stands (verses heard,
+verses recited), **Mark as completed** for one read or recited away from the phone,
+**Clear this surah's marks** (asked for twice, since it can't be put back), and what the
+marks mean. At the head of the list are the khatma on a line (which it is, how many surahs
+are heard to their end and how many completed; a tap goes to the whole of it on Progress)
+and filters, each with how many surahs it holds: all, not begun, begun, heard, completed.
+
+The marks belong to the khatma the reader is in. **Start a new khatma**, on the Progress
+tab, clears them on all 114 surahs and begins the next: the days listened and recited on,
+and so the run of days, the time listened, pins, collections and recordings are kept, and
+the khatma left goes under the new one as it stood, with its dates and counts. It is
+asked before it is done, and says so if the khatma being left isn't whole; when one is
+whole (every surah heard to its end, or every one completed) the card says so and the
+button is filled. What 1.117 and earlier kept is the first khatma. Until then the app
+kept only how many verses were recited each day, not which: a verse recited to the phone
+is now one more of its surah said (not one recited for an exercise on a single rule)
+(`Listening`, `SurahProgress`, `Khatma` and `Stats.newKhatma` in `data/Stats.kt`).
+
+The tab showing, at the
 bottom of the first screen, has a short line at the top edge of the bar, and is bright where the others are faint.
 Verse numbers sit in an eight-point
 star. A verse's words are laid out as blocks that share the verse's whole width between
@@ -52,13 +78,15 @@ they are not made paler, and the colours of the rules on them stay as they are.
 ## How it works
 
 The band at the top of the first screen has the app's name ("Tilawah" in English,
-«التلاوة» in Arabic) and, at the far end, the run of days, the settings button and the
-search button:
+«التلاوة» in Arabic) between the menu button, at the side reading starts from, and the run
+of days and the search button at the far end:
 
-- **Settings** (the sliders, beside the search button) opens a page of its own, left by its
-  arrow or by Back. (Until 1.109 this was a menu button with three lines, which opened a
-  panel beside the page; a page says better that it is the app's settings, and leaves the
-  first screen's band to the app's name.) It holds what belongs to the whole app: a switch between light and dark (or **Auto**,
+- **The menu** (three lines, before the app's name) opens a panel that stands beside the
+  page: the whole page slides aside by the panel's width and the panel comes in behind it
+  from the screen's edge. Its cross, a touch on what is left of the page, or Back closes
+  it (`SidePanel` in `ui/SidePanel.kt`). (In 1.116 and 1.117 it was the sliders at the far
+  end, which opened a page of its own; the button is back where it was and the panel
+  pushes the page again.) It holds what belongs to the whole app: a switch between light and dark (or **Auto**,
   which follows the phone, as the app does until one is chosen), what every surah's
   **page** is made of (its script, the language of the words' meanings, the translation
   and the exegesis: see [What the page is made of](#what-the-page-is-made-of-script-word-meanings-translation-exegesis)),
@@ -108,22 +136,32 @@ listening counted, so the habit the app rewarded was hearing, not reciting.) Unt
 the run was a plant, as any habit app might draw; it is now drawn from what only a mushaf
 has, its illumination, which is called gilding (تذهيب). The ornament is the calligrapher's
 dot before the first day and has a band round it on the first; at three days it is the
-eight-pointed star the app writes a verse's number in; petals come from between the star's
-points at a week, a ring of pearls at a fortnight, and finials on its points at a month.
-On a day that counts it is gilded: filled with gold, its line in the app's teal. Until
-then it is drawn and not gilded, in grey line; a day missed, and it is the dot again. Gold
+eight-pointed star the app writes a verse's number in; petals stand between the star's
+points at a week, buds on its points at a fortnight, and a pearl beyond each bud at a
+month. Every part stands clear of the others, with the page showing between them. (Until
+1.117 the petals ran under the star: gilded, they and the star were one gold lump held
+apart only by a thin line, and not gilded their outlines crossed the star's.) On a day
+that counts it is gilded: every part gold, and the dot at its heart in the app's teal.
+Until then it is its outline alone, in grey, and no line crosses another; a day missed,
+and it is the dot again. Gold
 is used for nothing else on that card, so it always means something the reader did. It
-stands small in the first screen's top bar with the number of days (as its shapes alone:
-line would not show at that size), and a tap opens the whole of it: what today still asks
+stands small in the first screen's top bar with the number of days (as its shapes alone,
+gold or dim: outlines would not show at that size), and a tap opens the whole of it: what today still asks
 for, the longest run so far, how many verses were recited today, and the last seven days,
 each marked as a verse's end is: a gilded star if it counted, with the dot at its heart if
-its target of verses was recited, and a ring if it didn't. The same card heads the Stats
+its target of verses was recited, and the same star not gilded, its outline alone, if it
+didn't: a day missed in grey, and today, which can still be gilded, heavier and in the
+app's colour. (Until 1.117 both were rings, so a missed day looked like a day with nothing
+to say.) The same card heads the Stats
 tab (`Shamsa`, `drawShamsa` and `drawDayMark` in `ui/Streak.kt`).
 
 **The ornament can be put on the home screen.** The app has a widget, "Days in a row", in
 the phone's list of widgets: the ornament, the number of days, and under them the last
-seven days marked as on the card. Made wide, it also says whether today counts yet; made
-one row high, it is the ornament beside the number. A tap opens the app. It is in the colours of the app's top bar, light or dark
+seven days marked as on the card. Made wide, it also says whether today counts yet. Made
+one row high and three cells or more across (from 180 dp), it is the ornament, the number
+and the seven days side by side, the days drawn smaller where the row is short of room;
+one row high and narrower than that, it is the ornament beside the number. (Until 1.117 a
+widget of one row never had the days, however wide.) A tap opens the app. It is in the colours of the app's top bar, light or dark
 as the app is set. It is drawn again when a day begins to count and with every verse
 recited, when the app is opened, at the start of each day (by an alarm that doesn't wake
 the phone), when the clock, its zone or the phone's language changes, and every six hours
@@ -145,10 +183,13 @@ that doesn't count yet. It is off until turned on, and a tap on it opens the Pra
 tab. Android runs it when it suits the phone, so it can come some minutes late
 (`prepare/Reminder.kt`).
 
-**Progress** opens with the run of days, and under it the whole Quran at a glance: a star
-for each of the 114 surahs, twelve to a row, gilded where the surah has been heard to its
-end, drawn in the app's colour where it has a recitation on the phone, and faint where it
-has neither (`SurahStars` in `ui/StatsScreen.kt`). Under the stars it shows what has been listened to: the time today, over the last seven days (as
+**Progress** opens with the run of days, and under it the khatma the reader is in
+(`KhatmaCard` in `ui/Khatma.kt`): which it is and when it began, how many surahs have been
+heard to their end and how many completed, and the whole Quran at a glance, the 114
+surahs twelve to a row, each as the reader's mark on it (one nothing has been done with is
+a point: in the app's colour where it has a recitation on the phone, faint where not),
+with what the marks mean, the button that starts a new khatma, and the khatmas before.
+Under it the tab shows what has been listened to: the time today, over the last seven days (as
 bars, a day each) and in all; how many verses were recited to the phone today, over the
 seven days and in all, and in how many of the week's there was nothing to correct;
 how many days in a row; how many of the Quran's 6,236
@@ -1292,8 +1333,7 @@ by night) that turns the page dark or light at one press, and the sliders, which
 belongs to reading: which verses to recite, reciting to the phone, the meanings, the text's
 size, light or dark, the tajweed colours, and what the page is made of. (Until 1.109 that
 button was three lines, like the first screen's menu; in 1.116 it was the letters "Aa",
-which said only the text's size. It is the sliders now, the same as the app's settings on
-the first screen, since both are settings.)
+which said only the text's size. It is the sliders now.)
 
 ### Sheets, corners and motion
 
@@ -1303,6 +1343,10 @@ settings, which verses to recite, going to a verse, keeping a verse, choosing a 
 day's target, adding a playlist, a script or translation, the tafsir of a verse, and finding
 a verse by saying it. What only asks for a yes or a no (removing a playlist, deleting a
 collection, installing an update) is still a small dialog, and so is the run of days.
+However much a sheet holds, it comes up no further than leaves the top fifth of the screen
+to the page, and what doesn't fit is scrolled inside it: in 1.117 a long sheet (a surah's
+reading settings) went all the way up, so its handle sat under the phone's camera where it
+was hard to take hold of to close it.
 
 The app has three roundings and no others (`Corner` in `ui/Theme.kt`: 8, 16 and 28 dp; it
 had eleven), and its own motion has three lengths (`Motion`: 120, 240 and 420 ms; it had
@@ -1346,7 +1390,7 @@ animations turned off, everything is simply there for that time.
 ### What the page is made of: script, word meanings, translation, exegesis
 
 Four things about a surah's page are the reader's to choose, each from its own list: in
-the app's settings under **The page**, and in a surah's own settings (the sliders in its bar) without leaving it.
+the first screen's menu under **The page**, and in a surah's own settings (the sliders in its bar) without leaving it.
 A row for each says what is chosen now; a tap opens the list.
 
 | | What there is to choose | What comes without a download |

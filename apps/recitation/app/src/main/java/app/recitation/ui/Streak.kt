@@ -53,11 +53,14 @@ import kotlin.math.sin
  * with them: a day on which a verse was recited to the phone, or a minute listened, adds
  * to it. It is the calligrapher's dot before the first day and has a band round it on the
  * first; at three days it is the eight-pointed star a verse's number is written in; petals
- * come from between the star's points at a week, a ring of pearls at a fortnight, and
- * finials on its points at a month. On a day that counts it is gilded ([gilded]): filled
- * with [gold], its line in [ink]. Until then it is drawn and not gilded, in [quiet] line;
- * a day missed, and it is the dot again. Small ([flat]) it is its shapes alone, with no
- * line round them: gold if gilded, [quiet] if not.
+ * stand between the star's points at a week, buds on its points at a fortnight, and a
+ * pearl beyond each bud at a month. Every part stands clear of the others, with the page
+ * showing between them, so that it is read as parts whatever it is drawn in (until 1.117
+ * the petals ran under the star: gilded they were one lump with it, and not gilded their
+ * lines crossed its lines). On a day that counts it is gilded ([gilded]): every part filled
+ * with [gold], and the dot at its heart in [ink]. Until then it is its outline alone, in
+ * [quiet]; a day missed, and it is the dot again. Small ([flat]) it is its shapes alone:
+ * gold if gilded, [quiet] if not.
  */
 @Composable
 fun Shamsa(
@@ -92,42 +95,39 @@ val BandGold = Color(0xFFFFC24A)
  */
 internal fun drawShamsa(canvas: android.graphics.Canvas, w: Float, h: Float, days: Int, gilded: Boolean, ink: Int, gold: Int, quiet: Int, flat: Boolean = false) {
     val stage = stageOf(days)
-    // While it is young it is drawn larger, so that the first days are not a speck: it still grows outwards with every stage.
-    val u = minOf(w, h) / 100f * floatArrayOf(1.7f, 1.7f, 1.4f, 1.2f, 1.1f, 1f)[stage]
+    // While it is young it is drawn larger, so that the first days are not a speck; from its petals on it keeps its size and grows outwards.
+    val u = minOf(w, h) / 100f * floatArrayOf(1.7f, 1.7f, 1.5f, 1.1f, 1.1f, 1.1f)[stage]
     val cx = w / 2
     val cy = h / 2
     val fill = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL }
-    val line = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = 1.6f * minOf(w, h) / 100f; strokeJoin = Paint.Join.ROUND }
-    // A part of it: gilded, it is gold with a line of ink round it; not yet, the line alone. Small, the shape alone.
-    fun part(path: android.graphics.Path) {
-        if (flat) {
-            canvas.drawPath(path, fill.apply { color = if (gilded) gold else quiet })
-        } else {
-            if (gilded) canvas.drawPath(path, fill.apply { color = gold })
-            canvas.drawPath(path, line.apply { color = if (gilded) ink else quiet })
+    val line = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = 1.7f * minOf(w, h) / 100f; strokeJoin = Paint.Join.ROUND }
+    // Every part stands clear of the others, so nothing has to be told apart by a line round it. Gilded, a part
+    // is gold; not yet, it is its outline alone, which crosses no other; small, or too small to be hollow, it is the shape alone.
+    val hollow = !gilded && !flat
+    fun part(path: android.graphics.Path, small: Boolean = false) {
+        if (hollow && !small) canvas.drawPath(path, line.apply { color = quiet }) else canvas.drawPath(path, fill.apply { color = if (gilded) gold else quiet })
+    }
+    // From the outside in: pearls beyond the buds, buds on the star's points, petals between its points, each ring with room round it.
+    if (stage >= 5) {
+        for (k in 0 until 8) {
+            val a = Math.toRadians(k * 45.0).toFloat()
+            part(android.graphics.Path().apply { addCircle(cx + sin(a) * 41.7f * u, cy - cos(a) * 41.7f * u, 2.5f * u, android.graphics.Path.Direction.CW) }, small = true)
         }
     }
-    // From the outside in, so that each ring sits on the one outside it.
-    if (stage >= 5) for (k in 0 until 8) part(petal(cx, cy, k * 45f, 38f * u, 49f * u, 0.34f))
-    if (stage >= 4) {
-        for (k in 0 until 16) {
-            val a = Math.toRadians(k * 22.5 + 11.25).toFloat()
-            canvas.drawCircle(cx + sin(a) * 40f * u, cy - cos(a) * 40f * u, 1.8f * u, fill.apply { color = if (gilded) gold else quiet })
-        }
-    }
-    if (stage >= 3) for (k in 0 until 8) part(petal(cx, cy, k * 45f + 22.5f, 14f * u, 36f * u, 0.4f))
+    if (stage >= 4) for (k in 0 until 8) part(petal(cx, cy, k * 45f, 26.5f * u, 36.5f * u, 0.5f), small = flat)
+    if (stage >= 3) for (k in 0 until 8) part(petal(cx, cy, k * 45f + 22.5f, 21.5f * u, 39f * u, 0.6f))
     // The heart: the star with a round window in it, or before the star a band; and in it the dot.
-    val window = (if (flat) 8.5f else 10.5f) * u
+    val window = (if (flat) 9f else 10f) * u
     if (stage >= 2) {
-        part(star(cx, cy, 24f * u).apply { fillType = android.graphics.Path.FillType.EVEN_ODD; addCircle(cx, cy, window, android.graphics.Path.Direction.CW) })
+        part(star(cx, cy, 22f * u).apply { fillType = android.graphics.Path.FillType.EVEN_ODD; addCircle(cx, cy, window, android.graphics.Path.Direction.CW) })
     } else if (stage == 1) {
         part(android.graphics.Path().apply {
             fillType = android.graphics.Path.FillType.EVEN_ODD
-            addCircle(cx, cy, 14.5f * u, android.graphics.Path.Direction.CW)
+            addCircle(cx, cy, 15f * u, android.graphics.Path.Direction.CW)
             addCircle(cx, cy, window, android.graphics.Path.Direction.CW)
         })
     }
-    val dot = (if (stage >= 1) 5.2f else 7.5f) * u
+    val dot = (if (stage >= 1) 5f else 7.5f) * u
     canvas.drawPath(
         android.graphics.Path().apply { moveTo(cx, cy - dot); lineTo(cx + dot, cy); lineTo(cx, cy + dot); lineTo(cx - dot, cy); close() },
         fill.apply { color = if (!gilded) quiet else if (flat) gold else ink },
@@ -137,8 +137,10 @@ internal fun drawShamsa(canvas: android.graphics.Canvas, w: Float, h: Float, day
 /**
  * A day of the week as a verse's end is marked, [size] across and centred on ([cx], [cy]):
  * one that counted ([done]) is the star, gilded; one whose target of verses was recited
- * ([met]) has a window in it with the dot inside; one that didn't count is a ring, today's
- * the heavier and in [ink].
+ * ([met]) has a window in it with the dot inside; one that didn't count is the same star
+ * not gilded, its outline alone: a day missed in [quiet], and today, which can still be
+ * gilded, heavier and in [ink]. (Until 1.117 both were rings, and a missed day looked like
+ * a day with nothing to say.)
  */
 internal fun drawDayMark(canvas: android.graphics.Canvas, cx: Float, cy: Float, size: Float, done: Boolean, today: Boolean, met: Boolean, ink: Int, gold: Int, quiet: Int) {
     val fill = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL; color = gold }
@@ -152,8 +154,8 @@ internal fun drawDayMark(canvas: android.graphics.Canvas, cx: Float, cy: Float, 
         }
         canvas.drawPath(mark, fill)
     } else {
-        val width = size * if (today) 0.085f else 0.05f
-        canvas.drawCircle(cx, cy, size * 0.34f - width / 2, Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = width; color = if (today) ink else quiet })
+        val width = size * if (today) 0.085f else 0.055f
+        canvas.drawPath(star(cx, cy, size * 0.42f), Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = width; strokeJoin = Paint.Join.ROUND; color = if (today) ink else quiet })
     }
 }
 
