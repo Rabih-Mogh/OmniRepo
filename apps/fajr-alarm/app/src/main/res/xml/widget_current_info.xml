@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Two cells wide, one tall to begin with. It shrinks to one cell, and made bigger it adds the date and then the table of times. "keyguard" lets it onto the lock screen where the phone allows widgets there. -->
+<!-- The same widget as it starts two cells wide and one tall, with the current prayer and its countdown. It shrinks to one cell, and from four cells by two it is the table of every time. "keyguard" lets it onto the lock screen where the phone allows widgets there. -->
 <appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
     android:description="@string/widget_now_description"
     android:initialLayout="@layout/widget_current"

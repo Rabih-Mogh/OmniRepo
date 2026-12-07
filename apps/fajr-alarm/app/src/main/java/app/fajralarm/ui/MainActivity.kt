@@ -862,7 +862,7 @@ private fun SettingsList(entries: List<SettingsEntry>, onOpen: (SettingsPage) ->
 }
 
 /**
- * The "All times" widget as it looks with the settings as they are, drawn by the code
+ * The widget at four cells by two, where it is "All times", as it looks with the settings as they are, drawn by the code
  * that draws it on the home screen, over something like a wallpaper so that a
  * see-through theme shows as one. It changes as the settings under it do. Touching it
  * does nothing.
