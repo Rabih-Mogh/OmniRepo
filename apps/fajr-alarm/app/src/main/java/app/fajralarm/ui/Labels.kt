@@ -176,14 +176,14 @@ val EndKind.countdown: Int
         EndKind.DISLIKED -> R.string.now_disliked_starts_in
     }
 
-/** The same in a widget too low for a second line; null where the sentence is short as it is. */
+/** The same in a word or two, under the prayer's name in a widget one row high: "preferred time". */
 @get:StringRes
-val EndKind.shortCountdown: Int?
+val EndKind.shortLeft: Int
     get() = when (this) {
-        EndKind.TIME -> null
-        EndKind.PREFERRED -> R.string.now_preferred_short
-        EndKind.RECOMMENDED -> R.string.now_recommended_short
-        EndKind.DISLIKED -> R.string.now_disliked_short
+        EndKind.TIME -> R.string.strip_time
+        EndKind.PREFERRED -> R.string.strip_preferred
+        EndKind.RECOMMENDED -> R.string.strip_recommended
+        EndKind.DISLIKED -> R.string.strip_disliked
     }
 
 /** Without a countdown: "Asr until 4:31 PM". %1$s the prayer, %2$s the clock time. */

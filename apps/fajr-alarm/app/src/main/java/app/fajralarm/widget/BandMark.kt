@@ -8,7 +8,9 @@ import android.graphics.Path
 import android.graphics.PorterDuff
 import android.graphics.PorterDuffXfermode
 import android.graphics.RectF
+import android.graphics.drawable.Drawable
 import app.fajralarm.core.DayBand
+import app.fajralarm.core.PrayerTime
 import java.time.ZonedDateTime
 import kotlin.math.max
 import kotlin.math.min
@@ -16,74 +18,103 @@ import kotlin.math.min
 /** The day as a band in the Current prayer widget, as on the app's first page. */
 internal object BandMark {
 
-    // How solid each part is, out of 255: the picture is white and is tinted where it is shown.
+    /**
+     * The band as two pictures of one size, one over the other. Both are white and are
+     * tinted where they are shown: [plain] in the colour of the widget's text, [lit] in its
+     * highlight colour. Only the prayer whose time is on is in [lit].
+     */
+    class Layers(val plain: Bitmap, val lit: Bitmap)
+
+    /** The prayers' icons over the band: how big, how far over it, and the drawing of each. */
+    class Icons(val sizePx: Int, val gapPx: Int, val of: (PrayerTime) -> Drawable?)
+
+    // How solid each part is, out of 255.
     private const val GONE_BY = 255
-    private const val AHEAD = 150
-    private const val PASSED = 110
-    private const val TO_COME = 60
+    private const val AHEAD = 95
+    private const val PASSED = 100
+    private const val TO_COME = 48
     private const val HATCH_GROUND = 26
     private const val HATCH_LINE = 140
+    private const val HATCH_LINE_LIT = 175
     private const val HATCH_LINE_TO_COME = 80
     private const val MORNING = 100
+    private const val ICON = 150
+    private const val TRACK = 48
+    private const val WAITED = 150
 
     /**
      * The day from one Fajr to the next: each of the five prayers a length of it as long
-     * as its time. What has gone by of the current prayer is solid, what is still ahead
-     * of it paler, the prayers before it quieter and those to come quieter still, with a
-     * mark at [now] that stands clear of the band. Where a prayer is counted down to a
-     * point inside its time the band is hatched after that point. The morning, when no
-     * prayer's time is on, is a row of dots. With [rtl] the day runs from the right.
+     * as its time, [bandPx] high. With [on], the prayer whose time it is at [now] is in the
+     * highlight colour: what has gone by of it solid, what is still ahead of it paler. The
+     * prayers before it are quiet and those to come quieter still, with a mark at [now]
+     * that stands clear of the band. Where a prayer is counted down to a point inside its
+     * time the band is hatched after that point. The morning, when no prayer's time is on,
+     * is a row of dots. With [icons] each prayer's icon is over where its length starts,
+     * moved along where two would touch. With [rtl] the day runs from the right.
      *
-     * The picture is stretched to the widget's width. It is drawn for a narrow widget and
-     * for a wide one, so it is never stretched to twice its width, which the rounded ends
-     * of the lengths can take.
+     * The pictures say how many dots to the inch they were drawn for, so that a view as
+     * high as its picture is as high as was meant.
      */
-    fun draw(band: DayBand, now: ZonedDateTime, widthPx: Int, heightPx: Int, rtl: Boolean): Bitmap {
-        val bitmap = Bitmap.createBitmap(max(widthPx, 1), max(heightPx, 1), Bitmap.Config.ARGB_8888)
-        val canvas = Canvas(bitmap)
-        val width = bitmap.width.toFloat()
-        val height = bitmap.height.toFloat()
+    fun draw(
+        band: DayBand,
+        now: ZonedDateTime,
+        widthPx: Int,
+        bandPx: Int,
+        rtl: Boolean,
+        on: Boolean,
+        densityDpi: Int,
+        icons: Icons? = null,
+    ): Layers {
+        val over = icons?.let { it.sizePx + it.gapPx } ?: 0
+        val layers = layers(widthPx, max(bandPx, 1) + over, densityDpi)
+        val plain = Canvas(layers.plain)
+        val lit = Canvas(layers.lit)
+        val width = layers.plain.width.toFloat()
+        val height = max(bandPx, 1).toFloat()
         val thick = height * 0.5f
-        val top = (height - thick) / 2
+        val top = over + (height - thick) / 2
         val gap = max(height / 8f, 1f)
         val at = band.share(now)
         val paint = Paint(Paint.ANTI_ALIAS_FLAG)
         fun x(share: Float) = if (rtl) width * (1 - share) else width * share
         /** Fills the band between two shares of the day. */
-        fun fill(from: Float, to: Float, alpha: Int) {
+        fun Canvas.fill(from: Float, to: Float, alpha: Int) {
             if (to <= from) return
             paint.color = Color.argb(alpha, 255, 255, 255)
-            canvas.drawRect(min(x(from), x(to)), top, max(x(from), x(to)), top + thick, paint)
+            drawRect(min(x(from), x(to)), top, max(x(from), x(to)), top + thick, paint)
         }
         /** Slanted lines over the band between two shares of the day; a stretch too short for lines is just faint. */
-        fun hatch(from: Float, to: Float, alpha: Int) {
+        fun Canvas.hatch(from: Float, to: Float, alpha: Int) {
             if (to <= from) return
             val left = min(x(from), x(to))
             val right = max(x(from), x(to))
             if (right - left < thick * 2) {
                 paint.color = Color.argb(alpha / 2, 255, 255, 255)
-                canvas.drawRect(left, top, right, top + thick, paint)
+                drawRect(left, top, right, top + thick, paint)
                 return
             }
-            canvas.save()
-            canvas.clipRect(left, top, right, top + thick)
+            save()
+            clipRect(left, top, right, top + thick)
             paint.color = Color.argb(HATCH_GROUND, 255, 255, 255)
-            canvas.drawRect(left, top, right, top + thick, paint)
+            drawRect(left, top, right, top + thick, paint)
             paint.color = Color.argb(alpha, 255, 255, 255)
             paint.strokeWidth = max(thick / 4f, 1f)
             var line = left - thick
             while (line < right) {
-                canvas.drawLine(line, top + thick, line + thick * 0.7f, top, paint)
+                drawLine(line, top + thick, line + thick * 0.7f, top, paint)
                 line += thick * 0.9f
             }
-            canvas.restore()
+            restore()
         }
 
         var before: Float? = null
+        var iconEdge: Float? = null
         band.segments.forEach { segment ->
             val start = band.share(segment.start)
             val end = band.share(segment.end)
             val chosen = segment.chosenEnd?.let(band::share) ?: end
+            // Its time is on up to the point it is counted down to: after that the wait is for the next prayer.
+            val isOn = on && at >= start && at < chosen
             // The morning between sunrise and Dhuhr.
             before?.let { last ->
                 val a = min(x(last), x(start))
@@ -92,38 +123,87 @@ internal object BandMark {
                     paint.color = Color.argb(MORNING, 255, 255, 255)
                     var dot = a + thick * 1.2f
                     while (dot < b - thick) {
-                        canvas.drawCircle(dot, height / 2, thick / 4.5f, paint)
+                        plain.drawCircle(dot, over + height / 2, thick / 4.5f, paint)
                         dot += thick * 1.4f
                     }
                 }
             }
             before = end
+            icons?.let { set ->
+                val size = set.sizePx.toFloat()
+                // Where its length starts, but clear of the icon before it and inside the picture.
+                val wanted = if (rtl) x(start) - gap / 2 - size else x(start) + gap / 2
+                val clear = iconEdge?.let { edge -> if (rtl) min(wanted, edge - size - gap) else max(wanted, edge + gap) } ?: wanted
+                val left = clear.coerceIn(0f, max(width - size, 0f))
+                iconEdge = if (rtl) left else left + size
+                set.of(segment.prayer)?.mutate()?.let { icon ->
+                    icon.setBounds(left.toInt(), 0, left.toInt() + set.sizePx, set.sizePx)
+                    icon.alpha = if (isOn) 255 else ICON
+                    icon.draw(if (isOn) lit else plain)
+                    icon.alpha = 255
+                }
+            }
             // Each prayer's length has rounded ends, and a little left off each so that two that meet can be told apart.
             val left = min(x(start), x(end)) + gap / 2
             val right = max(x(start), x(end)) - gap / 2
             if (right <= left) return@forEach
+            val shape = Path().apply { addRoundRect(RectF(left, top, right, top + thick), thick / 2, thick / 2, Path.Direction.CW) }
+            val canvas = if (isOn) lit else plain
             canvas.save()
-            canvas.clipPath(Path().apply { addRoundRect(RectF(left, top, right, top + thick), thick / 2, thick / 2, Path.Direction.CW) })
-            val on = at > start && at < end
-            if (on) {
-                fill(start, min(at, chosen), GONE_BY)
-                fill(at, chosen, AHEAD)
+            canvas.clipPath(shape)
+            if (isOn) {
+                canvas.fill(start, at, GONE_BY)
+                canvas.fill(at, chosen, AHEAD)
+                canvas.hatch(chosen, end, HATCH_LINE_LIT)
             } else {
-                fill(start, chosen, if (end <= at) PASSED else TO_COME)
+                canvas.fill(start, chosen, if (chosen <= at) PASSED else TO_COME)
+                canvas.hatch(chosen, end, if (chosen <= at) HATCH_LINE else HATCH_LINE_TO_COME)
             }
-            hatch(chosen, end, if (on || end <= at) HATCH_LINE else HATCH_LINE_TO_COME)
             canvas.restore()
         }
 
-        // Now: a mark the full height of the picture, with a little cleared either side of it.
+        // Now: a mark the full height of the band, with a little cleared either side of it.
         val markHalf = max(height * 0.09f, 1f)
         val clear = markHalf + max(height * 0.14f, 1f)
         val nowX = x(at).coerceIn(markHalf, width - markHalf)
         paint.xfermode = PorterDuffXfermode(PorterDuff.Mode.CLEAR)
-        canvas.drawRect(nowX - clear, 0f, nowX + clear, height, paint)
+        plain.drawRect(nowX - clear, over.toFloat(), nowX + clear, over + height, paint)
+        lit.drawRect(nowX - clear, over.toFloat(), nowX + clear, over + height, paint)
         paint.xfermode = null
         paint.color = Color.WHITE
-        canvas.drawRect(nowX - markHalf, 0f, nowX + markHalf, height, paint)
-        return bitmap
+        plain.drawRect(nowX - markHalf, over.toFloat(), nowX + markHalf, over + height, paint)
+        return layers
+    }
+
+    /**
+     * One line for a widget of one cell: how much has gone by, as a [share], of what the
+     * countdown is counting. With [on] that is a prayer's time and is in the highlight
+     * colour; otherwise it is the wait for the next prayer, in the colour of the text.
+     */
+    fun progress(share: Float, widthPx: Int, heightPx: Int, rtl: Boolean, on: Boolean, densityDpi: Int): Layers {
+        val layers = layers(widthPx, heightPx, densityDpi)
+        val width = layers.plain.width.toFloat()
+        val height = layers.plain.height.toFloat()
+        val paint = Paint(Paint.ANTI_ALIAS_FLAG)
+        val gone = width * share.coerceIn(0f, 1f)
+        fun Canvas.length(from: Float, to: Float, alpha: Int) {
+            if (to <= from) return
+            paint.color = Color.argb(alpha, 255, 255, 255)
+            save()
+            clipPath(Path().apply { addRoundRect(RectF(0f, 0f, width, height), height / 2, height / 2, Path.Direction.CW) })
+            if (rtl) drawRect(width - to, 0f, width - from, height, paint) else drawRect(from, 0f, to, height, paint)
+            restore()
+        }
+        Canvas(layers.plain).apply {
+            length(gone, width, TRACK)
+            if (!on) length(0f, gone, WAITED)
+        }
+        if (on) Canvas(layers.lit).length(0f, gone, GONE_BY)
+        return layers
+    }
+
+    private fun layers(widthPx: Int, heightPx: Int, densityDpi: Int): Layers {
+        fun picture() = Bitmap.createBitmap(max(widthPx, 1), max(heightPx, 1), Bitmap.Config.ARGB_8888).apply { density = densityDpi }
+        return Layers(picture(), picture())
     }
 }

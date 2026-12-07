@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Duha: the sun risen clear of the horizon. White, to be tinted where it is shown. -->
+<!-- Duha: the whole sun just clear of the horizon, on its way up. White, to be tinted where it is shown. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="24dp"
     android:height="24dp"
@@ -7,10 +7,11 @@
     android:viewportHeight="24">
     <path
         android:fillColor="#FFFFFFFF"
-        android:pathData="M8.8,10 a3.2,3.2 0 1,0 6.4,0 a3.2,3.2 0 1,0 -6.4,0 Z" />
+        android:pathData="M6.5,13 a3.5,3.5 0 1,0 7,0 a3.5,3.5 0 1,0 -7,0 Z" />
     <path
-        android:pathData="M3,18 H21 M12,2.5 V4.5 M4.5,10 H6.5 M17.5,10 H19.5 M6.7,4.7 L8.1,6.1 M17.3,4.7 L15.9,6.1"
+        android:pathData="M3,20 H21 M10,7.2 L10,5.5 M14.1,8.9 L15.3,7.7 M5.9,8.9 L4.7,7.7 M15.8,13 L17.5,13 M4.2,13 L2.5,13"
         android:strokeColor="#FFFFFFFF"
         android:strokeLineCap="round"
+        android:strokeLineJoin="round"
         android:strokeWidth="2" />
 </vector>
