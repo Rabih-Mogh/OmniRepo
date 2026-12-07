@@ -9,6 +9,11 @@ import android.content.Context
 import android.content.Intent
 import android.content.res.Configuration
 import android.graphics.Bitmap
+import android.graphics.Paint
+import android.graphics.Typeface
+import java.time.format.TextStyle
+import java.util.Locale
+import kotlin.math.floor
 import android.graphics.Canvas
 import android.os.Bundle
 import android.view.View
@@ -21,6 +26,7 @@ import app.recitation.data.Stats
 import app.recitation.data.Summary
 import app.recitation.ui.drawDayMark
 import app.recitation.ui.drawShamsa
+import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.ZoneId
 import kotlin.math.ceil
@@ -111,13 +117,13 @@ object StreakWidgets {
             val options = manager.getAppWidgetOptions(id)
             // Held upright a widget is as narrow and as tall as it gets: the room it is sure to have across, and the most it has down.
             val shape = shapeOf(options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH), options.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT))
-            manager.updateAppWidget(id, views(app, summary, shape))
+            manager.updateAppWidget(id, views(app, summary, shape, options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH)))
         }
         wakeAtNewDay(app)
     }
 
-    /** One widget's picture of [summary]. */
-    internal fun views(context: Context, summary: Summary, shape: WidgetShape): RemoteViews {
+    /** One widget's picture of [summary]; [widthDp] is how wide it is sure to be (0 where the home screen doesn't say). */
+    internal fun views(context: Context, summary: Summary, shape: WidgetShape, widthDp: Int = 0): RemoteViews {
         val colors = colors(context)
         val density = context.resources.displayMetrics.density
         val layout = when (shape) {
@@ -142,7 +148,14 @@ object StreakWidgets {
             }
             if (shape != WidgetShape.SMALL) {
                 val rtl = context.resources.configuration.layoutDirection == View.LAYOUT_DIRECTION_RTL
-                setImageViewBitmap(R.id.widget_week, week(summary, colors, density, rtl))
+                // The room the week has across, in dp: the widget's width less its margins and what stands beside the week.
+                val room = when {
+                    widthDp <= 0 -> Float.MAX_VALUE
+                    shape == WidgetShape.WIDE -> widthDp - 24f - 80f - 12f
+                    shape == WidgetShape.ROW -> widthDp - 20f - ROW_ORNAMENT_DP - 6f - context.getString(R.string.number, summary.streak).length * ROW_DIGIT_DP - 10f
+                    else -> widthDp - 24f
+                }
+                setImageViewBitmap(R.id.widget_week, week(summary, colors, density, rtl, room, context.resources.configuration.locales[0], context.resources.configuration.fontScale))
             }
             if (shape == WidgetShape.WIDE) {
                 setTextViewText(R.id.widget_today, today)
@@ -170,25 +183,54 @@ object StreakWidgets {
     }
 
     private const val DAY_DP = 16
-    private const val GAP_DP = 6
+
+    /** How much room a day has across where there is plenty, in dp: its mark, and its name under it. */
+    private const val SLOT_DP = 26f
+
+    /** The size a day's name is written at, in sp; a phone set to large text makes it larger, to a point. */
+    private const val NAME_SP = 9.5f
+
+    /** In one row: how wide the ornament is, and each figure of the number, in dp. */
+    private const val ROW_ORNAMENT_DP = 44f
+    private const val ROW_DIGIT_DP = 15f
 
     /**
      * The last seven days as the app's own card has them, today at the end reading goes
-     * to, each marked as a verse's end is: a gilded star if the day counted, with the dot
-     * at its heart if its target of verses was recited; a ring if it didn't, today's the heavier.
+     * to, each marked as a verse's end is (a gilded star if the day counted, with the dot
+     * at its heart if its target of verses was recited; the star not gilded if it didn't,
+     * today's the heavier) and named under its mark, today's name the brighter.
+     *
+     * It is drawn to the [room] it has across, in dp, so nothing in it is scaled down
+     * afterwards: with little room the days stand closer and their marks are smaller, and
+     * the names stay as large as they were. A day is named in short ("Mon") where every
+     * name fits the room a day has, and by its letter where one wouldn't, as in Arabic.
      */
-    internal fun week(summary: Summary, colors: WidgetColors, density: Float, rtl: Boolean): Bitmap {
+    internal fun week(summary: Summary, colors: WidgetColors, density: Float, rtl: Boolean, room: Float = Float.MAX_VALUE, locale: Locale = Locale.getDefault(), fontScale: Float = 1f): Bitmap {
         val n = summary.week.size
         // A whole number of pixels, so that no day is cut at its edge.
-        val day = ceil(DAY_DP * density)
-        val gap = ceil(GAP_DP * density)
-        val bitmap = Bitmap.createBitmap((n * day + (n - 1) * gap).toInt(), day.toInt(), Bitmap.Config.ARGB_8888)
+        val slot = floor(minOf(SLOT_DP, room / n) * density).coerceAtLeast(1f)
+        val day = minOf(ceil(DAY_DP * density), floor(slot * 0.85f))
+        val name = Paint(Paint.ANTI_ALIAS_FLAG).apply { textSize = NAME_SP * density * fontScale.coerceIn(1f, 1.3f); textAlign = Paint.Align.CENTER }
+        val today = Paint(name).apply { typeface = Typeface.DEFAULT_BOLD; color = colors.content }
+        name.color = colors.quiet
+        val names = named(summary.week.map { it.first.dayOfWeek }, locale) { today.measureText(it) <= slot - 2 * density }
+        val line = name.fontMetrics
+        val under = ceil(3 * density)
+        val bitmap = Bitmap.createBitmap((n * slot).toInt(), ceil(day + under + line.descent - line.ascent).toInt(), Bitmap.Config.ARGB_8888)
         val canvas = Canvas(bitmap)
         for (i in 0 until n) {
             val place = if (rtl) n - 1 - i else i
-            drawDayMark(canvas, place * (day + gap) + day / 2, day / 2, day, summary.counted(i), i == n - 1, summary.met(i), colors.ink, colors.gold, colors.faint)
+            val cx = place * slot + slot / 2
+            drawDayMark(canvas, cx, day / 2, day, summary.counted(i), i == n - 1, summary.met(i), colors.ink, colors.gold, colors.faint)
+            canvas.drawText(names[i], cx, day + under - line.ascent, if (i == n - 1) today else name)
         }
         return bitmap
+    }
+
+    /** What [days] are called under their marks in [locale]: in short ("Mon") if every one of them [fits], and by their letters if one doesn't. */
+    internal fun named(days: List<DayOfWeek>, locale: Locale, fits: (String) -> Boolean): List<String> {
+        val short = days.map { it.getDisplayName(TextStyle.SHORT, locale) }
+        return if (short.all(fits)) short else days.map { it.getDisplayName(TextStyle.NARROW, locale) }
     }
 
     private fun newDay(context: Context): PendingIntent = PendingIntent.getBroadcast(

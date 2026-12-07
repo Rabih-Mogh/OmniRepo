@@ -146,6 +146,16 @@ class AdhkarTest {
         assertEquals(1, tab)
         compose.onNodeWithText("Adhkar").performClick()
         assertEquals(ADHKAR_TAB, tab)
+        // The page's two lists are on one track at its top; what was saved is not a third of them: it has a tab of its own.
+        compose.onNodeWithTag("quran-view-0").assertIsDisplayed()
+        compose.onNodeWithTag("quran-view-1").assertIsDisplayed()
+        assertEquals(0, compose.onAllNodes(androidx.compose.ui.test.hasTestTag("quran-view-2")).fetchSemanticsNodes().size)
+        compose.onNodeWithText("Saved").performClick()
+        assertEquals(app.recitation.ui.SAVED_TAB, tab)
+        // The tab showing has its icon in a pill: one of the five, and it is the Quran's, at the side reading starts from.
+        val chosen = compose.onNodeWithTag("tab-chosen", useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
+        val root = compose.onRoot().fetchSemanticsNode().boundsInRoot
+        assertTrue("pill at $chosen in $root", chosen.right < root.width / 5 && chosen.width > 0f)
     }
 
     @Test

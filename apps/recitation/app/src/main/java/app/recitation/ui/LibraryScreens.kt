@@ -156,9 +156,9 @@ class StatusActions(
 )
 
 /**
- * The first screen, on five tabs: the Quran, every surah open to read whether or not a
- * recitation of it has been downloaded; the playlists recitations come from; [saved], the
- * pins and collections; [stats], what has been listened to; and [practice], reciting to the phone and the voice exercises. The band at the top has the app's name between the button
+ * The first screen, on five tabs: the Quran (its surahs, every one open to read whether or not a
+ * recitation of it has been downloaded, and the playlists recitations come from); [adhkar]; [saved], the
+ * pins and collections; [practice], reciting to the phone and the voice exercises; and [stats], what has been listened to. The band at the top has the app's name between the button
  * that opens [menu] and the search button; while searching ([query] isn't null) the
  * screen shows what was found instead of the tabs.
  * [recited] holds the surahs that have a recitation downloaded: at least one recording whose sound is on the phone.
@@ -242,7 +242,7 @@ fun HomeContent(
                     HorizontalDivider(Modifier.padding(horizontal = 20.dp), thickness = 1.dp, color = MaterialTheme.colorScheme.outlineVariant)
                 }
             }
-        } else if (tab == 2) {
+        } else if (tab == SAVED_TAB) {
             saved(Modifier.weight(1f))
         } else if (tab == 3) {
             stats(Modifier.weight(1f))
@@ -262,6 +262,7 @@ fun HomeContent(
                     // The Quran's tab is its surahs, its playlists or what was saved, whichever was last on show.
                     BottomTab(stringResource(R.string.tab_quran), AppIcons.Book, selected = tab in QURAN_TABS, onClick = { if (tab !in QURAN_TABS) onTab(0) }, modifier = Modifier.weight(1f))
                     BottomTab(stringResource(R.string.tab_adhkar), AppIcons.Morning, selected = tab == ADHKAR_TAB, onClick = { onTab(ADHKAR_TAB) }, modifier = Modifier.weight(1f))
+                    BottomTab(stringResource(R.string.tab_saved), AppIcons.Bookmark, selected = tab == SAVED_TAB, onClick = { onTab(SAVED_TAB) }, modifier = Modifier.weight(1f))
                     BottomTab(stringResource(R.string.tab_practice), AppIcons.Mic, selected = tab == PRACTICE_TAB, onClick = { onTab(PRACTICE_TAB) }, modifier = Modifier.weight(1f))
                     BottomTab(stringResource(R.string.tab_stats), AppIcons.Stats, selected = tab == PROGRESS_TAB, onClick = { onTab(PROGRESS_TAB) }, modifier = Modifier.weight(1f))
                 }
@@ -282,30 +283,31 @@ const val PRACTICE_TAB = 4
 /** The Progress tab's number: the run of days, and what has been heard and recited. */
 const val PROGRESS_TAB = 3
 
-/** The Quran's page: its surahs (0), its playlists (1), and what was saved of it (2). */
-val QURAN_TABS = 0..2
+/** The Saved tab's number: the pins, the verses saved for later and the collections. */
+const val SAVED_TAB = 2
 
-/** The three lists of the Quran's page, as words at its top with a line under the one showing: its surahs, its playlists, what was saved. */
+/** The Quran's page: its surahs (0) and its playlists (1). */
+val QURAN_TABS = 0..1
+
+/**
+ * The two lists of the Quran's page, on one rounded track at its top with the one showing filled in the app's colour:
+ * its surahs, and the playlists its recitations come from. (Until 1.118 they were words with a line under the one
+ * showing, and what was saved was a third of them: it has a tab of its own again.)
+ */
 @Composable
 private fun QuranViews(tab: Int, onChoose: (Int) -> Unit) {
     val colors = MaterialTheme.colorScheme
-    Column(Modifier.fillMaxWidth().padding(top = 8.dp)) {
-        Row(Modifier.padding(horizontal = 12.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-            for ((which, label) in listOf(0 to R.string.view_surahs, 1 to R.string.tab_playlists, 2 to R.string.tab_saved)) {
-                val chosen = which == tab
-                Column(
-                    Modifier.clip(RoundedCornerShape(Corner.medium)).selectable(selected = chosen, role = Role.Tab) { onChoose(which) }.padding(horizontal = 10.dp).testTag("quran-view-$which"),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                ) {
-                    Text(
-                        stringResource(label), Modifier.padding(top = 10.dp, bottom = 8.dp),
-                        style = MaterialTheme.typography.titleSmall.copy(fontWeight = if (chosen) FontWeight.Bold else FontWeight.Normal), color = if (chosen) colors.onSurface else colors.onSurfaceVariant,
-                    )
-                    Box(Modifier.height(3.dp).width(36.dp).clip(CircleShape).background(if (chosen) colors.primary else Color.Transparent))
-                }
-            }
+    Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(top = 12.dp).clip(CircleShape).background(colors.surfaceContainerLow).padding(4.dp)) {
+        for ((which, label) in listOf(0 to R.string.view_surahs, 1 to R.string.tab_playlists)) {
+            val chosen = which == tab
+            Text(
+                stringResource(label),
+                Modifier.weight(1f).clip(CircleShape).background(if (chosen) colors.primary else Color.Transparent)
+                    .selectable(selected = chosen, role = Role.Tab) { onChoose(which) }.padding(vertical = 9.dp).testTag("quran-view-$which"),
+                textAlign = TextAlign.Center, maxLines = 1,
+                style = MaterialTheme.typography.titleSmall.copy(fontWeight = if (chosen) FontWeight.Bold else FontWeight.Normal), color = if (chosen) colors.onPrimary else colors.onSurfaceVariant,
+            )
         }
-        HorizontalDivider(Modifier.padding(horizontal = 20.dp), thickness = 1.dp, color = colors.outlineVariant)
     }
 }
 
@@ -531,18 +533,21 @@ private fun ReadyCount(playlist: Playlist, color: Color) {
     }
 }
 
-/** One of the tabs at the bottom of the first screen. The one showing has a short line of the bar's accent at the bar's top edge, and is bright; the others are faint. */
+/**
+ * One of the tabs at the bottom of the first screen. The one showing has its icon in a soft pill, lighter than the bar,
+ * and its name in bold; the others are faint. (Until 1.118 it had a short line at the bar's top edge.)
+ */
 @Composable
 private fun BottomTab(label: String, icon: ImageVector, selected: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier) {
     val band = LocalBanner.current
     val ink = if (selected) band.content else band.content.faded(0.7f, band.background)
-    Box(modifier.selectable(selected = selected, onClick = onClick, role = Role.Tab), contentAlignment = Alignment.TopCenter) {
-        if (selected) Box(Modifier.width(44.dp).height(3.dp).background(band.accent, RoundedCornerShape(bottomStart = 3.dp, bottomEnd = 3.dp)))
-        Column(Modifier.padding(top = 10.dp, bottom = 6.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-            Icon(icon, null, Modifier.size(24.dp), tint = ink)
-            Spacer(Modifier.height(3.dp))
-            Text(label, style = MaterialTheme.typography.labelMedium, color = ink)
-        }
+    Column(modifier.selectable(selected = selected, onClick = onClick, role = Role.Tab).padding(top = 8.dp, bottom = 6.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+        Box(
+            Modifier.width(56.dp).height(30.dp).background(if (selected) band.content.copy(alpha = 0.2f) else Color.Transparent, CircleShape).then(if (selected) Modifier.testTag("tab-chosen") else Modifier),
+            contentAlignment = Alignment.Center,
+        ) { Icon(icon, null, Modifier.size(24.dp), tint = ink) }
+        Spacer(Modifier.height(3.dp))
+        Text(label, style = MaterialTheme.typography.labelMedium.copy(fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal), color = ink, maxLines = 1)
     }
 }
 
