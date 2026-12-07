@@ -116,18 +116,6 @@
                 android:resource="@xml/widget_times_info" />
         </receiver>
 
-        <receiver
-            android:name=".widget.CurrentPrayerWidget"
-            android:exported="true"
-            android:label="@string/widget_now_name">
-            <intent-filter>
-                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
-            </intent-filter>
-            <meta-data
-                android:name="android.appwidget.provider"
-                android:resource="@xml/widget_current_info" />
-        </receiver>
-
         <!-- Keeps an update downloading, with its progress in a notification, while the app isn't on screen. -->
         <service
             android:name=".update.UpdateService"

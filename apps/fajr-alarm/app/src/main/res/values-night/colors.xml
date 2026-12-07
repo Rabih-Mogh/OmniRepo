@@ -1,3 +1,4 @@
 <resources>
     <color name="app_background">#FF0C0F0E</color>
+    <color name="notification_accent">#FF4FD1A5</color>
 </resources>

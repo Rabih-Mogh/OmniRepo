@@ -1,15 +1,15 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- The countdown of the widgets' table in its frame: the time the current prayer has left, behind an hourglass
-     on a filled pill, at the right of that prayer's row; or the wait for the next prayer, behind a clock on an
-     outlined pill, on the band between two rows. Both have it in the same column. -->
+     on a filled pill, at the right of that prayer's row; or the wait for the next prayer, behind a clock in a
+     pill that is only an outline, on the band between two rows. Both have it in the same column. -->
 <RelativeLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@+id/row_left"
     android:layout_width="wrap_content"
     android:layout_height="wrap_content"
     android:visibility="gone">
 
-    <!-- The filled pill behind it, in the colour of the row's text; the time left is then in the row's own colour.
-         It takes its size from the words it sits behind. -->
+    <!-- The pill behind it: filled, in the colour of the row's text, with the time left in the row's own colour;
+         or for a wait its outline alone. It takes its size from the words it sits behind. -->
     <ImageView
         android:id="@+id/row_left_frame"
         android:layout_width="wrap_content"
@@ -21,22 +21,6 @@
         android:importantForAccessibility="no"
         android:scaleType="fitXY"
         android:src="@drawable/widget_chip" />
-
-    <!-- Shown where it is a wait for the next prayer, not the time the current one has left: the colour
-         of what is behind the pill, inside it, leaves only its outline, so the two read differently. -->
-    <ImageView
-        android:id="@+id/row_left_fill"
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:layout_alignBottom="@+id/row_left_content"
-        android:layout_alignEnd="@+id/row_left_content"
-        android:layout_alignStart="@+id/row_left_content"
-        android:layout_alignTop="@+id/row_left_content"
-        android:layout_margin="1.5dp"
-        android:importantForAccessibility="no"
-        android:scaleType="fitXY"
-        android:src="@drawable/widget_chip"
-        android:visibility="gone" />
 
     <LinearLayout
         android:id="@+id/row_left_content"

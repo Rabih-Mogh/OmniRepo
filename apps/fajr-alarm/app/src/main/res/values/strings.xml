@@ -382,13 +382,10 @@
     <string name="now_recommended_until">%1$s\'s recommended time until %2$s</string>
     <string name="now_disliked_from">%1$s\'s disliked time from %2$s</string>
     <string name="now_at">%1$s at %2$s</string>
-    <string name="widgets_intro">One widget for the home screen. From four cells by two it is every time of the day as a table; smaller than that it is the current prayer with its countdown. Make it bigger and it shows more: the next prayer, when each prayer ends, and the next alarm.</string>
+    <string name="widgets_intro">One widget for the home screen. From four cells by two it is every time of the day as a table; smaller than that it is the current prayer with its countdown, down to one cell. It starts at four by two: touch and hold it, then drag its edges. Make it bigger and it shows more: the next prayer, when each prayer ends, and the next alarm.</string>
     <string name="widget_times_name">All times</string>
     <string name="widget_times_description">Every prayer time of the day as a table, the optional ones included. Make it bigger to see more, or smaller for the current prayer alone</string>
-    <string name="widget_now_name">Current prayer</string>
-    <string name="widget_now_description">The current prayer and a countdown of the time it has left. Make it bigger for the table of the day\'s times</string>
-    <string name="widget_add_times">Add it as “All times”, four cells by two</string>
-    <string name="widget_add_now">Add it as “Current prayer”, two cells by one</string>
+    <string name="widget_add_times">Add the widget to the home screen</string>
     <string name="widget_add_by_hand">Touch and hold an empty spot on the home screen, choose Widgets, then Prayer Times.</string>
     <string name="widget_set_location">Open Prayer Times to set your location</string>
     <string name="widget_times">Times in the widget</string>

@@ -98,9 +98,9 @@ object PrayerTicker {
         val noticeUp = noticeFrom != null && nowMillis >= noticeFrom
         val noticeWake = if (noticeUp) changeAt else noticeFrom
         val wakeAt = listOfNotNull(nextNotice?.at?.millis(), noticeWake).minOrNull()
-        // The band in the Current prayer widget has a mark at now, which is only where the day had got to
+        // The band in the widget has a mark at now, which is only where the day had got to
         // when it was drawn: where one is on a home screen the widgets are drawn again every quarter of an hour.
-        val markAt = (nowMillis + BAND_REDRAW_MS).takeIf { state != null && PrayerWidgets.bandPlaced(context) }
+        val markAt = (nowMillis + BAND_REDRAW_MS).takeIf { state != null && PrayerWidgets.bandPlaced(context, settings) }
         val redrawAt = listOfNotNull(changeAt?.takeIf { it != wakeAt && PrayerWidgets.anyPlaced(context) }, markAt).minOrNull()
         queue(context, REQ_WAKE, AlarmManager.RTC_WAKEUP, wakeAt)
         queue(context, REQ_REDRAW, AlarmManager.RTC, redrawAt)

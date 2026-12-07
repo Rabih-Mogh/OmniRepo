@@ -151,7 +151,6 @@ import app.fajralarm.data.SettingsStore
 import app.fajralarm.data.SinkProof
 import app.fajralarm.data.StopReason
 import app.fajralarm.data.appExitSince
-import app.fajralarm.widget.CurrentPrayerWidget
 import app.fajralarm.widget.PrayerTimesWidget
 import java.time.DayOfWeek
 import java.time.LocalDate
@@ -773,9 +772,6 @@ private fun SettingsScreen() {
                             Text(stringResource(R.string.widgets_intro), style = MaterialTheme.typography.bodyMedium)
                             TextButton(onClick = { addWidget(context, PrayerTimesWidget::class.java) }) {
                                 Text(stringResource(R.string.widget_add_times))
-                            }
-                            TextButton(onClick = { addWidget(context, CurrentPrayerWidget::class.java) }) {
-                                Text(stringResource(R.string.widget_add_now))
                             }
                             Text(
                                 stringResource(R.string.widget_add_by_hand),
