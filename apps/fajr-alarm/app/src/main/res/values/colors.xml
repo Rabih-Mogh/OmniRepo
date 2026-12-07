@@ -7,4 +7,6 @@
     <color name="widget_muted">#FFBCB8D4</color>
     <color name="widget_gold">#FFFFD27A</color>
     <color name="widget_on_gold">#FF1A2D52</color>
+    <!-- The app icon's emerald, behind the icon of a notification: deeper on a light shade, as the launcher's dome is on dark. -->
+    <color name="notification_accent">#FF237A5F</color>
 </resources>

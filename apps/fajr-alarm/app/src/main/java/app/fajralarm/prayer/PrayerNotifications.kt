@@ -7,6 +7,7 @@ import android.os.SystemClock
 import android.widget.RemoteViews
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
+import androidx.core.content.ContextCompat
 import app.fajralarm.FajrAlarmApp
 import app.fajralarm.R
 import app.fajralarm.core.AlarmSettings
@@ -20,6 +21,7 @@ import app.fajralarm.ui.PrayerAlertActivity
 import app.fajralarm.ui.alertText
 import app.fajralarm.ui.clockTime
 import app.fajralarm.ui.countdown
+import app.fajralarm.ui.icon
 import app.fajralarm.ui.plain
 import app.fajralarm.ui.reminder
 import app.fajralarm.ui.label
@@ -64,7 +66,9 @@ object PrayerNotifications {
             AlertSound.SILENT -> FajrAlarmApp.CHANNEL_PRAYER_SILENT
         }
         val n = NotificationCompat.Builder(context, channel)
-            .setSmallIcon(R.drawable.ic_notification)
+            // The time's own icon, so the status bar says which one it is.
+            .setSmallIcon(moment.prayer.icon)
+            .setColor(accent(context))
             .setContentTitle(
                 context.getString(R.string.prayer_alert_title, context.getString(moment.label), moment.at.clockTime(context)),
             )
@@ -97,7 +101,8 @@ object PrayerNotifications {
             AlertSound.SILENT -> FajrAlarmApp.CHANNEL_PRAYER_SILENT
         }
         val n = NotificationCompat.Builder(context, channel)
-            .setSmallIcon(R.drawable.ic_notification)
+            .setSmallIcon(notice.moment.prayer.icon)
+            .setColor(accent(context))
             .setContentTitle(
                 context.getString(
                     if (ending) notice.ends.reminder else R.string.remind_before_title,
@@ -136,7 +141,9 @@ object PrayerNotifications {
             setCountdown(R.id.current_countdown, text.countsDownTo)
         }
         val n = NotificationCompat.Builder(context, FajrAlarmApp.CHANNEL_NOW)
-            .setSmallIcon(R.drawable.ic_notification)
+            // The icon of the prayer it names: the current one, or the next while none is.
+            .setSmallIcon((state.current ?: state.next).prayer.icon)
+            .setColor(accent(context))
             // Shown where the phone doesn't draw the custom layout, so it has to make sense without a countdown.
             .setContentTitle(text.plain)
             .setContentText(text.next)
@@ -155,6 +162,9 @@ object PrayerNotifications {
             .build()
         post(context, CURRENT_ID, n)
     }
+
+    /** The app icon's emerald, which the phone puts behind a notification's icon. */
+    fun accent(context: Context): Int = ContextCompat.getColor(context, R.color.notification_accent)
 
     private fun post(context: Context, id: Int, notification: android.app.Notification) {
         try {

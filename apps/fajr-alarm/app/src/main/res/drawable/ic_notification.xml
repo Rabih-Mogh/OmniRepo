@@ -1,18 +1,39 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Monochrome twin minarets for the status bar, cropped from the launcher artwork. -->
+<!-- The app icon's dome for the status bar and the notifications, in one colour and redrawn for the size:
+     the dome seen from above as on the launcher, with a bigger crescent on a stouter pole, and the low wall
+     as a band standing clear of the dome, so that each part still reads at 18dp. The phone tints it. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="24dp"
     android:height="24dp"
-    android:viewportWidth="56"
-    android:viewportHeight="56">
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <!-- Drawn on the launcher's own grid of 108 and brought down to this one. -->
     <group
-        android:translateX="-26"
-        android:translateY="-28">
+        android:scaleX="0.3475"
+        android:scaleY="0.3475"
+        android:translateX="-6.765"
+        android:translateY="-7.13">
+        <!-- The wall, under the dome -->
         <path
             android:fillColor="#FFFFFFFF"
-            android:pathData="M27.5,78 H80.5 V82 H27.5 Z M38,68 H70 V80 H38 Z M39,69 A15,15 0 0,1 69,69 Z M53.3,47 h1.4 v7 h-1.4 Z M28.5,42 L32.5,32 L36.5,42 Z M29.5,42 h6 v38 h-6 Z M27.5,52 h10 v2.4 h-10 Z M28.5,64 h8 v2 h-8 Z M71.5,42 L75.5,32 L79.5,42 Z M72.5,42 h6 v38 h-6 Z M70.5,52 h10 v2.4 h-10 Z M71.5,64 h8 v2 h-8 Z" />
+            android:pathData="M32.06,65.7 L32.06,71.2 A21.94,15.51 0 0 0 75.94,71.2 L75.94,65.7 A21.94,15.51 0 0 1 32.06,65.7 Z" />
+        <!-- The dome, as the launcher has it -->
         <path
             android:fillColor="#FFFFFFFF"
-            android:pathData="M54,41 A3,3 0 1,0 56.77,45.15 A2.5,2.5 0 0,1 54,41 Z" />
+            android:pathData="M33.5,62.5 L33.96,57.94 L34.41,56.09 L34.87,54.69 L35.32,53.53 L35.78,52.52 L36.23,51.63 L36.69,50.83 L37.14,50.09 L37.6,49.41 L38.06,48.79 L38.51,48.2 L38.97,47.66 L39.42,47.14 L39.88,46.66 L40.33,46.21 L40.79,45.78 L41.24,45.38 L41.7,45 L42.16,44.64 L42.61,44.3 L43.07,43.97 L43.52,43.67 L43.98,43.38 L44.43,43.11 L44.89,42.86 L45.34,42.62 L45.8,42.39 L46.26,42.18 L46.71,41.98 L47.17,41.8 L47.62,41.63 L48.08,41.47 L48.53,41.32 L48.99,41.19 L49.44,41.07 L49.9,40.96 L50.36,40.86 L50.81,40.78 L51.27,40.7 L51.72,40.64 L52.18,40.59 L52.63,40.55 L53.09,40.52 L53.54,40.5 L54,40.5 L54.46,40.5 L54.91,40.52 L55.37,40.55 L55.82,40.59 L56.28,40.64 L56.73,40.7 L57.19,40.78 L57.64,40.86 L58.1,40.96 L58.56,41.07 L59.01,41.19 L59.47,41.32 L59.92,41.47 L60.38,41.63 L60.83,41.8 L61.29,41.98 L61.74,42.18 L62.2,42.39 L62.66,42.62 L63.11,42.86 L63.57,43.11 L64.02,43.38 L64.48,43.67 L64.93,43.97 L65.39,44.3 L65.84,44.64 L66.3,45 L66.76,45.38 L67.21,45.78 L67.67,46.21 L68.12,46.66 L68.58,47.14 L69.03,47.66 L69.49,48.2 L69.94,48.79 L70.4,49.41 L70.86,50.09 L71.31,50.83 L71.77,51.63 L72.22,52.52 L72.68,53.53 L73.13,54.69 L73.59,56.09 L74.04,57.94 L74.5,62.5 A20.5,14.5 0 0 1 33.5,62.5 Z" />
+        <!-- The pole -->
+        <path
+            android:fillColor="#FFFFFFFF"
+            android:pathData="M52.4,35 h3.2 V44 h-3.2 Z" />
+        <!-- The crescent, half as big again as the launcher's -->
+        <group
+            android:scaleX="1.45"
+            android:scaleY="1.45"
+            android:translateX="-24.3"
+            android:translateY="-19.608">
+            <path
+                android:fillColor="#FFFFFFFF"
+                android:pathData="M48.67,29.67 A6.2,6.2 0 1 0 59.33,29.67 A5.33,5.33 0 0 1 48.67,29.67 Z" />
+        </group>
     </group>
 </vector>

@@ -8,7 +8,7 @@
     android:layout_width="match_parent"
     android:layout_height="wrap_content">
 
-    <!-- The band, in the theme's highlight colour. It takes its height from what is on it. -->
+    <!-- The band: a faint ground in the colour of the text, since the highlight colour is the current prayer's. It takes its height from what is on it. -->
     <RelativeLayout
         android:id="@+id/wait_band"
         android:layout_width="match_parent"
@@ -65,7 +65,7 @@
                 android:includeFontPadding="false"
                 android:maxLines="1"
                 android:textAlignment="viewStart"
-                android:textColor="@color/widget_on_gold"
+                android:textColor="@color/widget_text"
                 android:textSize="12sp" />
 
             <include layout="@layout/widget_times_pill" />

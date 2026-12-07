@@ -23,6 +23,7 @@ import androidx.core.app.NotificationCompat
 import androidx.core.app.ServiceCompat
 import app.fajralarm.FajrAlarmApp
 import app.fajralarm.R
+import app.fajralarm.prayer.PrayerNotifications
 import app.fajralarm.core.AlarmPlanner
 import app.fajralarm.core.AlarmSettings
 import app.fajralarm.core.DismissMission
@@ -189,6 +190,7 @@ class AlarmService : Service() {
         val until = DateFormat.getTimeInstance(DateFormat.SHORT).format(Date(store.snoozeUntil))
         val b = NotificationCompat.Builder(this, FajrAlarmApp.CHANNEL_INFO)
             .setSmallIcon(R.drawable.ic_notification)
+            .setColor(PrayerNotifications.accent(this))
             .setContentTitle(getString(R.string.snoozed_until, until))
             .setAutoCancel(true)
         if (settings.dismissMission == DismissMission.NONE) {
@@ -275,6 +277,7 @@ class AlarmService : Service() {
         val settings = SettingsStore(this).load()
         val b = NotificationCompat.Builder(this, FajrAlarmApp.CHANNEL_ALARM)
             .setSmallIcon(R.drawable.ic_notification)
+            .setColor(PrayerNotifications.accent(this))
             .setContentTitle(getString(R.string.alarm_title))
             .setContentText(settings.describeOffset(this))
             .setCategory(NotificationCompat.CATEGORY_ALARM)
@@ -352,6 +355,7 @@ class AlarmService : Service() {
             val open = openAppPendingIntent(context)
             val n = NotificationCompat.Builder(context, FajrAlarmApp.CHANNEL_ALARM)
                 .setSmallIcon(R.drawable.ic_notification)
+                .setColor(PrayerNotifications.accent(context))
                 .setContentTitle(context.getString(R.string.alarm_title))
                 .setContentText(context.getString(R.string.notification_allow_exact))
                 .setCategory(NotificationCompat.CATEGORY_ALARM)

@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Every time of the day as a table, under the Hijri date and the day's date. The taller lines show as the widget grows. -->
+<!-- Every time of the day as a table, under the Hijri date, the day's date and the day as a band. The taller lines show as the widget grows. -->
 <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@+id/widget_root"
     android:layout_width="match_parent"
@@ -15,6 +15,7 @@
         android:src="@drawable/widget_background" />
 
     <LinearLayout
+        android:id="@+id/widget_content"
         android:layout_width="match_parent"
         android:layout_height="match_parent"
         android:orientation="vertical"
@@ -52,6 +53,31 @@
                 android:textColor="@color/widget_muted"
                 android:textSize="12sp" />
         </LinearLayout>
+
+        <!-- The day as a band with now marked on it, under the dates and over the table, where the rows have room to spare: two pictures drawn by
+             the app, one tinted with the text's colour and over it the prayer that is on in the highlight colour.
+             As high as the pictures are; the room over and under it is set with the size. -->
+        <FrameLayout
+            android:id="@+id/widget_band_box"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:paddingHorizontal="4dp"
+            android:visibility="gone">
+
+            <ImageView
+                android:id="@+id/widget_band"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:importantForAccessibility="no"
+                android:scaleType="fitXY" />
+
+            <ImageView
+                android:id="@+id/widget_band_on"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:importantForAccessibility="no"
+                android:scaleType="fitXY" />
+        </FrameLayout>
 
         <!-- The prayer after the current one, and a countdown to it. -->
         <LinearLayout

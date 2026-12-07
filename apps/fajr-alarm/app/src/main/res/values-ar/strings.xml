@@ -405,13 +405,10 @@
     <string name="now_recommended_until">%1$s: الوقت المستحبّ حتى %2$s</string>
     <string name="now_disliked_from">%1$s: وقت الكراهة من %2$s</string>
     <string name="now_at">%1$s عند %2$s</string>
-    <string name="widgets_intro">أداة واحدة للشاشة الرئيسية. من أربع خانات في اثنتين تكون كل مواقيت اليوم في جدول، وأصغر من ذلك تكون الصلاة الحالية مع العدّ التنازلي. كبّرها لتُظهر أكثر: الصلاة التالية، ومتى ينتهي وقت كل صلاة، والمنبّه القادم.</string>
+    <string name="widgets_intro">أداة واحدة للشاشة الرئيسية. من أربع خانات في اثنتين تكون كل مواقيت اليوم في جدول، وأصغر من ذلك تكون الصلاة الحالية مع العدّ التنازلي، حتى خانة واحدة. تبدأ بأربع خانات في اثنتين: اضغط عليها مطوّلاً ثم اسحب حوافّها. كبّرها لتُظهر أكثر: الصلاة التالية، ومتى ينتهي وقت كل صلاة، والمنبّه القادم.</string>
     <string name="widget_times_name">كل المواقيت</string>
     <string name="widget_times_description">كل مواقيت اليوم في جدول، مع الأوقات الاختيارية. كبّرها لترى أكثر، أو صغّرها لترى الصلاة الحالية وحدها</string>
-    <string name="widget_now_name">الصلاة الحالية</string>
-    <string name="widget_now_description">الصلاة الحالية وعدّ تنازلي للوقت المتبقي لها. كبّرها لترى جدول مواقيت اليوم</string>
-    <string name="widget_add_times">إضافتها بهيئة «كل المواقيت»، أربع خانات في اثنتين</string>
-    <string name="widget_add_now">إضافتها بهيئة «الصلاة الحالية»، خانتان في واحدة</string>
+    <string name="widget_add_times">إضافة الأداة إلى الشاشة الرئيسية</string>
     <string name="widget_add_by_hand">اضغط مطوّلاً على مكان فارغ في الشاشة الرئيسية، واختر «الأدوات» ثم «مواقيت الصلاة».</string>
     <string name="widget_set_location">افتح مواقيت الصلاة لتحديد موقعك</string>
     <string name="widget_times">الأوقات في الأداة</string>

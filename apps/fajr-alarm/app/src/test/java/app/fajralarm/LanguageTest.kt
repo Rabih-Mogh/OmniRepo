@@ -251,7 +251,7 @@ class LanguageTest {
             goTo("Settings", "Widgets")
             // The widget itself is drawn at the top, as it looks with these settings.
             compose.onNodeWithContentDescription("How the widget looks with these settings, at four cells by two").assertIsDisplayed()
-            compose.onNodeWithText("Add it as “All times”, four cells by two").assertIsDisplayed()
+            compose.onNodeWithText("Add the widget to the home screen").assertIsDisplayed()
             compose.onNodeWithText("Frost: white with blue").assertIsDisplayed()
             // The app's own colours are one of the themes.
             compose.onNodeWithText("Frost: white with blue").performClick()
