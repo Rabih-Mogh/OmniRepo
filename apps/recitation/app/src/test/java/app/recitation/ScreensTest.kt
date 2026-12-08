@@ -21,6 +21,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
+import app.recitation.ui.verses
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material.icons.Icons
@@ -1500,6 +1506,76 @@ class ScreensTest {
     fun theBoughsByNightInArabic() {
         show("ar-night-title-boughs") { Reader(0, meanings = false, playing = false) }
         compose.onNodeWithTag("title-boughs").assertIsDisplayed()
+    }
+
+    /** Verses' numbers in every state a wreath has, one figure to three, for the picture. */
+    @Composable
+    private fun Wreaths() = Column(Modifier.padding(24.dp).testTag("wreaths"), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        for ((heard, said) in listOf(false to false, true to false, false to true, true to true)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(18.dp)) {
+                for (number in listOf(7, 42, 286)) app.recitation.ui.VerseNumber(number, heard, said, Modifier.testTag("wreath-$number-$heard-$said"))
+            }
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(18.dp)) {
+            for (number in listOf(7, 42, 286)) app.recitation.ui.VerseNumber(number, heard = true, said = true, size = 56.dp)
+        }
+    }
+
+    @Test
+    @Config(qualifiers = "en-rUS-w411dp-h891dp-420dpi")
+    fun aVersesNumberIsInAnOliveWreathThatTellsWhatWasHeardAndRecitedOfIt() {
+        val khatma = app.recitation.ui.KhatmaVerses(heard = setOf(1, 2), said = setOf(2, 3))
+        show("en-day-reader-wreaths") {
+            CompositionLocalProvider(app.recitation.ui.LocalKhatmaVerses provides khatma) { Reader(0, playing = false) }
+        }
+        // The left sprig is the hearing and the right the reciting; one who cannot see them is told the same.
+        fun says(verse: Int) = compose.onNodeWithTag("verse-number-$verse").fetchSemanticsNode().config.getOrNull(SemanticsProperties.StateDescription)
+        assertEquals("Heard in this khatma", says(1))
+        assertEquals("Heard and recited in this khatma", says(2))
+        assertEquals("Recited in this khatma", says(3))
+        // It is still the verse's number, and still opens the verse's marks.
+        compose.onNodeWithTag("verse-number-1").assertContentDescriptionEquals("Verse 1").assertHasClickAction()
+        // Wider than it is tall, for the sprigs; and no taller than the star it took the place of.
+        val frame = compose.onNodeWithTag("verse-number-1").fetchSemanticsNode().size
+        val density = compose.density.density
+        assertEquals(38f, frame.height / density, 0.6f)
+        assertTrue("${frame.width / density}", frame.width / density in 46f..50f)
+        // A surah marked completed by hand counts every verse of it as recited, as its own mark does; a verse of another surah is not this one's.
+        val listening = Listening(heard = mapOf(2 to setOf(255)), said = mapOf(2 to setOf(1)), marked = setOf(112))
+        assertTrue(listening.verses(2).heard(255) && !listening.verses(2).said(255) && listening.verses(2).said(1))
+        assertTrue(listening.verses(112).said(3) && !listening.verses(112).heard(3))
+        assertTrue(!listening.verses(3).heard(255) && !listening.verses(3).said(1))
+    }
+
+    @Test
+    @Config(qualifiers = "en-rUS-w411dp-h891dp-420dpi")
+    fun aNumberOfThreeFiguresHasRoomInItsWreathHoweverLargeTheReadersText() {
+        var scale by mutableStateOf(1f)
+        compose.setContent {
+            val density = LocalDensity.current
+            CompositionLocalProvider(LocalDensity provides Density(density.density, scale)) {
+                RecitationTheme { Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) { Wreaths() } }
+            }
+        }
+        compose.waitForIdle()
+        compose.onRoot().captureRoboImage("build/screens/en-day-verse-wreaths.png")
+        for (text in listOf(1f, 1.3f, 2f)) {
+            scale = text
+            compose.waitForIdle()
+            val frame = compose.onNodeWithTag("wreath-286-true-true").fetchSemanticsNode().boundsInRoot
+            val figures = compose.onAllNodesWithText("286", useUnmergedTree = true).onFirst().fetchSemanticsNode().boundsInRoot
+            // The ring's inside is 26 of the frame's 40 across for three figures; the figures stay clear of its line.
+            val inside = frame.height * 26f / 40f
+            assertTrue("at $text: figures ${figures.width} in $inside", figures.width < inside * 0.92f && figures.height < inside * 0.8f)
+        }
+    }
+
+    @Test
+    @Config(qualifiers = "ar-rLB-w411dp-h891dp-night-420dpi")
+    fun theWreathsByNightInArabic() {
+        show("ar-night-verse-wreaths") { Wreaths() }
+        // The sides don't swap: the hearing is still the left sprig.
+        compose.onNodeWithTag("wreaths").assertIsDisplayed()
     }
 
     @Test
