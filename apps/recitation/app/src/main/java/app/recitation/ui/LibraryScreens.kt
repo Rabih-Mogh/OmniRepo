@@ -225,7 +225,7 @@ fun HomeContent(
         // The Quran's page is its surahs, the playlists its recitations come from, and what was saved of it: one of the three, chosen at its top.
         if (query == null && tab in QURAN_TABS) QuranViews(tab, onTab)
         if (query != null) {
-            SearchResults(query, hits, onSurah, onVerse, Modifier.weight(1f)) { surah -> row(surah) }
+            SearchResults(query, hits, onSurah, onVerse, Modifier.weight(1f), listening) { surah -> row(surah) }
         } else if (tab == 0) {
             LazyColumn(Modifier.weight(1f).fillMaxWidth(), contentPadding = PaddingValues(bottom = 24.dp)) {
                 // What the app is at is in the top bar here, and opens from there: the list is for the surahs.

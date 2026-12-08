@@ -365,7 +365,12 @@ private fun Screens(model: AppModel, choices: Choices) {
             val quran = !inPassages(screen.number)
             // (A dhikr is not saved for later one press at a time: it has no number to go back to.)
             val later: ((Int, Boolean) -> Unit)? = if (quran) ({ verse, on -> model.marks.setSaved(Marks.LATER, VerseRef(screen.number, verse), on) }) else null
-            CompositionLocalProvider(LocalPageRecital provides recital.takeIf { quran }, LocalExplain provides LocalExplain.current.takeIf { quran }, LocalSaveLater provides later) {
+            // A verse's number wears what has been heard and recited of it in this khatma (a dhikr has no number).
+            val verses = if (quran) listening.verses(screen.number) else KhatmaVerses()
+            CompositionLocalProvider(
+                LocalPageRecital provides recital.takeIf { quran }, LocalExplain provides LocalExplain.current.takeIf { quran }, LocalSaveLater provides later,
+                LocalKhatmaVerses provides verses,
+            ) {
                 SurahScreen(model, screen, playlists, status, playback, get, pins, collections, choices, indopak)
             }
         }

@@ -942,6 +942,10 @@
     <string name="clear_surah_sure">Press again to clear: it can\'t be put back</string>
     <string name="marks_mean">What the marks mean</string>
     <string name="legend_fills">The petals turn gold, round from the top, as its verses are heard</string>
+    <string name="legend_verse">By a verse\'s number, the left sprig turns gold once the verse is heard, the right once it is recited</string>
+    <string name="verse_heard">Heard in this khatma</string>
+    <string name="verse_recited">Recited in this khatma</string>
+    <string name="verse_heard_recited">Heard and recited in this khatma</string>
     <string name="legend_heard">Heard to its end</string>
     <string name="legend_begun">The inner ring grows as you recite it</string>
     <string name="legend_completed">Completed: recited in full, or marked by you</string>

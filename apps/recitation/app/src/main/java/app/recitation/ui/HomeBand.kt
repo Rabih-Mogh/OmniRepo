@@ -68,6 +68,7 @@ import app.recitation.core.Surah
 import app.recitation.core.SurahSearch
 import app.recitation.data.Appearance
 import app.recitation.data.Hit
+import app.recitation.data.Listening
 import app.recitation.data.Script
 import app.recitation.data.Summary
 import app.recitation.data.VerseRef
@@ -141,6 +142,7 @@ fun SearchResults(
     onSurah: (Int) -> Unit,
     onVerse: (VerseRef) -> Unit,
     modifier: Modifier = Modifier,
+    listening: Listening = Listening(),
     surahRow: @Composable (Surah) -> Unit,
 ) {
     val colors = MaterialTheme.colorScheme
@@ -154,7 +156,9 @@ fun SearchResults(
             val at = VerseRef(surah, verse)
             item {
                 Row(Modifier.fillMaxWidth().clickable { onVerse(at) }.padding(horizontal = 12.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                    StarNumber(verse)
+                    // As on the verse's own page: what has been heard and recited of it in this khatma.
+                    val khatma = listening.verses(surah)
+                    VerseNumber(verse, khatma.heard(verse), khatma.said(verse))
                     Spacer(Modifier.width(12.dp))
                     Text(verseName(at), style = MaterialTheme.typography.titleMedium)
                 }

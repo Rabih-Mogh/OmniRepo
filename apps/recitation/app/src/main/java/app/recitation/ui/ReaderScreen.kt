@@ -49,6 +49,7 @@ import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.DragInteraction
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -1105,11 +1106,17 @@ private fun VerseBlock(
                 if (dhikr != null) {
                     DhikrCount(dhikr, Modifier.padding(horizontal = 4.dp).clip(RoundedCornerShape(50)).clickable(onClickLabel = stringResource(R.string.marks_open), onClick = onMark))
                 } else {
-                    StarNumber(
-                        number,
+                    // In an olive wreath: the left sprig gold once the verse has been heard in this khatma, the right once recited.
+                    val khatma = LocalKhatmaVerses.current
+                    val heard = khatma.heard(number)
+                    val said = khatma.said(number)
+                    val says = wreathSays(heard, said)
+                    VerseNumber(
+                        number, heard, said,
                         size = STAR,
-                        modifier = Modifier.padding(horizontal = 4.dp).clip(CircleShape).clickable(onClickLabel = stringResource(R.string.marks_open), onClick = onMark)
-                            .semantics { contentDescription = label },
+                        modifier = Modifier.padding(horizontal = 2.dp).clip(RoundedCornerShape(50)).clickable(onClickLabel = stringResource(R.string.marks_open), onClick = onMark)
+                            .testTag("verse-number-$number")
+                            .semantics { contentDescription = label; if (says != null) stateDescription = says },
                     )
                 }
                 // What can be done with the verse, right beside its number: recite from it, keep it
@@ -2164,7 +2171,11 @@ fun ReciteBar(recital: PageRecital) {
                     // The verse the reader is heard to be at, once that is known.
                     if (recital.verse > 0) {
                         val label = stringResource(R.string.verse, recital.verse)
-                        StarNumber(recital.verse, Modifier.testTag("recite-verse").semantics { contentDescription = label }, size = 34.dp, color = band.content, ground = band.background)
+                        // Plain, in the band's own colours: what has been heard and recited of it is told on the page.
+                        VerseNumber(
+                            recital.verse, heard = false, said = false, Modifier.testTag("recite-verse").semantics { contentDescription = label }, size = 34.dp,
+                            color = band.content, ground = band.background, ink = band.content, faint = band.content.copy(alpha = 0.45f),
+                        )
                     }
                     // How the verses gone over so far went: how many of their words were sound.
                     val words = recital.heard.values.flatMap { byWord(it, (it.maxOfOrNull { word -> word.index } ?: -1) + 1).values }

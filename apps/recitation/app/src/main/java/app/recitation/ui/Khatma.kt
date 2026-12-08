@@ -29,6 +29,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -161,6 +162,34 @@ fun markSays(progress: SurahProgress): String? {
     return listOfNotNull(heard, completing).joinToString(". ")
 }
 
+/**
+ * The verses of one surah the reader has [heard] and [said] to the phone in this khatma, by
+ * number from 1; [marked] where the surah was marked completed by hand, which counts every
+ * verse of it as recited (as the surah's own mark does).
+ */
+data class KhatmaVerses(val heard: Set<Int> = emptySet(), val said: Set<Int> = emptySet(), val marked: Boolean = false) {
+    fun heard(verse: Int): Boolean = verse in heard
+    fun said(verse: Int): Boolean = marked || verse in said
+}
+
+/** The same for [surah], out of all that has been listened to. */
+fun Listening.verses(surah: Int): KhatmaVerses = KhatmaVerses(heard[surah].orEmpty(), said[surah].orEmpty(), surah in marked)
+
+/** The verses heard and recited of the surah on show: what its verses' numbers are dressed by. Empty where no surah is. */
+val LocalKhatmaVerses = compositionLocalOf { KhatmaVerses() }
+
+/** What a verse's wreath says of it, for one who cannot see it; null where neither sprig is gold. */
+@Composable
+fun wreathSays(heard: Boolean, said: Boolean): String? = when {
+    heard && said -> stringResource(R.string.verse_heard_recited)
+    heard -> stringResource(R.string.verse_heard)
+    said -> stringResource(R.string.verse_recited)
+    else -> null
+}
+
+/** How wide the marks of the legend stand, so that its lines begin together: the width of a verse's wreath there. */
+private val LEGEND_MARK = 28.dp * 1.26f
+
 /** Which surahs the list shows: all of them, or those at one place in the khatma. */
 enum class SurahFilter(val label: Int) {
     ALL(R.string.filter_all), NOT_BEGUN(R.string.filter_not_begun), BEGUN(R.string.filter_begun), HEARD(R.string.filter_heard), COMPLETED(R.string.filter_completed);
@@ -246,10 +275,16 @@ fun MarkLegend(modifier: Modifier = Modifier) {
     Column(modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
         for ((progress, says) in lines) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                SurahMark(progress, size = 18.dp)
+                Box(Modifier.width(LEGEND_MARK), contentAlignment = Alignment.Center) { SurahMark(progress, size = 18.dp) }
                 Spacer(Modifier.width(12.dp))
                 Text(stringResource(says), style = MaterialTheme.typography.bodyMedium)
             }
+        }
+        // And what a verse's number wears on its page: here one heard and not yet recited.
+        Row(Modifier.testTag("legend-verse"), verticalAlignment = Alignment.CenterVertically) {
+            VerseNumber(7, heard = true, said = false, size = 28.dp, ground = Color.Transparent)
+            Spacer(Modifier.width(12.dp))
+            Text(stringResource(R.string.legend_verse), style = MaterialTheme.typography.bodyMedium)
         }
     }
 }

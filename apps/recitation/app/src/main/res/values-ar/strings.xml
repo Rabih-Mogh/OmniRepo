@@ -981,6 +981,10 @@
     <string name="clear_surah_sure">اضغط مرة أخرى للمحو: لا يمكن استرجاعها</string>
     <string name="marks_mean">معنى العلامات</string>
     <string name="legend_fills">تتذهّب البتلات من الأعلى دوراناً كلما سُمعت آياتها</string>
+    <string name="legend_verse">عند رقم الآية: يتذهّب الغصن الأيسر إذا سُمعت الآية، والأيمن إذا تُليت</string>
+    <string name="verse_heard">سُمعت في هذه الختمة</string>
+    <string name="verse_recited">تُليت في هذه الختمة</string>
+    <string name="verse_heard_recited">سُمعت وتُليت في هذه الختمة</string>
     <string name="legend_heard">سُمعت إلى آخرها</string>
     <string name="legend_begun">تكبر الحلقة الداخلية كلما تلوتَ منها</string>
     <string name="legend_completed">مكتملة: تُليت كاملة، أو علّمتَها أنت</string>

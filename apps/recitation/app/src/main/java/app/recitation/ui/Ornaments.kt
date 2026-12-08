@@ -1,5 +1,10 @@
 package app.recitation.ui
 
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.foundation.BorderStroke
@@ -106,6 +111,89 @@ fun StarNumber(
         Text(stringResource(R.string.number, number), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurface)
     }
 }
+
+/**
+ * A verse's number in an olive wreath: the number in a ring, with a sprig of four leaves up
+ * each side of it. The sprig on the left turns gold once the verse has been [heard] in this
+ * khatma, the one on the right once it has been [said] to the phone; until then each is a
+ * faint outline. The ring is solid inside, in [ground], and a little wider for a number of
+ * three figures, which is set a little smaller. (Until 1.125 it was the star of the run of
+ * days, which a number of three figures crowded and which said nothing of the verse.)
+ *
+ * It is [size] tall and about a quarter wider than that. The sides don't swap in Arabic.
+ */
+@Composable
+fun VerseNumber(
+    number: Int,
+    heard: Boolean,
+    said: Boolean,
+    modifier: Modifier = Modifier,
+    size: Dp = 38.dp,
+    color: Color = MaterialTheme.colorScheme.primary,
+    ground: Color = MaterialTheme.colorScheme.background,
+    ink: Color = MaterialTheme.colorScheme.onSurface,
+    faint: Color = MaterialTheme.colorScheme.outline.copy(alpha = 0.75f),
+    gold: Color = gilding(),
+) {
+    val long = number > 99
+    val lit = floatArrayOf(
+        animateFloatAsState(if (heard) 1f else 0f, tween(Motion.SLOW), label = "heard").value,
+        animateFloatAsState(if (said) 1f else 0f, tween(Motion.SLOW), label = "said").value,
+    )
+    Box(modifier.size(size * WREATH_WIDE, size), contentAlignment = Alignment.Center) {
+        Canvas(Modifier.size(size * WREATH_WIDE, size)) {
+            val unit = this.size.height / 40f
+            val cx = this.size.width / 2
+            val cy = this.size.height / 2
+            val ring = (if (long) 13.8f else 12.8f) * unit
+            val stem = ring + 2.4f * unit
+            for ((k, side) in floatArrayOf(-1f, 1f).withIndex()) {
+                val line = lerp(faint, gold, lit[k])
+                // The stem follows the ring, from just off the bottom to two thirds of the way up the side.
+                drawArc(
+                    line, if (side < 0) 98f else 82f, side * -112f, false,
+                    Offset(cx - stem, cy - stem), Size(stem * 2, stem * 2), style = Stroke(0.9f * unit, cap = StrokeCap.Round),
+                )
+                for ((n, at) in WREATH_LEAVES.withIndex()) {
+                    val a = Math.toRadians(at.toDouble())
+                    val sin = kotlin.math.sin(a).toFloat()
+                    val cos = kotlin.math.cos(a).toFloat()
+                    // Each leaf leans out from the way the stem is going, by the same angle.
+                    val dx = side * (LEAN_COS * cos + LEAN_SIN * sin)
+                    val dy = -LEAN_COS * sin + LEAN_SIN * cos
+                    val turned = Math.toDegrees(kotlin.math.atan2(dx.toDouble(), -dy.toDouble())).toFloat()
+                    val leaf = petalOf(cx + side * stem * sin, cy + stem * cos, turned, 0f, (8.4f - n * 0.6f) * unit, 0.4f)
+                    drawPath(leaf, lerp(ground, gold, lit[k]))
+                    drawPath(leaf, line, style = Stroke(1f * unit, join = StrokeJoin.Round))
+                }
+            }
+            drawCircle(ground, ring, Offset(cx, cy))
+            drawCircle(color, ring, Offset(cx, cy), style = Stroke(1.4f * unit))
+        }
+        // The frame doesn't grow with the reader's text size, so the number grows only a little with it,
+        // and three figures, which fill the ring as they are, not at all.
+        val density = LocalDensity.current
+        val figures = (if (long) 11f else 12.5f) * (size.value / 38f) * density.fontScale.coerceIn(1f, if (long) 1f else 1.15f)
+        Text(
+            stringResource(R.string.number, number),
+            // (The line is as tall as the figures ask for, not as the text size would have it, so they stay in the ring's middle.)
+            style = MaterialTheme.typography.labelMedium.copy(
+                fontWeight = FontWeight.Bold, fontSize = with(density) { figures.dp.toSp() }, lineHeight = with(density) { (figures * 1.25f).dp.toSp() },
+            ),
+            color = ink, maxLines = 1, softWrap = false,
+        )
+    }
+}
+
+/** How wide a verse's wreath is against its height. */
+private const val WREATH_WIDE = 1.26f
+
+/** Where the leaves of a sprig stand on its stem, in degrees round the ring from straight down. */
+private val WREATH_LEAVES = floatArrayOf(24f, 52f, 80f, 108f)
+
+/** How far a leaf leans out from its stem: 40 degrees. */
+private const val LEAN_COS = 0.766f
+private const val LEAN_SIN = 0.643f
 
 /** How far the star's points reach in a verse's number, as a part of the whole flower. */
 private const val STAR_OF_FLOWER = 0.78f

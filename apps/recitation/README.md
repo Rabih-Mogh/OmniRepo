@@ -70,9 +70,21 @@ is now one more of its surah said (not one recited for an exercise on a single r
 The tab showing, at the
 bottom of the first screen, has its icon in a soft pill, lighter than the bar, and its name in bold; the others are faint.
 (Until 1.118 it had a short line at the top edge of the bar, which was easy to miss.)
-A verse's number sits in the flower the run of days is drawn with: the eight-pointed star
-in line, the number at its heart, and a petal between each two of its points (until 1.118
-the star alone, as two crossed squares; `StarNumber` in `ui/Ornaments.kt`). A verse's words are laid out as blocks that share the verse's whole width between
+A verse's number sits in an olive wreath: the number in a ring, with a sprig of four leaves
+up each side of it. The sprig on the left turns gold once the verse has been heard in this
+khatma, the one on the right once it has been recited to the phone (or its surah marked
+completed by hand); until then each is a faint outline, and a new khatma makes them all
+faint again. The ring is a little wider for a number of three figures, which is set a
+little smaller, and the number grows only a little with the reader's text size (three
+figures not at all), so it never leaves its ring. One who cannot see it is told "Heard in this khatma", "Recited in this
+khatma" or both, after "Verse 12". The same wreath is beside a verse found by searching;
+the list of marks in Progress and in a surah's sheet has a line saying what the sprigs
+mean. (`VerseNumber` in `ui/Ornaments.kt`; the surah's verses come to the page as
+`LocalKhatmaVerses`, from `Listening.verses(surah)` in `ui/Khatma.kt`. Until 1.125 the
+number sat in the flower the run of days is drawn with, an eight-pointed star with a petal
+between each two of its points, which three figures crowded and which said nothing of the
+verse; until 1.118 in the star alone. The star, `StarNumber`, still numbers a lesson's
+steps.) A verse's words are laid out as blocks that share the verse's whole width between
 them, touching one another and stopping a small margin short of the screen's edges; the
 block of the word being recited, its meaning included, is filled in the app's colour,
 with no line round it; on a verse's first and last rows the fill reaches the rules above
@@ -141,7 +153,7 @@ listening counted, so the habit the app rewarded was hearing, not reciting.) Unt
 the run was a plant, as any habit app might draw; it is now drawn from what only a mushaf
 has, its illumination, which is called gilding (تذهيب). The ornament is the calligrapher's
 dot before the first day and has a band round it on the first; at three days it is the
-eight-pointed star the app writes a verse's number in; petals stand between the star's
+eight-pointed star the app writes a lesson's step number in; petals stand between the star's
 points at a week, buds on its points at a fortnight, and a pearl beyond each bud at a
 month. Every part stands clear of the others, with the page showing between them. (Until
 1.117 the petals ran under the star: gilded, they and the star were one gold lump held
