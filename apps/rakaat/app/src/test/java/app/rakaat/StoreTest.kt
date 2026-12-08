@@ -1,0 +1,71 @@
+package app.rakaat
+
+import android.content.Context
+import androidx.test.core.app.ApplicationProvider
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import app.rakaat.core.Rakaa
+import app.rakaat.data.Codec
+import app.rakaat.data.Prayer
+import app.rakaat.data.Store
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import org.junit.runner.RunWith
+
+@RunWith(AndroidJUnit4::class)
+class StoreTest {
+    private val context: Context get() = ApplicationProvider.getApplicationContext()
+
+    @Test
+    fun aPrayerComesBackAsItWasWritten() {
+        val prayers = listOf(
+            Samples.four(1_700_000_000_000),
+            // A rakaa whose ruku wasn't seen, and a ruku with parts that weren't read.
+            Prayer(1_600_000_000_000, 60_000, listOf(Rakaa(null, rose = false, sujud = listOf(1500), sat = false))),
+            Prayer(1_500_000_000_000, 60_000, listOf(Rakaa(Samples.ruku().copy(knee = null, head = null, reach = null), true, listOf(2000, 2000), true))),
+        )
+        assertEquals(prayers, Codec.read(Codec.write(prayers)))
+    }
+
+    @Test
+    fun whatCannotBeReadIsLeftOut() {
+        assertTrue(Codec.read("not json").isEmpty())
+        val one = Codec.write(listOf(Samples.two(1)))
+        assertEquals(1, Codec.read(one.replaceFirst("[", "[{\"startedAt\":\"x\"},")).size)
+    }
+
+    @Test
+    fun prayersAreKeptNewestFirstAndSurviveTheAppClosing() {
+        Store.open(context)
+        assertTrue(Store.prayers.value.isEmpty())
+        Store.add(context, Samples.two(1000))
+        Store.add(context, Samples.four(2000))
+        assertEquals(listOf(2000L, 1000L), Store.prayers.value.map { it.startedAt })
+
+        Store.open(context)
+        assertEquals(listOf(2000L, 1000L), Store.prayers.value.map { it.startedAt })
+
+        Store.remove(context, Samples.four(2000))
+        Store.open(context)
+        assertEquals(listOf(1000L), Store.prayers.value.map { it.startedAt })
+    }
+
+    @Test
+    fun onlyTheLastSixtyAreKept() {
+        Store.open(context)
+        for (i in 1..65L) Store.add(context, Samples.two(i))
+        assertEquals(60, Store.prayers.value.size)
+        assertEquals(65L, Store.prayers.value.first().startedAt)
+        assertEquals(6L, Store.prayers.value.last().startedAt)
+    }
+
+    @Test
+    fun theCameraChosenIsRemembered() {
+        Store.open(context)
+        assertTrue(Store.front.value)
+        Store.useFront(context, false)
+        Store.open(context)
+        assertFalse(Store.front.value)
+    }
+}

@@ -1,0 +1,237 @@
+package app.rakaat.core
+
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertNotNull
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+
+class TrackerTest {
+    private fun Rakaa.verdict(check: Check) = notes().first { it.check == check }.verdict
+    private fun Rakaa.value(check: Check) = notes().first { it.check == check }.value!!
+
+    /** Four rakaat with a sitting after the second and the fourth. */
+    private fun four(film: Film) = film.rakaa().stand().rakaa().sit().stand().rakaa().stand().rakaa().sit()
+
+    @Test
+    fun `a prayer of four rakaat is counted as four, with nothing to note`() {
+        val tracker = four(Film()).play()
+        assertEquals(4, tracker.count)
+        assertEquals(4, tracker.rakaat.size)
+        assertEquals(0, tracker.rakaat.faults())
+        tracker.rakaat.forEach { rakaa ->
+            assertEquals(listOf(Check.BACK, Check.KNEES, Check.HEAD, Check.HANDS, Check.PAUSE, Check.RISE, Check.SUJUD_1, Check.SIT, Check.SUJUD_2), rakaa.notes().map { it.check })
+            assertEquals(2f, rakaa.value(Check.PAUSE), 0.3f)
+        }
+    }
+
+    @Test
+    fun `the same facing left, and with the camera's reading shaking`() {
+        assertEquals(4, four(Film(facing = -1)).play().count)
+        val shaky = four(Film(shake = 5f)).play()
+        assertEquals(4, shaky.count)
+        assertEquals(0, shaky.rakaat.faults())
+    }
+
+    @Test
+    fun `a rakaa is counted at its second sujud`() {
+        val film = Film().rakaa()
+        // All but the last sujud: not yet.
+        val before = Film().apply {
+            hold(3000).to(Mannequin.ruku(), 700).hold(2000).to(Mannequin.standing, 700).hold(1000)
+            to(Mannequin.sujud, 1200).hold(2000).to(Mannequin.sitting, 700).hold(1000)
+        }.play(finish = false)
+        assertEquals(0, before.count)
+        assertEquals(Posture.SITTING, before.posture)
+
+        val after = film.play(finish = false)
+        assertEquals(1, after.count)
+        assertEquals(Posture.PROSTRATING, after.posture)
+        // Measured once the sujud is over.
+        assertTrue(after.rakaat.isEmpty())
+        assertEquals(1, after.finish().size)
+    }
+
+    @Test
+    fun `two rakaat with the salam after the sitting`() {
+        val tracker = Film().rakaa().stand().rakaa().sit().play()
+        assertEquals(2, tracker.count)
+    }
+
+    @Test
+    fun `a back that isn't level is noted with how far off it is`() {
+        val high = Film().rakaa(Mannequin.ruku(tilt = 35f)).sit().play().rakaat.single()
+        assertEquals(Verdict.HIGH, high.verdict(Check.BACK))
+        assertEquals(35f, high.value(Check.BACK), 2f)
+        assertEquals(35f, high.ruku!!.tilt, 2f)
+
+        val low = Film().rakaa(Mannequin.ruku(tilt = -30f)).sit().play().rakaat.single()
+        assertEquals(Verdict.LOW, low.verdict(Check.BACK))
+        assertEquals(30f, low.value(Check.BACK), 2f)
+
+        val fine = Film().rakaa(Mannequin.ruku(tilt = 12f)).sit().play().rakaat.single()
+        assertEquals(Verdict.GOOD, fine.verdict(Check.BACK))
+    }
+
+    @Test
+    fun `bent knees, a hanging or lifted head and hands off the knees are noted`() {
+        val bent = Film().rakaa(Mannequin.ruku(bend = 45f)).sit().play().rakaat.single()
+        assertEquals(Verdict.BENT, bent.verdict(Check.KNEES))
+        assertEquals(45f, bent.value(Check.KNEES), 3f)
+
+        val hanging = Film().rakaa(Mannequin.ruku(head = 60f)).sit().play().rakaat.single()
+        assertEquals(Verdict.LOW, hanging.verdict(Check.HEAD))
+        val lifted = Film().rakaa(Mannequin.ruku(head = -60f)).sit().play().rakaat.single()
+        assertEquals(Verdict.HIGH, lifted.verdict(Check.HEAD))
+
+        val off = Film().rakaa(Mannequin.ruku(hands = false)).sit().play().rakaat.single()
+        assertEquals(Verdict.OFF, off.verdict(Check.HANDS))
+        // And nothing else is wrong with it.
+        assertEquals(1, off.notes().count { it.fault })
+    }
+
+    @Test
+    fun `the figure kept of a ruku faces right and has its back as it was`() {
+        val ruku = Film(facing = -1).rakaa(Mannequin.ruku(tilt = 30f)).sit().play().rakaat.single().ruku!!
+        val figure = ruku.figure
+        assertTrue(figure.shoulder.x > figure.hip.x)
+        assertTrue(figure.shoulder.y > figure.hip.y)
+        assertEquals(1f, kotlin.math.hypot(figure.shoulder.x - figure.hip.x, figure.shoulder.y - figure.hip.y), 0.05f)
+        assertEquals(0f, figure.ankle.x, 0.001f)
+        assertEquals(0f, figure.ankle.y, 0.001f)
+    }
+
+    @Test
+    fun `a ruku with no pause is noted`() {
+        val rushed = Film().rakaa(inRuku = 300).sit().play().rakaat.single()
+        assertEquals(Verdict.SHORT, rushed.verdict(Check.PAUSE))
+        assertTrue(rushed.value(Check.PAUSE) < 1f)
+        assertEquals(Verdict.GOOD, rushed.verdict(Check.BACK))
+    }
+
+    @Test
+    fun `going down to sujud without standing straight first is noted, and the rakaa still counts`() {
+        val halfway = Mannequin.ruku().toward(Mannequin.standing, 0.5f)
+        val tracker = Film().apply {
+            hold(3000).to(Mannequin.ruku(), 700).hold(2000)
+            to(halfway, 400).to(Mannequin.sujud, 900).hold(2000)
+            to(Mannequin.sitting, 700).hold(1000).to(Mannequin.sujud, 700).hold(2000)
+            sit()
+        }.play()
+        assertEquals(1, tracker.count)
+        assertEquals(Verdict.MISSING, tracker.rakaat.single().verdict(Check.RISE))
+    }
+
+    @Test
+    fun `a second sujud without sitting up first is noted, and the rakaa still counts`() {
+        val lifted = Mannequin.sujud.toward(Mannequin.sitting, 0.6f)
+        val tracker = Film().apply {
+            hold(3000).to(Mannequin.ruku(), 700).hold(2000).to(Mannequin.standing, 700).hold(1000)
+            to(Mannequin.sujud, 1200).hold(2000)
+            to(lifted, 300).to(Mannequin.sujud, 300).hold(2000)
+            stand().hold(2000)
+        }.play()
+        assertEquals(1, tracker.count)
+        val rakaa = tracker.rakaat.single()
+        assertEquals(2, rakaa.sujud.size)
+        assertEquals(Verdict.MISSING, rakaa.verdict(Check.SIT))
+        assertEquals(Verdict.GOOD, rakaa.verdict(Check.SUJUD_2))
+    }
+
+    @Test
+    fun `a sujud with no pause is noted`() {
+        val tracker = Film().apply {
+            hold(3000).to(Mannequin.ruku(), 700).hold(2000).to(Mannequin.standing, 700).hold(1000)
+            to(Mannequin.sujud, 1200).hold(500)
+            to(Mannequin.sitting, 700).hold(1000).to(Mannequin.sujud, 700).hold(2000)
+            sit()
+        }.play()
+        val rakaa = tracker.rakaat.single()
+        assertEquals(Verdict.SHORT, rakaa.verdict(Check.SUJUD_1))
+        assertEquals(Verdict.GOOD, rakaa.verdict(Check.SUJUD_2))
+    }
+
+    @Test
+    fun `the two sujud of forgetfulness add nothing`() {
+        val tracker = Film().rakaa().stand().rakaa().sit().apply {
+            to(Mannequin.sujud, 700).hold(2000).to(Mannequin.sitting, 700).hold(1000)
+            to(Mannequin.sujud, 700).hold(2000).to(Mannequin.sitting, 700).hold(2000)
+        }.play()
+        assertEquals(2, tracker.count)
+        assertEquals(2, tracker.rakaat.size)
+    }
+
+    @Test
+    fun `a rakaa whose second sujud wasn't seen is counted on standing up again`() {
+        val tracker = Film().apply {
+            hold(3000).to(Mannequin.ruku(), 700).hold(2000).to(Mannequin.standing, 700).hold(1000)
+            to(Mannequin.sujud, 1200).hold(2000).to(Mannequin.sitting, 700).hold(1000)
+            // The camera loses the body for the second sujud.
+            gone(3500)
+            hold(0).stand().hold(1000)
+        }
+        val playing = tracker.play(finish = false)
+        assertEquals(1, playing.count)
+        assertEquals(Verdict.MISSING, playing.rakaat.single().verdict(Check.SUJUD_2))
+        // And the next rakaa starts clean.
+        assertEquals(2, tracker.rakaa().sit().play().count)
+    }
+
+    @Test
+    fun `a sujud made from standing, with no ruku, is not a rakaa`() {
+        val tracker = Film().apply {
+            hold(3000).to(Mannequin.sujud, 1200).hold(2000).stand().hold(2000)
+        }.rakaa().sit().play()
+        assertEquals(1, tracker.count)
+        assertNotNull(tracker.rakaat.single().ruku)
+    }
+
+    @Test
+    fun `a rakaa whose ruku wasn't seen still counts, and says so`() {
+        val tracker = Film().apply {
+            hold(3000)
+            gone(3400)
+            hold(1000).to(Mannequin.sujud, 1200).hold(2000)
+            to(Mannequin.sitting, 700).hold(1000).to(Mannequin.sujud, 700).hold(2000)
+            sit()
+        }.play()
+        assertEquals(1, tracker.count)
+        val rakaa = tracker.rakaat.single()
+        assertNull(rakaa.ruku)
+        assertEquals(Verdict.MISSING, rakaa.verdict(Check.RUKU))
+        assertFalse(rakaa.notes().any { it.check == Check.BACK })
+    }
+
+    @Test
+    fun `losing sight of the body for a moment changes nothing`() {
+        val tracker = Film().apply {
+            hold(3000).to(Mannequin.ruku(), 700).hold(1000).gone(300).hold(1000)
+            to(Mannequin.standing, 700).hold(500).gone(200).hold(500)
+            to(Mannequin.sujud, 1200).hold(2000).to(Mannequin.sitting, 700).hold(1000)
+            to(Mannequin.sujud, 700).hold(2000)
+            sit()
+        }.play(finish = false)
+        assertTrue(tracker.seeing)
+        assertEquals(1, tracker.count)
+        assertEquals(0, tracker.finish().faults())
+    }
+
+    @Test
+    fun `stopping in the last sitting after one sujud seen counts that rakaa`() {
+        val tracker = Film().apply {
+            hold(3000).to(Mannequin.ruku(), 700).hold(2000).to(Mannequin.standing, 700).hold(1000)
+            to(Mannequin.sujud, 1200).hold(2000).to(Mannequin.sitting, 700).hold(1000)
+            gone(3500)
+            hold(0).to(Mannequin.sitting, 50).hold(3000)
+        }.play()
+        assertEquals(1, tracker.count)
+    }
+
+    @Test
+    fun `nothing is counted for standing still`() {
+        val tracker = Film().hold(20_000).play()
+        assertEquals(0, tracker.count)
+        assertTrue(tracker.rakaat.isEmpty())
+    }
+}

@@ -1,0 +1,141 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">ركعات</string>
+
+    <!-- The first page -->
+    <string name="home_about">يعدّ ركعاتك بالكاميرا ويتحقق من ركوعك.</string>
+    <string name="home_place">أسند الهاتف إلى جانبك على بُعد خطوتين أو ثلاث، بحيث يراك كاملاً مع مساحة أمامك للسجود.</string>
+    <string name="home_private">تُقرأ الصورة على الهاتف نفسه. لا يُسجَّل شيء ولا يُرسَل.</string>
+    <string name="start">ابدأ العدّ</string>
+    <string name="positions_drawing">القيام والركوع والسجود والجلوس كما تُرى من الجانب</string>
+    <string name="earlier">صلوات سابقة</string>
+    <string name="earlier_empty">تظهر الصلاة هنا بعد عدّها.</string>
+    <plurals name="rakaat">
+        <item quantity="zero">لا ركعات</item>
+        <item quantity="one">ركعة واحدة</item>
+        <item quantity="two">ركعتان</item>
+        <item quantity="few">%d ركعات</item>
+        <item quantity="many">%d ركعة</item>
+        <item quantity="other">%d ركعة</item>
+    </plurals>
+    <plurals name="rakaat_word">
+        <item quantity="zero">ركعة</item>
+        <item quantity="one">ركعة</item>
+        <item quantity="two">ركعتان</item>
+        <item quantity="few">ركعات</item>
+        <item quantity="many">ركعة</item>
+        <item quantity="other">ركعة</item>
+    </plurals>
+    <plurals name="to_note">
+        <item quantity="zero">لا ملاحظات</item>
+        <item quantity="one">ملاحظة واحدة</item>
+        <item quantity="two">ملاحظتان</item>
+        <item quantity="few">%d ملاحظات</item>
+        <item quantity="many">%d ملاحظة</item>
+        <item quantity="other">%d ملاحظة</item>
+    </plurals>
+    <string name="nothing_to_note">لا ملاحظات</string>
+    <string name="when">%1$s، %2$s</string>
+    <string name="minutes">%1$d د</string>
+
+    <!-- The camera -->
+    <string name="camera_needed_title">يحتاج التطبيق إلى الكاميرا</string>
+    <string name="camera_needed_body">يتابع أوضاعك ليعدّها. اسمح له باستخدام الكاميرا من إعدادات الهاتف ثم ابدأ من جديد.</string>
+    <string name="open_settings">فتح الإعدادات</string>
+    <string name="switch_camera">استخدام الكاميرا الأخرى</string>
+    <string name="cancel">إلغاء</string>
+
+    <!-- Getting into view -->
+    <string name="hint_nobody">قف أمام الكاميرا</string>
+    <string name="hint_nobody_more">قف حيث تراك الكاميرا.</string>
+    <string name="hint_cut_off">من الرأس إلى القدمين</string>
+    <string name="hint_cut_off_more">ابتعد أو أمِل الهاتف حتى تظهر كاملاً.</string>
+    <string name="hint_too_far">اقترب</string>
+    <string name="hint_too_far_more">تبدو صغيراً في الصورة فلا تُقرأ أوضاعك.</string>
+    <string name="hint_face_on">اجعل جانبك نحو الهاتف</string>
+    <string name="hint_face_on_more">يقرأ ظهرك وساقيك من الجانب. ضعه عن يمينك أو يسارك.</string>
+    <string name="hint_not_standing">قف معتدلاً</string>
+    <string name="hint_not_standing_more">يبدأ العدّ من القيام.</string>
+    <string name="hint_no_room">اترك مساحة أمامك</string>
+    <string name="hint_no_room_more">يجب أن يظهر السجود في الصورة. أبعِد الهاتف أو ضعه بالعرض.</string>
+    <string name="hint_good">اثبت</string>
+    <string name="hint_good_more">يبدأ العدّ بعد لحظة.</string>
+
+    <!-- Counting -->
+    <string name="posture_standing">قيام</string>
+    <string name="posture_bowing">ركوع</string>
+    <string name="posture_prostrating">سجود</string>
+    <string name="posture_sitting">جلوس</string>
+    <string name="not_seeing">لا أراك</string>
+    <string name="finish">إنهاء</string>
+
+    <!-- A prayer looked back at -->
+    <string name="back">رجوع</string>
+    <string name="delete">حذف هذه الصلاة</string>
+    <string name="delete_ask">حذف هذه الصلاة؟</string>
+    <string name="delete_yes">حذف</string>
+    <string name="your_ruku">ركوعك، ركعةً ركعة</string>
+    <string name="rakaa_number">الركعة %1$d</string>
+    <string name="ruku_drawing">ركوعك في الركعة %1$d مرسوماً من الجانب</string>
+    <string name="chart_level">المستوى</string>
+    <string name="degrees">%1$d°</string>
+    <string name="about_notes">القياس بالكاميرا من حيث وُضع الهاتف، فالزوايا للاسترشاد. تبدأ الملاحظة عند 20° عن المستوى للظهر، و25° للركبتين، وأقل من ثانية للطمأنينة.</string>
+
+    <string name="check_ruku">الركوع</string>
+    <string name="check_back">الظهر</string>
+    <string name="check_knees">الركبتان</string>
+    <string name="check_head">الرأس</string>
+    <string name="check_hands">اليدان</string>
+    <string name="check_pause">الطمأنينة في الركوع</string>
+    <string name="check_rise">بعد الركوع</string>
+    <string name="check_sujud_1">السجدة الأولى</string>
+    <string name="check_sit">بين السجدتين</string>
+    <string name="check_sujud_2">السجدة الثانية</string>
+
+    <string name="not_seen">لم يُرَ</string>
+    <string name="back_good">مستوٍ</string>
+    <string name="back_high">أعلى من المستوى بـ %1$d°. انحنِ أكثر.</string>
+    <string name="back_low">أدنى من المستوى بـ %1$d°. لا تنحنِ إلى هذا الحد.</string>
+    <string name="knees_good">مستقيمتان</string>
+    <string name="knees_bent">مثنيتان %1$d°. أبقِ ساقيك مستقيمتين.</string>
+    <string name="head_good">على استواء الظهر</string>
+    <string name="head_low">منخفض عن خط الظهر</string>
+    <string name="head_high">مرفوع عن خط الظهر</string>
+    <string name="hands_good">على الركبتين</string>
+    <string name="hands_off">ليستا على الركبتين</string>
+    <string name="pause_good">سكون %1$s ث</string>
+    <string name="pause_short">بلا طمأنينة. سكون %1$s ث فقط.</string>
+    <string name="rise_good">اعتدلت قائماً</string>
+    <string name="rise_missing">هويت إلى السجود قبل أن تعتدل قائماً</string>
+    <string name="sit_good">جلست</string>
+    <string name="sit_missing">عدت إلى السجود قبل أن تطمئن جالساً</string>
+
+    <!-- App updates -->
+    <string name="close">إغلاق</string>
+    <string name="update_title">تحديث التطبيق</string>
+    <string name="update_later">لاحقاً</string>
+    <string name="update_hide">إخفاء</string>
+    <string name="update_interrupted">انقطع التنزيل. حاول مجدداً للمتابعة من حيث توقف.</string>
+    <string name="update_available">الإصدار %1$s متاح (%2$d ميغابايت).</string>
+    <string name="update">تحديث</string>
+    <string name="update_downloading">جارٍ تنزيل التحديث… %1$d%%</string>
+    <string name="update_installing">جارٍ التثبيت… سيُغلق التطبيق عند الانتهاء. افتحه مجدداً بعد ذلك.</string>
+    <string name="try_again">حاول مجدداً</string>
+    <string name="version">الإصدار %1$s</string>
+    <string name="check_for_updates">البحث عن تحديثات</string>
+    <string name="update_checking">جارٍ البحث…</string>
+    <string name="update_latest">لديك أحدث إصدار.</string>
+    <string name="update_check_failed">تعذّر البحث عن تحديثات. هل الهاتف متصل بالإنترنت؟</string>
+    <string name="update_failed">فشل التحديث.</string>
+    <string name="update_download_failed">فشل التنزيل (HTTP %1$d).</string>
+    <string name="update_mismatch">الملف الذي تم تنزيله لا يطابق الإصدار المنشور. حاول مجدداً بعد بضع دقائق.</string>
+    <string name="update_prompt_failed">تعذّر على أندرويد عرض نافذة التثبيت. أبقِ التطبيق مفتوحاً وحاول مجدداً.</string>
+    <string name="update_cancelled">تم إلغاء التحديث.</string>
+    <string name="update_refused">رفض أندرويد التحديث: %1$s</string>
+    <string name="update_no_reason">لم يُذكر السبب</string>
+    <string name="update_ready">تم تنزيل الإصدار %1$s وهو جاهز للتثبيت.</string>
+    <string name="update_install">تثبيت</string>
+    <string name="update_channel">تحديثات التطبيق</string>
+    <string name="update_notice_installing">جارٍ تثبيت التحديث…</string>
+    <string name="update_notice_ready">تم تنزيل التحديث. افتح التطبيق لتثبيته.</string>
+</resources>
