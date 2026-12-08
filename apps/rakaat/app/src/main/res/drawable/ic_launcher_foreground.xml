@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- A body in ruku seen from the side, the way the app draws it, with its back level and
+     in the colour the app uses for level. Flat: no gradients, no shadow. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- The arm, down to the knee -->
+    <path
+        android:pathData="M61,42 L39,57"
+        android:strokeColor="#FFF4F6FB"
+        android:strokeLineCap="round"
+        android:strokeWidth="4.5" />
+    <!-- The leg and the foot -->
+    <path
+        android:pathData="M35,40 L35,73 L45,73"
+        android:strokeColor="#FFF4F6FB"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:strokeWidth="7.5" />
+    <!-- The back, level -->
+    <path
+        android:pathData="M35,40 L62,40"
+        android:strokeColor="#FFCFE35E"
+        android:strokeLineCap="round"
+        android:strokeWidth="7.5" />
+    <!-- The head -->
+    <path
+        android:fillColor="#FFF4F6FB"
+        android:pathData="M66,39.5 a7,7 0 1,0 14,0 a7,7 0 1,0 -14,0 Z" />
+</vector>

@@ -13,6 +13,7 @@ affect each other and can use different languages or toolchains.
 | [Tilawah](apps/recitation/) | Listen to a recitation of the Quran from a YouTube playlist and follow it word by word, with each word's meaning and the word being recited lit up | Android |
 | [Safeguard](apps/safeguard/) | Daily allowances and closed hours for the apps and websites you choose, apps kept off the phone, websites and words closed in any browser; once locked it resists being loosened or uninstalled | Android |
 | [Spark](apps/spark/) | A feed of short reels that teach, ordered by what holds your attention, with interactive lessons attached; when the feed runs low it writes new ones for what you asked to learn, with a free Gemini key of your own | Android |
+| [Rakaat](apps/rakaat/) | Counts the rakaat of a prayer through the camera, from the side, and afterwards draws each ruku as it was measured: how far the back was off level, the knees, the head, the hands and the pause | Android |
 
 ## Layout
 
@@ -28,7 +29,9 @@ OmniRepo/
     │   └── apk/       Ready-to-install builds
     ├── safeguard/     Android (Kotlin, Gradle); see its README
     │   └── apk/       Ready-to-install builds
-    └── spark/         Android (Kotlin, Gradle); see its README
+    ├── spark/         Android (Kotlin, Gradle); see its README
+    │   └── apk/       Ready-to-install builds
+    └── rakaat/        Android (Kotlin, Gradle); see its README
         └── apk/       Ready-to-install builds
 ```
 
@@ -61,7 +64,7 @@ To publish a build, run this before committing, then commit the `apk/` folder (t
 need `git add -f`):
 
 ```bash
-tools/publish-apk.sh fajr-alarm accent-coach recitation safeguard spark
+tools/publish-apk.sh fajr-alarm accent-coach recitation safeguard spark rakaat
 ```
 
 It runs the tests, builds the app, copies the APKs into `apk/` and writes `version.json`

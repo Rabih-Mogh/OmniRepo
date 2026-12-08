@@ -1,0 +1,129 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Rakaat</string>
+
+    <!-- The first page -->
+    <string name="home_about">Counts your rakaat through the camera and checks your ruku.</string>
+    <string name="home_place">Stand the phone to your side, two or three steps away, so it sees all of you with room in front for sujud.</string>
+    <string name="home_private">The camera is read on the phone. Nothing is recorded or sent.</string>
+    <string name="start">Start counting</string>
+    <string name="positions_drawing">Standing, ruku, sujud and sitting, seen from the side</string>
+    <string name="earlier">Earlier prayers</string>
+    <string name="earlier_empty">A prayer is listed here once it has been counted.</string>
+    <plurals name="rakaat">
+        <item quantity="one">%d rakaa</item>
+        <item quantity="other">%d rakaat</item>
+    </plurals>
+    <plurals name="rakaat_word">
+        <item quantity="one">rakaa</item>
+        <item quantity="other">rakaat</item>
+    </plurals>
+    <plurals name="to_note">
+        <item quantity="one">%d thing to note</item>
+        <item quantity="other">%d things to note</item>
+    </plurals>
+    <string name="nothing_to_note">Nothing to note</string>
+    <string name="when">%1$s, %2$s</string>
+    <string name="minutes">%1$d min</string>
+
+    <!-- The camera -->
+    <string name="camera_needed_title">Rakaat needs the camera</string>
+    <string name="camera_needed_body">It watches your positions to count them. Allow the camera for Rakaat in the phone\'s settings, then start again.</string>
+    <string name="open_settings">Open settings</string>
+    <string name="switch_camera">Use the other camera</string>
+    <string name="cancel">Cancel</string>
+
+    <!-- Getting into view -->
+    <string name="hint_nobody">Step into view</string>
+    <string name="hint_nobody_more">Stand where the camera can see you.</string>
+    <string name="hint_cut_off">Head to feet</string>
+    <string name="hint_cut_off_more">Move back or tilt the phone until all of you is in view.</string>
+    <string name="hint_too_far">Come closer</string>
+    <string name="hint_too_far_more">You are too small in the picture to read.</string>
+    <string name="hint_face_on">Turn your side to the phone</string>
+    <string name="hint_face_on_more">It reads your back and legs from the side. Put it to your right or left.</string>
+    <string name="hint_not_standing">Stand straight</string>
+    <string name="hint_not_standing_more">Counting starts from standing.</string>
+    <string name="hint_no_room">Leave room in front</string>
+    <string name="hint_no_room_more">Sujud has to fit in the picture. Move the phone back, or turn it on its side.</string>
+    <string name="hint_good">Hold still</string>
+    <string name="hint_good_more">Counting starts in a moment.</string>
+
+    <!-- Counting -->
+    <string name="posture_standing">Standing</string>
+    <string name="posture_bowing">Ruku</string>
+    <string name="posture_prostrating">Sujud</string>
+    <string name="posture_sitting">Sitting</string>
+    <string name="not_seeing">Can\'t see you</string>
+    <string name="finish">Finish</string>
+
+    <!-- A prayer looked back at -->
+    <string name="back">Back</string>
+    <string name="delete">Delete this prayer</string>
+    <string name="delete_ask">Delete this prayer?</string>
+    <string name="delete_yes">Delete</string>
+    <string name="your_ruku">Your ruku, rakaa by rakaa</string>
+    <string name="rakaa_number">Rakaa %1$d</string>
+    <string name="ruku_drawing">Your ruku in rakaa %1$d, drawn from the side</string>
+    <string name="chart_level">level</string>
+    <string name="degrees">%1$d°</string>
+    <string name="about_notes">Measured by the camera from where the phone stood, so take the angles as a guide. A note begins at 20° off level for the back, 25° for the knees and under a second for a pause.</string>
+
+    <string name="check_ruku">Ruku</string>
+    <string name="check_back">Back</string>
+    <string name="check_knees">Knees</string>
+    <string name="check_head">Head</string>
+    <string name="check_hands">Hands</string>
+    <string name="check_pause">Pause in ruku</string>
+    <string name="check_rise">After ruku</string>
+    <string name="check_sujud_1">First sujud</string>
+    <string name="check_sit">Between the two</string>
+    <string name="check_sujud_2">Second sujud</string>
+
+    <string name="not_seen">Not seen</string>
+    <string name="back_good">Level</string>
+    <string name="back_high">%1$d° above level. Bow further.</string>
+    <string name="back_low">%1$d° below level. Don\'t bow as far.</string>
+    <string name="knees_good">Straight</string>
+    <string name="knees_bent">Bent %1$d°. Keep the legs straight.</string>
+    <string name="head_good">In line with the back</string>
+    <string name="head_low">Hanging below the line of the back</string>
+    <string name="head_high">Lifted above the line of the back</string>
+    <string name="hands_good">On the knees</string>
+    <string name="hands_off">Not on the knees</string>
+    <string name="pause_good">Still for %1$s s</string>
+    <string name="pause_short">No pause. Still for only %1$s s.</string>
+    <string name="rise_good">Stood up straight</string>
+    <string name="rise_missing">Went down without standing straight and still</string>
+    <string name="sit_good">Sat up</string>
+    <string name="sit_missing">Went back down without sitting still</string>
+
+    <!-- App updates -->
+    <string name="close">Close</string>
+    <string name="update_title">App update</string>
+    <string name="update_later">Later</string>
+    <string name="update_hide">Hide</string>
+    <string name="update_interrupted">The download was interrupted. Try again to carry on from where it stopped.</string>
+    <string name="update_available">Version %1$s is available (%2$d MB).</string>
+    <string name="update">Update</string>
+    <string name="update_downloading">Downloading the update… %1$d%%</string>
+    <string name="update_installing">Installing… The app closes when it\'s done. Open it again afterwards.</string>
+    <string name="try_again">Try again</string>
+    <string name="version">Version %1$s</string>
+    <string name="check_for_updates">Check for updates</string>
+    <string name="update_checking">Checking…</string>
+    <string name="update_latest">You have the latest version.</string>
+    <string name="update_check_failed">Couldn\'t check for updates. Is the phone online?</string>
+    <string name="update_failed">The update failed.</string>
+    <string name="update_download_failed">Download failed (HTTP %1$d).</string>
+    <string name="update_mismatch">The download didn\'t match the published version. Try again in a few minutes.</string>
+    <string name="update_prompt_failed">Android couldn\'t show its install prompt. Keep the app open and try again.</string>
+    <string name="update_cancelled">The update was cancelled.</string>
+    <string name="update_refused">Android refused the update: %1$s</string>
+    <string name="update_no_reason">no reason given</string>
+    <string name="update_ready">Version %1$s is downloaded and ready to install.</string>
+    <string name="update_install">Install</string>
+    <string name="update_channel">App updates</string>
+    <string name="update_notice_installing">Installing the update…</string>
+    <string name="update_notice_ready">The update is downloaded. Open the app to install it.</string>
+</resources>
