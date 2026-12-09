@@ -667,13 +667,23 @@ sound, and the button that ends it.
   second time is gone over afresh. A verse taken up in its middle is followed but not
   gone over, as its beginning wasn't heard. The basmala said before a surah's first
   verse is followed and not taken for that verse's words.
+- **Short verses run together in one breath are all gone over.** A reader goes from
+  Al-Fatihah's first verse (its basmala) into the second with no pause to speak of, so
+  the first that is heard of them they are already in the second. The verses said whole
+  just before the one the reader is first found in, up to three of them, are gone over
+  too, and so count as recited. (Until 1.127 only the verse the reader was found in and
+  those after it were: the first verse of Al-Fatihah, said this way, was never marked.)
+  Seeking refuge before it (أعوذ بالله من الشيطان الرجيم) is not taken for a verse.
 
 How it is done is in `core/Follower.kt`. The sound is heard a stretch at a time, each
 ending where the reader falls silent, so no word is cut in two and a verse of any length
 can be recited: the model takes half a minute at once, a stretch is never that long.
 What was heard is kept in one run. Its last forty sounds (four or five words) say where
 the reader is: they are looked for near where the reader was first, where the words of a
-refrain are the ones meant, and then anywhere in the surah. When the reader is heard to
+refrain are the ones meant, and then anywhere in the surah. Where they are found anew
+(at the start, or after going elsewhere), the run before that verse's beginning is looked
+at for the verse before it said whole, and the one before that, as far back as three
+verses and no further than what has been gone over already. When the reader is heard to
 be five sounds into the next verse, the one before is cut out of the run where its
 sounds end, at the silence if there is one within a few sounds, and gone over the way a
 verse recited by itself is: with everything the model said of its sounds (how sure it

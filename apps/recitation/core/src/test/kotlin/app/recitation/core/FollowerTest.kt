@@ -117,6 +117,66 @@ class FollowerTest {
         assertEquals(told(said[0].alone), told(finished[0].words))
     }
 
+    /** The words a reader seeks refuge with before reciting, as the model would hear them: no verse of any surah. */
+    private fun refuge(): Said {
+        val symbols = "ءَعُووذُبِللَااهِمِنَششَيطَاانِررَجِۦۦۦۦم"
+        val times = FloatArray(symbols.length + 1) { 0.4f + it * 0.09f }
+        val seconds = times.last() + 1.2f
+        return Said("refuge", emptyList(), HeardScript(symbols, FloatArray(symbols.length) { 0.97f }, times), floatArrayOf(0f, 0.38f, times.last(), seconds), seconds)
+    }
+
+    @Test
+    fun `seeking refuge before Al-Fatihah does not keep its first verse from being gone over`() {
+        val said = recording("r1_s1")
+        // Its last words are all but the basmala's: they are not to be taken for the first verse said and done.
+        val before = refuge()
+        val apart = Follower(said.map { it.forms })
+        apart.add(before.heard, 0f, before.silences)
+        val early = apart.look()
+        val finished = early + recite(apart, said, from = before.seconds).first
+        assertEquals(said.indices.toList(), finished.map { it.verse }, "refuge, a pause, then the surah")
+        assertEquals(told(said[0].alone), told(finished[0].words))
+        // Nor where it, the first verse and the second are all said in one breath.
+        val run = recite(Follower(said.map { it.forms }), listOf(together(listOf(before) + said.take(2))) + said.drop(2)).first
+        assertEquals(said.indices.toList(), run.map { it.verse }, "refuge and two verses in one breath")
+        assertEquals(said[0].forms.size, run[0].words.maxOf { it.index } + 1)
+    }
+
+    /** [verses] said one after another without a silence long enough to end a stretch: one stretch of sound. */
+    private fun together(verses: List<Said>): Said {
+        var at = 0f
+        var times = FloatArray(0)
+        var silences = FloatArray(0)
+        for (verse in verses) {
+            times = times.copyOf(maxOf(0, times.size - 1)) + FloatArray(verse.heard.times.size) { verse.heard.times[it] + at }
+            silences += FloatArray(verse.silences.size) { verse.silences[it] + at }
+            at += verse.seconds
+        }
+        val heard = HeardScript(verses.joinToString("") { it.heard.symbols }, verses.fold(FloatArray(0)) { all, verse -> all + verse.heard.sureness }, times)
+        return Said(verses.joinToString("+") { it.name }, emptyList(), heard, silences, at)
+    }
+
+    @Test
+    fun `a first verse run on into the next in one breath is still gone over`() {
+        // Al-Fatihah's basmala is its first verse, and short: a reader goes on into the second with no pause to speak of,
+        // so the first the follower hears of them, they are already past it.
+        val said = recording("r1_s1")
+        for (run in listOf(2, 3)) {
+            val (finished, _) = recite(Follower(said.map { it.forms }), listOf(together(said.take(run))) + said.drop(run))
+            assertEquals(said.indices.toList(), finished.map { it.verse }, "the first $run verses in one breath")
+            for ((k, verse) in finished.withIndex()) assertEquals(said[k].forms.size, verse.words.maxOf { it.index } + 1, "verse ${k + 1}")
+        }
+        // The same after a basmala that is no verse of the surah: it is followed, and the first verse is gone over.
+        val basmala = said.first()
+        val naba = recording("r2_s78")
+        val (finished, _) = recite(Follower(naba.map { it.forms }, opening = basmala.forms), listOf(together(listOf(basmala) + naba.take(2))) + naba.drop(2).take(2))
+        assertEquals(listOf(0, 1, 2, 3), finished.map { it.verse })
+        // And a verse gone over once is not gone over again when the reader is found afresh further on.
+        val again = Follower(said.map { it.forms })
+        val all = recite(again, said.take(3), last = false).first + recite(again, listOf(together(said.drop(3).take(2))) + said.drop(5)).first
+        assertEquals(said.indices.toList(), all.map { it.verse })
+    }
+
     @Test
     fun `a verse heard in two stretches, cut where the reader breathed, is gone over as one`() {
         val said = recording("r3_s67")
