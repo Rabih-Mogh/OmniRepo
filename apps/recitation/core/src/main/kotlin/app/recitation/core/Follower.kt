@@ -13,6 +13,8 @@ import kotlin.math.abs
  * its sounds: how sure it was, how near it came to a twin letter, and to a clear nun.
  *
  * A verse taken up in its middle is followed but not gone over: its beginning wasn't heard.
+ * Where the reader is first found a verse or two on from where they began (short verses said
+ * in one breath), the verses said whole just before are gone over as well.
  * [opening] is the basmala a reader says before the first verse of a surah it isn't a verse
  * of; it is followed so that it isn't taken for the first verse's words, and isn't gone over.
  */
@@ -56,6 +58,9 @@ class Follower(private val verses: List<List<WordForms>>, opening: List<WordForm
     private var into = 0
     private var begin = -1
 
+    // How much of what was heard has been gone over: no verse is gone over out of sound before that.
+    private var gone = 0
+
     /**
      * Takes in a stretch of sound that has been heard for good: [heard], which began [at]
      * seconds into the recitation, with the [silences] found in it (see [Silences.of]).
@@ -94,12 +99,22 @@ class Follower(private val verses: List<List<WordForms>>, opening: List<WordForm
         val now = locate(heard)
         if (now != null) {
             val (to, at) = now
-            when {
-                // Taken up for the first time, or somewhere else in the surah.
-                part < 0 || to < part || to > part + AT_ONCE -> {
-                    part = to
-                    begin = beginOf(to, at, heard)
+            // Taken up for the first time, or somewhere else in the surah.
+            val anew = part < 0 || to < part || to > part + AT_ONCE
+            if (anew) {
+                part = to
+                begin = beginOf(to, at, heard)
+                // A reader runs short verses together in one breath, so the first that is heard of them they may be a
+                // verse or two on from where they began: Al-Fatihah's first verse, said with its second. The verses
+                // before this one that were said whole just before it, and haven't been gone over, are theirs too.
+                while (part > 0 && begin > gone && to - part < AT_ONCE) {
+                    val before = beginOf(part - 1, parts[part - 1].script.length, heard.substring(0, begin))
+                    if (before < gone) break
+                    part--
+                    begin = before
                 }
+            }
+            when {
                 // On into a later verse: the ones before it are finished, once it is clear where it began.
                 to > part -> if (at >= BEYOND || last) {
                     val next = beginOf(to, at, heard)
@@ -108,7 +123,7 @@ class Follower(private val verses: List<List<WordForms>>, opening: List<WordForm
                     begin = next
                 }
                 // Back at the start of the verse they were well into: they are reciting it again.
-                at < into - AGAIN && at < AGAIN -> begin = beginOf(to, at, heard)
+                !anew && at < into - AGAIN && at < AGAIN -> begin = beginOf(to, at, heard)
             }
             into = at
         }
@@ -163,6 +178,7 @@ class Follower(private val verses: List<List<WordForms>>, opening: List<WordForm
 
     /** Goes over the parts [from] until [until], which were heard from [begin] until [end] of [heard]. */
     private fun goneOver(from: Int, until: Int, begin: Int, end: Int, heard: String): List<Finished> {
+        gone = maxOf(gone, end)
         // Several at once (short verses, said between two looks): each ends where the next one's sounds begin.
         val ends = IntArray(until - from) { end }
         if (until - from > 1) {
