@@ -2,27 +2,82 @@ package app.rakaat.core
 
 import kotlin.math.abs
 import kotlin.math.atan2
+import kotlin.math.cos
 import kotlin.math.hypot
+import kotlin.math.sin
 
 /**
  * A place in the camera's picture. x grows to the right and y grows downward, as pixels do.
- * [sure] is how confident the reading of it is, from 0 to 1.
+ * [sure] is how confident the reading of it is, from 0 to 1. [z] is the camera's guess at
+ * how far it is behind the middle of the hips, on the scale of x; negative is nearer the
+ * camera, and 0 when there is no guess.
  */
-data class Point(val x: Float, val y: Float, val sure: Float = 1f)
+data class Point(val x: Float, val y: Float, val sure: Float = 1f, val z: Float = 0f)
 
 /** The joints read on each side of the body. */
 enum class Joint { EAR, SHOULDER, ELBOW, WRIST, HIP, KNEE, ANKLE, HEEL, TOE }
 
-/** What was made of one picture: the nose and both sides of the body. */
+/**
+ * What was made of one picture: the nose and both sides of the body.
+ *
+ * @param lift how far the camera looks up from level, in degrees; negative when it looks
+ *   down. Null when the phone can't tell.
+ * @param focal how far the camera's lens is from its picture, in the picture's pixels,
+ *   which is what says how wide it sees. Null when the phone can't tell.
+ */
 class Pose(
     val width: Float,
     val height: Float,
     val nose: Point,
     val left: Map<Joint, Point>,
     val right: Map<Joint, Point>,
-)
+    val lift: Float? = null,
+    val focal: Float? = null,
+) {
+    /**
+     * The row of the picture that is at the camera's own height: its middle, when the
+     * camera is known to look level. Null when it isn't.
+     */
+    val level: Float? get() = if (lift == 0f && focal != null) height / 2 else null
+}
 
-/** The body as one line of joints, which is how it looks from the side. */
+/**
+ * The same picture as the camera would have taken it from the same place looking level.
+ * A phone leant back looks up, and then how high something is in the picture no longer
+ * says how high it is in the room; after this it does. The picture comes back as it is
+ * when the phone can't tell how it is leant.
+ */
+fun Pose.upright(): Pose {
+    val lift = lift ?: return this
+    val focal = focal ?: return this
+    if (lift == 0f || focal <= 0f) return this
+    val angle = Math.toRadians(lift.toDouble())
+    val sin = sin(angle).toFloat()
+    val cos = cos(angle).toFloat()
+    val cx = width / 2
+    val cy = height / 2
+    fun turn(point: Point): Point {
+        val across = point.x - cx
+        val down = point.y - cy
+        val ahead = down * sin + focal * cos
+        // Behind the level camera's picture: nothing can be made of it.
+        if (ahead <= 0.05f * focal) return point.copy(sure = 0f)
+        return point.copy(x = cx + focal * across / ahead, y = cy + focal * (down * cos - focal * sin) / ahead)
+    }
+    return Pose(width, height, turn(nose), left.mapValues { turn(it.value) }, right.mapValues { turn(it.value) }, lift = 0f, focal = focal)
+}
+
+/**
+ * The body as one line of joints, which is how it looks from the side.
+ *
+ * @param chest the middle of the two shoulders, [pelvis] of the two hips and [foot] of the
+ *   two ankles, where both are read; these are what tell the positions apart, and they
+ *   read the same whichever side the camera is on
+ * @param raised whether a hand is up at the height of the shoulders or above, as in the takbir
+ * @param look which way the head faces across the picture, in degrees: 0 to the right, 90
+ *   toward the camera, 180 to the left, -90 away from it. Worked out from where the nose
+ *   is against the two ears. Null when the face isn't read well.
+ */
 data class Body(
     val nose: Point,
     val ear: Point,
@@ -34,6 +89,11 @@ data class Body(
     val ankle: Point,
     val heel: Point,
     val toe: Point,
+    val chest: Point = shoulder,
+    val pelvis: Point = hip,
+    val foot: Point = ankle,
+    val raised: Boolean = false,
+    val look: Float? = null,
 ) {
     /** Shoulder to hip, the length everything else is measured against. */
     val torso: Float get() = distance(shoulder, hip)
@@ -92,31 +152,63 @@ data class Body(
 internal const val SURE = 0.5f
 
 /**
- * The side of the body the camera reads better, joint by joint from the other side where
- * that one is read better. Null when the shoulders or hips can't be made out.
+ * One side of the body, joint by joint from the other side where that one is read better.
+ * It is the left side unless the right is read clearly better, so that it doesn't change
+ * from one picture to the next. Null when the shoulders or hips can't be made out.
  */
 fun Pose.body(): Body? {
     fun weight(side: Map<Joint, Point>) =
         listOf(Joint.SHOULDER, Joint.HIP, Joint.KNEE, Joint.ANKLE).sumOf { (side[it]?.sure ?: 0f).toDouble() }
-    val (near, far) = if (weight(left) >= weight(right)) left to right else right to left
+    val (near, far) = if (weight(right) > weight(left) + 0.4) right to left else left to right
     fun pick(joint: Joint): Point {
         val a = near[joint] ?: Point(0f, 0f, 0f)
         val b = far[joint] ?: return a
         return if (a.sure < SURE && b.sure > a.sure) b else a
     }
-    val body = Body(
+    val shoulder = pick(Joint.SHOULDER)
+    val hip = pick(Joint.HIP)
+    val torso = distance(shoulder, hip)
+    if (shoulder.sure < SURE || hip.sure < SURE || torso <= 0f) return null
+
+    // A hand counts as raised from a little below its own shoulder.
+    fun up(side: Map<Joint, Point>): Boolean {
+        val wrist = side[Joint.WRIST] ?: return false
+        val above = side[Joint.SHOULDER] ?: return false
+        return wrist.sure >= SURE && above.sure >= SURE && wrist.y < above.y + 0.15f * torso
+    }
+    // The nose is about two thirds as far in front of the ears as they are apart.
+    val leftEar = left[Joint.EAR]
+    val rightEar = right[Joint.EAR]
+    val look = if (nose.sure < SURE || leftEar == null || rightEar == null || leftEar.sure < SURE || rightEar.sure < SURE) {
+        null
+    } else {
+        degrees(atan2((leftEar.x - rightEar.x) / 1.5f, nose.x - (leftEar.x + rightEar.x) / 2))
+    }
+
+    fun middle(joint: Joint): Point {
+        val a = near[joint]
+        val b = far[joint]
+        if (a == null || b == null || a.sure < SURE || b.sure < SURE) return pick(joint)
+        return Point((a.x + b.x) / 2, (a.y + b.y) / 2, minOf(a.sure, b.sure), (a.z + b.z) / 2)
+    }
+
+    return Body(
         nose = nose,
         ear = pick(Joint.EAR),
-        shoulder = pick(Joint.SHOULDER),
+        shoulder = shoulder,
         elbow = pick(Joint.ELBOW),
         wrist = pick(Joint.WRIST),
-        hip = pick(Joint.HIP),
+        hip = hip,
         knee = pick(Joint.KNEE),
         ankle = pick(Joint.ANKLE),
         heel = pick(Joint.HEEL),
         toe = pick(Joint.TOE),
+        chest = middle(Joint.SHOULDER),
+        pelvis = middle(Joint.HIP),
+        foot = middle(Joint.ANKLE),
+        raised = up(left) || up(right),
+        look = look,
     )
-    return if (body.shoulder.sure < SURE || body.hip.sure < SURE || body.torso <= 0f) null else body
 }
 
 /** How far apart the two shoulders look, in lengths of the torso: small from the side, near 1 from the front. */
@@ -125,6 +217,16 @@ fun Pose.spread(): Float? {
     val b = right[Joint.SHOULDER] ?: return null
     val torso = body()?.torso ?: return null
     return abs(a.x - b.x) / torso
+}
+
+/**
+ * Whether the body faces the camera rather than away from it: facing the camera, its left
+ * shoulder is on the right of the picture. Null when the shoulders aren't both read.
+ */
+fun Pose.toward(): Boolean? {
+    val a = left[Joint.SHOULDER] ?: return null
+    val b = right[Joint.SHOULDER] ?: return null
+    return if (a.sure < SURE || b.sure < SURE) null else a.x > b.x
 }
 
 internal fun distance(a: Point, b: Point): Float = hypot(a.x - b.x, a.y - b.y)

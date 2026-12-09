@@ -3,11 +3,12 @@
     <string name="app_name">ركعات</string>
 
     <!-- The first page -->
-    <string name="home_about">يعدّ ركعاتك بالكاميرا ويتحقق من ركوعك.</string>
-    <string name="home_place">أسند الهاتف إلى جانبك على بُعد خطوتين أو ثلاث، بحيث يراك كاملاً مع مساحة أمامك للسجود.</string>
+    <string name="home_about">يعدّ ركعاتك بالكاميرا، وينبّهك إذا فاتك ركوع أو سجود، ويحسب وقت كل صلاة.</string>
+    <string name="home_place">أسند الهاتف أمامك على بُعد خطوتين أو ثلاث وبارتفاع الخصر تقريباً، وشاشته نحوك. يجب أن يراك كاملاً مع مساحة للسجود.</string>
+    <string name="place_steps">خطوتان إلى ثلاث</string>
+    <string name="placement_drawing">الهاتف مسنود على رفّ بارتفاع الخصر، أمام شخص واقف على بُعد خطوتين إلى ثلاث، ويراه كاملاً من الرأس إلى القدمين</string>
     <string name="home_private">تُقرأ الصورة على الهاتف نفسه. لا يُسجَّل شيء ولا يُرسَل.</string>
     <string name="start">ابدأ العدّ</string>
-    <string name="positions_drawing">القيام والركوع والسجود والجلوس كما تُرى من الجانب</string>
     <string name="earlier">صلوات سابقة</string>
     <string name="earlier_empty">تظهر الصلاة هنا بعد عدّها.</string>
     <plurals name="rakaat">
@@ -36,7 +37,10 @@
     </plurals>
     <string name="nothing_to_note">لا ملاحظات</string>
     <string name="when">%1$s، %2$s</string>
-    <string name="minutes">%1$d د</string>
+    <string name="length_min_s">%1$d د %2$d ث</string>
+    <string name="length_min">%1$d د</string>
+    <string name="length_s">%1$d ث</string>
+    <string name="joined">%1$s، %2$s</string>
 
     <!-- The camera -->
     <string name="camera_needed_title">يحتاج التطبيق إلى الكاميرا</string>
@@ -52,34 +56,51 @@
     <string name="hint_cut_off_more">ابتعد أو أمِل الهاتف حتى تظهر كاملاً.</string>
     <string name="hint_too_far">اقترب</string>
     <string name="hint_too_far_more">تبدو صغيراً في الصورة فلا تُقرأ أوضاعك.</string>
-    <string name="hint_face_on">اجعل جانبك نحو الهاتف</string>
-    <string name="hint_face_on_more">يقرأ ظهرك وساقيك من الجانب. ضعه عن يمينك أو يسارك.</string>
     <string name="hint_not_standing">قف معتدلاً</string>
     <string name="hint_not_standing_more">يبدأ العدّ من القيام.</string>
-    <string name="hint_no_room">اترك مساحة أمامك</string>
-    <string name="hint_no_room_more">يجب أن يظهر السجود في الصورة. أبعِد الهاتف أو ضعه بالعرض.</string>
+    <string name="hint_no_room">اترك مساحة للسجود</string>
+    <string name="hint_no_room_more">يجب أن يظهر السجود في الصورة. أبعِد الهاتف أكثر.</string>
     <string name="hint_good">اثبت</string>
     <string name="hint_good_more">يبدأ العدّ بعد لحظة.</string>
 
     <!-- Counting -->
-    <string name="posture_standing">قيام</string>
-    <string name="posture_bowing">ركوع</string>
-    <string name="posture_prostrating">سجود</string>
     <string name="posture_sitting">جلوس</string>
     <string name="not_seeing">لا أراك</string>
     <string name="finish">إنهاء</string>
+    <string name="steps_none">لم يُرَ شيء من هذه الركعة بعد</string>
+    <string name="steps_spoken">ما رُئي من هذه الركعة حتى الآن: %1$s</string>
+    <string name="short_in">الركعة %1$d: %2$s</string>
+    <string name="short_ruku">لم يُرَ ركوع</string>
+    <string name="short_sujud">لم تُرَ إلا سجدة واحدة</string>
+    <string name="short_sit">لا جلوس بين السجدتين</string>
+    <string name="ended_title">انتهت الصلاة</string>
+    <string name="miss_ruku">بلا ركوع</string>
+    <string name="miss_sujud">سجدة واحدة فقط</string>
+    <string name="miss_sit">بلا جلوس بين السجدتين</string>
 
     <!-- A prayer looked back at -->
     <string name="back">رجوع</string>
     <string name="delete">حذف هذه الصلاة</string>
     <string name="delete_ask">حذف هذه الصلاة؟</string>
     <string name="delete_yes">حذف</string>
-    <string name="your_ruku">ركوعك، ركعةً ركعة</string>
+    <string name="your_ruku">ركوعك</string>
+    <string name="ruku_about">رُئي من الأمام، فكل زاوية تقديرية.</string>
+    <string name="time_title">أين ذهب الوقت</string>
+    <string name="time_standing">القيام</string>
+    <string name="time_ruku">الركوع</string>
+    <string name="time_sujud">السجود</string>
+    <string name="time_sitting">الجلوس</string>
+    <string name="time_moving">الانتقال بينها</string>
+    <string name="course_drawing">ارتفاع الجسم خلال الصلاة من أولها إلى آخرها</string>
     <string name="rakaa_number">الركعة %1$d</string>
     <string name="ruku_drawing">ركوعك في الركعة %1$d مرسوماً من الجانب</string>
-    <string name="chart_level">المستوى</string>
     <string name="degrees">%1$d°</string>
-    <string name="about_notes">القياس بالكاميرا من حيث وُضع الهاتف، فالزوايا للاسترشاد. تبدأ الملاحظة عند 20° عن المستوى للظهر، و25° للركبتين، وأقل من ثانية للطمأنينة.</string>
+    <string name="about_notes">القياس بالكاميرا من حيث وُضع الهاتف، فالزوايا للاسترشاد. من الأمام تكون زاوية الظهر تقديرية وتبدأ الملاحظة عند ٣٠° عن المستوى. ومن الجانب تُقاس وتبدأ الملاحظة عند ٢٠°، وللركبتين عند ٢٥°. وتُلاحَظ الطمأنينة إذا قلّت عن ثانية. ولا تُعرف الركبتان والرأس واليدان إلا من الجانب.</string>
+    <string name="timed_both">من تكبيرة الإحرام إلى التسليم.</string>
+    <string name="timed_no_salam">من تكبيرة الإحرام. لم يُرَ التسليم، فالوقت محسوب إلى توقّف العدّ.</string>
+    <string name="timed_no_takbir">إلى التسليم. لم تُرَ تكبيرة الإحرام، فالوقت محسوب من أول قيام.</string>
+    <string name="timed_neither">لم تُرَ تكبيرة الإحرام ولا التسليم، فالوقت محسوب من أول قيام إلى توقّف العدّ.</string>
+    <string name="all_seen">في كل ركعة ركوعها وسجدتاها.</string>
 
     <string name="check_ruku">الركوع</string>
     <string name="check_back">الظهر</string>
@@ -96,6 +117,9 @@
     <string name="back_good">مستوٍ</string>
     <string name="back_high">أعلى من المستوى بـ %1$d°. انحنِ أكثر.</string>
     <string name="back_low">أدنى من المستوى بـ %1$d°. لا تنحنِ إلى هذا الحد.</string>
+    <string name="back_high_about">أعلى من المستوى بنحو %1$d°. انحنِ أكثر.</string>
+    <string name="back_low_about">أدنى من المستوى بنحو %1$d°. لا تنحنِ إلى هذا الحد.</string>
+    <string name="degrees_about">نحو %1$d°</string>
     <string name="knees_good">مستقيمتان</string>
     <string name="knees_bent">مثنيتان %1$d°. أبقِ ساقيك مستقيمتين.</string>
     <string name="head_good">على استواء الظهر</string>

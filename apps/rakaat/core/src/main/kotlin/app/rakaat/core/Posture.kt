@@ -1,49 +1,156 @@
 package app.rakaat.core
 
+import kotlin.math.atan2
+import kotlin.math.cos
+import kotlin.math.hypot
 import kotlin.math.max
 import kotlin.math.min
+import kotlin.math.sin
+import kotlin.math.sqrt
 
 /** The positions of a rakaa, and [MOVING] for everything between them. */
 enum class Posture { STANDING, BOWING, PROSTRATING, SITTING, MOVING }
 
 /**
- * How the body stood when counting began: where the floor is in the picture and how high
- * the hips and shoulders were above it. Every later picture is read against this, so the
- * phone has to stay where it is.
+ * How the body stood when counting began: where the floor is in the picture, how high the
+ * hips and shoulders were above it, and how far apart the shoulders looked, which tells
+ * the side from the front. Every later picture is read against this, so the phone has to
+ * stay where it is.
+ *
+ * @param toward whether the body faces the camera rather than away from it; null when that can't be told
+ * @param level the row of the picture at the camera's own height; null when the phone can't tell
+ * @param focal how far the camera's lens is from its picture, in pixels; 0 when not known
  */
-data class Stance(val ground: Float, val hip: Float, val shoulder: Float, val torso: Float) {
+data class Stance(
+    val ground: Float,
+    val hip: Float,
+    val shoulder: Float,
+    val torso: Float,
+    val spread: Float = 0f,
+    val toward: Boolean? = null,
+    val level: Float? = null,
+    val focal: Float = 0f,
+) {
+
+    /** How much of the front or back the camera sees: 0 from the side, 1 straight on. */
+    val front: Float get() = (spread / FRONT).coerceIn(0f, 1f)
+
+    /** Seen from the side closely enough for the back, the knees and the head to be measured. */
+    val side: Boolean get() = spread <= SIDE
+
     companion object {
+        /** The shoulders' spread, in lengths of the torso, seen straight on. */
+        const val FRONT = 0.8f
+
+        /** The widest spread still read as from the side. */
+        const val SIDE = 0.45f
+
         /** From a body standing straight. Null when the feet aren't read well or it isn't standing. */
-        fun of(body: Body): Stance? {
-            if (body.ankle.sure < SURE) return null
-            val hip = body.ankle.y - body.hip.y
-            val shoulder = body.ankle.y - body.shoulder.y
+        fun of(
+            body: Body,
+            spread: Float = 0f,
+            toward: Boolean? = null,
+            level: Float? = null,
+            focal: Float = 0f,
+        ): Stance? {
+            if (body.foot.sure < SURE) return null
+            val hip = body.foot.y - body.pelvis.y
+            val shoulder = body.foot.y - body.chest.y
             if (hip <= 0f || shoulder <= hip) return null
-            return Stance(body.ankle.y, hip, shoulder, body.torso)
+            return Stance(body.foot.y, hip, shoulder, shoulder - hip, spread, toward, level, focal)
         }
     }
 }
 
 /**
- * Which position a body is in. Two things decide it: how high the hips are, against
- * how high they were standing, and how far the back leans from upright.
+ * How far the shoulders are above the hips, in lengths of the standing torso: 1 upright,
+ * 0 level with them, less than 0 below them. It reads the same from any side.
+ */
+fun Body.rise(stance: Stance): Float = (pelvis.y - chest.y) / stance.torso
+
+/**
+ * How far the back is from upright, in degrees, as [Body.lean] is, but also counting how
+ * far the shoulders have come toward the camera or gone away from it. That matters seen
+ * from the front or the back, where a bow hardly moves them sideways, and is left out
+ * from the side.
+ */
+fun Body.bend(stance: Stance): Float =
+    degrees(atan2(hypot(chest.x - pelvis.x, (chest.z - pelvis.z) * stance.front), pelvis.y - chest.y))
+
+/**
+ * How far the shoulders are above level with the hips, in degrees, worked out from
+ * wherever the body is seen: 0 with the back level, 90 upright, negative with the
+ * shoulders below the hips. It is an estimate. From the side [Body.lean] measures the
+ * same thing directly, and is what is used there.
  *
- * - standing: hips up, back upright
- * - bowing (ruku): hips up, back leaning 40° or more
+ * Seen from the front, a bow brings the shoulders toward the camera as well as down, and
+ * anything nearer a camera is drawn further from the row at the camera's own height. So
+ * the same bow puts the shoulders in a different row for a phone on the floor than for
+ * one at the waist. This allows for both: how far the shoulders have come nearer, from
+ * the length of the torso and how wide the camera sees, and how high the hips are above
+ * the camera, when the phone can tell where level is. When it can't, the camera is taken
+ * to be at the height of the hips, which is where the estimate is at its best anyway.
+ */
+fun Body.tilt(stance: Stance): Float {
+    val torso = stance.torso
+    val level = stance.level
+    // How high the shoulders and the hips are, above the camera or, failing that, above the hips.
+    val shoulders = if (level != null) level - chest.y else pelvis.y - chest.y
+    val hips = if (level != null) level - pelvis.y else 0f
+    // How much nearer the camera a level back brings the shoulders, as a share of how far away the body is.
+    val facing = when (stance.toward) {
+        true -> 1f
+        false -> -1f
+        null -> 0f
+    }
+    val nearer = if (stance.focal > 0f) (torso / stance.focal * stance.front * facing).coerceIn(-0.6f, 0.6f) else 0f
+    fun row(degrees: Float): Float {
+        val angle = Math.toRadians(degrees.toDouble())
+        return ((hips + torso * sin(angle)) / (1 - nearer * cos(angle))).toFloat()
+    }
+    // The shallowest bow that puts the shoulders where they are seen. From low down a
+    // nearly upright back can put them in the same row; a ruku is the other one.
+    var degrees = -45f
+    var under = row(degrees) - shoulders
+    if (under >= 0f) return degrees
+    while (degrees < 90f) {
+        val next = row(degrees + STEP) - shoulders
+        if (next >= 0f) return degrees + STEP * (-under / (next - under))
+        under = next
+        degrees += STEP
+    }
+    return 90f
+}
+
+private const val STEP = 0.5f
+
+/**
+ * Which position a body is in, from wherever it is seen. Two things decide it: how high
+ * the hips are, against how high they were standing, and where the shoulders are against
+ * the hips.
+ *
+ * - standing: hips up, shoulders straight above them
+ * - bowing (ruku): hips up, the back leaning 40° or more, or the shoulders come down toward the hips,
+ *   or, where the phone knows where level is, the back within 50° of level
  * - prostrating (sujud): hips down and the shoulders at or below them
- * - sitting: hips down near the floor, back upright
+ * - sitting: hips down near the floor, shoulders above them
  */
 fun Body.posture(stance: Stance): Posture {
-    val hipUp = (stance.ground - hip.y) / stance.hip
-    val lean = lean
+    val hipUp = (stance.ground - pelvis.y) / stance.hip
+    val rise = rise(stance)
+    val bend = bend(stance)
     val headUp = if (ear.sure >= SURE) (stance.ground - ear.y) / stance.shoulder else null
     return when {
-        hipUp >= 0.8f && lean < 25f -> Posture.STANDING
-        hipUp >= 0.7f && lean >= 40f && lean <= 135f -> Posture.BOWING
-        hipUp < 0.72f && lean >= 85f -> Posture.PROSTRATING
+        hipUp >= 0.8f && bend < 25f && rise > 0.75f -> Posture.STANDING
+        hipUp >= 0.78f && (bend >= 40f || rise <= 0.6f) -> Posture.BOWING
+        // From low down in front, a bow brings the shoulders nearer faster than it brings
+        // them down, and they stay as high in the picture as they were standing. Where
+        // the phone knows where level is, the bow is worked out from that instead.
+        hipUp >= 0.78f && stance.level != null && bend >= 25f && tilt(stance) <= 50f -> Posture.BOWING
+        hipUp < 0.75f && rise <= 0.1f -> Posture.PROSTRATING
         // The back is read badly folded over, so the head on the floor counts as well.
-        hipUp < 0.72f && lean >= 60f && headUp != null && headUp < 0.22f -> Posture.PROSTRATING
-        hipUp < 0.6f && lean < 60f -> Posture.SITTING
+        hipUp < 0.75f && rise <= 0.5f && headUp != null && headUp < 0.22f -> Posture.PROSTRATING
+        hipUp < 0.6f && rise > 0.5f -> Posture.SITTING
         else -> Posture.MOVING
     }
 }
@@ -59,20 +166,17 @@ enum class Hint {
     /** The body is too small in the picture to be read. */
     TOO_FAR,
 
-    /** The camera sees the front or the back, and it needs the side. */
-    FACE_ON,
-
     /** Not standing straight yet. */
     NOT_STANDING,
 
-    /** The picture ends too close in front for the sujud, or too close behind. */
+    /** The picture ends too close for the sujud to fit in it. */
     NO_ROOM,
 
     /** Nothing: counting can begin. */
     GOOD,
 }
 
-/** What a picture needs before counting can begin from it. */
+/** What a picture needs before counting can begin from it. The body may face any way. */
 fun Pose?.hint(): Hint {
     val pose = this ?: return Hint.NOBODY
     val body = pose.body() ?: return Hint.NOBODY
@@ -84,21 +188,24 @@ fun Pose?.hint(): Hint {
     if (!headSeen || body.ankle.sure < SURE || top < margin || bottom > pose.height - margin) return Hint.CUT_OFF
     if (bottom - top < 0.3f * pose.height) return Hint.TOO_FAR
 
-    val spread = pose.spread()
-    if (spread != null && spread > 0.55f) return Hint.FACE_ON
-
     val knee = body.knee180
     if (body.lean > 20f || (knee != null && knee < 150f)) return Hint.NOT_STANDING
 
     // Sujud reaches about as far forward as the shoulders are high; ruku and sitting take
-    // the hips back a little.
+    // the hips back a little. Seen from the side that is room across the picture. Facing
+    // the camera it comes toward it instead, which in the picture is a little way down.
+    val front = ((pose.spread() ?: 0f) / Stance.FRONT).coerceIn(0f, 1f)
+    val side = sqrt(1f - front * front)
     val reach = body.ankle.y - body.shoulder.y
+    val ahead = 0.85f * reach * side
+    val behind = 0.3f * reach * side
     val toRight = pose.width - body.hip.x
     val toLeft = body.hip.x
-    val roomy = when (body.facing) {
-        1 -> toRight >= 0.85f * reach && toLeft >= 0.3f * reach
-        -1 -> toLeft >= 0.85f * reach && toRight >= 0.3f * reach
-        else -> min(toLeft, toRight) >= 0.85f * reach
+    val across = when (body.facing) {
+        1 -> toRight >= ahead && toLeft >= behind
+        -1 -> toLeft >= ahead && toRight >= behind
+        else -> min(toLeft, toRight) >= ahead
     }
-    return if (roomy) Hint.GOOD else Hint.NO_ROOM
+    val below = pose.toward() != true || pose.height - bottom >= 0.15f * reach * front
+    return if (across && below) Hint.GOOD else Hint.NO_ROOM
 }

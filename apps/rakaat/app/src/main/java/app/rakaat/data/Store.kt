@@ -28,8 +28,9 @@ object Store {
         _front.value = prefs(context).getBoolean(FRONT, true)
     }
 
-    /** Keeps a prayer. The oldest go once there are more than sixty. */
-    fun add(context: Context, prayer: Prayer) = save(context, (listOf(prayer) + _prayers.value).take(KEPT))
+    /** Keeps a prayer, in place of what was kept of it before. The oldest go once there are more than sixty. */
+    fun add(context: Context, prayer: Prayer) =
+        save(context, (_prayers.value.filter { it.startedAt != prayer.startedAt } + prayer).sortedByDescending { it.startedAt }.take(KEPT))
 
     fun remove(context: Context, prayer: Prayer) = save(context, _prayers.value.filter { it.startedAt != prayer.startedAt })
 

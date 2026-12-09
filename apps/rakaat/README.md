@@ -1,38 +1,63 @@
 # Rakaat (Android)
 
-A small Android app that counts the rakaat of a prayer through the phone's camera and
-looks at the positions as it goes, the ruku most of all. Stand the phone to your side,
-pray, and afterwards see each ruku drawn as it was measured, with what was off.
+A small Android app that counts the rakaat of a prayer through the phone's camera. The
+phone stands in front of you with its screen toward you, so the count can be read while
+you pray. A rakaa is one ruku and two sujud with a sitting between them; whatever of
+those it didn't see, it tells you. It times each prayer from its takbir to its salam,
+shows where that time went, and draws each ruku with how far the back was off level.
 
 Nothing has been tried on a real phone yet. The counting and the measuring are tested on
-a jointed figure moved through whole prayers, not on video of a person; see
-[What is and isn't tested](#what-is-and-isnt-tested).
+a jointed figure moved through whole prayers and watched from every side, not on video
+of a person; see [What is and isn't tested](#what-is-and-isnt-tested).
 
 ## Features
 
-- **Counts rakaat**: the count stands on the screen as large as the screen allows, so it
-  can be read at a glance from where you pray, with the position you are in above it.
-  A rakaa is counted at its second sujud.
-- **Checks the ruku**, from the part of it where the back was lowest:
-  - **Back**: how many degrees the line from hips to shoulders is off level. A note
-    begins at 20°, and says whether to bow further or not as far.
+- **Made to stand in front of you**: two or three steps away, about waist high, screen
+  toward you. It also counts from your side, from behind or from anywhere between. A
+  rakaa is counted at its second sujud.
+- **A screen read like a sign**: while you pray it is one blue field holding the count in
+  white, as large as the screen allows. Under it are the four steps of the rakaa in
+  progress, the ruku, a sujud, the sitting and the second sujud, as four small figures on
+  a floor line that turn white as each is seen, then how long the prayer has run. Amber
+  is kept for what needs your attention and used for nothing else: a panel over the
+  count when it can't see you or a step was missed. A white panel says the prayer has
+  ended and how long it took.
+- **Tells you what was missed**: when a rakaa ends short of a step, that step's figure
+  turns amber and the panel says which rakaa and what: "No ruku", "One sujud only",
+  "No sitting between". They stay until the next rakaa is under way, and the prayer
+  says the same when it is looked back at.
+- **Times each prayer**: from the opening takbir, the hands going up, to the salam, the
+  head turning to one side and then the other. The salam ends that prayer, and the next
+  one made in front of the phone is counted and timed on its own. Each rakaa's time is
+  shown too. When the takbir or the salam wasn't seen, the prayer says what its time
+  runs from and to instead.
+- **Checks the back in ruku from the front**, from the part of the ruku where the back
+  was lowest. From the front the angle is an estimate, worked out from how far the
+  shoulders came down and toward the camera, and is shown as "About 38°". A note begins
+  at 30° off level and says whether to bow further or not as far. The phone's own lean
+  and its lens are read so that the estimate holds wherever the phone stands.
+- **Measures more from the side**: with the phone to your side the back is measured
+  rather than estimated and a note begins at 20°, and three more things can be told:
   - **Knees**: how far they are bent. A note begins at 25°.
   - **Head**: hanging below the line of the back, or lifted above it.
   - **Hands**: on the knees or not.
-  - **Pause**: how long the body stayed still. Under a second is noted.
-- **And the rest of the rakaa**: standing up straight after ruku before going down, a
-  pause in each sujud, and sitting up between the two.
-- **A prayer looked back at**: every ruku is drawn from the side on squared paper, the
-  way a posture chart is: the body, a dashed line where level is, and the angle between
-  the two filled in and numbered when the back is off it. Whatever a note is about is
-  drawn in the note's colour. The rakaat of a prayer stand side by side in a row first,
-  then one by one with everything that was found.
+- **And the rest of the rakaa**, from any side: a pause in the ruku and in each sujud
+  (under a second is noted), standing up straight after ruku before going down, and
+  sitting up between the two sujud.
+- **A prayer looked back at**: how long it took and what was missed, then **where the
+  time went**: the whole prayer drawn as one stepped shape, high while you stood, lower
+  in ruku, lower still sitting and lowest in sujud, cut at each rakaa, with the totals
+  for standing, ruku, sujud, sitting and moving between. Then **your ruku**: each one as
+  a figure against a dashed line where level is, with the angle between the two filled
+  in amber and numbered when the back is off it. Then rakaa by rakaa, every step with
+  what was seen, the ones to note marked in amber.
 - **Getting into view**: before counting starts the camera's view is shown with the body
-  it reads drawn over it, and one line saying what is in the way: step into view, head
-  to feet, come closer, turn your side to the phone, stand straight, leave room in front.
-  Once you stand ready for two seconds, counting starts by itself.
+  it reads drawn over it in heavy lines, and a panel of large letters saying what is in
+  the way: step into view, head to feet, come closer, stand straight, leave room for
+  sujud. The panel turns white when you stand ready, a line runs along its top, and
+  after two seconds of that counting starts by itself.
 - **Earlier prayers** are listed on the first page, the last sixty of them, with how many
-  rakaat and how many things to note. A prayer can be deleted.
+  rakaat, how long, and how many things to note. A prayer can be deleted.
 - **Private**: each picture from the camera is read on the phone and dropped. No photo or
   video is kept and none leaves the phone. What is kept of a ruku is the place of eight
   joints, enough to draw the figure.
@@ -41,57 +66,95 @@ a jointed figure moved through whole prayers, not on video of a person; see
 
 ## Using it
 
-1. Stand the phone up **to your side**, two or three steps away, low or at waist height,
-   so it sees you from the side as you face the qibla. It reads the back and the legs,
-   which it can't from the front.
+1. Stand the phone up **in front of you**, two or three steps away and about waist high,
+   leaning back a little with its **screen toward you**. A shelf, a chair or a low table
+   does. The first page has a drawing of it.
 2. Tap **Start counting** and step into view. The whole of you has to be in the picture,
-   head to feet, with room in front for sujud. Upright the phone has less room to the
-   sides; if it says **Leave room in front**, move it back or turn it on its side.
-3. When the line at the bottom fills and the big number appears, pray. Leave the phone
-   where it is: everything is measured against where you stood when counting began.
-4. Afterwards tap **Finish**. If at least one rakaa was counted, the prayer opens to be
-   looked back at.
+   head to feet, with room for sujud. If it says **Leave room for sujud**, move the phone
+   further back.
+3. When the panel turns white, hold still until the big number appears, then pray. Leave
+   the phone where it is: everything is measured against where you stood when counting
+   began.
+4. At the salam the prayer is kept, and stays on the screen with how long it took. Stand
+   up and pray again and the next prayer is counted from nothing.
+5. Tap **Finish** when you are done. One prayer opens to be looked back at; several are
+   in the list on the first page.
 
-The front camera is used to start with, so the count faces you. The button at the top of
-the camera's view switches to the back camera, which is usually the better one.
+The front camera is used, so the count faces you. The button at the top of the camera's
+view switches to the back camera, for when someone else is to read the screen. To have
+the knees, the head and the hands of the ruku looked at as well, stand the phone to your
+side instead.
 
 ## How it counts
 
 Each picture from the camera goes through Google's ML Kit pose detection on the phone,
-which gives the places of the body's joints. From the side the app uses the ear,
-shoulder, elbow, wrist, hip, knee, ankle, heel and toe of whichever side it reads
-better. Two things then say which position the body is in: how high the hips are,
-against how high they were standing, and how far the back leans from upright.
+which gives the places of the body's joints and a guess at how far each is from the
+camera. Two things then say which position the body is in, and both read the same from
+any side: how high the hips are, against how high they were standing, and where the
+shoulders are against the hips.
 
-| Position | Hips | Back |
+| Position | Hips | Shoulders |
 |---|---|---|
-| Standing | up | upright, within 25° |
-| Ruku | up | leaning 40° or more |
-| Sujud | down | shoulders at or below the hips |
-| Sitting | down near the floor | upright |
+| Standing | up | straight above the hips |
+| Ruku | up | the back leaning 40° or more, or the shoulders come down toward the hips |
+| Sujud | down | at or below the hips |
+| Sitting | down near the floor | above the hips |
+
+From the side a bow shows as the shoulders moving across the picture. From the front or
+the back they hardly move across it; they come toward the camera or go away, and that is
+where the guess at depth is used.
 
 A position is taken up once it has been seen for 0.4 seconds without a break, so one
 misread picture changes nothing.
 
+**The back's angle from the front.** A bow toward the camera brings the shoulders down
+the picture and nearer to the lens at once, and how far they come down for a given angle
+depends on where the camera is: seen from waist height a level back puts the shoulders
+at the hips' height, from the floor it leaves them above, from head height it takes them
+below. So the app reads two things from the phone itself: how far it leans, from its
+gravity sensor, and its lens's focal length. With those it turns the picture into the
+one a level camera would have taken, knows where the camera's own height falls in it,
+and solves for the angle of the back that puts the shoulders where they were seen. A
+phone that can't give its lean or its lens is taken to stand at hip height.
+
 - A rakaa is counted at its **second sujud**, as long as you stood before it. The two
   sujud of forgetfulness, made from sitting, add nothing.
 - If only **one sujud** of a rakaa was made out, the rakaa is counted when you are
-  standing again, provided its ruku was seen, and the second sujud is listed as not seen.
+  standing again, provided its ruku was seen, and it is listed as having one sujud.
 - A rakaa whose **ruku wasn't made out** still counts at its second sujud, and says so.
+- A bow has to last 0.6 seconds to be a ruku, and a full second when you go straight
+  down from it to sujud, because the body leans like that on the way down anyway.
 - Rising from a sujud and going straight back down is two sujud with nothing sat between.
+- The **takbir** is the first time a hand is at shoulder height or above while you
+  stand, before the first ruku. Raising the hands later in the prayer changes nothing.
+- The **salam** is the head turning twice, by 35° or more each time, in a sitting that
+  follows a rakaa and has lasted four seconds. One turn alone is not taken as the salam.
 
-The rules are in `core/` and have no Android in them: `Posture.kt` tells the positions
-apart, `Tracker.kt` counts, `Rakaa.kt` turns what was measured into notes, and
-`Session.kt` is the wait for you to stand ready.
+The rules are in `core/` and have no Android in them: `Body.kt` levels the picture,
+`Posture.kt` tells the positions apart and estimates the back, `Tracker.kt` follows one
+prayer and keeps its course, `Rakaa.kt` turns what was measured into notes,
+and `Session.kt` is the wait for you to stand ready and the passing from one prayer to
+the next.
 
 ## What it can't do
 
-- **It isn't a ruling on a prayer.** It measures angles and times from a phone on the
-  floor and compares them with fixed limits. Take the angles as a guide: they shift by a
-  few degrees with where the phone stands and how it is tilted.
-- It reads **one person**, from the **side**. From the front or the back it can't see the
-  line of the back and says so before it starts.
-- It doesn't know which prayer it is, so it doesn't say that a rakaa is missing or extra.
+- **It isn't a ruling on a prayer.** "Not seen" means the camera didn't see it. It
+  measures from a phone standing somewhere in a room and compares with fixed limits.
+- From the front the **back's angle is an estimate**, noted only from 30°, and the
+  **knees, the head and the hands can't be told**: hands hanging and hands on the knees
+  look the same from there. Those three are looked at only from the side.
+- The estimate needs the phone's lean and its lens. On a phone that gives neither it is
+  good only from about waist height, and can be 20° out from the floor or from head
+  height.
+- **Low and close in front of you is the weakest place** for the phone. Without the
+  phone's lean and the camera's guess at depth, a ruku that stops well short of level
+  looks almost like standing from there, and is listed as not seen.
+- From **high up and close in front**, a rise between the two sujud that lasts under a
+  second can be lost, and the rakaa shows as having one sujud.
+- A salam made with **one turn** of the head isn't seen as the salam, so that prayer runs
+  on until Finish, or into the next one if you pray again.
+- It reads **one person**. It doesn't know which prayer it is, so it doesn't say that a
+  rakaa is missing or extra.
 - It doesn't see the feet, fingers or forehead closely enough to say anything about them.
 - Praying sitting down isn't counted.
 - Loose clothing hides the joints; the reading is worse in dim light.
@@ -100,19 +163,41 @@ apart, `Tracker.kt` counts, `Rakaa.kt` turns what was measured into notes, and
 
 Tested on the JVM, with no phone:
 
-- the positions told apart on a jointed figure, facing either way;
+- the positions told apart on a jointed figure, facing either way, and from every 30°
+  round it;
 - whole prayers acted out by that figure, twenty pictures a second: two and four rakaat,
   each fault in turn (back high and low, knees, head, hands, no pause, not standing up
   after ruku, not sitting between the sujud), the sujud of forgetfulness, a rakaa with a
   sujud or a ruku the camera lost, the reading shaking, the body out of sight for a moment;
+- the same four rakaat, a ruku left out, a second sujud left out and a sitting left out,
+  **watched by a camera every 30° round the figure, at four heights from the floor to
+  above the head and three distances**, with nearer things coming out larger as in a
+  real picture; and again with no guess at depth for a level ruku;
+- the back's angle estimated from the front and the back of the figure, from level to
+  45° short of it, at those heights and distances, with the camera leant to look at the
+  middle of the figure: within 3° of what the figure did, and within 5° from the
+  diagonals; a shallow ruku noted and a level one not; and the same with a phone that
+  can't tell how it leans, good only from waist height;
+- a leant camera's picture turned into a level one, and four rakaat counted through a
+  leant camera from every side;
+- the course of a prayer: how long was stood, bowed, sat and prostrated, rakaa by rakaa;
+- the takbir and the salam from all of those places, hands raised later in the prayer,
+  one turn of the head, a turn between the two sujud, and two prayers one after the
+  other coming out as two;
 - the screens in English and Arabic, light and dark, upright and on its side, with a
   picture of each saved to `app/build/screens`;
 - storage, and the updater.
 
-Not tested: the camera, ML Kit's reading of a real person in these positions, and the
-limits against real prayers. The figure is an idealised body; a real one will be read
-less cleanly, sujud most of all. Expect the limits in `core/.../Posture.kt` and
-`Rakaa.kt` (`Limits`) to need adjusting after the first real prayers.
+Not tested: the camera, ML Kit's reading of a real person in these positions, and above
+all its guess at depth, which the app leans on from the front and the back and which the
+figure in the tests gets exactly right. Nor the reading of the phone's lean from its
+gravity sensor and of the lens from the camera, which the estimate of the back from the
+front depends on: in the tests both are given, exactly. How well the screen reads from
+two or three steps away has only been judged from pictures. The figure is an idealised
+body; a real one will
+be read less cleanly, sujud most of all, and a head seen from behind hardly at all, so
+the salam may not be seen from there. Expect the limits in `core/.../Posture.kt`,
+`Tracker.kt` and `Rakaa.kt` (`Limits`) to need adjusting after the first real prayers.
 
 ## Build & install
 
@@ -191,5 +276,6 @@ at the bottom of the first page. The pop-up never comes up over a prayer being c
 ## Credits
 
 Joints are found with [ML Kit pose detection](https://developers.google.com/ml-kit/vision/pose-detection),
-which runs on the phone. Text is set in [Barlow](https://github.com/jpt/barlow) by
-Jeremy Tribby, under the SIL Open Font License 1.1 ([licenses/Barlow-OFL.txt](licenses/Barlow-OFL.txt)).
+which runs on the phone. Text is set in [Readex Pro](https://github.com/ThomasJockin/readexpro)
+by the Readex Pro Project Authors, one family for both English and Arabic, under the
+SIL Open Font License 1.1 ([licenses/ReadexPro-OFL.txt](licenses/ReadexPro-OFL.txt)).

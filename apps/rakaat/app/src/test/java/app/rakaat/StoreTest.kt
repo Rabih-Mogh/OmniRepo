@@ -24,6 +24,8 @@ class StoreTest {
             // A rakaa whose ruku wasn't seen, and a ruku with parts that weren't read.
             Prayer(1_600_000_000_000, 60_000, listOf(Rakaa(null, rose = false, sujud = listOf(1500), sat = false))),
             Prayer(1_500_000_000_000, 60_000, listOf(Rakaa(Samples.ruku().copy(knee = null, head = null, reach = null), true, listOf(2000, 2000), true))),
+            // Seen from the front: rukus that were only timed, and no salam.
+            Samples.fromTheFront(1_400_000_000_000),
         )
         assertEquals(prayers, Codec.read(Codec.write(prayers)))
     }
@@ -49,6 +51,24 @@ class StoreTest {
         Store.remove(context, Samples.four(2000))
         Store.open(context)
         assertEquals(listOf(1000L), Store.prayers.value.map { it.startedAt })
+    }
+
+    @Test
+    fun aPrayerKeptTwiceIsThereOnce() {
+        Store.open(context)
+        Store.add(context, Samples.two(1000))
+        Store.add(context, Samples.four(2000))
+        // Kept when its salam ended it, and again at Finish.
+        Store.add(context, Samples.two(1000))
+        assertEquals(listOf(2000L, 1000L), Store.prayers.value.map { it.startedAt })
+    }
+
+    @Test
+    fun whatWasKeptBeforePrayersWereTimedStillReads() {
+        val old = """[{"startedAt":5,"lengthMs":60000,"rakaat":[{"rose":true,"sat":true,"sujud":[2000,2000]}]}]"""
+        val prayer = Codec.read(old).single()
+        assertFalse(prayer.takbir || prayer.salam)
+        assertEquals(0L, prayer.rakaat.single().ms)
     }
 
     @Test

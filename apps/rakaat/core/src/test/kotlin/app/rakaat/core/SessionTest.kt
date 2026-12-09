@@ -51,11 +51,79 @@ class SessionTest {
         }
         Film().rakaa().stand().rakaa().sit().frames.forEach { (offset, pose) -> session.see(at + offset, pose) }
         assertEquals(2, session.tracker!!.count)
-        assertEquals(2, session.finish().size)
+        assertEquals(2, session.finish().single().rakaat.size)
     }
 
     @Test
     fun `finishing before counting began gives nothing`() {
         assertTrue(Session().finish().isEmpty())
+    }
+
+    private fun begun(session: Session): Long {
+        var at = 0L
+        repeat(45) {
+            session.see(at, standing)
+            at += 50
+        }
+        return at
+    }
+
+    @Test
+    fun `each prayer ends at its salam and the next is followed on its own`() {
+        val session = Session()
+        val at = begun(session)
+        val film = Film().takbir().rakaa().stand().rakaa().sit().salam()
+        val second = film.now
+        film.stand().hold(500).takbir().rakaa().stand().rakaa().stand().rakaa().sit()
+        film.frames.forEach { (offset, pose) -> session.see(at + offset, pose) }
+
+        assertEquals(1, session.ended.size)
+        assertEquals(3, session.tracker!!.count)
+        val (first, next) = session.finish()
+        assertEquals(2, first.rakaat.size)
+        assertTrue(first.takbir && first.salam)
+        assertTrue(first.to < at + second)
+        assertEquals(3, next.rakaat.size)
+        assertTrue(next.takbir)
+        assertFalse(next.salam)
+        assertTrue(next.from > first.to)
+        assertEquals(at + film.now - 50, next.to)
+    }
+
+    @Test
+    fun `sitting on after the salam adds no prayer`() {
+        val session = Session()
+        val at = begun(session)
+        Film().takbir().rakaa().stand().rakaa().sit().salam().hold(5000).apply {
+            // A sujud of thanks after it is no rakaa.
+            to(Mannequin.sujud, 700).hold(2000).to(Mannequin.sitting, 700).hold(2000)
+        }.frames.forEach { (offset, pose) -> session.see(at + offset, pose) }
+        assertFalse(session.tracker!!.active)
+        assertEquals(2, session.finish().single().rakaat.size)
+    }
+
+    @Test
+    fun `a takbir made while still waiting to begin is the prayer's`() {
+        val session = Session()
+        var at = 0L
+        repeat(20) {
+            session.see(at, standing)
+            at += 50
+        }
+        val raised = at
+        repeat(10) {
+            session.see(at, Mannequin.pose(Mannequin.takbir))
+            at += 50
+        }
+        repeat(20) {
+            session.see(at, standing)
+            at += 50
+        }
+        assertTrue(session.counting)
+        assertEquals(raised, session.tracker!!.takbirAt)
+        Film().rakaa().sit().frames.forEach { (offset, pose) -> session.see(at + offset, pose) }
+        val prayer = session.finish().single()
+        assertTrue(prayer.takbir)
+        assertEquals(raised, prayer.from)
     }
 }
