@@ -48,8 +48,9 @@ class ScreensTest {
     @Config(qualifiers = "en-rUS-w411dp-h891dp-420dpi")
     fun aNewInstallSaysWhatToDo() = open("en-home-new") {
         compose.onNodeWithText("Rakaat").assertIsDisplayed()
-        compose.onNodeWithText("Counts your rakaat through the camera and checks your ruku.").assertIsDisplayed()
-        compose.onNodeWithContentDescription("Standing, ruku, sujud and sitting, seen from the side").assertIsDisplayed()
+        compose.onNodeWithText("Counts your rakaat through the camera, tells you when a ruku or a sujud was missed, and times each prayer.").assertIsDisplayed()
+        compose.onNodeWithContentDescription("The phone stood on a shelf at waist height, two to three steps in front of a person standing, taking in all of them from head to feet").assertIsDisplayed()
+        compose.onNodeWithText("Stand the phone up in front of you, two or three steps away and about waist high, with its screen toward you. It has to see all of you, with room for sujud.").assertIsDisplayed()
         compose.onNodeWithText("Start counting").assertIsDisplayed()
         compose.onNodeWithText("A prayer is listed here once it has been counted.").assertIsDisplayed()
         compose.onNodeWithText("Check for updates").assertIsDisplayed()
@@ -60,7 +61,7 @@ class ScreensTest {
     fun theFirstPageListsThePrayersCounted() {
         counted()
         open("en-home") {
-            compose.onNodeWithText("4 rakaat, 6 min").assertIsDisplayed()
+            compose.onNodeWithText("4 rakaat, 6 min 20 s").assertIsDisplayed()
             compose.onNodeWithText("7 things to note").assertIsDisplayed()
             compose.onNodeWithText("2 rakaat, 3 min").assertIsDisplayed()
             compose.onNodeWithText("Nothing to note").assertIsDisplayed()
@@ -72,14 +73,24 @@ class ScreensTest {
     fun aPrayerIsLookedBackAtRakaaByRakaa() {
         counted()
         open("en-review") {
-            compose.onNodeWithText("4 rakaat, 6 min").performClick()
+            compose.onNodeWithText("4 rakaat, 6 min 20 s").performClick()
             compose.waitForIdle()
             compose.onNodeWithText("7 things to note").assertIsDisplayed()
-            compose.onNodeWithText("Your ruku, rakaa by rakaa").assertIsDisplayed()
+            // How long it took, from what to what, and what was missed.
+            compose.onNodeWithText("6 min 20 s").assertIsDisplayed()
+            compose.onNodeWithText("From the takbir to the salam.").assertIsDisplayed()
+            compose.onNodeWithText("Rakaa 4: no sitting between the two sujud").assertIsDisplayed()
+            compose.onNodeWithText("1 min 28 s").assertIsDisplayed()
+            // Where the time went, as a drawing and position by position.
+            compose.onNodeWithText("Where the time went").assertIsDisplayed()
+            compose.onNodeWithContentDescription("How high the body was through the prayer, from its start to its end").assertIsDisplayed()
+            for (name in listOf("Standing", "Ruku", "Sujud", "Sitting", "Moving between")) compose.onNodeWithText(name).assertIsDisplayed()
+            compose.onNodeWithText("Your ruku").assertIsDisplayed()
+            // Measured from the side, so nothing says the angles are estimates.
+            compose.onAllNodesWithText("Seen from the front, so each angle is an estimate.").assertCountEquals(0)
             for (n in 1..4) {
                 compose.onNodeWithText("Rakaa $n").assertIsDisplayed()
-                // Once small in the row of them, once large.
-                compose.onAllNodes(androidx.compose.ui.test.hasContentDescription("Your ruku in rakaa $n, drawn from the side")).assertCountEquals(2)
+                compose.onNodeWithContentDescription("Your ruku in rakaa $n, drawn from the side").assertIsDisplayed()
             }
             // The second rakaa: the back and the knees.
             compose.onNodeWithText("27° above level. Bow further.").assertIsDisplayed()
@@ -97,6 +108,36 @@ class ScreensTest {
     }
 
     @Test
+    @Config(qualifiers = "en-rUS-w411dp-h2400dp-420dpi")
+    fun aPrayerSeenFromTheFrontHasItsBackEstimatedAndNothingElseOfTheRuku() {
+        Store.open(context)
+        Store.add(context, Samples.fromTheFront(System.currentTimeMillis() - 60_000))
+        open("en-review-front") {
+            compose.onNodeWithText("3 rakaat, 4 min 5 s").performClick()
+            compose.waitForIdle()
+            compose.onNodeWithText("4 min 5 s").assertIsDisplayed()
+            compose.onNodeWithText("From the takbir. The salam wasn't seen, so the time runs to when counting stopped.").assertIsDisplayed()
+            compose.onNodeWithText("Rakaa 2: no ruku seen").assertIsDisplayed()
+            compose.onNodeWithText("Rakaa 3: only one sujud seen").assertIsDisplayed()
+            // The two rukus that were seen are drawn, and said to be estimates.
+            compose.onNodeWithText("Your ruku").assertIsDisplayed()
+            compose.onNodeWithText("Seen from the front, so each angle is an estimate.").assertIsDisplayed()
+            compose.onNodeWithContentDescription("Your ruku in rakaa 1, drawn from the side").assertIsDisplayed()
+            compose.onNodeWithContentDescription("Your ruku in rakaa 3, drawn from the side").assertIsDisplayed()
+            compose.onAllNodes(androidx.compose.ui.test.hasContentDescription("Your ruku in rakaa 2, drawn from the side")).assertCountEquals(0)
+            // The first bowed short of level; the third was level, under its drawing and in its rakaa.
+            compose.onNodeWithText("About 38°").assertIsDisplayed()
+            compose.onNodeWithText("About 38° above level. Bow further.").assertIsDisplayed()
+            compose.onAllNodesWithText("Level").assertCountEquals(2)
+            // The knees, the head and the hands aren't spoken of at all.
+            for (name in listOf("Knees", "Head", "Hands")) compose.onAllNodesWithText(name).assertCountEquals(0)
+            // The two rukus, and the first rakaa's second sujud.
+            compose.onAllNodesWithText("Still for 2.1 s").assertCountEquals(3)
+            compose.onAllNodesWithText("Not seen").assertCountEquals(2)
+        }
+    }
+
+    @Test
     @Config(qualifiers = "en-rUS-w411dp-h891dp-420dpi")
     fun aPrayerCanBeDeletedAfterBeingAsked() {
         counted()
@@ -104,6 +145,8 @@ class ScreensTest {
             compose.onNodeWithText("2 rakaat, 3 min").performClick()
             compose.waitForIdle()
             compose.onNodeWithText("Nothing to note").assertIsDisplayed()
+            compose.onNodeWithText("Every rakaa had its ruku and its two sujud.").assertIsDisplayed()
+            compose.onNodeWithText("The takbir and the salam weren't seen, so the time runs from the first standing to when counting stopped.").assertIsDisplayed()
             compose.onNodeWithContentDescription("Delete this prayer").performClick()
             compose.onNodeWithText("Delete this prayer?").assertIsDisplayed()
             compose.onNodeWithText("Cancel").performClick()
@@ -124,7 +167,7 @@ class ScreensTest {
     fun backGoesFromAPrayerToTheFirstPage() {
         counted()
         open("en-back") {
-            compose.onNodeWithText("4 rakaat, 6 min").performClick()
+            compose.onNodeWithText("4 rakaat, 6 min 20 s").performClick()
             compose.onNodeWithContentDescription("Back").performClick()
             compose.waitForIdle()
             compose.onNodeWithText("Start counting").assertIsDisplayed()
@@ -151,8 +194,12 @@ class ScreensTest {
         open("ar-review") {
             compose.onNodeWithText("٧ ملاحظات").performClick()
             compose.waitForIdle()
-            compose.onNodeWithText("ركوعك، ركعةً ركعة").assertIsDisplayed()
+            compose.onNodeWithText("ركوعك").assertIsDisplayed()
+            compose.onNodeWithText("أين ذهب الوقت").assertIsDisplayed()
             compose.onNodeWithText("الركعة ٢").assertIsDisplayed()
+            compose.onNodeWithText("٦ د ٢٠ ث").assertIsDisplayed()
+            compose.onNodeWithText("من تكبيرة الإحرام إلى التسليم.").assertIsDisplayed()
+            compose.onNodeWithText("الركعة ٤: لا جلوس بين السجدتين").assertIsDisplayed()
             compose.onNodeWithText("أعلى من المستوى بـ ٢٧°. انحنِ أكثر.").assertIsDisplayed()
             compose.onNodeWithText("بلا طمأنينة. سكون ٠٫٦ ث فقط.").assertIsDisplayed()
             assertTrue(startsFromTheRight("الركعة ٢"))
@@ -171,7 +218,7 @@ class ScreensTest {
     fun aPrayerLookedBackAtInTheDark() {
         counted()
         open("en-review-dark") {
-            compose.onNodeWithText("4 rakaat, 6 min").performClick()
+            compose.onNodeWithText("4 rakaat, 6 min 20 s").performClick()
             compose.waitForIdle()
             compose.onNodeWithText("Rakaa 4").assertIsDisplayed()
         }

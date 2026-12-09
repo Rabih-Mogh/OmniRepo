@@ -3,11 +3,12 @@
     <string name="app_name">Rakaat</string>
 
     <!-- The first page -->
-    <string name="home_about">Counts your rakaat through the camera and checks your ruku.</string>
-    <string name="home_place">Stand the phone to your side, two or three steps away, so it sees all of you with room in front for sujud.</string>
+    <string name="home_about">Counts your rakaat through the camera, tells you when a ruku or a sujud was missed, and times each prayer.</string>
+    <string name="home_place">Stand the phone up in front of you, two or three steps away and about waist high, with its screen toward you. It has to see all of you, with room for sujud.</string>
+    <string name="place_steps">2 to 3 steps</string>
+    <string name="placement_drawing">The phone stood on a shelf at waist height, two to three steps in front of a person standing, taking in all of them from head to feet</string>
     <string name="home_private">The camera is read on the phone. Nothing is recorded or sent.</string>
     <string name="start">Start counting</string>
-    <string name="positions_drawing">Standing, ruku, sujud and sitting, seen from the side</string>
     <string name="earlier">Earlier prayers</string>
     <string name="earlier_empty">A prayer is listed here once it has been counted.</string>
     <plurals name="rakaat">
@@ -24,7 +25,10 @@
     </plurals>
     <string name="nothing_to_note">Nothing to note</string>
     <string name="when">%1$s, %2$s</string>
-    <string name="minutes">%1$d min</string>
+    <string name="length_min_s">%1$d min %2$d s</string>
+    <string name="length_min">%1$d min</string>
+    <string name="length_s">%1$d s</string>
+    <string name="joined">%1$s, %2$s</string>
 
     <!-- The camera -->
     <string name="camera_needed_title">Rakaat needs the camera</string>
@@ -40,34 +44,51 @@
     <string name="hint_cut_off_more">Move back or tilt the phone until all of you is in view.</string>
     <string name="hint_too_far">Come closer</string>
     <string name="hint_too_far_more">You are too small in the picture to read.</string>
-    <string name="hint_face_on">Turn your side to the phone</string>
-    <string name="hint_face_on_more">It reads your back and legs from the side. Put it to your right or left.</string>
     <string name="hint_not_standing">Stand straight</string>
     <string name="hint_not_standing_more">Counting starts from standing.</string>
-    <string name="hint_no_room">Leave room in front</string>
-    <string name="hint_no_room_more">Sujud has to fit in the picture. Move the phone back, or turn it on its side.</string>
+    <string name="hint_no_room">Leave room for sujud</string>
+    <string name="hint_no_room_more">It has to fit in the picture. Move the phone further back.</string>
     <string name="hint_good">Hold still</string>
     <string name="hint_good_more">Counting starts in a moment.</string>
 
     <!-- Counting -->
-    <string name="posture_standing">Standing</string>
-    <string name="posture_bowing">Ruku</string>
-    <string name="posture_prostrating">Sujud</string>
     <string name="posture_sitting">Sitting</string>
     <string name="not_seeing">Can\'t see you</string>
     <string name="finish">Finish</string>
+    <string name="steps_none">Nothing of this rakaa seen yet</string>
+    <string name="steps_spoken">Seen of this rakaa so far: %1$s</string>
+    <string name="short_in">Rakaa %1$d: %2$s</string>
+    <string name="short_ruku">no ruku seen</string>
+    <string name="short_sujud">only one sujud seen</string>
+    <string name="short_sit">no sitting between the two sujud</string>
+    <string name="ended_title">Prayer ended</string>
+    <string name="miss_ruku">No ruku</string>
+    <string name="miss_sujud">One sujud only</string>
+    <string name="miss_sit">No sitting between</string>
 
     <!-- A prayer looked back at -->
     <string name="back">Back</string>
     <string name="delete">Delete this prayer</string>
     <string name="delete_ask">Delete this prayer?</string>
     <string name="delete_yes">Delete</string>
-    <string name="your_ruku">Your ruku, rakaa by rakaa</string>
+    <string name="your_ruku">Your ruku</string>
+    <string name="ruku_about">Seen from the front, so each angle is an estimate.</string>
+    <string name="time_title">Where the time went</string>
+    <string name="time_standing">Standing</string>
+    <string name="time_ruku">Ruku</string>
+    <string name="time_sujud">Sujud</string>
+    <string name="time_sitting">Sitting</string>
+    <string name="time_moving">Moving between</string>
+    <string name="course_drawing">How high the body was through the prayer, from its start to its end</string>
     <string name="rakaa_number">Rakaa %1$d</string>
     <string name="ruku_drawing">Your ruku in rakaa %1$d, drawn from the side</string>
-    <string name="chart_level">level</string>
     <string name="degrees">%1$d°</string>
-    <string name="about_notes">Measured by the camera from where the phone stood, so take the angles as a guide. A note begins at 20° off level for the back, 25° for the knees and under a second for a pause.</string>
+    <string name="about_notes">Measured by the camera from where the phone stood, so take the angles as a guide. Seen from the front, the back\'s angle is an estimate and is noted from 30° off level. Seen from the side it is measured and noted from 20°, and the knees from 25°. A pause is noted under a second. The knees, the head and the hands can only be told from the side.</string>
+    <string name="timed_both">From the takbir to the salam.</string>
+    <string name="timed_no_salam">From the takbir. The salam wasn\'t seen, so the time runs to when counting stopped.</string>
+    <string name="timed_no_takbir">To the salam. The takbir wasn\'t seen, so the time runs from the first standing.</string>
+    <string name="timed_neither">The takbir and the salam weren\'t seen, so the time runs from the first standing to when counting stopped.</string>
+    <string name="all_seen">Every rakaa had its ruku and its two sujud.</string>
 
     <string name="check_ruku">Ruku</string>
     <string name="check_back">Back</string>
@@ -84,6 +105,9 @@
     <string name="back_good">Level</string>
     <string name="back_high">%1$d° above level. Bow further.</string>
     <string name="back_low">%1$d° below level. Don\'t bow as far.</string>
+    <string name="back_high_about">About %1$d° above level. Bow further.</string>
+    <string name="back_low_about">About %1$d° below level. Don\'t bow as far.</string>
+    <string name="degrees_about">About %1$d°</string>
     <string name="knees_good">Straight</string>
     <string name="knees_bent">Bent %1$d°. Keep the legs straight.</string>
     <string name="head_good">In line with the back</string>

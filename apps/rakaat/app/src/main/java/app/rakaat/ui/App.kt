@@ -51,10 +51,10 @@ fun App() {
         when {
             counting -> SessionScreen(
                 onFinish = {
-                    Live.end()?.let {
-                        Store.add(context, it)
-                        shown = it.startedAt
-                    }
+                    val made = Live.end()
+                    made.forEach { Store.add(context, it) }
+                    // One prayer is shown straight away; several are in the list to choose from.
+                    shown = made.singleOrNull()?.startedAt
                     counting = false
                 },
             )

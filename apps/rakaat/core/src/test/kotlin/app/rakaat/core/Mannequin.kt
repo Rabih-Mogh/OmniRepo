@@ -5,16 +5,67 @@ import kotlin.math.sin
 import kotlin.random.Random
 
 /**
- * A jointed figure seen from the side, posed by hand, standing in for a person in front of
- * the camera. Places are in body heights: x forward from the ankle, y up from the floor.
+ * A jointed figure posed by hand, standing in for a person in front of the camera. Places
+ * are in body heights: x forward from the ankle, y up from the floor. [yaw] is how far the
+ * head is turned, in degrees, to the figure's left; negative to its right.
  */
-class Key(val joints: Map<String, Pair<Float, Float>>) {
+class Key(val joints: Map<String, Pair<Float, Float>>, val yaw: Float = 0f) {
     fun toward(other: Key, t: Float) = Key(
         joints.mapValues { (name, at) ->
             val to = other.joints.getValue(name)
             Pair(at.first + (to.first - at.first) * t, at.second + (to.second - at.second) * t)
         },
+        yaw + (other.yaw - yaw) * t,
     )
+
+    fun turned(yaw: Float) = Key(joints, yaw)
+
+    /**
+     * Where a joint is with the head turned: forward, up, and to the figure's left.
+     * [left] is 1 for the left side of the body, -1 for the right, 0 for the nose.
+     */
+    fun place(name: String, left: Int): Triple<Float, Float, Float> {
+        val (x, y) = joints.getValue(name)
+        val out = left * (WIDE[name] ?: 0f)
+        if (name != "ear" && name != "nose") return Triple(x, y, out)
+        val (earX, _) = joints.getValue("ear")
+        val turn = Math.toRadians(yaw.toDouble())
+        val ahead = x - earX
+        return Triple(
+            (earX + ahead * cos(turn) - out * sin(turn)).toFloat(),
+            y,
+            (ahead * sin(turn) + out * cos(turn)).toFloat(),
+        )
+    }
+
+    private companion object {
+        /** How far each joint is from the middle of the body, to its side. */
+        val WIDE = mapOf(
+            "ear" to 0.045f, "shoulder" to 0.115f, "elbow" to 0.13f, "wrist" to 0.1f,
+            "hip" to 0.07f, "knee" to 0.07f, "ankle" to 0.07f, "heel" to 0.07f, "toe" to 0.08f,
+        )
+    }
+}
+
+/**
+ * Where the camera is: [turn] is how far round the figure it stands, in degrees, 0 seeing
+ * it from the side facing right, 90 from the front, 180 from the side facing left, 270
+ * from behind. [height] is how high the camera is and [away] how far, in body heights.
+ *
+ * @param depth whether the camera gives a guess at how far each joint is from it
+ * @param aimed whether it is leant back or forward to look at the middle of the figure, as
+ *   a phone stood on the floor or a shelf is, and says how far; when not, it looks level
+ *   and its picture is slid up or down to keep the figure in it, and it says nothing
+ */
+class Camera(
+    val turn: Float,
+    val height: Float = 0.55f,
+    val away: Float = 1.6f,
+    val depth: Boolean = true,
+    val aimed: Boolean = false,
+) {
+    /** How far it looks up from level, in degrees. */
+    val lift: Float get() = if (aimed) Math.toDegrees(kotlin.math.atan2((0.5 - height), away.toDouble())).toFloat() else 0f
 }
 
 object Mannequin {
@@ -42,6 +93,9 @@ object Mannequin {
             "ear" to (0.58f to 0.06f), "nose" to (0.62f to 0.03f),
         ),
     )
+
+    /** Standing with the hands up beside the ears. */
+    val takbir = Key(standing.joints + mapOf("elbow" to (0.1f to 0.74f), "wrist" to (0.07f to 0.9f)))
 
     val sitting = Key(
         mapOf(
@@ -98,7 +152,7 @@ object Mannequin {
         spread: Float = 4f,
     ): Pose {
         fun place(name: String, offset: Float, sure: Float): Point {
-            val (x, y) = key.joints.getValue(name)
+            val (x, y, _) = key.place(name, if (offset == 0f) 1 else -1)
             fun knock() = if (shake == 0f) 0f else (random.nextFloat() * 2 - 1) * shake
             return Point(feet + facing * x * tall + offset + knock(), floor - y * tall + knock(), sure)
         }
@@ -109,12 +163,67 @@ object Mannequin {
             Joint.ANKLE to place("ankle", offset, sure), Joint.HEEL to place("heel", offset, sure),
             Joint.TOE to place("toe", offset, sure),
         )
-        return Pose(WIDTH, HEIGHT, place("nose", 0f, 0.9f), side(0f, 0.95f), side(spread, 0.7f))
+        val nose = key.place("nose", 0).let { (x, y, _) -> Point(feet + facing * x * tall, floor - y * tall, 0.9f) }
+        return Pose(WIDTH, HEIGHT, nose, side(0f, 0.95f), side(spread, 0.7f))
+    }
+
+    /**
+     * The key as a camera standing anywhere round the figure would give it, things nearer
+     * the camera coming out larger as they do. Both sides of the body are read equally.
+     */
+    fun seen(key: Key, camera: Camera, shake: Float = 0f, random: Random = Random(1)): Pose {
+        val turn = Math.toRadians(camera.turn.toDouble())
+        val focal = TALL * camera.away
+        val across = WIDTH / 2 - 110f * cos(turn).toFloat()
+        val horizon = HEIGHT / 2 - TALL * (camera.height - 0.5f)
+        val lean = Math.toRadians(camera.lift.toDouble())
+        fun far(x: Float, out: Float) = camera.away + (-x * sin(turn) + out * cos(turn)).toFloat()
+        val (hipX, _, _) = key.place("hip", 0)
+        fun point(name: String, left: Int, sure: Float): Point {
+            val (x, y, out) = key.place(name, left)
+            val depth = far(x, out)
+            fun knock() = if (shake == 0f) 0f else (random.nextFloat() * 2 - 1) * shake
+            val z = if (camera.depth) (depth - far(hipX, 0f)) * TALL else 0f
+            if (camera.aimed) {
+                // Leant to look at the middle of the figure: what is ahead of the lens and
+                // what is above it both change with the lean.
+                val up = y - camera.height
+                val ahead = depth * cos(lean).toFloat() + up * sin(lean).toFloat()
+                val above = up * cos(lean).toFloat() - depth * sin(lean).toFloat()
+                return Point(
+                    x = across + focal * (x * cos(turn) + out * sin(turn)).toFloat() / ahead + knock(),
+                    y = HEIGHT / 2 - focal * above / ahead + knock(),
+                    sure = sure,
+                    z = z,
+                )
+            }
+            return Point(
+                x = across + focal * (x * cos(turn) + out * sin(turn)).toFloat() / depth + knock(),
+                y = horizon - focal * (y - camera.height) / depth + knock(),
+                sure = sure,
+                z = z,
+            )
+        }
+        fun side(left: Int) = mapOf(
+            Joint.EAR to point("ear", left, 0.9f), Joint.SHOULDER to point("shoulder", left, 0.9f),
+            Joint.ELBOW to point("elbow", left, 0.9f), Joint.WRIST to point("wrist", left, 0.9f),
+            Joint.HIP to point("hip", left, 0.9f), Joint.KNEE to point("knee", left, 0.9f),
+            Joint.ANKLE to point("ankle", left, 0.9f), Joint.HEEL to point("heel", left, 0.9f),
+            Joint.TOE to point("toe", left, 0.9f),
+        )
+        return Pose(
+            WIDTH, HEIGHT, point("nose", 0, 0.9f), side(1), side(-1),
+            lift = if (camera.aimed) camera.lift else null,
+            focal = if (camera.aimed) focal else null,
+        )
     }
 }
 
-/** A prayer acted out by the mannequin, twenty pictures a second. */
-class Film(private val facing: Int = 1, private val shake: Float = 0f) {
+/**
+ * A prayer acted out by the mannequin, twenty pictures a second: seen flat from the side
+ * facing [facing], or by [camera] when there is one.
+ */
+class Film(private val facing: Int = 1, private val shake: Float = 0f, private val camera: Camera? = null) {
     private val random = Random(7)
     private var at = 0L
     private var key = Mannequin.standing
@@ -155,16 +264,37 @@ class Film(private val facing: Int = 1, private val shake: Float = 0f) {
     /** Sitting for the tashahhud. */
     fun sit() = to(Mannequin.sitting, 700).hold(4000)
 
+    /** The hands up for the takbir and down again. */
+    fun takbir() = to(Mannequin.takbir, 400).hold(300).to(Mannequin.standing, 400)
+
+    /** The head turned to the right and then to the left, from sitting. */
+    fun salam() = apply {
+        to(Mannequin.sitting.turned(-75f), 500).hold(600)
+        to(Mannequin.sitting.turned(75f), 800).hold(600)
+        to(Mannequin.sitting, 500)
+    }
+
+    /** When the next picture will be taken. */
+    val now: Long get() = at
+
+    private fun picture(key: Key, shake: Float = this.shake): Pose =
+        camera?.let { Mannequin.seen(key, it, shake, random) } ?: Mannequin.pose(key, facing, shake = shake, random = random)
+
     private fun shot(key: Key) {
-        frames += at to Mannequin.pose(key, facing, shake = shake, random = random)
+        frames += at to picture(key)
         at += STEP
+    }
+
+    /** How the mannequin stands in this film, as counting would take it. */
+    fun stance(): Stance {
+        val pose = picture(Mannequin.standing, shake = 0f).upright()
+        return Stance.of(pose.body()!!, pose.spread() ?: 0f, pose.toward(), pose.level, pose.focal ?: (Session.LENS * Mannequin.HEIGHT))!!
     }
 
     /** Shows the film to a tracker that began from the mannequin standing. */
     fun play(finish: Boolean = true): Tracker {
-        val stance = Stance.of(Mannequin.pose(Mannequin.standing, facing).body()!!)!!
-        val tracker = Tracker(stance)
-        frames.forEach { (at, pose) -> tracker.feed(at, pose?.body()) }
+        val tracker = Tracker(stance())
+        frames.forEach { (at, pose) -> tracker.feed(at, pose?.upright()?.body()) }
         if (finish) tracker.finish()
         return tracker
     }

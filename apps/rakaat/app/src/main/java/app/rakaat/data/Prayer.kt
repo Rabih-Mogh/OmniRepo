@@ -1,19 +1,31 @@
 package app.rakaat.data
 
 import app.rakaat.core.Figure
+import app.rakaat.core.Posture
 import app.rakaat.core.Rakaa
 import app.rakaat.core.Ruku
 import app.rakaat.core.Spot
+import app.rakaat.core.Stretch
 import org.json.JSONArray
 import org.json.JSONObject
 
 /**
  * A prayer that was counted.
  *
- * @param startedAt when counting began, as the clock's milliseconds; also what tells one prayer from another
- * @param lengthMs how long it was counted for
+ * @param startedAt when it began, as the clock's milliseconds; also what tells one prayer from another
+ * @param lengthMs how long it took
+ * @param takbir whether it is timed from its takbir; from its first standing if not
+ * @param salam whether it is timed to its salam; to when counting stopped if not
+ * @param course the whole of it, position by position; empty for a prayer kept before this was
  */
-data class Prayer(val startedAt: Long, val lengthMs: Long, val rakaat: List<Rakaa>)
+data class Prayer(
+    val startedAt: Long,
+    val lengthMs: Long,
+    val rakaat: List<Rakaa>,
+    val takbir: Boolean = false,
+    val salam: Boolean = false,
+    val course: List<Stretch> = emptyList(),
+)
 
 /** Prayers to and from the text they are kept as. */
 object Codec {
@@ -23,7 +35,11 @@ object Codec {
                 JSONObject()
                     .put("startedAt", prayer.startedAt)
                     .put("lengthMs", prayer.lengthMs)
-                    .put("rakaat", JSONArray().apply { prayer.rakaat.forEach { put(rakaa(it)) } }),
+                    .put("takbir", prayer.takbir)
+                    .put("salam", prayer.salam)
+                    .put("rakaat", JSONArray().apply { prayer.rakaat.forEach { put(rakaa(it)) } })
+                    // Each stretch as three numbers: the position, how long, and which rakaa.
+                    .put("course", JSONArray().apply { prayer.course.forEach { put(it.posture.ordinal).put(it.ms).put(it.rakaa) } }),
             )
         }
     }.toString()
@@ -35,7 +51,19 @@ object Codec {
             try {
                 val o = array.getJSONObject(i)
                 val rakaat = o.getJSONArray("rakaat")
-                Prayer(o.getLong("startedAt"), o.getLong("lengthMs"), (0 until rakaat.length()).map { rakaa(rakaat.getJSONObject(it)) })
+                Prayer(
+                    startedAt = o.getLong("startedAt"),
+                    lengthMs = o.getLong("lengthMs"),
+                    rakaat = (0 until rakaat.length()).map { rakaa(rakaat.getJSONObject(it)) },
+                    takbir = o.optBoolean("takbir"),
+                    salam = o.optBoolean("salam"),
+                    course = o.optJSONArray("course")?.let { at ->
+                        val postures = Posture.entries
+                        (0 until at.length() / 3).mapNotNull { n ->
+                            postures.getOrNull(at.getInt(3 * n))?.let { Stretch(it, at.getLong(3 * n + 1), at.getInt(3 * n + 2)) }
+                        }
+                    }.orEmpty(),
+                )
             } catch (_: Exception) {
                 null
             }
@@ -48,17 +76,19 @@ object Codec {
         .put("rose", rakaa.rose)
         .put("sat", rakaa.sat)
         .put("sujud", JSONArray(rakaa.sujud))
+        .put("ms", rakaa.ms)
         .apply {
             rakaa.ruku?.let { ruku ->
                 put(
                     "ruku",
                     JSONObject()
-                        .put("tilt", ruku.tilt.toDouble())
+                        .putOpt("tilt", ruku.tilt?.toDouble())
                         .putOpt("knee", ruku.knee?.toDouble())
                         .putOpt("head", ruku.head?.toDouble())
                         .putOpt("reach", ruku.reach?.toDouble())
                         .put("holdMs", ruku.holdMs)
-                        .put("figure", JSONArray().apply { ruku.figure.joints.forEach { put(it.x.toDouble()).put(it.y.toDouble()) } }),
+                        .put("about", ruku.about)
+                        .putOpt("figure", ruku.figure?.let { figure -> JSONArray().apply { figure.joints.forEach { put(it.x.toDouble()).put(it.y.toDouble()) } } }),
                 )
             }
         }
@@ -67,21 +97,24 @@ object Codec {
         val sujud = o.getJSONArray("sujud")
         return Rakaa(
             ruku = o.optJSONObject("ruku")?.let { r ->
-                val at = r.getJSONArray("figure")
-                fun spot(i: Int) = Spot(at.getDouble(2 * i).toFloat(), at.getDouble(2 * i + 1).toFloat())
                 fun number(name: String) = if (r.has(name)) r.getDouble(name).toFloat() else null
                 Ruku(
-                    tilt = r.getDouble("tilt").toFloat(),
+                    tilt = number("tilt"),
                     knee = number("knee"),
                     head = number("head"),
                     reach = number("reach"),
                     holdMs = r.getLong("holdMs"),
-                    figure = Figure(spot(0), spot(1), spot(2), spot(3), spot(4), spot(5), spot(6), spot(7)),
+                    figure = r.optJSONArray("figure")?.let { at ->
+                        fun spot(i: Int) = Spot(at.getDouble(2 * i).toFloat(), at.getDouble(2 * i + 1).toFloat())
+                        Figure(spot(0), spot(1), spot(2), spot(3), spot(4), spot(5), spot(6), spot(7))
+                    },
+                    about = r.optBoolean("about"),
                 )
             },
             rose = o.getBoolean("rose"),
             sujud = (0 until sujud.length()).map { sujud.getLong(it) },
             sat = o.getBoolean("sat"),
+            ms = o.optLong("ms"),
         )
     }
 }

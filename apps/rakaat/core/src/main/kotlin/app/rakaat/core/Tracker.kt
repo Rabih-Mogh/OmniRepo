@@ -1,26 +1,36 @@
 package app.rakaat.core
 
 import kotlin.math.abs
+import kotlin.math.min
+import kotlin.math.sign
 
 /**
- * Follows a prayer one picture at a time and counts its rakaat.
+ * Follows one prayer a picture at a time: its opening takbir, its rakaat, and its salam.
  *
- * A position is taken up once it has been seen for [SETTLE_MS] without a break, so a
- * single misread picture changes nothing. A rakaa is counted at its second sujud, as long
- * as the body stood before it: the two sujud of forgetfulness, made from sitting, add
- * nothing. If only one sujud of a rakaa was made out, the rakaa is counted when the body
- * is standing again, provided its ruku was seen.
+ * A rakaa is one ruku and two sujud with a sitting between them. A position is taken up
+ * once it has been seen for [SETTLE_MS] without a break, so a single misread picture
+ * changes nothing. The rakaa is counted at its second sujud, as long as the body stood
+ * before it: the two sujud of forgetfulness, made from sitting, add nothing. If only one
+ * sujud of a rakaa was made out, the rakaa is counted when the body is standing again,
+ * provided its ruku was seen. Whatever of the ruku, the second sujud and the sitting
+ * wasn't seen is kept with the rakaa.
+ *
+ * The takbir is the first time a hand goes up to the shoulders while standing, before
+ * anything else of the prayer. The salam is the head turning twice in the sitting that
+ * follows a rakaa; nothing is read after it.
  *
  * @param stance how the body stood when counting began
+ * @param standing whether the body is standing as this begins; false straight after a salam
+ * @param takbir when the hands were seen raised before this began, if they were
  */
-class Tracker(private val stance: Stance) {
+class Tracker(private val stance: Stance, standing: Boolean = true, takbir: Long? = null) {
 
     /** Rakaat counted so far. */
     var count = 0
         private set
 
     /** The position the body is in now. */
-    var posture = Posture.STANDING
+    var posture = if (standing) Posture.STANDING else Posture.SITTING
         private set
 
     /** Whether the last picture had a body that could be read. */
@@ -30,9 +40,42 @@ class Tracker(private val stance: Stance) {
     /** The rakaat counted and finished, with what was measured in each. The one in progress isn't here yet. */
     val rakaat: List<Rakaa> get() = done
 
+    /** What has been seen of the rakaa in progress. */
+    val steps: Steps get() = draft.steps()
+
+    /** When the hands went up for the opening takbir. Null when that wasn't seen. */
+    var takbirAt: Long? = takbir
+        private set
+
+    /** When the head first turned for the salam. Null until both turns have been seen. */
+    var salamAt: Long? = null
+        private set
+
+    /** Whether anything of a prayer has been seen yet: its takbir, a ruku or a rakaa. */
+    val active: Boolean get() = takbirAt != null || count > 0 || (draft.stood && draft.hasRuku)
+
+    /** When the prayer began: its takbir, or else the standing its first rakaa began with. */
+    val from: Long get() = takbirAt ?: beganAt ?: firstAt
+
+    /** When the prayer ended: its salam, or else the last the body was seen. */
+    val to: Long get() = salamAt ?: lastSeen
+
+    /**
+     * The whole prayer from [from] to [to], position by position, each marked with the
+     * rakaa it was part of.
+     */
+    val course: List<Stretch>
+        get() = all.mapNotNull {
+            val ms = minOf(it.end, to) - maxOf(it.start, from)
+            if (ms > 0) Stretch(it.posture, ms, it.rakaa) else null
+        }
+
     private val done = mutableListOf<Rakaa>()
-    private var draft = Draft(stood = true)
+    private var draft = Draft(stood = standing, start = 0L)
     private var span: Span? = null
+
+    /** Every position taken up, in order. */
+    private val all = mutableListOf<Span>()
 
     /** Pictures of a position not taken up yet, and which position that is. */
     private val waiting = mutableListOf<Sample>()
@@ -40,12 +83,19 @@ class Tracker(private val stance: Stance) {
 
     /** Every picture since the body was last in the position it is counted as being in. */
     private val away = mutableListOf<Sample>()
+    private var firstAt = -1L
     private var lastSeen = 0L
+    private var beganAt: Long? = null
+    private var raisedSince = -1L
+    private val turns = Turns()
 
     /** The next picture: when it was taken, in milliseconds, and the body in it, or null when none could be read. */
     fun feed(at: Long, body: Body?) {
+        if (salamAt != null) return
+        if (firstAt < 0) firstAt = at
         if (body == null) {
             seeing = false
+            raisedSince = -1
             if (at - lastSeen > LOST_MS) {
                 away.clear()
                 waiting.clear()
@@ -56,22 +106,25 @@ class Tracker(private val stance: Stance) {
         }
         seeing = true
         lastSeen = at
-        val sample = Sample(at, body, body.posture(stance))
-        val current = span ?: Span(Posture.STANDING, at).also {
+        val sample = Sample(at, body, body.posture(stance), body.rise(stance))
+        val current = span ?: Span(posture, at).also {
             span = it
+            draft.start = at
             draft.spans += it
+            all += it
         }
 
         if (sample.posture == current.posture) {
             // Up from a sujud and straight back down, too quickly for the rise to be taken
             // up as a position: still two sujud, with nothing sat between them.
             val quickRise = current.posture == Posture.PROSTRATING && away.isNotEmpty() &&
-                at - away.first().at >= RISE_MS && away.minOf { it.body.lean } < 70f
+                at - away.first().at >= RISE_MS && away.maxOf { it.rise } > 0.34f
             if (quickRise) {
                 open(Posture.MOVING, away.toList())
                 open(Posture.PROSTRATING, listOf(sample))
             } else {
                 current.add(sample, stance)
+                gestures(sample, current)
             }
             away.clear()
             waiting.clear()
@@ -79,6 +132,7 @@ class Tracker(private val stance: Stance) {
             return
         }
 
+        raisedSince = -1
         away += sample
         if (sample.posture != rival) {
             rival = sample.posture
@@ -105,24 +159,46 @@ class Tracker(private val stance: Stance) {
         return done.toList()
     }
 
+    /** The takbir while standing and the salam while sitting. */
+    private fun gestures(sample: Sample, current: Span) {
+        val at = sample.at
+        if (current.posture == Posture.STANDING && takbirAt == null && count == 0 && draft.stood && !draft.hasRuku) {
+            if (!sample.body.raised) {
+                raisedSince = -1
+            } else {
+                if (raisedSince < 0) raisedSince = at
+                if (at - raisedSince >= TAKBIR_MS) takbirAt = raisedSince
+            }
+        }
+        // Only in a sitting that has lasted: the one between the two sujud is over sooner.
+        val prayed = count > 0 || (draft.stood && draft.hasRuku && draft.sujud == 1)
+        if (current.posture == Posture.SITTING && prayed && at - current.start >= SIT_MS) {
+            val look = sample.body.look ?: return
+            turns.see(at, look)?.let { salamAt = it }
+        }
+    }
+
     /** Takes up a new position, from the first of the pictures that showed it. */
     private fun open(next: Posture, samples: List<Sample>) {
         val start = samples.first().at
         span?.end = start
+        turns.reset()
         // The second sujud has just ended: that rakaa is whole.
         if (draft.counted) seal()
         when (next) {
             Posture.STANDING -> when {
                 // Up from ruku.
-                draft.hasRuku && draft.sujud == 0 -> Unit
+                draft.stood && draft.hasRuku && draft.sujud == 0 -> Unit
                 // Up for the next rakaa with only one sujud made out.
                 draft.stood && draft.hasRuku && draft.sujud == 1 -> {
                     count++
                     seal()
-                    draft = Draft(stood = true)
+                    draft = Draft(stood = true, start = start)
                 }
+                // Still standing for the same rakaa, after a moment of something else.
+                draft.stood && draft.sujud == 0 -> Unit
                 // The start of a rakaa. Whatever came before belongs to none.
-                else -> draft = Draft(stood = true)
+                else -> draft = Draft(stood = true, start = start)
             }
             Posture.PROSTRATING -> if (draft.stood && draft.sujud == 1) {
                 count++
@@ -133,20 +209,26 @@ class Tracker(private val stance: Stance) {
         val opened = Span(next, start)
         samples.forEach { opened.add(it, stance) }
         draft.spans += opened
+        all += opened
         span = opened
         posture = next
     }
 
     private fun seal() {
-        done += draft.rakaa()
-        draft = Draft(stood = false)
+        if (beganAt == null) beganAt = draft.start
+        done += draft.rakaa(stance, takbirAt)
+        draft.spans.forEach { it.rakaa = done.size }
+        draft = Draft(stood = false, start = lastSeen)
     }
 
-    private class Sample(val at: Long, val body: Body, val posture: Posture)
+    private class Sample(val at: Long, val body: Body, val posture: Posture, val rise: Float)
 
     /** A stretch of time in one position. */
     private class Span(val posture: Posture, val start: Long) {
         var end = start
+
+        /** Which rakaa it turned out to be part of; 0 for none. */
+        var rakaa = 0
 
         /** The longest the body stayed still in it. */
         var hold = 0L
@@ -162,12 +244,12 @@ class Tracker(private val stance: Stance) {
         fun add(sample: Sample, stance: Stance) {
             end = sample.at
             if (posture == Posture.BOWING) bodies += sample.body
-            // Still means the shoulder stays within a small circle. Its size allows for the
+            // Still means the shoulders stay within a small circle. Its size allows for the
             // jitter there is in any camera's reading of a joint.
-            val shoulder = sample.body.shoulder
+            val chest = sample.body.chest
             val held = anchor
-            if (held == null || distance(held, shoulder) > STILL * stance.torso) {
-                anchor = shoulder
+            if (held == null || distance(held, chest) > STILL * stance.torso) {
+                anchor = chest
                 anchoredAt = sample.at
             }
             hold = maxOf(hold, sample.at - anchoredAt)
@@ -178,9 +260,20 @@ class Tracker(private val stance: Stance) {
             anchor = null
         }
 
-        /** The ruku as measured where the back was lowest. Null when no picture of it was kept. */
-        fun ruku(): Ruku? {
-            if (bodies.isEmpty()) return null
+        /**
+         * The ruku, where the back was lowest. From the side everything is measured in
+         * the picture itself. From anywhere else only the back is, as an estimate.
+         */
+        fun ruku(stance: Stance): Ruku {
+            if (bodies.isEmpty()) return Ruku(tilt = null, knee = null, head = null, reach = null, holdMs = hold, figure = null)
+            if (!stance.side) {
+                val tilts = bodies.map { it.tilt(stance) }
+                val lowest = tilts.min()
+                return Ruku(
+                    tilt = median(tilts.filter { it <= lowest + 8f }),
+                    knee = null, head = null, reach = null, holdMs = hold, figure = null, about = true,
+                )
+            }
             val lowest = bodies.maxOf { it.lean }
             val low = bodies.filter { it.lean >= lowest - 8f }
             val lean = median(low.map { it.lean })!!
@@ -197,31 +290,101 @@ class Tracker(private val stance: Stance) {
     }
 
     /** A rakaa in progress. */
-    private class Draft(var stood: Boolean) {
+    private class Draft(var stood: Boolean, var start: Long) {
         val spans = mutableListOf<Span>()
         var counted = false
 
         val sujud: Int get() = spans.count { it.posture == Posture.PROSTRATING }
         val hasRuku: Boolean get() = rukuAt() != null
 
-        /** The ruku is the longest bow before the first sujud. */
+        /**
+         * The ruku is the longest bow before the first sujud that lasted long enough to be
+         * one. A bow that goes straight on down, without standing up after it, has to last
+         * longer: the body leans like that for a moment on its way to sujud.
+         */
         private fun rukuAt(): Int? {
-            val until = spans.indexOfFirst { it.posture == Posture.PROSTRATING }.let { if (it < 0) spans.size else it }
-            return (0 until until).filter { spans[it].posture == Posture.BOWING }.maxByOrNull { spans[it].length }
+            val down = spans.indexOfFirst { it.posture == Posture.PROSTRATING }
+            val until = if (down < 0) spans.size else down
+            return (0 until until)
+                .filter { at ->
+                    val rose = down < 0 || (at + 1 until until).any { spans[it].posture == Posture.STANDING }
+                    spans[at].posture == Posture.BOWING && spans[at].length >= if (rose) RUKU_MS else DOWN_MS
+                }
+                .maxByOrNull { spans[it].length }
         }
 
-        fun rakaa(): Rakaa {
+        private fun downs() = spans.indices.filter { spans[it].posture == Posture.PROSTRATING }
+
+        private fun sat(downs: List<Int>) =
+            downs.size >= 2 && (downs[0] + 1 until downs[1]).any { spans[it].posture == Posture.SITTING }
+
+        fun steps(): Steps {
+            if (!stood) return Steps()
+            val downs = downs()
+            // Sitting now, after the first sujud, shows as it happens.
+            val sitting = downs.size == 1 && spans.last().posture == Posture.SITTING
+            return Steps(ruku = hasRuku, sujud = min(downs.size, 2), sat = sitting || sat(downs))
+        }
+
+        fun rakaa(stance: Stance, takbir: Long?): Rakaa {
             val bow = rukuAt()
-            val downs = spans.indices.filter { spans[it].posture == Posture.PROSTRATING }
+            val downs = downs()
             val firstDown = downs.firstOrNull() ?: spans.size
             val rose = bow != null && (bow + 1 until firstDown).any { spans[it].posture == Posture.STANDING }
-            val sat = downs.size >= 2 && (downs[0] + 1 until downs[1]).any { spans[it].posture == Posture.SITTING }
+            val last = downs.take(2).lastOrNull()?.let { spans[it].end } ?: start
             return Rakaa(
-                ruku = bow?.let { spans[it].ruku() },
+                ruku = bow?.let { spans[it].ruku(stance) },
                 rose = rose,
                 sujud = downs.take(2).map { spans[it].hold },
-                sat = sat,
+                sat = sat(downs),
+                ms = (last - maxOf(start, takbir ?: start)).coerceAtLeast(0),
             )
+        }
+    }
+
+    /**
+     * The head turning to one side and then the other, each time by [TURN] or more from
+     * where it rests in the sitting.
+     */
+    private class Turns {
+        private var rest: Float? = null
+        private var side = 0
+        private var since = -1L
+        private var taken = false
+        private var firstAt = -1L
+
+        fun reset() {
+            rest = null
+            side = 0
+            since = -1
+            taken = false
+            firstAt = -1
+        }
+
+        /** The next picture. Gives when the first turn began once the second has been seen. */
+        fun see(at: Long, look: Float): Long? {
+            val rest = rest ?: look.also { this.rest = it }
+            // The shorter way round from where the head rests.
+            val off = ((look - rest + 540f) % 360f) - 180f
+            val now = if (abs(off) >= TURN) sign(off).toInt() else 0
+            if (now == 0) {
+                if (abs(off) < TURN / 2) {
+                    // Facing forward: this is where the head rests, which may drift.
+                    side = 0
+                    this.rest = rest + 0.05f * off
+                }
+                return null
+            }
+            if (now != side) {
+                side = now
+                since = at
+                taken = false
+            }
+            if (taken || at - since < TURN_MS) return null
+            taken = true
+            if (firstAt >= 0 && since - firstAt <= SALAM_MS) return firstAt
+            firstAt = since
+            return null
         }
     }
 
@@ -237,6 +400,27 @@ class Tracker(private val stance: Stance) {
 
         /** How far the shoulder may wander and still be still, in lengths of the torso. */
         const val STILL = 0.12f
+
+        /** The shortest bow that is a ruku. */
+        const val RUKU_MS = 600L
+
+        /** The shortest bow that is a ruku when the body goes straight down from it to sujud. */
+        const val DOWN_MS = 1000L
+
+        /** How long a hand has to stay up to be the takbir. */
+        const val TAKBIR_MS = 150L
+
+        /** How long the sitting has to have lasted before a turn of the head is the salam. */
+        const val SIT_MS = 4000L
+
+        /** How far the head has to turn from where it rests, in degrees. */
+        const val TURN = 35f
+
+        /** How long the head has to stay turned. */
+        const val TURN_MS = 200L
+
+        /** The longest from the first turn to the second. */
+        const val SALAM_MS = 15_000L
     }
 }
 

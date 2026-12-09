@@ -13,7 +13,7 @@ affect each other and can use different languages or toolchains.
 | [Tilawah](apps/recitation/) | Listen to a recitation of the Quran from a YouTube playlist and follow it word by word, with each word's meaning and the word being recited lit up | Android |
 | [Safeguard](apps/safeguard/) | Daily allowances and closed hours for the apps and websites you choose, apps kept off the phone, websites and words closed in any browser; once locked it resists being loosened or uninstalled | Android |
 | [Spark](apps/spark/) | A feed of short reels that teach, ordered by what holds your attention, with interactive lessons attached; when the feed runs low it writes new ones for what you asked to learn, with a free Gemini key of your own | Android |
-| [Rakaat](apps/rakaat/) | Counts the rakaat of a prayer through the camera, from the side, and afterwards draws each ruku as it was measured: how far the back was off level, the knees, the head, the hands and the pause | Android |
+| [Rakaat](apps/rakaat/) | Counts the rakaat of a prayer through the camera, with the phone stood in front of you and its screen toward you, tells you when a ruku or a sujud was missed, times each prayer from its takbir to its salam and shows where the time went, and draws each ruku with how far the back was off level; from the side it also looks at the knees, the head and the hands | Android |
 
 ## Layout
 

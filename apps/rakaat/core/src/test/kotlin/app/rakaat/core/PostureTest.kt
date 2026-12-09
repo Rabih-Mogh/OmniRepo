@@ -87,7 +87,6 @@ class PostureTest {
         // Head above it.
         assertEquals(Hint.CUT_OFF, Mannequin.pose(Mannequin.standing, tall = 640f).hint())
         assertEquals(Hint.TOO_FAR, Mannequin.pose(Mannequin.standing, tall = 150f).hint())
-        assertEquals(Hint.FACE_ON, Mannequin.pose(Mannequin.standing, spread = 90f).hint())
         assertEquals(Hint.NOT_STANDING, Mannequin.pose(Mannequin.ruku()).hint())
         // Facing the edge of the picture from close to it.
         assertEquals(Hint.NO_ROOM, Mannequin.pose(Mannequin.standing, feet = 330f).hint())

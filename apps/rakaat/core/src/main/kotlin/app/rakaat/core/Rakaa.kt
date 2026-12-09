@@ -28,21 +28,27 @@ fun Body.figure(forward: Int): Figure {
 }
 
 /**
- * A ruku as it was measured, from the part of it where the back was lowest.
+ * A ruku as it was seen, where the back was lowest. From the side all of it is measured.
+ * From the front, the back or between, only how far the back was off level is, as an
+ * estimate, and how long it was held: the knees, the head and the hands can't be told
+ * from there.
  *
- * @param tilt degrees the shoulders were above level with the hips; negative below level
- * @param knee the angle at the knee, 180 straight; null when the leg wasn't read well
+ * @param tilt degrees the shoulders were above level with the hips, negative below level; null when it couldn't be made out
+ * @param knee the angle at the knee, 180 straight; null when the leg wasn't read well or it wasn't seen from the side
  * @param head degrees the head hung below the line of the back, negative above; null when not read
  * @param reach how far the hand was from the knee, in lengths of the thigh; null when not read
  * @param holdMs the longest the body stayed still in it
+ * @param figure the body as it was, for drawing; null when not seen from the side
+ * @param about whether [tilt] is an estimate, made from somewhere other than the side
  */
 data class Ruku(
-    val tilt: Float,
+    val tilt: Float?,
     val knee: Float?,
     val head: Float?,
     val reach: Float?,
     val holdMs: Long,
-    val figure: Figure,
+    val figure: Figure?,
+    val about: Boolean = false,
 )
 
 /**
@@ -52,8 +58,35 @@ data class Ruku(
  * @param rose whether the body stood straight again between the ruku and the sujud
  * @param sujud the longest the body stayed still in each sujud seen, at most two
  * @param sat whether the body sat up between the two sujud
+ * @param ms how long it took, from standing up for it to the end of its last sujud; 0 when not timed
  */
-data class Rakaa(val ruku: Ruku?, val rose: Boolean, val sujud: List<Long>, val sat: Boolean)
+data class Rakaa(val ruku: Ruku?, val rose: Boolean, val sujud: List<Long>, val sat: Boolean, val ms: Long = 0)
+
+/** What has been seen so far of the rakaa in progress. */
+data class Steps(val ruku: Boolean = false, val sujud: Int = 0, val sat: Boolean = false)
+
+/**
+ * A prayer as it was followed, with its times in the camera's milliseconds.
+ *
+ * @param from the opening takbir, or the first standing when the takbir wasn't seen
+ * @param to the salam, or the last the body was seen when the salam wasn't
+ * @param course the whole of it from [from] to [to], position by position in the order they were taken up
+ */
+data class Followed(
+    val rakaat: List<Rakaa>,
+    val from: Long,
+    val to: Long,
+    val takbir: Boolean,
+    val salam: Boolean,
+    val course: List<Stretch> = emptyList(),
+)
+
+/**
+ * A stretch of a prayer spent in one position, or moving between two.
+ *
+ * @param rakaa which rakaa it was part of, counted from 1; 0 for what is part of none, like the last sitting
+ */
+data class Stretch(val posture: Posture, val ms: Long, val rakaa: Int = 0)
 
 /** The things looked at in a rakaa, in the order they happen. */
 enum class Check { RUKU, BACK, KNEES, HEAD, HANDS, PAUSE, RISE, SUJUD_1, SIT, SUJUD_2 }
@@ -82,9 +115,10 @@ enum class Verdict {
 
 /**
  * What a check found. [value] is the measure behind it: degrees for the back, knees and
- * head, seconds for the pauses, nothing for the rest.
+ * head, seconds for the pauses, nothing for the rest. [about] says that measure is an
+ * estimate.
  */
-data class Note(val check: Check, val verdict: Verdict, val value: Float? = null) {
+data class Note(val check: Check, val verdict: Verdict, val value: Float? = null, val about: Boolean = false) {
     val fault: Boolean get() = verdict != Verdict.GOOD
 }
 
@@ -92,6 +126,9 @@ data class Note(val check: Check, val verdict: Verdict, val value: Float? = null
 object Limits {
     /** Degrees the line from hips to shoulders may be off level in ruku. */
     const val BACK = 20f
+
+    /** The same where the angle is an estimate, which is all it is from anywhere but the side. */
+    const val BACK_ABOUT = 30f
 
     /** Degrees the knees may be bent in ruku. */
     const val KNEES = 25f
@@ -112,13 +149,16 @@ fun Rakaa.notes(): List<Note> = buildList {
     if (ruku == null) {
         add(Note(Check.RUKU, Verdict.MISSING))
     } else {
-        add(
-            when {
-                ruku.tilt > Limits.BACK -> Note(Check.BACK, Verdict.HIGH, ruku.tilt)
-                ruku.tilt < -Limits.BACK -> Note(Check.BACK, Verdict.LOW, -ruku.tilt)
-                else -> Note(Check.BACK, Verdict.GOOD, abs(ruku.tilt))
-            },
-        )
+        ruku.tilt?.let {
+            val limit = if (ruku.about) Limits.BACK_ABOUT else Limits.BACK
+            add(
+                when {
+                    it > limit -> Note(Check.BACK, Verdict.HIGH, it, ruku.about)
+                    it < -limit -> Note(Check.BACK, Verdict.LOW, -it, ruku.about)
+                    else -> Note(Check.BACK, Verdict.GOOD, abs(it), ruku.about)
+                },
+            )
+        }
         ruku.knee?.let {
             val bent = (180f - it).coerceAtLeast(0f)
             add(Note(Check.KNEES, if (bent > Limits.KNEES) Verdict.BENT else Verdict.GOOD, bent))
@@ -147,6 +187,15 @@ fun Rakaa.notes(): List<Note> = buildList {
 
 private fun pause(check: Check, heldMs: Long) =
     Note(check, if (heldMs < Limits.PAUSE_MS) Verdict.SHORT else Verdict.GOOD, heldMs / 1000f)
+
+/**
+ * What this rakaa is short of, out of one ruku and two sujud with a sitting between them:
+ * [Check.RUKU], [Check.SUJUD_2] and [Check.SIT], whichever weren't seen.
+ */
+fun Rakaa.missed(): List<Check> = buildList {
+    if (ruku == null) add(Check.RUKU)
+    if (sujud.size < 2) add(Check.SUJUD_2) else if (!sat) add(Check.SIT)
+}
 
 /** How many notes in a prayer are faults. */
 fun List<Rakaa>.faults(): Int = sumOf { rakaa -> rakaa.notes().count { it.fault } }

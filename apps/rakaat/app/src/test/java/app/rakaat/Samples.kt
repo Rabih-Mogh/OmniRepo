@@ -1,9 +1,11 @@
 package app.rakaat
 
 import app.rakaat.core.Figure
+import app.rakaat.core.Posture
 import app.rakaat.core.Rakaa
 import app.rakaat.core.Ruku
 import app.rakaat.core.Spot
+import app.rakaat.core.Stretch
 import app.rakaat.data.Prayer
 import kotlin.math.cos
 import kotlin.math.sin
@@ -23,20 +25,70 @@ object Samples {
         return Ruku(tilt, 180f - bend, head, reach, holdMs, Figure(ear, shoulder, elbow, wrist, hip, knee, Spot(0f, 0f), Spot(0.41f, -0.1f)))
     }
 
-    private val good = Rakaa(ruku(), rose = true, sujud = listOf(2400, 2100), sat = true)
+    private val good = Rakaa(ruku(), rose = true, sujud = listOf(2400, 2100), sat = true, ms = 88_000)
 
-    /** Four rakaat: one with nothing to note, and three with something. */
-    fun four(startedAt: Long) = Prayer(
-        startedAt = startedAt,
-        lengthMs = 6 * 60_000L + 20_000,
-        rakaat = listOf(
+    /**
+     * A prayer's course made up from its rakaat: each one a standing, its ruku, its sujud
+     * and the sitting between, with a sitting of [sits] seconds after every second rakaa.
+     */
+    private fun course(rakaat: List<Rakaa>, sits: Long = 30): List<Stretch> = buildList {
+        rakaat.forEachIndexed { index, rakaa ->
+            val number = index + 1
+            val steps = buildList {
+                rakaa.ruku?.let {
+                    add(Stretch(Posture.MOVING, 700, number))
+                    add(Stretch(Posture.BOWING, it.holdMs + 800, number))
+                    add(Stretch(Posture.MOVING, 700, number))
+                    if (rakaa.rose) add(Stretch(Posture.STANDING, 1500, number))
+                }
+                add(Stretch(Posture.MOVING, 1200, number))
+                rakaa.sujud.forEachIndexed { at, held ->
+                    if (at > 0) {
+                        add(Stretch(Posture.MOVING, 600, number))
+                        if (rakaa.sat) {
+                            add(Stretch(Posture.SITTING, 1800, number))
+                            add(Stretch(Posture.MOVING, 600, number))
+                        }
+                    }
+                    add(Stretch(Posture.PROSTRATING, held + 600, number))
+                }
+            }
+            add(Stretch(Posture.STANDING, (rakaa.ms - steps.sumOf { it.ms }).coerceAtLeast(3000), number))
+            addAll(steps)
+            if (number % 2 == 0) {
+                add(Stretch(Posture.MOVING, 800))
+                add(Stretch(Posture.SITTING, sits * 1000))
+                if (number < rakaat.size) add(Stretch(Posture.MOVING, 1500))
+            }
+        }
+    }
+
+    /** Four rakaat seen from the side: one with nothing to note, and three with something. */
+    fun four(startedAt: Long): Prayer {
+        val rakaat = listOf(
             good,
-            Rakaa(ruku(tilt = 27f, bend = 33f), rose = true, sujud = listOf(2000, 1900), sat = true),
-            Rakaa(ruku(tilt = -2f, holdMs = 600), rose = false, sujud = listOf(1800, 2200), sat = true),
-            Rakaa(ruku(tilt = 6f, head = 52f), rose = true, sujud = listOf(2600, 700), sat = false),
-        ),
-    )
+            Rakaa(ruku(tilt = 27f, bend = 33f), rose = true, sujud = listOf(2000, 1900), sat = true, ms = 71_000),
+            Rakaa(ruku(tilt = -2f, holdMs = 600), rose = false, sujud = listOf(1800, 2200), sat = true, ms = 64_000),
+            Rakaa(ruku(tilt = 6f, head = 52f), rose = true, sujud = listOf(2600, 700), sat = false, ms = 79_000),
+        )
+        return Prayer(startedAt, 6 * 60_000L + 20_000, rakaat, takbir = true, salam = true, course = course(rakaat))
+    }
 
-    /** Two rakaat with nothing to note. */
+    /**
+     * Three rakaat seen from the front, where the back is an estimate and nothing else of
+     * the ruku is read: the first bowed short of level, the second with no ruku, the third
+     * with one sujud.
+     */
+    fun fromTheFront(startedAt: Long): Prayer {
+        fun seen(tilt: Float) = Ruku(tilt = tilt, knee = null, head = null, reach = null, holdMs = 2100, figure = null, about = true)
+        val rakaat = listOf(
+            Rakaa(seen(38f), rose = true, sujud = listOf(2400, 2100), sat = true, ms = 62_000),
+            Rakaa(null, rose = false, sujud = listOf(2000, 1900), sat = true, ms = 41_000),
+            Rakaa(seen(6f), rose = true, sujud = listOf(2200), sat = false, ms = 48_000),
+        )
+        return Prayer(startedAt, 4 * 60_000L + 5_000, rakaat, takbir = true, salam = false, course = course(rakaat, sits = 75))
+    }
+
+    /** Two rakaat with nothing to note, kept before the course of a prayer was. */
     fun two(startedAt: Long) = Prayer(startedAt, 3 * 60_000L, listOf(good, good.copy(ruku = ruku(tilt = -5f))))
 }
