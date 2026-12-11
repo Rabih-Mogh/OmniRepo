@@ -247,9 +247,15 @@ private fun SettingsScreen() {
     // Three pages on a bar at the bottom. Settings is a list, and each row of it opens a page of its own.
     var tab by rememberSaveable { mutableStateOf(Tab.TODAY) }
     var sub by rememberSaveable { mutableStateOf<SettingsPage?>(null) }
-    // Back leaves a settings page for the list, then any page for today's, then the app.
-    BackHandler(enabled = sub != null || tab != Tab.TODAY) {
-        if (sub != null) sub = null else tab = Tab.TODAY
+    // The year's page is opened from today's and stands in its place until it is left.
+    var year by rememberSaveable { mutableStateOf(false) }
+    // Back leaves the year for today, a settings page for the list, then any page for today's, then the app.
+    BackHandler(enabled = year || sub != null || tab != Tab.TODAY) {
+        when {
+            year -> year = false
+            sub != null -> sub = null
+            else -> tab = Tab.TODAY
+        }
     }
 
     Scaffold(
@@ -263,6 +269,7 @@ private fun SettingsScreen() {
                         onClick = {
                             tab = item
                             sub = null
+                            year = false
                         },
                         icon = {
                             when (item) {
@@ -285,11 +292,11 @@ private fun SettingsScreen() {
         UpdateDialog()
         // One page gives way to the next with a short fade. Each keeps its own place when scrolled.
         AnimatedContent(
-            targetState = tab to sub,
+            targetState = Triple(tab, sub, year),
             transitionSpec = { fadeIn(tween(200, delayMillis = 60)) togetherWith fadeOut(tween(120)) },
             label = "page",
             modifier = Modifier.padding(inner),
-        ) { (shownTab, shownSub) ->
+        ) { (shownTab, shownSub, shownYear) ->
             Column(
                 modifier = Modifier
                     .fillMaxSize()
@@ -307,12 +314,15 @@ private fun SettingsScreen() {
                     })
                 }
                 when {
+                    shownTab == Tab.TODAY && shownYear -> YearPage(settings) { year = false }
+
                     shownTab == Tab.TODAY -> TodayPage(
                         settings, resumeTick, warnings,
                         onSetLocation = {
                             tab = Tab.SETTINGS
                             sub = SettingsPage.LOCATION
                         },
+                        onOpenYear = { year = true },
                     ) { alerts ->
                         // Something was set or changed, not just taken off: it will need to be allowed to notify.
                         if (alerts.any { (time, alert) -> settings.alerts[time] != alert }) askForNotifications()
@@ -795,7 +805,7 @@ private fun SettingsScreen() {
 
 /** A page's name at its top, with an arrow back to the list it was opened from where there is one. */
 @Composable
-private fun PageTitle(title: String, onBack: (() -> Unit)? = null) {
+internal fun PageTitle(title: String, onBack: (() -> Unit)? = null) {
     Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 4.dp)) {
         if (onBack != null) {
             IconButton(onClick = onBack) {

@@ -459,4 +459,20 @@
     <string name="widget_colours">Colours</string>
     <string name="widget_add">Add to the home screen</string>
     <string name="widget_theme_emerald">Emerald: the app\'s own colours</string>
+
+    <!-- The day's band over a whole year -->
+    <string name="year_title">Through the year</string>
+    <!-- On Today's card: opens the page above -->
+    <string name="year_open">Year</string>
+    <string name="calendar_gregorian">Gregorian</string>
+    <string name="calendar_hijri">Hijri</string>
+    <string name="year_previous">Previous year</string>
+    <string name="year_next">Next year</string>
+    <string name="year_chart">Each prayer\'s time on every day of the year, on the clock from midnight to midnight</string>
+    <!-- %1$s the date -->
+    <string name="year_today">Today, %1$s</string>
+    <!-- %1$s a length of time, as in 9 h 56 min -->
+    <string name="year_daylight">Daylight %1$s</string>
+    <string name="year_fast">Fajr to Maghrib %1$s</string>
+    <string name="year_hint">Tap a day, or hold and drag, to see its times.</string>
 </resources>

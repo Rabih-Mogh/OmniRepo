@@ -59,7 +59,7 @@ How it works and its limits:
 
 **The look.** Quiet grey surfaces and one green accent, light when the phone is in light mode and dark in dark mode. The ringing screen is always dark, and the full-screen notice always black. The icon is a mosque's dome seen from above, green on near-black, with a one-colour version for themed icons.
 
-**Pages.** A bar at the bottom has the three pages: **Today**, **Alarm** and **Settings**. The app opens on Today. Back goes from a settings page to the Settings list, from any page to Today, and then leaves the app. One page gives way to the next with a short fade.
+**Pages.** A bar at the bottom has the three pages: **Today**, **Alarm** and **Settings**. The app opens on Today. Back goes from a settings page to the Settings list, from the year's page to Today, from any page to Today, and then leaves the app. One page gives way to the next with a short fade.
 
 - **Today** answers one thing first: which prayer it is and how long it has left. The date and the Hijri date are at the top with tonight's moon beside them, then the page's one filled card, then the day's times, then the moon.
 - **Alarm** has the next alarm on its filled card, the last one, and the settings for the alarm, its sound and its mission, each folded up to a line that says what is set.
@@ -74,7 +74,18 @@ How it works and its limits:
 - where **Asr ends** or **Isha ends** puts a point inside the prayer's time, the band is solid up to that point and hatched after it;
 - the morning between sunrise and Dhuhr, when no prayer's time is on, is a dotted line;
 - under the band are the clock times, each starting at its place and written without AM or PM: when each prayer starts, quietly, and the time the count runs to, which stands out (sunrise during Fajr, and a point chosen inside Asr's or Isha's time, are there as well). A time that would touch the one before it is moved along a little; one that would have to move further than that is left out, but never the one the count runs to. Until 1.121 only that one was there;
-- as the page opens the mark runs from Fajr to now, once. In Arabic the day runs from the right.
+- as the page opens the mark runs from Fajr to now, once. In Arabic the day runs from the right;
+- a tap on the band, or on **Year** at the foot of the card, opens the band over the whole year.
+
+**Through the year.** The page **Year** opens is the day's band with a second dimension: a row for each day of a year, top to bottom, and each prayer's time a ribbon down it, so the way the times move with the seasons can be seen at once. Back returns to Today.
+
+- across the top is the clock from midnight to midnight, not Fajr to Fajr as on the band, so that a time stays in one place from one day to the next. Isha is the two dark edges: the evening on one side and the night until Fajr on the other;
+- the ribbons are one green from its lightest at Dhuhr to its darkest at Isha, the morning between sunrise and Dhuhr is dotted as on the band, and the part of Asr's or Isha's time after a point chosen under **Asr ends** or **Isha ends** is paler;
+- the times are by the clock on the wall, so where the clocks change for summer the ribbons step an hour sideways on that day;
+- **Gregorian** or **Hijri** chooses the year: January to December, or Muharram to Dhu al-Hijjah, whose months slide back through the seasons by about eleven days a year. The arrows step a year back or on, and the months are named down the side. The Hijri year is the calculated one (Umm al-Qura) with the adjustment from **Calculation**, and goes as far as that calendar is tabulated;
+- today's row is drawn as the band itself, set into the chart with **Today** beside it and the mark at now. A tap on any row picks that day, and so does a drag after holding a finger down (a drag without the hold scrolls the page); the picked day is set in the same way, with its date beside it, and the prayers' icons over the clock move to where that day has them;
+- the card under the chart has the picked day: its date in the calendar showing and in the other, when each of the five prayers starts and how long its time runs (to the point chosen for Asr and Isha, otherwise Isha to the next Fajr), the length of daylight from sunrise to sunset, and the time from Fajr to Maghrib;
+- a day on which the sun doesn't rise or set has an empty row. In Arabic the clock runs from the right and the months are on the right.
 
 **Colours and movement.** The app is neutral greys with one emerald accent, light or dark with the phone. Emerald is kept for the current prayer and for what can be changed: section names and titles are in the text's own colour. Each of Today and Alarm has one filled card, emerald by day and a deeper emerald by night. Figures are all one width, so a column of times lines up. Things move only in answer to something: a section opens and closes rather than jumping, its arrow turns, the tint leaves one row of the list for the next as the prayer changes, the verse on a full-screen notice comes up out of the black once, and the green at the foot of the ringing alarm slowly brightens. With the phone's animations turned off these happen at once.
 
@@ -262,7 +273,7 @@ The **Dar al-Fatwa, Lebanon** method follows Lebanon's official Sunni timetable,
 
 ```
 fajr-alarm/
-├── core/   Pure Kotlin/JVM: prayer-time astronomy, alarm planning, sink check logic (unit-tested)
+├── core/   Pure Kotlin/JVM: prayer-time astronomy, alarm planning, the year's rows, sink check logic (unit-tested)
 └── app/    Android app (Kotlin, Jetpack Compose, Material 3)
     ├── alarm/  AlarmScheduler (AlarmManager.setAlarmClock), receivers, ringing service
     ├── data/   SharedPreferences settings, one-shot location
