@@ -62,6 +62,7 @@ import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
@@ -1486,6 +1487,24 @@ class ScreensTest {
         assertTrue(baqarah.zip(kahf).any { (a, b) -> a.turned != b.turned })
         // A leaf is a leaf: none longer than the longest a bough is given, none a speck.
         assertTrue(kahf.all { it.length in 5f..27f && it.width < it.length * 0.3f })
+        // Each of the two boughs round the name divides once, late, and its side branch flows with it: it leaves going nearly the bough's
+        // own way, nowhere turns far from that, and has no leaf where it is still beside the bough.
+        for (surah in listOf(1, 2, 18, 114)) for (boughs in OliveBoughs.grown(surah).take(2)) {
+            assertEquals(2, boughs.size)
+            val (bough, branch) = boughs
+            val foot = branch.line.first()
+            val at = bough.line.indexOfFirst { it.x == foot.x && it.y == foot.y }
+            assertTrue("leaves at $at of ${bough.line.size}", at > bough.line.size * 0.6f && at < bough.line.size * 0.75f)
+            fun way(from: app.recitation.ui.Pt, to: app.recitation.ui.Pt) = Math.toDegrees(kotlin.math.atan2((to.y - from.y).toDouble(), (to.x - from.x).toDouble()))
+            fun off(a: Double, b: Double) = abs((a - b + 540.0) % 360.0 - 180.0)
+            val going = way(bough.line[at - 1], bough.line[at + 1])
+            val turns = (0 until branch.line.size - 1).map { off(way(branch.line[it], branch.line[it + 1]), going) }
+            assertTrue("sets off ${turns.first()}°", turns.first() < 16.0)
+            assertTrue("turns ${turns.max()}°", turns.max() < 28.0)
+            val tip = branch.line.last()
+            assertTrue(branch.leaves.all { kotlin.math.hypot(it.x - foot.x, it.y - foot.y) > 12f })
+            assertTrue(bough.line.all { kotlin.math.hypot(it.x - tip.x, it.y - tip.y) > 14f })
+        }
         // Two boughs go round the name. Where the title's space has more room above the name or below its lines, more come in to fill it;
         // the space is not made larger for them, and where there is no room there are the two alone.
         assertEquals(2, OliveBoughs.boughs(OliveBoughs.Space(name = 42f, lines = 210f, text = 210f, foot = 250f)))
@@ -1508,7 +1527,7 @@ class ScreensTest {
         compose.onNodeWithTag("title-boughs").assertIsDisplayed()
     }
 
-    /** Verses' numbers in every state a wreath has, one figure to three, for the picture. */
+    /** Verses' numbers in every state their bough has, one figure to three, for the picture. */
     @Composable
     private fun Wreaths() = Column(Modifier.padding(24.dp).testTag("wreaths"), verticalArrangement = Arrangement.spacedBy(14.dp)) {
         for ((heard, said) in listOf(false to false, true to false, false to true, true to true)) {
@@ -1528,14 +1547,14 @@ class ScreensTest {
         show("en-day-reader-wreaths") {
             CompositionLocalProvider(app.recitation.ui.LocalKhatmaVerses provides khatma) { Reader(0, playing = false) }
         }
-        // The left sprig is the hearing and the right the reciting; one who cannot see them is told the same.
+        // The bough's leaves are the hearing, its olives and the ring the reciting; one who cannot see them is told the same.
         fun says(verse: Int) = compose.onNodeWithTag("verse-number-$verse").fetchSemanticsNode().config.getOrNull(SemanticsProperties.StateDescription)
         assertEquals("Heard in this khatma", says(1))
         assertEquals("Heard and recited in this khatma", says(2))
         assertEquals("Recited in this khatma", says(3))
         // It is still the verse's number, and still opens the verse's marks.
         compose.onNodeWithTag("verse-number-1").assertContentDescriptionEquals("Verse 1").assertHasClickAction()
-        // Wider than it is tall, for the sprigs; and no taller than the star it took the place of.
+        // Wider than it is tall, for the bough's tip; and no taller than the star it first took the place of.
         val frame = compose.onNodeWithTag("verse-number-1").fetchSemanticsNode().size
         val density = compose.density.density
         assertEquals(38f, frame.height / density, 0.6f)
@@ -1564,8 +1583,8 @@ class ScreensTest {
             compose.waitForIdle()
             val frame = compose.onNodeWithTag("wreath-286-true-true").fetchSemanticsNode().boundsInRoot
             val figures = compose.onAllNodesWithText("286", useUnmergedTree = true).onFirst().fetchSemanticsNode().boundsInRoot
-            // The ring's inside is 26 of the frame's 40 across for three figures; the figures stay clear of its line.
-            val inside = frame.height * 26f / 40f
+            // The ring's inside is 24 of the frame's 42 across for three figures; the figures stay clear of its line.
+            val inside = frame.height * 24f / 42f
             assertTrue("at $text: figures ${figures.width} in $inside", figures.width < inside * 0.92f && figures.height < inside * 0.8f)
         }
     }
@@ -1574,8 +1593,33 @@ class ScreensTest {
     @Config(qualifiers = "ar-rLB-w411dp-h891dp-night-420dpi")
     fun theWreathsByNightInArabic() {
         show("ar-night-verse-wreaths") { Wreaths() }
-        // The sides don't swap: the hearing is still the left sprig.
+        // The bough goes round the same way in Arabic.
         compose.onNodeWithTag("wreaths").assertIsDisplayed()
+    }
+
+    @Test
+    fun eachVersesBoughIsItsOwnAndKeepsToItsPlace() {
+        fun grow(number: Int) = app.recitation.ui.VerseBough.grow(number, number > 99, 1f, 0f, 0f)
+        // Grown from the verse's number: the same every time, and not the next verse's.
+        assertEquals(grow(7).lit.getBounds(), grow(7).lit.getBounds())
+        assertTrue(grow(7).lit.getBounds() != grow(8).lit.getBounds())
+        // Whatever the verse, all of it is inside what it is drawn in: as tall as its reach, and 1.26 of that wide.
+        val tall = app.recitation.ui.VerseBough.REACH / 2
+        val wide = tall * 1.26f
+        for (number in 1..286) {
+            val bough = grow(number)
+            assertTrue("verse $number has ${bough.leaves} leaves", bough.leaves in 16..44)
+            for (shape in listOf(bough.stem, bough.dark, bough.lit, bough.paleDark, bough.paleLit)) {
+                val bounds = shape.getBounds()
+                assertTrue("verse $number: $bounds", bounds.top >= -tall && bounds.bottom <= tall && bounds.left >= -wide && bounds.right <= wide)
+            }
+            for (olive in bough.olives) {
+                assertTrue("verse $number: an olive at ${olive.at}", kotlin.math.abs(olive.at.y) + 2.2f <= tall && kotlin.math.abs(olive.at.x) + 2.2f <= wide)
+            }
+            // Its foot is behind the number: the stem begins inside the ring.
+            val foot = bough.stem.getBounds()
+            assertTrue("verse $number", foot.left < 0f && foot.right > 0f)
+        }
     }
 
     @Test
@@ -1745,14 +1789,14 @@ class ScreensTest {
         }
         // Not playing: the recitation waits for the reader. The bar says which verses it will recite.
         compose.onNodeWithContentDescription("Play").assertIsDisplayed()
-        compose.onNodeWithContentDescription("Verses 2 – 4").assertIsDisplayed()
+        compose.onNodeWithContentDescription("What to play: Verses 2 – 4").assertIsDisplayed()
         // Choosing them is in the surah's menu, which says which are chosen; from there the chooser opens.
         compose.onNodeWithContentDescription("Reading settings").performClick()
         compose.waitForIdle()
         compose.onAllNodes(isRoot()).onLast().captureRoboImage("build/screens/en-day-reader-menu-range.png")
         compose.onNodeWithText("2 – 4").assertIsDisplayed()
         // (The chooser itself isn't opened here: its slider, inside a dialog, never comes to rest under these tests.)
-        compose.onNodeWithText("Which verses to recite").assertHasClickAction()
+        compose.onNodeWithText("What to play").assertHasClickAction()
     }
 
     @Test
@@ -1875,10 +1919,10 @@ class ScreensTest {
     }
 
     @Composable
-    private fun HalfHeardReader(positionMs: Int, listening: Boolean = true, speed: Float = 0f, sketch: IntArray? = null, listeningAt: Int = -1, playing: Boolean = true, onSeek: (Int) -> Unit = {}) = ReaderContent(
+    private fun HalfHeardReader(positionMs: Int, listening: Boolean = true, speed: Float = 0f, sketch: IntArray? = null, listeningAt: Int = -1, playing: Boolean = true, onSeek: (Int) -> Unit = {}, onPlayPause: () -> Unit = {}) = ReaderContent(
         reading = Reading(1, fatihah, track.copy(ready = false, playable = true, wanted = listening), timingsSoFar(words = 8, heardMs = 8_000).sketched(sketch)),
         showMeanings = true, playing = playing, position = { positionMs }, duration = 74_000,
-        onBack = {}, onMeanings = {}, onPlayPause = {}, onSeek = onSeek, listening = listening, speed = speed, listeningAt = listeningAt,
+        onBack = {}, onMeanings = {}, onPlayPause = onPlayPause, onSeek = onSeek, listening = listening, speed = speed, listeningAt = listeningAt,
     )
 
     @Test
@@ -1923,13 +1967,43 @@ class ScreensTest {
         compose.onNodeWithContentDescription("Listening · 1.3× as fast as it plays").assertIsDisplayed()
         compose.onNodeWithText("1.3×").assertIsDisplayed()
         compose.onNodeWithText("Still listening to this recording: words light up as far as 0:08.").assertDoesNotExist()
-        // A word that has a place can be jumped to; one the listening hasn't reached can't yet.
+        // A tap on a word moves nothing: it is a tap on its verse, as when a finger lands on a word while reading.
         compose.onNodeWithText("ٱلْحَمْدُ", useUnmergedTree = true).performClick()
+        assertTrue(sought == null)
+        // Held, a word that has a place is recited from; one the listening hasn't reached can't be yet.
+        compose.onNodeWithText("ٱلْحَمْدُ", useUnmergedTree = true).performTouchInput { longClick() }
         assertTrue(sought == 4_000)
         sought = null
-        compose.onNodeWithText("مَـٰلِكِ", useUnmergedTree = true).performClick()
+        compose.onNodeWithText("مَـٰلِكِ", useUnmergedTree = true).performTouchInput { longClick() }
         compose.onNodeWithContentDescription("Next verse").performClick()
         assertTrue(sought == null)
+    }
+
+    @Test
+    @Config(qualifiers = "en-rUS-w411dp-h891dp-420dpi")
+    fun aWordIsRecitedFromWhenItIsHeldAndNotWhenItIsTapped() {
+        // Paused in the second verse, with the first two verses placed.
+        var sought: Int? = null
+        var pressed = 0
+        show("en-day-reader-word-tapped") { HalfHeardReader(6_500, playing = false, onSeek = { sought = it }, onPlayPause = { pressed++ }) }
+        // A tap opens the verse's translation and leaves the recitation where it is, and paused.
+        compose.onNodeWithText("ٱلْحَمْدُ", useUnmergedTree = true).performClick()
+        compose.waitForIdle()
+        assertTrue(sought == null && pressed == 0)
+        compose.onNodeWithText("[All] praise is [due] to Allah", substring = true).assertExists()
+        // A finger that moves off while it is down is scrolling the page, not holding the word.
+        compose.onNodeWithText("ٱلْحَمْدُ", useUnmergedTree = true).performTouchInput {
+            down(center)
+            moveBy(androidx.compose.ui.geometry.Offset(0f, -120f))
+            advanceEventTime(900)
+            up()
+        }
+        compose.waitForIdle()
+        assertTrue(sought == null && pressed == 0)
+        // Held still, the recitation goes to the word and plays from it.
+        compose.onNodeWithText("ٱلْحَمْدُ", useUnmergedTree = true).performTouchInput { longClick() }
+        compose.waitForIdle()
+        assertTrue(sought == 4_000 && pressed == 1)
     }
 
     @Test
@@ -2231,8 +2305,13 @@ class ScreensTest {
                 range = 0..6, onRange = { chosen = it },
             )
         }
-        // Recite from the third verse: the recitation goes to its first word (the ninth, a second a word) and starts.
-        compose.onAllNodesWithContentDescription("Recite from this verse")[2].performClick()
+        // A verse has no play button of its own: reciting from it is under its third button. From the third verse,
+        // the recitation goes to its first word (the ninth, a second a word) and starts.
+        compose.onAllNodesWithContentDescription("Recite from this verse").assertCountEquals(0)
+        compose.onNodeWithContentDescription("More for verse 3").performClick()
+        compose.waitForIdle()
+        compose.onNodeWithText("Recite from this verse").performClick()
+        compose.waitForIdle()
         assertTrue("sought $sought, started $started", sought == 8_000 && started == 1)
         // The bookmark opens the verse's pins and collections; it says so when the verse is already kept.
         compose.onAllNodesWithContentDescription("Pins and collections")[0].performClick()
@@ -2273,8 +2352,11 @@ class ScreensTest {
                 )
             }
         }
-        compose.onAllNodesWithContentDescription("Recite from this verse").assertCountEquals(0)
         compose.onAllNodesWithContentDescription("Pins and collections")[0].assertIsDisplayed()
+        compose.onNodeWithContentDescription("More for verse 2").performClick()
+        compose.waitForIdle()
+        compose.onNodeWithText("Copy verse").assertIsDisplayed()
+        compose.onAllNodesWithText("Recite from this verse").assertCountEquals(0)
     }
 
     @Test

@@ -103,6 +103,16 @@ object Settings {
 
     fun setAppearance(context: Context, appearance: Appearance) = store(context).edit().putString("appearance", appearance.key).apply()
 
+    /** Whether the recitation stops when a surah's recording ends, rather than going on to the playlist's next. */
+    fun stopAtEnd(context: Context): Boolean = store(context).getBoolean("stop_at_end", false)
+
+    fun setStopAtEnd(context: Context, stop: Boolean) = store(context).edit().putBoolean("stop_at_end", stop).apply()
+
+    /** Whether the reader has been told, once, that holding the play button opens what to play. */
+    fun holdHintSeen(context: Context): Boolean = store(context).getBoolean("hold_hint_seen", false)
+
+    fun setHoldHintSeen(context: Context) = store(context).edit().putBoolean("hold_hint_seen", true).apply()
+
     /** Whether the user paused the downloads. Paused work isn't picked up again until they say so. */
     fun paused(context: Context): Boolean = store(context).getBoolean("paused", false)
 

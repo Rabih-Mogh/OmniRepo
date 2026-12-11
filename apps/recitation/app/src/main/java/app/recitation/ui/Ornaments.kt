@@ -1,5 +1,17 @@
 package app.recitation.ui
 
+import android.graphics.BlurMaskFilter
+import android.graphics.Paint
+import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.ClipOp
+import androidx.compose.ui.graphics.asAndroidPath
+import androidx.compose.ui.graphics.drawscope.clipPath
+import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.graphics.nativeCanvas
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.ui.graphics.StrokeCap
@@ -113,14 +125,18 @@ fun StarNumber(
 }
 
 /**
- * A verse's number in an olive wreath: the number in a ring, with a sprig of four leaves up
- * each side of it. The sprig on the left turns gold once the verse has been [heard] in this
- * khatma, the one on the right once it has been [said] to the phone; until then each is a
- * faint outline. The ring is solid inside, in [ground], and a little wider for a number of
- * three figures, which is set a little smaller. (Until 1.125 it was the star of the run of
- * days, which a number of three figures crowded and which said nothing of the verse.)
+ * A verse's number with an olive bough round it ([VerseBough]): the number in a fine ring,
+ * and one bough that comes out from behind it, goes once round and draws away, with three
+ * olives hanging from it. Until something has been done with the verse in this khatma the
+ * bough is a ghost of itself, in [mist], the tint of the boughs behind a surah's name. Its
+ * leaves come up in soft gold ([gilt]) once the verse has been [heard]; its olives, and the
+ * ring in [gold], once it has been [said] to the phone. (Until 1.125 the number was in the
+ * star of the run of days; until 1.131 in a wreath of two sprigs, the left for hearing and
+ * the right for reciting.)
  *
- * It is [size] tall and about a quarter wider than that. The sides don't swap in Arabic.
+ * It is [size] tall and about a quarter wider than that, and is the same in Arabic. On a
+ * [ground] that is no colour at all the bough is cut away where the number stands; on any
+ * other, that ground comes up softly through the leaves.
  */
 @Composable
 fun VerseNumber(
@@ -132,68 +148,101 @@ fun VerseNumber(
     color: Color = MaterialTheme.colorScheme.primary,
     ground: Color = MaterialTheme.colorScheme.background,
     ink: Color = MaterialTheme.colorScheme.onSurface,
-    faint: Color = MaterialTheme.colorScheme.outline.copy(alpha = 0.75f),
     gold: Color = gilding(),
+    mist: BoughTints = boughMist(),
+    gilt: BoughTints = boughGilt(),
 ) {
     val long = number > 99
-    val lit = floatArrayOf(
-        animateFloatAsState(if (heard) 1f else 0f, tween(Motion.SLOW), label = "heard").value,
-        animateFloatAsState(if (said) 1f else 0f, tween(Motion.SLOW), label = "said").value,
-    )
+    val heardBy = animateFloatAsState(if (heard) 1f else 0f, tween(Motion.SLOW), label = "heard")
+    val saidBy = animateFloatAsState(if (said) 1f else 0f, tween(Motion.SLOW), label = "said")
+    // By night, and on a band of colour, the shade is stronger and the light on an olive weaker.
+    val dark = (if (ground.alpha > 0f) ground else MaterialTheme.colorScheme.background).luminance() < 0.5f
     Box(modifier.size(size * WREATH_WIDE, size), contentAlignment = Alignment.Center) {
-        Canvas(Modifier.size(size * WREATH_WIDE, size)) {
-            val unit = this.size.height / 40f
-            val cx = this.size.width / 2
-            val cy = this.size.height / 2
-            val ring = (if (long) 13.8f else 12.8f) * unit
-            val stem = ring + 2.4f * unit
-            for ((k, side) in floatArrayOf(-1f, 1f).withIndex()) {
-                val line = lerp(faint, gold, lit[k])
-                // The stem follows the ring, from just off the bottom to two thirds of the way up the side.
-                drawArc(
-                    line, if (side < 0) 98f else 82f, side * -112f, false,
-                    Offset(cx - stem, cy - stem), Size(stem * 2, stem * 2), style = Stroke(0.9f * unit, cap = StrokeCap.Round),
-                )
-                for ((n, at) in WREATH_LEAVES.withIndex()) {
-                    val a = Math.toRadians(at.toDouble())
-                    val sin = kotlin.math.sin(a).toFloat()
-                    val cos = kotlin.math.cos(a).toFloat()
-                    // Each leaf leans out from the way the stem is going, by the same angle.
-                    val dx = side * (LEAN_COS * cos + LEAN_SIN * sin)
-                    val dy = -LEAN_COS * sin + LEAN_SIN * cos
-                    val turned = Math.toDegrees(kotlin.math.atan2(dx.toDouble(), -dy.toDouble())).toFloat()
-                    val leaf = petalOf(cx + side * stem * sin, cy + stem * cos, turned, 0f, (8.4f - n * 0.6f) * unit, 0.4f)
-                    drawPath(leaf, lerp(ground, gold, lit[k]))
-                    drawPath(leaf, line, style = Stroke(1f * unit, join = StrokeJoin.Round))
+        Box(
+            Modifier.size(size * WREATH_WIDE, size).drawWithCache {
+                val unit = this.size.height / VerseBough.REACH
+                val middle = Offset(this.size.width / 2, this.size.height / 2)
+                val ring = VerseBough.ring(long) * unit
+                val bough = VerseBough.grow(number, long, unit, middle.x, middle.y)
+                val far = bough.far.asAndroidPath()
+                val shade = bough.shade.asAndroidPath()
+                fun soft(by: Float) = Paint(Paint.ANTI_ALIAS_FLAG).apply { maskFilter = BlurMaskFilter(by * unit, BlurMaskFilter.Blur.NORMAL) }
+                val farPaint = soft(1f)
+                val shadePaint = soft(0.55f)
+                val edgePaint = soft(0.7f)
+                val glowPaint = soft(0.55f).apply { style = Paint.Style.STROKE }
+                val window = Path().apply { addOval(Rect(middle, ring)) }
+                onDrawBehind {
+                    val leaves = mist.toward(gilt, heardBy.value)
+                    val fruit = mist.toward(gilt, saidBy.value)
+                    val line = lerp(color, gold, saidBy.value)
+                    val wide = (1.1f + 0.6f * saidBy.value) * unit
+                    fun bough() {
+                        drawIntoCanvas {
+                            it.nativeCanvas.drawPath(far, farPaint.apply { this.color = leaves.back.copy(alpha = 0.8f).toArgb() })
+                            it.nativeCanvas.drawPath(shade, shadePaint.apply { this.color = leaves.deep.copy(alpha = if (dark) 0.7f else 0.5f).toArgb() })
+                        }
+                        drawPath(bough.stem, leaves.deep)
+                        drawPath(bough.dark, leaves.deep, alpha = 0.96f)
+                        drawPath(bough.lit, leaves.leaf, alpha = 0.96f)
+                        drawPath(bough.paleDark, leaves.leaf, alpha = 0.96f)
+                        drawPath(bough.paleLit, leaves.pale, alpha = 0.96f)
+                        drawPath(bough.ribs, leaves.pale, alpha = 0.8f, style = Stroke(0.2f * unit, cap = StrokeCap.Round))
+                    }
+                    if (ground.alpha > 0f) {
+                        bough()
+                        // The number's ground comes up through the leaves softly, not as a cut.
+                        drawIntoCanvas { it.nativeCanvas.drawCircle(middle.x, middle.y, ring + 0.5f * unit, edgePaint.apply { this.color = ground.toArgb() }) }
+                        drawCircle(ground, ring - 0.3f * unit, middle)
+                    } else {
+                        clipPath(window, ClipOp.Difference) { bough() }
+                    }
+                    for (olive in bough.olives) {
+                        drawPath(
+                            Path().apply { moveTo(olive.from.x, olive.from.y); quadraticBezierTo(olive.by.x, olive.by.y, olive.to.x, olive.to.y) },
+                            fruit.deep, style = Stroke(0.4f * unit, cap = StrokeCap.Round),
+                        )
+                        rotate(olive.turned, olive.at) {
+                            drawOval(
+                                Brush.radialGradient(
+                                    0f to fruit.pale, 0.55f to fruit.leaf, 1f to fruit.deep,
+                                    center = olive.at + Offset(-0.48f * unit, -0.88f * unit), radius = 3.3f * unit,
+                                ),
+                                olive.at - Offset(1.7f * unit, 2.2f * unit), Size(3.4f * unit, 4.4f * unit),
+                            )
+                            // The light on it.
+                            if (ground.alpha > 0f) drawOval(ground, olive.at + Offset(-1f * unit, -1.5f * unit), Size(0.9f * unit, 1.4f * unit), alpha = if (dark) 0.25f else 0.55f)
+                        }
+                    }
+                    // Recited: the ring is gold, with a little of its light round it.
+                    if (saidBy.value > 0f) {
+                        drawIntoCanvas {
+                            it.nativeCanvas.drawCircle(middle.x, middle.y, ring, glowPaint.apply { strokeWidth = wide + 1.6f * unit; this.color = line.copy(alpha = 0.28f * saidBy.value).toArgb() })
+                        }
+                    }
+                    drawCircle(line, ring, middle, style = Stroke(wide))
                 }
-            }
-            drawCircle(ground, ring, Offset(cx, cy))
-            drawCircle(color, ring, Offset(cx, cy), style = Stroke(1.4f * unit))
-        }
-        // The frame doesn't grow with the reader's text size, so the number grows only a little with it,
+            },
+        )
+        // The bough doesn't grow with the reader's text size, so the number grows only a little with it,
         // and three figures, which fill the ring as they are, not at all.
         val density = LocalDensity.current
-        val figures = (if (long) 11f else 12.5f) * (size.value / 38f) * density.fontScale.coerceIn(1f, if (long) 1f else 1.15f)
+        val figures = (if (long) 10f else 11.3f) * (size.value / 38f) * density.fontScale.coerceIn(1f, if (long) 1f else 1.12f)
         Text(
             stringResource(R.string.number, number),
             // (The line is as tall as the figures ask for, not as the text size would have it, so they stay in the ring's middle.)
             style = MaterialTheme.typography.labelMedium.copy(
                 fontWeight = FontWeight.Bold, fontSize = with(density) { figures.dp.toSp() }, lineHeight = with(density) { (figures * 1.25f).dp.toSp() },
+                // (Nor does the room between the figures grow with the text size: the ring is closer round them than the wreath's was.)
+                letterSpacing = with(density) { 0.3.dp.toSp() },
             ),
             color = ink, maxLines = 1, softWrap = false,
         )
     }
 }
 
-/** How wide a verse's wreath is against its height. */
+/** How wide a verse's bough is drawn against its height. */
 private const val WREATH_WIDE = 1.26f
-
-/** Where the leaves of a sprig stand on its stem, in degrees round the ring from straight down. */
-private val WREATH_LEAVES = floatArrayOf(24f, 52f, 80f, 108f)
-
-/** How far a leaf leans out from its stem: 40 degrees. */
-private const val LEAN_COS = 0.766f
-private const val LEAN_SIN = 0.643f
 
 /** How far the star's points reach in a verse's number, as a part of the whole flower. */
 private const val STAR_OF_FLOWER = 0.78f
