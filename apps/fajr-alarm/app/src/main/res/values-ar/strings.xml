@@ -482,4 +482,16 @@
     <string name="widget_colours">الألوان</string>
     <string name="widget_add">الإضافة إلى الشاشة الرئيسية</string>
     <string name="widget_theme_emerald">زمرّدي: ألوان التطبيق نفسها</string>
+
+    <string name="year_title">على مدار السنة</string>
+    <string name="year_open">السنة</string>
+    <string name="calendar_gregorian">ميلادي</string>
+    <string name="calendar_hijri">هجري</string>
+    <string name="year_previous">السنة السابقة</string>
+    <string name="year_next">السنة التالية</string>
+    <string name="year_chart">وقت كل صلاة في كل يوم من السنة، على الساعة من منتصف الليل إلى منتصف الليل</string>
+    <string name="year_today">اليوم، %1$s</string>
+    <string name="year_daylight">النهار %1$s</string>
+    <string name="year_fast">من الفجر إلى المغرب %1$s</string>
+    <string name="year_hint">انقر يوماً، أو اضغط مطوّلاً واسحب، لترى أوقاته.</string>
 </resources>

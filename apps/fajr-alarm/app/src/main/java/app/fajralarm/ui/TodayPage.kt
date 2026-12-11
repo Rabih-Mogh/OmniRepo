@@ -4,6 +4,7 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -14,6 +15,9 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -43,6 +47,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -80,6 +85,7 @@ internal fun TodayPage(
     tick: Int,
     warnings: @Composable () -> Unit,
     onSetLocation: () -> Unit,
+    onOpenYear: () -> Unit,
     onAlertsChange: (Map<PrayerTime, PrayerAlert>) -> Unit,
 ) {
     var now by remember(tick) { mutableStateOf(ZonedDateTime.now()) }
@@ -96,7 +102,7 @@ internal fun TodayPage(
     warnings()
     when {
         state != null -> {
-            NowCard(state, now)
+            NowCard(state, now, onOpenYear)
             PrayerTimesCard(state, now, settings, onAlertsChange)
         }
         params == null -> Section(title = null) {
@@ -151,7 +157,7 @@ private fun DateHeader(now: ZonedDateTime, state: PrayerNow?, settings: AlarmSet
  * band with now marked on it. With no prayer current it counts to the next one's start.
  */
 @Composable
-private fun NowCard(state: PrayerNow, now: ZonedDateTime) {
+private fun NowCard(state: PrayerNow, now: ZonedDateTime, onOpenYear: () -> Unit) {
     val context = LocalContext.current
     val hero = heroColors()
     val current = state.current
@@ -183,14 +189,35 @@ private fun NowCard(state: PrayerNow, now: ZonedDateTime) {
                 color = hero.content.copy(alpha = 0.86f),
             )
         }
-        if (band != null) DayBandView(band, now, (ends.takeIf { current != null } ?: state.next.at), hero)
-        if (current != null) {
+        if (band != null) DayBandView(band, now, (ends.takeIf { current != null } ?: state.next.at), hero, onOpenYear)
+        // The last line: what comes next, when a prayer's time is on, and the way to the band over the whole year.
+        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth().padding(top = 6.dp)) {
             Text(
-                stringResource(R.string.next_prayer, stringResource(state.next.label), state.next.at.clockTime(context)),
+                if (current != null) {
+                    stringResource(R.string.next_prayer, stringResource(state.next.label), state.next.at.clockTime(context))
+                } else {
+                    ""
+                },
                 style = MaterialTheme.typography.bodyMedium,
                 color = hero.content.copy(alpha = 0.86f),
-                modifier = Modifier.padding(top = 8.dp),
+                modifier = Modifier.weight(1f),
             )
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier
+                    .clip(CircleShape)
+                    .background(hero.content.copy(alpha = 0.14f))
+                    .clickable(role = Role.Button, onClickLabel = stringResource(R.string.year_title), onClick = onOpenYear)
+                    .padding(start = 12.dp, end = 6.dp, top = 5.dp, bottom = 5.dp),
+            ) {
+                Text(stringResource(R.string.year_open), style = MaterialTheme.typography.labelLarge, color = hero.content)
+                Icon(
+                    Icons.AutoMirrored.Rounded.KeyboardArrowRight,
+                    contentDescription = null,
+                    tint = hero.content,
+                    modifier = Modifier.size(18.dp),
+                )
+            }
         }
     }
 }
@@ -207,10 +234,11 @@ private val BAND_THICKNESS = 8.dp
  * prayer's time is on, is a dotted line. Under the band are the clock times, each starting
  * at its place: when each prayer starts, quietly, and the one the count runs [until],
  * which stands out. One that would crowd the one before it is moved along a little or
- * left out. In Arabic the day runs from the right.
+ * left out. In Arabic the day runs from the right. A tap on it opens the band over the
+ * whole year ([onOpenYear]).
  */
 @Composable
-private fun DayBandView(band: DayBand, now: ZonedDateTime, until: ZonedDateTime, hero: HeroColors) {
+private fun DayBandView(band: DayBand, now: ZonedDateTime, until: ZonedDateTime, hero: HeroColors, onOpenYear: () -> Unit) {
     val context = LocalContext.current
     val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
     val ink = hero.content
@@ -221,7 +249,15 @@ private fun DayBandView(band: DayBand, now: ZonedDateTime, until: ZonedDateTime,
     LaunchedEffect(target) { mark.animateTo(target, tween(700)) }
     val description = stringResource(R.string.day_band)
 
-    Column(Modifier.fillMaxWidth().padding(top = 16.dp).semantics { contentDescription = description }) {
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .padding(top = 10.dp)
+            .clip(MaterialTheme.shapes.small)
+            .clickable(onClickLabel = stringResource(R.string.year_title), onClick = onOpenYear)
+            .padding(top = 6.dp, bottom = 2.dp)
+            .semantics { contentDescription = description },
+    ) {
         BoxWithConstraints(Modifier.fillMaxWidth().height(BAND_ICON)) {
             // Each icon stands where its prayer starts, moved along only as far as it takes to clear the one before.
             var edge = 0.dp

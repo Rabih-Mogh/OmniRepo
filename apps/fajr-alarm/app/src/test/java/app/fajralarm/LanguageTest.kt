@@ -2,7 +2,14 @@ package app.fajralarm
 
 import android.app.Activity
 import android.content.Context
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.click
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.unit.dp
+import java.time.LocalDate
+import java.time.chrono.HijrahDate
+import java.time.temporal.ChronoField
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
@@ -353,6 +360,83 @@ class LanguageTest {
         open<SinkSetupActivity>("ar-sink-test") {
             compose.onNodeWithText("اختبار كشف المغسلة").assertIsDisplayed()
             compose.onAllNodesWithText("تم").onFirst().assertIsDisplayed()
+        }
+    }
+
+    @Test
+    @Config(qualifiers = "en-rUS-w411dp-h1100dp-420dpi")
+    fun yearPage() {
+        val chart = "Each prayer's time on every day of the year, on the clock from midnight to midnight"
+        // Opened from Today's card: this year by the Gregorian calendar, with today picked.
+        open<MainActivity>("en-year") {
+            compose.onNodeWithText("Year").performClick()
+            compose.waitForIdle()
+            compose.onNodeWithText("Through the year").assertIsDisplayed()
+            compose.onNodeWithText(LocalDate.now().year.toString()).assertIsDisplayed()
+            compose.onNodeWithText("Today, ", substring = true).assertIsDisplayed()
+            compose.onNodeWithText("Daylight", substring = true).assertIsDisplayed()
+            compose.onNodeWithText("Fajr to Maghrib", substring = true).assertIsDisplayed()
+            compose.onNodeWithContentDescription(chart).assertIsDisplayed()
+        }
+        // A tap on a row picks its day: one near the foot of the year is in December, one near its head in January.
+        open<MainActivity>("en-year-picked") {
+            compose.onNodeWithText("Year").performClick()
+            compose.waitForIdle()
+            compose.onNodeWithContentDescription(chart).performTouchInput { click(Offset(centerX, height - 20.dp.toPx())) }
+            compose.waitForIdle()
+            compose.onNodeWithText(" Dec ", substring = true).assertIsDisplayed()
+            compose.onNodeWithContentDescription(chart).performTouchInput { click(Offset(centerX, 60.dp.toPx())) }
+            compose.waitForIdle()
+            compose.onNodeWithText(" Jan ", substring = true).assertIsDisplayed()
+            // A step back is the year before, and the same day of it.
+            compose.onNodeWithContentDescription("Previous year").performClick()
+            compose.waitForIdle()
+            compose.onNodeWithText((LocalDate.now().year - 1).toString()).assertIsDisplayed()
+            compose.onNodeWithText(" Jan ${LocalDate.now().year - 1}", substring = true).assertIsDisplayed()
+        }
+        // Back is today's page again.
+        open<MainActivity>("en-main-after-year") {
+            compose.onNodeWithText("Year").performClick()
+            compose.waitForIdle()
+            compose.onNodeWithContentDescription("Back").performClick()
+            compose.waitForIdle()
+            compose.onNodeWithText("Moon").assertIsDisplayed()
+        }
+    }
+
+    @Test
+    @Config(qualifiers = "en-rUS-w411dp-h1100dp-night-420dpi")
+    fun yearPageByTheHijriCalendar() {
+        open<MainActivity>("en-year-hijri-dark") {
+            compose.onNodeWithText("Year").performClick()
+            compose.waitForIdle()
+            compose.onNodeWithText("Hijri").performClick()
+            compose.waitForIdle()
+            // The Hijri year today is in, and today's date by it first.
+            val year = HijrahDate.from(LocalDate.now()).get(ChronoField.YEAR)
+            compose.onNodeWithText(year.toString()).assertIsDisplayed()
+            compose.onNodeWithText("Today, ", substring = true).assertIsDisplayed()
+        }
+    }
+
+    @Test
+    @Config(qualifiers = "ar-rLB-w411dp-h1100dp-420dpi")
+    fun yearPageInArabic() {
+        open<MainActivity>("ar-year") {
+            compose.onNodeWithText("السنة").performClick()
+            compose.waitForIdle()
+            compose.onNodeWithText("على مدار السنة").assertIsDisplayed()
+            compose.onNodeWithText("ميلادي").assertIsDisplayed()
+            compose.onNodeWithText("النهار", substring = true).assertIsDisplayed()
+            compose.onNodeWithText("من الفجر إلى المغرب", substring = true).assertIsDisplayed()
+            assertTrue(startsFromTheRight("على مدار السنة"))
+        }
+        open<MainActivity>("ar-year-hijri") {
+            compose.onNodeWithText("السنة").performClick()
+            compose.waitForIdle()
+            compose.onNodeWithText("هجري").performClick()
+            compose.waitForIdle()
+            compose.onNodeWithText("اليوم، ", substring = true).assertIsDisplayed()
         }
     }
 
