@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Duha: the whole sun out, still low, resting on the dome's left shoulder, its light round it except toward the dome. The dome is filled, the sun is an outline and its light is short strokes. White, to be tinted where it is shown. -->
+<!-- Duha: the whole sun out, still low, resting on the dome's left shoulder, its light round it except toward the dome. The dome is filled and on top; the sun is an outline that stops at the dome's edge and its light is short strokes. Drawn large, with its weight in the middle of the square. White, to be tinted where it is shown. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="24dp"
     android:height="24dp"
@@ -7,10 +7,10 @@
     android:viewportHeight="24">
     <!-- The app icon's dome and its wall, drawn on the launcher's grid of 108 and brought down to this one -->
     <group
-        android:scaleX="0.23"
-        android:scaleY="0.23"
-        android:translateX="-0.42"
-        android:translateY="2.657">
+        android:scaleX="0.29"
+        android:scaleY="0.29"
+        android:translateX="-1.021"
+        android:translateY="-3.907">
         <path
             android:fillColor="#FFFFFFFF"
             android:pathData="M32.06,65.7 L32.06,71.2 A21.94,15.51 0 0 0 75.94,71.2 L75.94,65.7 A21.94,15.51 0 0 1 32.06,65.7 Z" />
@@ -20,18 +20,16 @@
     </group>
     <!-- The pole -->
     <path
-        android:pathData="M12,12.3 V10.9"
-        android:strokeColor="#FFFFFFFF"
-        android:strokeLineCap="round"
-        android:strokeWidth="1.3" />
-    <path
-        android:pathData="M4.1,11.2 a2.6,2.6 0 1,0 5.2,0 a2.6,2.6 0 1,0 -5.2,0 Z"
-        android:strokeColor="#FFFFFFFF"
-        android:strokeLineCap="round"
-        android:strokeWidth="1.7" />
-    <path
-        android:pathData="M9.95,7.95 L10.8,7.1 M6.7,6.6 L6.7,5.4 M3.45,7.95 L2.6,7.1 M2.1,11.2 L0.9,11.2 M3.45,14.45 L2.6,15.3"
+        android:pathData="M14.64,8.24 V6.64"
         android:strokeColor="#FFFFFFFF"
         android:strokeLineCap="round"
         android:strokeWidth="1.6" />
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M11.06,9.15 L11.15,9.08 L11.25,9.01 L11.35,8.93 L11.48,8.84 L11.62,8.74 L11.8,8.63 L12.03,8.5 L12.35,8.35 L12.92,8.12 L12.95,7.97 L12.91,7.82 L12.88,7.68 L12.83,7.54 L12.79,7.4 L12.73,7.27 L12.68,7.13 L12.61,7 L12.55,6.87 L12.48,6.74 L12.4,6.61 L12.32,6.49 L12.24,6.37 L12.15,6.25 L12.06,6.14 L11.96,6.03 L11.86,5.92 L11.76,5.82 L11.65,5.72 L11.54,5.62 L11.42,5.53 L11.31,5.44 L11.19,5.36 L11.06,5.28 L10.94,5.2 L10.81,5.13 L10.68,5.06 L10.55,5 L10.41,4.94 L10.28,4.89 L10.14,4.84 L10,4.8 L9.86,4.76 L9.71,4.73 L9.57,4.7 L9.42,4.68 L9.28,4.66 L9.13,4.65 L8.99,4.64 L8.84,4.64 L8.69,4.64 L8.55,4.65 L8.4,4.66 L8.25,4.68 L8.11,4.7 L7.97,4.73 L7.82,4.76 L7.68,4.8 L7.54,4.84 L7.4,4.89 L7.27,4.94 L7.13,5 L7,5.06 L6.87,5.13 L6.74,5.2 L6.61,5.28 L6.49,5.36 L6.37,5.44 L6.25,5.53 L6.14,5.62 L6.03,5.72 L5.92,5.82 L5.82,5.92 L5.72,6.03 L5.62,6.14 L5.53,6.25 L5.44,6.37 L5.36,6.49 L5.28,6.61 L5.2,6.74 L5.13,6.87 L5.06,7 L5,7.13 L4.94,7.27 L4.89,7.4 L4.84,7.54 L4.8,7.68 L4.76,7.82 L4.73,7.97 L4.7,8.11 L4.68,8.25 L4.66,8.4 L4.65,8.55 L4.64,8.69 L4.64,8.84 L4.64,8.99 L4.65,9.13 L4.66,9.28 L4.68,9.42 L4.7,9.57 L4.73,9.71 L4.76,9.86 L4.8,10 L4.84,10.14 L4.89,10.28 L4.94,10.41 L5,10.55 L5.06,10.68 L5.13,10.81 L5.2,10.94 L5.28,11.06 L5.36,11.19 L5.44,11.31 L5.53,11.42 L5.62,11.54 L5.72,11.65 L5.82,11.76 L5.92,11.86 L6.03,11.96 L6.14,12.06 L6.25,12.15 L6.37,12.24 L6.49,12.32 L6.61,12.4 L6.74,12.48 L6.87,12.55 L7,12.61 L7.13,12.68 L7.27,12.73 L7.4,12.79 L7.54,12.83 L7.68,12.88 L7.82,12.91 L7.97,12.95 L8.11,12.98 L8.25,13 L8.4,13.02 L8.55,13.03 L8.69,13.04 L8.84,12.85 L8.96,12.35 L9.06,12.04 L9.15,11.8 L9.23,11.6 L9.3,11.45 L9.36,11.31 L9.42,11.19 L9.48,11.08 L9.53,10.98 L9.52,10.93 L9.45,10.95 L9.37,10.97 L9.3,10.99 L9.22,11.01 L9.15,11.02 L9.07,11.03 L8.99,11.03 L8.92,11.04 L8.84,11.04 L8.76,11.04 L8.69,11.03 L8.61,11.03 L8.53,11.02 L8.46,11.01 L8.38,10.99 L8.31,10.97 L8.23,10.95 L8.16,10.93 L8.09,10.91 L8.01,10.88 L7.94,10.85 L7.87,10.82 L7.81,10.78 L7.74,10.74 L7.67,10.7 L7.61,10.66 L7.55,10.62 L7.48,10.57 L7.42,10.52 L7.37,10.47 L7.31,10.42 L7.26,10.37 L7.2,10.31 L7.15,10.25 L7.11,10.19 L7.06,10.13 L7.02,10.07 L6.97,10 L6.93,9.94 L6.9,9.87 L6.86,9.8 L6.83,9.73 L6.8,9.66 L6.77,9.59 L6.75,9.52 L6.72,9.45 L6.7,9.37 L6.69,9.3 L6.67,9.22 L6.66,9.15 L6.65,9.07 L6.64,8.99 L6.64,8.92 L6.64,8.84 L6.64,8.76 L6.64,8.69 L6.65,8.61 L6.66,8.53 L6.67,8.46 L6.69,8.38 L6.7,8.31 L6.72,8.23 L6.75,8.16 L6.77,8.09 L6.8,8.01 L6.83,7.94 L6.86,7.87 L6.9,7.81 L6.93,7.74 L6.97,7.67 L7.02,7.61 L7.06,7.55 L7.11,7.48 L7.15,7.42 L7.2,7.37 L7.26,7.31 L7.31,7.26 L7.37,7.2 L7.42,7.15 L7.48,7.11 L7.55,7.06 L7.61,7.02 L7.67,6.97 L7.74,6.93 L7.81,6.9 L7.87,6.86 L7.94,6.83 L8.01,6.8 L8.09,6.77 L8.16,6.75 L8.23,6.72 L8.31,6.7 L8.38,6.69 L8.46,6.67 L8.53,6.66 L8.61,6.65 L8.69,6.64 L8.76,6.64 L8.84,6.64 L8.92,6.64 L8.99,6.64 L9.07,6.65 L9.15,6.66 L9.22,6.67 L9.3,6.69 L9.37,6.7 L9.45,6.72 L9.52,6.75 L9.59,6.77 L9.66,6.8 L9.73,6.83 L9.8,6.86 L9.87,6.9 L9.94,6.93 L10,6.97 L10.07,7.02 L10.13,7.06 L10.19,7.11 L10.25,7.15 L10.31,7.2 L10.37,7.26 L10.42,7.31 L10.47,7.37 L10.52,7.42 L10.57,7.48 L10.62,7.55 L10.66,7.61 L10.7,7.67 L10.74,7.74 L10.78,7.81 L10.82,7.87 L10.85,7.94 L10.88,8.01 L10.91,8.09 L10.93,8.16 L10.95,8.23 L10.97,8.31 L10.99,8.38 L11.01,8.46 L11.02,8.53 L11.03,8.61 L11.03,8.69 L11.04,8.76 L11.04,8.84 L11.04,8.92 L11.03,8.99 L11.03,9.07 L11.02,9.15 Z" />
+    <path
+        android:pathData="M12.17,4.09 L13.03,2.86 M7.83,3.13 L7.57,1.65 M4.09,5.51 L2.86,4.65 M3.13,9.85 L1.65,10.11 M5.51,13.59 L4.65,14.82"
+        android:strokeColor="#FFFFFFFF"
+        android:strokeLineCap="round"
+        android:strokeWidth="1.9" />
 </vector>
