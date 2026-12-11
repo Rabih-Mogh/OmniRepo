@@ -3,6 +3,7 @@ package app.recitation.ui
 import androidx.compose.foundation.border
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.runtime.rememberCoroutineScope
 import app.recitation.data.ReadingOf
@@ -313,6 +314,11 @@ fun ReaderContent(
     onRange: (IntRange) -> Unit = {},
     repeats: Int = 1,
     onRepeats: (Int) -> Unit = {},
+    timesSaid: Int = 0,
+    stopAtEnd: Boolean = false,
+    onStopAtEnd: (Boolean) -> Unit = {},
+    holdHint: Boolean = false,
+    onHoldHintSeen: () -> Unit = {},
     script: Script = Script.MADINAH,
     indopak: FontFamily? = null,
     startVerse: Int? = null,
@@ -598,10 +604,23 @@ fun ReaderContent(
         follow = true
     }
 
-    // Which verses to recite is chosen in a dialog, opened from the menu or from the player's bar.
+    // What to play is chosen in a sheet: opened by holding the play button, from the player's bar, or from the reading's sheet.
     var choosing by remember { mutableStateOf(false) }
-    if (choosing && range != null) {
-        RangeDialog(reading.verses.size, range, repeats, onDone = { chosen, times -> choosing = false; onRange(chosen); onRepeats(times) }, onDismiss = { choosing = false })
+    val whole = 0..reading.verses.lastIndex
+    // As the reader has it: all of the surah or the verses chosen, how many times, and whether it stops at the surah's end.
+    // Verses were chosen only where they leave some of the surah out.
+    val toPlay = ToPlay(range?.takeIf { it.first > whole.first || it.last < whole.last }, repeats, stopAtEnd)
+    // That holding the play button opens it is said once, over the button, and put away when it has been read or acted on.
+    var hinting by remember { mutableStateOf(holdHint) }
+    fun hintSeen() {
+        if (hinting) onHoldHintSeen()
+        hinting = false
+    }
+    LaunchedEffect(hinting) {
+        if (hinting) {
+            delay(HOLD_HINT_MS)
+            hintSeen()
+        }
     }
     // What belongs to reading a surah comes up as a sheet over the page, from the sliders in its bar:
     // which verses to recite, and how the verses are shown, by day or by night.
@@ -613,6 +632,20 @@ fun ReaderContent(
     // Where in the surah the page is, in the bar: the verse being recited, or failing a recitation the one at the top of the page.
     val topVerse by remember(list) { derivedStateOf { list.firstVisibleItemIndex - above } }
     val verseAt = (if (currentVerse >= 0) currentVerse else topVerse).coerceIn(0, (reading.verses.size - 1).coerceAtLeast(0))
+    if (choosing && range != null) {
+        PlaySheet(
+            name = if (arabic) surah.arabic else surah.latin, verses = reading.verses, at = verseAt, playing = toPlay, passages = inPassages(surah.number),
+            onStopAtEnd = onStopAtEnd,
+            onPlay = { chosen, times ->
+                choosing = false
+                // Where the recitation is already among the verses chosen it carries on from where it is; otherwise it goes to their first.
+                onRange(chosen ?: whole)
+                onRepeats(times)
+                if (!playing) onPlayPause()
+            },
+            onDismiss = { choosing = false },
+        )
+    }
     // It is also the way to another verse: a tap opens the verses' numbers. The page goes to the
     // one chosen, and the recitation with it where that verse has been heard.
     var navigating by remember { mutableStateOf(false) }
@@ -666,15 +699,15 @@ fun ReaderContent(
             // (Not for the adhkar: they have no verses to choose a stretch of. One of them can be played by itself from its own menu.)
             if (range != null) {
                 Row(
-                    Modifier.fillMaxWidth().clickable(role = Role.Button) { menu = false; choosing = true }.padding(horizontal = 16.dp, vertical = 12.dp),
+                    Modifier.fillMaxWidth().clickable(role = Role.Button) { menu = false; hintSeen(); choosing = true }.padding(horizontal = 16.dp, vertical = 12.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Icon(AppIcons.Range, null, Modifier.size(20.dp), tint = MaterialTheme.colorScheme.primary)
                     Spacer(Modifier.width(12.dp))
-                    Text(stringResource(R.string.range_title), Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
+                    Text(stringResource(R.string.play_what), Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
                     Spacer(Modifier.width(12.dp))
                     Text(
-                        if (range == 0..reading.verses.lastIndex) stringResource(R.string.range_whole) else stringResource(R.string.range_short, range.first + 1, range.last + 1),
+                        if (toPlay.range == null && repeats == 1) stringResource(if (inPassages(surah.number)) R.string.play_all else R.string.range_whole) else playChip(toPlay, timesSaid, passages = inPassages(surah.number)),
                         style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary,
                     )
                 }
@@ -743,9 +776,19 @@ fun ReaderContent(
                             heard = reading.timings?.takeIf { !it.complete }?.let { listOf(0..it.heardMs) + it.ahead }, speed = speed, waiting = waiting,
                             surah = reading.surah, listeningAt = listeningAt,
                             verseStarts = remember(index) { (1 until reading.verses.size).mapNotNull(index::startOfVerse) },
-                            range = range?.takeIf { it != 0..reading.verses.lastIndex },
-                            // For the adhkar there is one thing to choose: back to all of them.
-                            onChooseRange = { choosing = true },
+                            // What will be played, between the two times: a tap on it, like holding the play button, opens the choosing of it.
+                            chip = if (range != null) playChip(toPlay, timesSaid, passages = inPassages(surah.number)) else null,
+                            chipSays = if (range != null) stringResource(R.string.play_chip_says, playChip(toPlay, timesSaid, spoken = true, passages = inPassages(surah.number))) else "",
+                            chipIcon = if (repeats == 1 && toPlay.range != null) AppIcons.Range else AppIcons.Repeat,
+                            changed = toPlay.range != null || repeats != 1,
+                            // On the play button itself: which time through this is, of how many.
+                            count = when {
+                                repeats == 0 -> "∞"
+                                repeats > 1 -> stringResource(R.string.play_count_short, (timesSaid + 1).coerceIn(1, repeats), repeats)
+                                else -> null
+                            },
+                            onChooseRange = { hintSeen(); choosing = true },
+                            onWhole = { onRange(whole); onRepeats(1) },
                             playing = playing, position = position, duration = duration, onPlayPause = onPlayPause,
                             onSeek = { onSeek(it); follow = true },
                             onPrevious = {
@@ -763,7 +806,8 @@ fun ReaderContent(
             ) { padding ->
                 // The verses run up under the top bar, which slides off them; only the note stands below it.
                 val top = padding.calculateTopPadding()
-                Column(Modifier.fillMaxSize().padding(bottom = padding.calculateBottomPadding())) {
+                Box(Modifier.fillMaxSize().padding(bottom = padding.calculateBottomPadding())) {
+                Column(Modifier.fillMaxSize()) {
                     if (barStays) {
                         Text(
                             stringResource(R.string.mismatch, surahName(surah)),
@@ -773,7 +817,7 @@ fun ReaderContent(
                         )
                     }
                     Verses(if (barStays) 0.dp else top, with(LocalDensity.current) { place.top.toDp() }, reading, index, list, current, currentVerse, index?.timing(said), index?.ends(said) ?: Int.MAX_VALUE, position, showMeanings, textScale, hand, tajweed, marks, onMark, place, { fade.value }, { drift.value }, wash, refill, translated, { translated = it; taps++ },
-                        recital = recital, firsts = firsts,
+                        recital = recital, firsts = firsts, chosen = toPlay.range,
                         // Reciting from a verse outside the verses chosen to be recited takes the whole surah again.
                         onPlayFrom = { verse ->
                             if (range != null && verse !in range) onRange(0..reading.verses.lastIndex)
@@ -785,10 +829,18 @@ fun ReaderContent(
                             seekToVerse(verse)
                             if (!playing) onPlayPause()
                         },
-                    ) { ms ->
+                    ) { verse, ms ->
+                        // Held, a word is where the recitation goes on from, playing: like the button on its verse, but from the word.
+                        if (range != null && verse !in range) onRange(0..reading.verses.lastIndex)
                         onSeek(ms)
                         follow = true
+                        if (!playing) onPlayPause()
                     }
+                }
+                // Over the page's foot, by the play button it is about; only while the player's bar is the one on show.
+                if (hinting && index != null && range != null && recital?.active != true) {
+                    HoldHint(Modifier.align(Alignment.BottomStart).padding(start = 12.dp), onClick = { hintSeen() })
+                }
                 }
             }
     }
@@ -916,9 +968,10 @@ private fun Verses(
     onTranslate: (Int) -> Unit,
     recital: PageRecital?,
     firsts: IntArray,
+    chosen: IntRange?,
     onPlayFrom: (Int) -> Unit,
     onOnly: ((Int) -> Unit)?,
-    onSeek: (Int) -> Unit,
+    onPlayWord: (Int, Int) -> Unit,
 ) {
     BoxWithConstraints(Modifier.fillMaxSize()) {
         // The page lies under the top bar, [top] tall, of which [covered] never slides away.
@@ -966,6 +1019,7 @@ private fun Verses(
                     saved = v in marks.saved,
                     later = v in marks.later,
                     onMark = { onMark(v) },
+                    chosen = chosen != null && v in chosen,
                     showTranslation = translated == v,
                     onPlaced = { w, tile -> place.placed(first + w, tile) },
                     wash = { w -> wash(first + w) },
@@ -978,11 +1032,10 @@ private fun Verses(
                     onPlayFrom = if (index?.startOfVerse(v) != null) ({ onPlayFrom(v) }) else null,
                     onOnly = if (onOnly != null && index?.startOfVerse(v) != null) ({ onOnly(v) }) else null,
                     onTap = { onTranslate(v) },
-                    // Tapping a word also jumps the recitation to it.
-                    onWord = { w ->
-                        onTranslate(v)
-                        index?.starts?.getOrNull(first + w)?.let(onSeek)
-                    },
+                    // A tap on a word is a tap on its verse: the recitation stays where it is, so a finger that
+                    // lands on a word while reading or scrolling moves nothing. Held, the word is recited from,
+                    // where the recording can be moved to it: a word that has been placed.
+                    onHoldWord = { w -> index?.starts?.getOrNull(first + w)?.let { onPlayWord(v, it) } != null },
                 )
             }
         }
@@ -1063,6 +1116,7 @@ private fun VerseBlock(
     saved: Boolean,
     later: Boolean,
     onMark: () -> Unit,
+    chosen: Boolean,
     showTranslation: Boolean,
     onPlaced: (Int, LayoutCoordinates) -> Unit,
     wash: (Int) -> Float,
@@ -1071,20 +1125,36 @@ private fun VerseBlock(
     onPlayFrom: (() -> Unit)?,
     onOnly: (() -> Unit)?,
     onTap: () -> Unit,
-    onWord: (Int) -> Unit,
+    onHoldWord: (Int) -> Boolean,
     dhikr: Dhikr? = null,
 ) {
     // What was heard when the reader recited this verse to the phone, by its words; and the
     // word whose corrections show under the verse: the first with any, until another is tapped.
     val byWord = remember(heard, verse.words.size) { byWord(heard, verse.words.size) }
     var picked by remember(heard) { mutableIntStateOf(byWord.entries.filter { !it.value.sound }.minOfOrNull { it.key } ?: -1) }
-    val chosen = byWord[picked]?.takeIf { !it.sound && !listening }
+    val correcting = byWord[picked]?.takeIf { !it.sound && !listening }
     // What stands right under the verse's words, which their blocks then stop short of.
-    val under = showTranslation || chosen != null
+    val under = showTranslation || correcting != null
     // The whole verse answers a tap, quietly: no ripple across a block of scripture. A long
     // press, like a tap on its number, opens its pins and collections.
+    val marking = MaterialTheme.colorScheme.primary
+    val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
     Column(
         Modifier.fillMaxWidth()
+            // One of the verses chosen to be played: a breath of the theme's colour over all of it, and a line down the
+            // edge reading starts from. Laid over the verse, not under it, so its buttons and its number take it evenly.
+            .then(
+                if (chosen) {
+                    Modifier.testTag("verse-chosen").drawWithContent {
+                        drawContent()
+                        drawRect(marking.copy(alpha = 0.05f))
+                        val edge = 3.dp.toPx()
+                        drawRect(marking, Offset(if (rtl) size.width - edge else 0f, 0f), Size(edge, size.height))
+                    }
+                } else {
+                    Modifier
+                },
+            )
             .combinedClickable(
                 interactionSource = remember { MutableInteractionSource() }, indication = null,
                 // Said by a screen reader, which otherwise only says that the verse can be tapped.
@@ -1106,7 +1176,7 @@ private fun VerseBlock(
                 if (dhikr != null) {
                     DhikrCount(dhikr, Modifier.padding(horizontal = 4.dp).clip(RoundedCornerShape(50)).clickable(onClickLabel = stringResource(R.string.marks_open), onClick = onMark))
                 } else {
-                    // In an olive wreath: the left sprig gold once the verse has been heard in this khatma, the right once recited.
+                    // With an olive bough round it: its leaves gold once the verse has been heard in this khatma, its olives and the ring once recited.
                     val khatma = LocalKhatmaVerses.current
                     val heard = khatma.heard(number)
                     val said = khatma.said(number)
@@ -1119,9 +1189,9 @@ private fun VerseBlock(
                             .semantics { contentDescription = label; if (says != null) stateDescription = says },
                     )
                 }
-                // What can be done with the verse, right beside its number: recite from it, keep it
-                // (pins and collections; the bookmark is filled once it is in a collection), and more.
-                if (onPlayFrom != null) VerseButton(AppIcons.Play, stringResource(if (dhikr != null) R.string.dhikr_play_from else R.string.verse_play_from), onClick = onPlayFrom)
+                // What can be done with the verse, right beside its number: keep it (pins and collections;
+                // the bookmark is filled once it is in a collection), and more. Reciting from it is under
+                // "more", and by holding its first word: the one play button is the player's.
                 // The verse's exegesis, in the one the reader has chosen (or the choosing of one).
                 LocalExplain.current?.let { explain -> VerseButton(AppIcons.Exegesis, stringResource(R.string.verse_exegesis, number)) { explain(number) } }
                 // Saving it for later is one press, on a mark of its own: a flag, gold once the verse is saved.
@@ -1147,6 +1217,9 @@ private fun VerseBlock(
                         // The verse as it is written, its translation, and where it is from.
                         val text = listOf(verse.words.joinToString(" ") { it.arabic }, verse.translation, reference).filter { it.isNotEmpty() }.joinToString("\n")
                         DropdownMenu(expanded = more, onDismissRequest = { more = false }) {
+                            if (onPlayFrom != null) {
+                                DropdownMenuItem(text = { Text(stringResource(if (dhikr != null) R.string.dhikr_play_from else R.string.verse_play_from)) }, onClick = { more = false; onPlayFrom() })
+                            }
                             if (onOnly != null) {
                                 DropdownMenuItem(text = { Text(stringResource(if (dhikr != null) R.string.dhikr_only else R.string.verse_only)) }, onClick = { more = false; onOnly() })
                             }
@@ -1248,17 +1321,19 @@ private fun VerseBlock(
                         wash = { wash(w) },
                         refill = { refill(w) },
                         // A marked word shows what to go over in it; any other, the verse's translation.
-                        onClick = { if (result != null && !result.sound) picked = w else onWord(w) },
-                        onLongClick = onMark,
+                        tapSays = stringResource(if (showTranslation) R.string.verse_translation_hide else R.string.verse_translation_show),
+                        onClick = { if (result != null && !result.sound) picked = w else onTap() },
+                        // Held, it is recited from; where it can't be (no recording, or not heard yet), the verse's pins and collections open, as for the rest of the verse.
+                        onLongClick = { if (!onHoldWord(w)) onMark() },
                     )
                 }
             }
         }
         // What reciting it to the phone came to: what to go over in the word picked, or why it couldn't be done.
-        AnimatedVisibility(visible = chosen != null, enter = fadeIn(tween(Motion.BASE)) + expandVertically(tween(Motion.BASE)), exit = fadeOut(tween(Motion.BASE)) + shrinkVertically(tween(Motion.BASE))) {
+        AnimatedVisibility(visible = correcting != null, enter = fadeIn(tween(Motion.BASE)) + expandVertically(tween(Motion.BASE)), exit = fadeOut(tween(Motion.BASE)) + shrinkVertically(tween(Motion.BASE))) {
             // Kept while it closes, so it doesn't empty first.
-            var last by remember { mutableStateOf(chosen) }
-            if (chosen != null) last = chosen
+            var last by remember { mutableStateOf(correcting) }
+            if (correcting != null) last = correcting
             last?.let { CorrectionsCard(it, Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp).testTag("corrections"), switch = true) }
         }
         // The verse's translation opens and closes softly rather than popping in.
@@ -1472,6 +1547,7 @@ private fun WordTile(
     onPlaced: (LayoutCoordinates) -> Unit,
     wash: () -> Float,
     refill: () -> Float,
+    tapSays: String,
     onClick: () -> Unit,
     onLongClick: () -> Unit,
 ) {
@@ -1547,7 +1623,7 @@ private fun WordTile(
                 }
             }
             .combinedClickable(
-                onClickLabel = stringResource(R.string.word_tap), onLongClickLabel = stringResource(R.string.marks_open),
+                onClickLabel = tapSays, onLongClickLabel = stringResource(R.string.word_tap),
                 onClick = onClick, onLongClick = onLongClick,
             )
             .padding(horizontal = (if (showMeaning) 8.dp else 14.dp) * textScale, vertical = 3.dp * textScale),
@@ -1729,8 +1805,13 @@ private fun PlayerBar(
     surah: Int,
     listeningAt: Int,
     verseStarts: List<Int>,
-    range: IntRange?,
+    chip: String?,
+    chipSays: String,
+    chipIcon: ImageVector,
+    changed: Boolean,
+    count: String?,
     onChooseRange: () -> Unit,
+    onWhole: () -> Unit,
     playing: Boolean,
     position: () -> Int,
     duration: Int,
@@ -1752,7 +1833,7 @@ private fun PlayerBar(
             IconButton(onClick = onPrevious, modifier = Modifier.size(40.dp)) {
                 Icon(AppIcons.SkipPrevious, stringResource(R.string.previous_verse), Modifier.scale(scaleX = if (rtl) -1f else 1f, scaleY = 1f), tint = band.content)
             }
-            PlayButton(playing, onPlayPause)
+            PlayButton(playing, onPlayPause, onHold = if (chip != null) onChooseRange else null, count = count)
             IconButton(onClick = onNext, modifier = Modifier.size(40.dp)) {
                 Icon(AppIcons.SkipNext, stringResource(R.string.next_verse), Modifier.scale(scaleX = if (rtl) -1f else 1f, scaleY = 1f), tint = band.content)
             }
@@ -1816,15 +1897,22 @@ private fun PlayerBar(
                         val small = MaterialTheme.typography.labelSmall
                         Text(clock(dragged?.let { (it * duration).toInt() } ?: shown), style = small, color = band.quiet)
                         Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(5.dp, Alignment.CenterHorizontally), verticalAlignment = Alignment.CenterVertically) {
-                            // Which verses will be recited, when not all of them; tap to choose again.
-                            if (range != null) {
-                                val label = stringResource(R.string.range_label, range.first + 1, range.last + 1)
+                            // What will be played: which verses, when not all of them, and how many times. A tap chooses again;
+                            // the cross beside it, there once something has been chosen, goes back to the whole surah, once.
+                            if (chip != null) {
                                 Row(
-                                    Modifier.clip(CircleShape).clickable(role = Role.Button, onClick = onChooseRange).padding(horizontal = 4.dp).clearAndSetSemantics { contentDescription = label },
+                                    Modifier.weight(1f, fill = false).clip(CircleShape).background(band.content.copy(alpha = 0.14f))
+                                        .clickable(role = Role.Button, onClick = onChooseRange).padding(horizontal = 6.dp).testTag("play-chip").clearAndSetSemantics { contentDescription = chipSays },
                                     verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(3.dp),
                                 ) {
-                                    Icon(AppIcons.Range, null, Modifier.size(13.dp), tint = band.content)
-                                    Text(stringResource(R.string.range_short, range.first + 1, range.last + 1), style = small, color = band.content, maxLines = 1)
+                                    Icon(chipIcon, null, Modifier.size(13.dp), tint = band.content)
+                                    Text(chip, style = small, color = band.content, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                }
+                                if (changed) {
+                                    Icon(
+                                        AppIcons.Close, stringResource(R.string.play_whole_again),
+                                        Modifier.clip(CircleShape).clickable(role = Role.Button, onClick = onWhole).padding(2.dp).size(12.dp).testTag("play-chip-end"), tint = band.content,
+                                    )
                                 }
                             }
                             // The line above is grey where the recording hasn't been heard yet. Here, in
@@ -1864,26 +1952,71 @@ private fun PlayerBar(
  * drawn round a separate button they came out a pixel or two off on some screens, because
  * each was rounded to whole pixels on its own.)
  */
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
-internal fun PlayButton(playing: Boolean, onClick: () -> Unit) {
+internal fun PlayButton(playing: Boolean, onClick: () -> Unit, onHold: (() -> Unit)? = null, count: String? = null) {
     val band = LocalBanner.current
-    Box(
-        Modifier.padding(horizontal = 4.dp).size(44.dp).clip(CircleShape)
-            .drawBehind {
-                val ring = 1.2.dp.toPx()
-                drawCircle(band.accent, radius = size.minDimension / 2 - ring / 2, style = Stroke(ring))
-                drawCircle(band.accent, radius = size.minDimension / 2 - 4.dp.toPx())
+    Box(Modifier.padding(horizontal = 4.dp)) {
+        Box(
+            Modifier.size(44.dp).clip(CircleShape)
+                .drawBehind {
+                    val ring = 1.2.dp.toPx()
+                    drawCircle(band.accent, radius = size.minDimension / 2 - ring / 2, style = Stroke(ring))
+                    drawCircle(band.accent, radius = size.minDimension / 2 - 4.dp.toPx())
+                }
+                // Held, where there is something to choose: what to play, and how many times.
+                .combinedClickable(role = Role.Button, onLongClickLabel = if (onHold != null) stringResource(R.string.play_what) else null, onLongClick = onHold, onClick = onClick)
+                .testTag("play-button"),
+            contentAlignment = Alignment.Center,
+        ) {
+            if (playing) {
+                Icon(AppIcons.Pause, stringResource(R.string.pause), tint = band.onAccent)
+            } else {
+                Icon(AppIcons.Play, stringResource(R.string.play), tint = band.onAccent)
             }
-            .clickable(role = Role.Button, onClick = onClick),
-        contentAlignment = Alignment.Center,
-    ) {
-        if (playing) {
-            Icon(AppIcons.Pause, stringResource(R.string.pause), tint = band.onAccent)
-        } else {
-            Icon(AppIcons.Play, stringResource(R.string.play), tint = band.onAccent)
+        }
+        // Said more than once: which time through this is, on the button's shoulder. In figures of a set size: it is a mark on a button, not a line to read.
+        if (count != null) {
+            Text(
+                count,
+                Modifier.align(Alignment.TopEnd).offset(x = 7.dp).clip(CircleShape).background(band.background).padding(1.2.dp).clip(CircleShape).background(band.accent)
+                    .padding(horizontal = 4.dp).testTag("play-count:$count").clearAndSetSemantics { },
+                color = band.onAccent, fontSize = with(LocalDensity.current) { 10.dp.toSp() }, lineHeight = with(LocalDensity.current) { 13.dp.toSp() },
+                fontWeight = FontWeight.Bold, maxLines = 1,
+            )
         }
     }
 }
+
+/** The hint that holding the play button opens what to play: a small dark bubble over the button, pointing down at it. */
+@Composable
+private fun HoldHint(modifier: Modifier = Modifier, onClick: () -> Unit) {
+    val colors = MaterialTheme.colorScheme
+    val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
+    Text(
+        stringResource(R.string.play_hold_hint),
+        modifier.padding(bottom = 7.dp)
+            .drawBehind {
+                // Its point, under it, over the middle of the play button.
+                val x = (if (rtl) size.width - HINT_POINT_AT.toPx() else HINT_POINT_AT.toPx())
+                val point = Path().apply {
+                    moveTo(x - 7.dp.toPx(), size.height - 1f)
+                    lineTo(x, size.height + 6.dp.toPx())
+                    lineTo(x + 7.dp.toPx(), size.height - 1f)
+                    close()
+                }
+                drawPath(point, colors.inverseSurface)
+            }
+            .clip(RoundedCornerShape(Corner.small + 2.dp)).background(colors.inverseSurface).clickable(onClick = onClick).padding(horizontal = 12.dp, vertical = 8.dp).testTag("hold-hint"),
+        color = colors.inverseOnSurface, style = MaterialTheme.typography.labelLarge, maxLines = 1,
+    )
+}
+
+/** How far along the hint's bubble its point is: over the middle of the play button, which is that far from the bar's edge, less the bubble's margin. */
+private val HINT_POINT_AT = 56.dp
+
+/** How long the hint about holding the play button stays up, in ms. */
+private const val HOLD_HINT_MS = 8_000L
 
 /**
  * The surah's title page, above its first verse: between two hairlines that run nearly
@@ -2010,46 +2143,7 @@ fun TextSizeControls(scale: Float, onScale: (Float) -> Unit) {
 private fun step(scale: Float, direction: Int): Float =
     (((scale * 10).roundToInt() + direction) / 10f).coerceIn(TEXT_SCALES.start, TEXT_SCALES.endInclusive)
 
-/** Chooses the first and last verse to recite. Verses are counted from 0 in [range], shown from 1. */
-@Composable
-private fun RangeDialog(verses: Int, range: IntRange, repeats: Int, onDone: (IntRange, Int) -> Unit, onDismiss: () -> Unit) {
-    var chosen by remember { mutableStateOf(range) }
-    var times by remember { mutableIntStateOf(repeats) }
-    SheetDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(stringResource(R.string.range_title)) },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                RangeChooser(verses, chosen) { chosen = it }
-                SayAgainChooser(times) { times = it }
-            }
-        },
-        confirmButton = { TextButton(onClick = { onDone(chosen, times) }) { Text(stringResource(R.string.done)) } },
-        dismissButton = { TextButton(onClick = { onDone(0..verses - 1, 1) }) { Text(stringResource(R.string.range_whole)) } },
-    )
-}
-
-/** How many times the verses chosen are said before the recitation stops: once, three times, or until it is stopped by hand ([times] 0). */
-@Composable
-fun SayAgainChooser(times: Int, onChange: (Int) -> Unit) {
-    val colors = MaterialTheme.colorScheme
-    Column(Modifier.testTag("say-again"), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        Text(stringResource(R.string.range_again), style = MaterialTheme.typography.bodyLarge)
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            for ((value, label) in listOf(1 to stringResource(R.string.range_once), 3 to stringResource(R.string.range_times, 3), 0 to stringResource(R.string.range_forever))) {
-                val on = value == times
-                Text(
-                    label,
-                    Modifier.clip(CircleShape).background(if (on) colors.primary else Color.Transparent).border(1.dp, if (on) colors.primary else colors.outlineVariant, CircleShape)
-                        .selectable(selected = on, role = Role.RadioButton) { onChange(value) }.padding(horizontal = 12.dp, vertical = 7.dp).testTag("say-again-$value"),
-                    style = MaterialTheme.typography.labelLarge, color = if (on) colors.onPrimary else colors.onSurface, maxLines = 1,
-                )
-            }
-        }
-    }
-}
-
-/** The inside of [RangeDialog]: a stepper for each end, and for long surahs a bar to drag either end along. */
+/** Chooses a first and a last verse: a stepper for each end, and for long surahs a bar to drag either end along. Verses are counted from 0 in [range], shown from 1. */
 @Composable
 fun RangeChooser(verses: Int, range: IntRange, onChange: (IntRange) -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -2174,7 +2268,7 @@ fun ReciteBar(recital: PageRecital) {
                         // Plain, in the band's own colours: what has been heard and recited of it is told on the page.
                         VerseNumber(
                             recital.verse, heard = false, said = false, Modifier.testTag("recite-verse").semantics { contentDescription = label }, size = 34.dp,
-                            color = band.content, ground = band.background, ink = band.content, faint = band.content.copy(alpha = 0.45f),
+                            color = band.content, ground = band.background, ink = band.content, mist = BoughTints.on(band.background, band.content),
                         )
                     }
                     // How the verses gone over so far went: how many of their words were sound.

@@ -33,9 +33,13 @@ import kotlin.math.sqrt
  * for every surah. A bough's course is one clean arc: it comes in from off the screen,
  * rises, and levels to its tip. One comes in from the left and bends over the name; a
  * second, the first turned half round, comes in from the right and bends under the name's
- * lines: the two go round the title as a wreath would. Each of those two has one twig, at
- * its middle, on the side toward the title; a bough that only fills room has none, and no
- * blossom. (They first had three twigs each, which was more branching than a bough.)
+ * lines: the two go round the title as a wreath would. Each of those two divides once,
+ * late, two thirds of the way along it, and so ends in two tips. Its side branch flows with
+ * it: it leaves going nearly the bough's own way and draws off toward the title in one arc,
+ * with no leaves on its first stretch, where it is still beside the bough. A bough that
+ * only fills room has none, and no blossom. (They first had three twigs each, which was
+ * more branching than a bough; then one at the middle, which left at 48 degrees and stood
+ * off its bough.)
  * Wherever the title's space has more room than the two
  * boughs take, above the name or below its lines, the same bough is set again for each
  * band of it, from the left and the right by turns, each the same distance from the last.
@@ -120,12 +124,12 @@ internal object OliveBoughs {
         return left + right.reversed()
     }
 
-    /** A bough [through] its points: leaves in pairs from [long] at its foot to [short] at its tip, and [olives] hanging from it. */
-    private fun grow(rnd: Random, through: List<Pt>, thick: Float, long: Float, short: Float, olives: Int = 0, apart: Float = 0.6f): Bough {
+    /** A bough [through] its points: leaves in pairs from [long] at its foot to [short] at its tip, the first of them [start] of the way along it, and [olives] hanging from it. */
+    private fun grow(rnd: Random, through: List<Pt>, thick: Float, long: Float, short: Float, olives: Int = 0, apart: Float = 0.6f, start: Float = 0.07f): Bough {
         val line = curve(through)
         val whole = (0 until line.size - 1).sumOf { hypot((line[it + 1].x - line[it].x).toDouble(), (line[it + 1].y - line[it].y).toDouble()) }.toFloat()
         val leaves = ArrayList<Leaf>()
-        var t = 0.07f
+        var t = start
         while (t < 0.95f) {
             val here = long + (short - long) * t
             for (side in intArrayOf(1, -1)) {
@@ -151,16 +155,24 @@ internal object OliveBoughs {
         return Bough(line, ribbon(line, thick, 0.5f), leaves, fruit)
     }
 
-    /** The way a twig goes that leaves [line] at [at] of its length: off to one side by [turned] degrees for [reach], then bending by [bendX], [bendY]. */
-    private fun twig(line: List<Pt>, at: Float, turned: Float, reach: Float, bendX: Float, bendY: Float): List<Pt> {
+    /**
+     * The way a side branch goes that leaves [line] at [at] of its length, toward [side] (1 to the right of the bough's course,
+     * -1 to its left): it sets off only [leave] degrees from the way the bough is going there, and in one arc, [reach] long, has
+     * drawn off to [part] degrees from it. Leaving as its bough goes is what makes it flow with it: a branch that leaves at an
+     * angle stands off.
+     */
+    private fun branch(line: List<Pt>, at: Float, side: Int, reach: Float, leave: Float, part: Float): List<Pt> {
         val i = (at * (line.size - 1)).toInt()
-        val a = Math.toRadians((heading(line, i) + turned).toDouble())
-        val dx = cos(a).toFloat()
-        val dy = sin(a).toFloat()
-        return listOf(line[i], Pt(line[i].x + dx * reach * 0.5f + bendX * 0.2f, line[i].y + dy * reach * 0.5f + bendY * 0.2f), Pt(line[i].x + dx * reach + bendX, line[i].y + dy * reach + bendY))
+        val way = heading(line, i)
+        fun on(from: Pt, turned: Float): Pt {
+            val a = Math.toRadians((way + side * turned).toDouble())
+            return Pt(from.x + cos(a).toFloat() * reach * 0.5f, from.y + sin(a).toFloat() * reach * 0.5f)
+        }
+        val by = on(line[i], leave)
+        return arc(line[i], by, on(by, part), 5)
     }
 
-    private class Twig(val at: Float, val turned: Float, val reach: Float, val bendX: Float, val bendY: Float)
+    private class Twig(val at: Float, val side: Int, val reach: Float, val leave: Float, val part: Float)
 
     /** A bough to grow: the points it goes through, its twigs, its leaves from long to short, how many olives hang from it, and how many sprays of blossom. */
     private class Plan(val through: List<Pt>, val twigs: List<Twig>, val long: Float, val short: Float, val olives: Int, val blossom: Int)
@@ -171,9 +183,10 @@ internal object OliveBoughs {
     /**
      * A bough in the band that begins at [top], from the left or from the right, bowed
      * upward [over] what is under it or downward under what is over it. Every bough is this
-     * one, turned: the same arc. Where it has a twig ([twigs] is 1), the twig leaves it at
-     * its middle, on the side the arc bends round; it never has more than the one, so that
-     * the bough itself is what is seen.
+     * one, turned: the same arc. Where it has a side branch ([twigs] is 1), the branch
+     * leaves it two thirds of the way along, on the side the arc bends round, so that the
+     * bough ends in two tips; it never has more than the one, so that the bough itself is
+     * what is seen.
      */
     private fun plan(top: Float, fromLeft: Boolean, over: Boolean, long: Float, olives: Int, blossom: Int, twigs: Int): Plan {
         fun x(v: Float) = if (fromLeft) v else ACROSS - v
@@ -181,10 +194,8 @@ internal object OliveBoughs {
         val through = if (over) arc(Pt(x(-30f), top + 56f), Pt(x(92f), top - 30f), Pt(x(340f), top + 10f))
         else arc(Pt(x(-30f), top + 6f), Pt(x(92f), top + 92f), Pt(x(340f), top + 52f))
         // The side the arc bends round is to the right of its course where it runs over from the left or under from the right, and to the left otherwise.
-        val turned = if (fromLeft == over) 48f else -48f
-        val along = if (fromLeft) 6f else -6f
-        val droop = if (over) 8f else -8f
-        return Plan(through, listOf(Twig(0.5f, turned, 38f, along, droop)).take(twigs), long, long * 0.44f, olives, blossom)
+        val side = if (fromLeft == over) 1 else -1
+        return Plan(through, listOf(Twig(0.66f, side, 84f, 13f, 24f)).take(twigs), long, long * 0.44f, olives, blossom)
     }
 
     /**
@@ -218,10 +229,12 @@ internal object OliveBoughs {
         return out
     }
 
-    /** A bough of [plan] with its twigs. */
+    /** A bough of [plan] and, after it, its side branch where it has one: smaller leaves, and none on its first fifth, where it is still beside the bough and they would only tangle with the bough's. */
     private fun bough(rnd: Random, plan: Plan): List<Bough> {
         val main = grow(rnd, plan.through, 2.6f, plan.long, plan.short, olives = plan.olives)
-        return listOf(main) + plan.twigs.map { grow(rnd, twig(main.line, it.at, it.turned, it.reach, it.bendX, it.bendY), 1.3f, plan.long * 0.68f, plan.short * 0.82f, olives = if (rnd.nextFloat() < 0.5f) 1 else 0) }
+        return listOf(main) + plan.twigs.map {
+            grow(rnd, branch(main.line, it.at, it.side, it.reach, it.leave, it.part), 1.3f, plan.long * 0.62f, plan.short * 0.82f, olives = if (rnd.nextFloat() < 0.5f) 1 else 0, start = 0.2f)
+        }
     }
 
     /** The two short twigs of larger leaves that stand nearest: one at the left beside the name's lines, and the same turned half round at the right, opposite it across the title. */
@@ -246,8 +259,11 @@ internal object OliveBoughs {
     }
 
     /** The leaves of the boughs themselves for [surah] in [space], for what is to be known of them without drawing them. */
-    internal fun leaves(surah: Int, space: Space = Space()): List<Leaf> =
-        plans(space).withIndex().flatMap { (i, plan) -> bough(Random(seed(surah) + i), plan).flatMap { it.leaves } }
+    internal fun leaves(surah: Int, space: Space = Space()): List<Leaf> = grown(surah, space).flatMap { boughs -> boughs.flatMap { it.leaves } }
+
+    /** The boughs of [surah] in [space] as they are grown, each with its side branch after it where it has one. */
+    internal fun grown(surah: Int, space: Space = Space()): List<List<Bough>> =
+        plans(space).withIndex().map { (i, plan) -> bough(Random(seed(surah) + i), plan) }
 
     /** How many boughs come in to fill [space]. */
     internal fun boughs(space: Space): Int = plans(space).size
@@ -339,6 +355,8 @@ internal object OliveBoughs {
         }
         for ((i, plan) in all.withIndex()) {
             val rnd = Random(seed(surah) + 1000 + i)
+            // A side branch is coloured from numbers of its own, so that how it is grown changes nothing of its bough's.
+            val own = Random(seed(surah) + 2000 + i)
             // The bough itself: its stem, then its leaves in three tints, each leaf's rib, and some leaves gone over in fine line a hair off their place.
             val boughs = grown[i]
             for (b in boughs) for (k in 0 until b.line.size - 1 step 6) {
@@ -346,14 +364,14 @@ internal object OliveBoughs {
                 into(tints.deep, 1f, seen(b.line[k].x, b.line[k].y))?.let { plain.shape(it, part) }
             }
             for (b in boughs) for (l in b.leaves) {
-                val tint = if (l.under) tints.pale else if (rnd.nextFloat() < 0.3f) tints.deep else tints.leaf
+                val tint = if (l.under) tints.pale else if ((if (b === boughs[0]) rnd else own).nextFloat() < 0.3f) tints.deep else tints.leaf
                 into(tint, 1f, seen(l.x, l.y))?.let { plain.leaf(it, l) }
             }
             flush()
             val off = Draw(byX = 0.9f, byY = 0.7f)
             for (b in boughs) for (l in b.leaves) {
                 into(tints.pale, 0.8f, seen(l.x, l.y), line = 0.55f)?.let { plain.leaf(it, l, rib = true) }
-                if (rnd.nextFloat() < 0.4f) into(tints.deep, 0.9f, seen(l.x, l.y), line = 0.7f)?.let { off.leaf(it, l) }
+                if ((if (b === boughs[0]) rnd else own).nextFloat() < 0.4f) into(tints.deep, 0.9f, seen(l.x, l.y), line = 0.7f)?.let { off.leaf(it, l) }
             }
             flush()
             // Blossom: a thin stalk off the bough, and a handful of small four-petalled flowers along it.

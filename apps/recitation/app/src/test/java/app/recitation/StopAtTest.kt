@@ -30,7 +30,9 @@ class StopAtTest {
             setMediaItems(listOf("a", "b", "c").map { MediaItem.Builder().setMediaId(it).setUri("https://example.org/$it").build() })
             prepare()
         }
-    private val stop = StopAt(player)
+    // What the screens are told of a stretch being said over: of which recording, and how many times through so far.
+    private val counted = mutableListOf<Pair<String?, Int>>()
+    private val stop = StopAt(player) { track, said -> counted += track to said }
 
     private fun playUntilItStops() {
         player.play()
@@ -97,6 +99,87 @@ class StopAtTest {
         player.seekTo(1_000)
         playUntilItStops()
         assertEquals(5, wentBack) // the reader's own going back, and two more of the player's
+    }
+
+    @Test
+    fun aWholeRecordingSaidThreeTimesIsGoneBackToFromItsEndAndThenTheNextFollows() {
+        var wentBack = 0
+        player.addListener(object : Player.Listener {
+            override fun onPositionDiscontinuity(old: Player.PositionInfo, new: Player.PositionInfo, reason: Int) {
+                if (reason == Player.DISCONTINUITY_REASON_SEEK && new.mediaItemIndex == 0) wentBack++
+            }
+        })
+        // Its end, not a place in it: the whole of it, from its start.
+        stop.set("a", -1, backTo = 0, times = 3)
+        player.play()
+        TestPlayerRunHelper.runUntilPlaybackState(player, Player.STATE_ENDED)
+        // Twice gone back to, and then on through the other two recordings, which are said once each.
+        assertEquals(2, wentBack)
+        assertEquals("c", player.currentMediaItem!!.mediaId)
+        // The screens were told each time it had been said through, and that the count was over.
+        assertEquals(listOf("a" to 1, "a" to 2, "a" to 0), counted)
+    }
+
+    @Test
+    fun toldToStopAtARecordingsEndItDoesNotGoOnToTheNext() {
+        stop.atEnd = true
+        stop.set("a", -1, backTo = 0, times = 2)
+        playUntilItStops()
+        // Said twice, and stopped at its very end; the next was never begun.
+        assertEquals("a", player.currentMediaItem!!.mediaId)
+        assertTrue("stopped at ${player.currentPosition} of ${player.duration}", player.currentPosition >= player.duration - 300)
+        // And so for a recording nothing was asked of: pressed again, the next plays to its end and stops there.
+        player.play()
+        TestPlayerRunHelper.runUntilPlayWhenReady(player, false)
+        assertEquals("b", player.currentMediaItem!!.mediaId)
+        assertTrue("stopped at ${player.currentPosition} of ${player.duration}", player.currentPosition >= player.duration - 300)
+        // Told to go on again, it runs to the end of the last.
+        stop.atEnd = false
+        player.play()
+        TestPlayerRunHelper.runUntilPlaybackState(player, Player.STATE_ENDED)
+        assertEquals("c", player.currentMediaItem!!.mediaId)
+    }
+
+    @Test
+    fun versesThatRunToTheRecordingsEndAreSaidOverFromTheirFirst() {
+        var wentBackTo = mutableListOf<Long>()
+        player.addListener(object : Player.Listener {
+            override fun onPositionDiscontinuity(old: Player.PositionInfo, new: Player.PositionInfo, reason: Int) {
+                if (reason == Player.DISCONTINUITY_REASON_SEEK) wentBackTo += new.positionMs
+            }
+        })
+        stop.atEnd = true
+        stop.set("b", -1, backTo = 6_000, times = 2)
+        player.seekTo(1, 6_000)
+        wentBackTo.clear()
+        playUntilItStops()
+        assertEquals(listOf(6_000L), wentBackTo)
+        assertEquals("b", player.currentMediaItem!!.mediaId)
+    }
+
+    @Test
+    fun versesChosenThatRunToTheEndStopThereThoughTheRecitationGoesOnElsewhere() {
+        // Not told to stop at a surah's end; but these are verses that were chosen, said once.
+        stop.set("a", -1, backTo = 6_000, thenStop = true)
+        player.seekTo(0, 6_000)
+        playUntilItStops()
+        assertEquals("a", player.currentMediaItem!!.mediaId)
+        // The whole of the next, asked for once, runs on into the last as ever.
+        stop.set("b", -1, backTo = 0)
+        player.play()
+        TestPlayerRunHelper.runUntilPlaybackState(player, Player.STATE_ENDED)
+        assertEquals("c", player.currentMediaItem!!.mediaId)
+    }
+
+    @Test
+    fun askedForAgainJustAsItStandsTheCountIsKept() {
+        stop.set("a", 3_000, backTo = 500, times = 3)
+        player.play()
+        TestPlayerRunHelper.runUntilPositionDiscontinuity(player, Player.DISCONTINUITY_REASON_SEEK)
+        // As when the surah's screen is left and come back to, which asks for the same again.
+        stop.set("a", 3_000, backTo = 500, times = 3)
+        TestPlayerRunHelper.runUntilPlayWhenReady(player, false)
+        assertEquals(listOf(1, 2, 0), counted.map { it.second })
     }
 
     @Test

@@ -18,6 +18,7 @@ import android.content.ComponentName
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
+import android.os.Bundle
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -628,6 +629,13 @@ class Playback {
     /** The recording loaded in the player, playing or paused; null when there is none. */
     var trackId by mutableStateOf<String?>(null)
 
+    /** Of a stretch being said over: of which recording, and how many times it has been said through so far (see [PlaybackService.SAID]). */
+    var said by mutableStateOf<Pair<String?, Int>>(null to 0)
+
+    fun read(extras: Bundle) {
+        said = extras.getString(PlaybackService.TRACK) to extras.getInt(PlaybackService.SAID, 0)
+    }
+
     fun read(player: Player) {
         playing = player.reciting
         sounding = player.isPlaying
@@ -666,6 +674,8 @@ private fun rememberPlayback(onMovedOn: (String) -> Unit): Playback {
                     playback.trackId = null
                     connection++
                 }
+
+                override fun onExtrasChanged(controller: MediaController, extras: Bundle) = playback.read(extras)
             })
             .buildAsync()
         future.addListener(
@@ -675,6 +685,7 @@ private fun rememberPlayback(onMovedOn: (String) -> Unit): Playback {
                     controller.addListener(listener)
                     playback.controller = controller
                     playback.read(controller)
+                    playback.read(controller.sessionExtras)
                 } else if (open) {
                     // The service couldn't be reached. Rather than wait on it for ever: once more, shortly.
                     Handler(Looper.getMainLooper()).postDelayed({ if (open) connection++ }, RECONNECT_AFTER_MS)
@@ -884,17 +895,22 @@ private fun PlayingReader(
     fun startOf(r: IntRange): Int = if (r.first == 0) 0 else reading.timings?.startOfVerse(r.first) ?: 0
     // The stretch ends where the verse after its last one begins; the last verse runs to the end.
     fun endOf(r: IntRange): Int = reading.timings?.startOfVerse(r.last + 1) ?: Int.MAX_VALUE
+    // Whether the recitation stops when a surah ends, where it would go on to the playlist's next: chosen once, and kept for every surah.
+    var stopAtEnd by remember { mutableStateOf(Settings.stopAtEnd(context)) }
 
     // The player is told where the last verse to recite ends, and stops there by itself: this
     // screen can only see how far the recitation has got while it is on show, and the
     // recitation carries on with the phone locked.
     val stopAt = endOf(range)
-    // How many times the verses chosen are said: once, some times over, or (0) until stopped by hand. The player goes back by itself.
+    // How many times the verses chosen are said: once, some times over, or (0) until stopped by hand. The player goes back by itself,
+    // from the recording's end too: a whole surah, or verses that run to its last, are said over as any others are.
     var repeats by remember(track.id) { mutableIntStateOf(1) }
     val backTo = startOf(range)
-    LaunchedEffect(controller, mine, stopAt, backTo, repeats) {
+    // Verses chosen stop when they have been said, also where they run to the surah's last: it is they that were asked for, not the next surah.
+    val some = range != 0..reading.verses.lastIndex.coerceAtLeast(0)
+    LaunchedEffect(controller, mine, stopAt, backTo, repeats, stopAtEnd, some) {
         if (controller != null && mine) {
-            controller.sendCustomCommand(PlaybackService.STOP_AT, PlaybackService.stopAt(track.id, if (stopAt == Int.MAX_VALUE) -1L else stopAt.toLong(), backTo.toLong(), repeats))
+            controller.sendCustomCommand(PlaybackService.STOP_AT, PlaybackService.stopAt(track.id, if (stopAt == Int.MAX_VALUE) -1L else stopAt.toLong(), backTo.toLong(), repeats, stopAtEnd, thenStop = some))
         }
     }
 
@@ -930,8 +946,10 @@ private fun PlayingReader(
                     else -> {
                         // Outside the chosen verses (before them, or stopped at their end), or
                         // at the end of the recording: begin at the first.
+                        // (The player pauses at the recording's very end where it is to stop there, without having ended.)
                         val at = controller.currentPosition.toInt()
-                        if (at < startOf(range) - 500 || at >= endOf(range) - 300 || controller.playbackState == Player.STATE_ENDED) {
+                        val whole = controller.duration
+                        if (at < startOf(range) - 500 || at >= endOf(range) - 300 || (whole > 0 && at >= whole - 300) || controller.playbackState == Player.STATE_ENDED) {
                             controller.seekTo(startOf(range).toLong())
                             position.intValue = startOf(range)
                         }
@@ -953,6 +971,13 @@ private fun PlayingReader(
             listeningAt = working?.takeIf { it.trackId == track.id && it.step == Step.LISTEN }?.atMs ?: -1,
             waiting = waitingAt != null,
             repeats = repeats, onRepeats = { repeats = it },
+            timesSaid = playback.said.takeIf { it.first == track.id }?.second ?: 0,
+            stopAtEnd = stopAtEnd,
+            onStopAtEnd = {
+                stopAtEnd = it
+                Settings.setStopAtEnd(context, it)
+            },
+            holdHint = remember { !Settings.holdHintSeen(context) }, onHoldHintSeen = { Settings.setHoldHintSeen(context) },
             range = range,
             onRange = { chosen ->
                 range = chosen

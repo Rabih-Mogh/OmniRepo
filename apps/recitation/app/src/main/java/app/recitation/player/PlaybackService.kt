@@ -56,7 +56,9 @@ class PlaybackService : MediaSessionService() {
             // some time after the screen turns off or the app is left.
             .setWakeMode(C.WAKE_MODE_LOCAL)
             .build()
-        stop = StopAt(player)
+        // How many times the stretch being said over has been said is told to the screens, which show it; and whether the
+        // recitation stops at a surah's end is kept on the phone, so it holds with no screen there to say so.
+        stop = StopAt(player) { track, times -> session?.setSessionExtras(said(track, times)) }.apply { atEnd = Settings.stopAtEnd(this@PlaybackService) }
         // Tapping the notification opens the surah being recited, not just the app.
         val open = PendingIntent.getActivity(
             this, 1, Intent(this, MainActivity::class.java).setAction(OPEN_RECITING).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP),
@@ -85,7 +87,8 @@ class PlaybackService : MediaSessionService() {
 
         override fun onCustomCommand(session: MediaSession, controller: MediaSession.ControllerInfo, command: SessionCommand, args: Bundle): ListenableFuture<SessionResult> {
             if (command.customAction != STOP_AT.customAction) return super.onCustomCommand(session, controller, command, args)
-            stop?.set(args.getString(TRACK), args.getLong(MS, -1), args.getLong(BACK, -1), args.getInt(TIMES, 1))
+            stop?.atEnd = args.getBoolean(END, Settings.stopAtEnd(this@PlaybackService))
+            stop?.set(args.getString(TRACK), args.getLong(MS, -1), args.getLong(BACK, -1), args.getInt(TIMES, 1), args.getBoolean(THEN_STOP, false))
             return Futures.immediateFuture(SessionResult(SessionResult.RESULT_SUCCESS))
         }
     }
@@ -130,7 +133,9 @@ class PlaybackService : MediaSessionService() {
     companion object {
         /**
          * Asks for the recitation to pause when recording [TRACK] reaches [MS]: the end of
-         * the last verse chosen to be recited. A negative [MS] takes the stop away.
+         * the last verse chosen to be recited. A negative [MS] is the end of the recording itself:
+         * nothing stops there unless the verses are to be said again ([TIMES]) or the recitation
+         * is to stop at a surah's end ([END]).
          */
         val STOP_AT = SessionCommand("app.recitation.STOP_AT", Bundle.EMPTY)
         const val TRACK = "track"
@@ -140,11 +145,27 @@ class PlaybackService : MediaSessionService() {
         const val BACK = "back"
         const val TIMES = "times"
 
-        fun stopAt(track: String, ms: Long, back: Long = -1, times: Int = 1) = Bundle().apply {
+        /** Whether the recitation stops when a recording ends, rather than going on to the playlist's next. */
+        const val END = "end"
+
+        /** Whether the recitation stops once this stretch has been said for the last time, though it runs to the recording's end: verses chosen, not a whole surah. */
+        const val THEN_STOP = "then_stop"
+
+        fun stopAt(track: String, ms: Long, back: Long = -1, times: Int = 1, atEnd: Boolean = false, thenStop: Boolean = false) = Bundle().apply {
             putString(TRACK, track)
             putLong(MS, ms)
             putLong(BACK, back)
             putInt(TIMES, times)
+            putBoolean(END, atEnd)
+            putBoolean(THEN_STOP, thenStop)
+        }
+
+        /** What the session tells the screens of a stretch being said over: of which recording ([TRACK]), and how many times it has been said through so far. */
+        const val SAID = "said"
+
+        fun said(track: String?, said: Int) = Bundle().apply {
+            putString(TRACK, track)
+            putInt(SAID, said)
         }
 
         /** Asks the app, from the notification, to show the surah being recited. */
@@ -224,33 +245,71 @@ class ResumeReceiver : BroadcastReceiver() {
 
 /**
  * Pauses [player] when a recording reaches a given place, or sends it back to say the
- * stretch before that place again. The player itself keeps the place, so it is acted on
- * with the screen off or the app closed, when no screen is there to watch how far the
- * recitation has got.
+ * stretch before that place again. The place may be the recording's own end: a whole surah
+ * said some times over, or verses that run to its last. And with [atEnd] the recitation
+ * stops at the end of every recording, where it would go on to the playlist's next. The
+ * player itself keeps all this, so it is acted on with the screen off or the app closed,
+ * when no screen is there to watch how far the recitation has got. [onSaid] is told how
+ * many times the stretch of a recording has been said through so far.
  */
 @OptIn(markerClass = [UnstableApi::class])
-class StopAt(private val player: ExoPlayer) {
+class StopAt(private val player: ExoPlayer, private val onSaid: (track: String?, said: Int) -> Unit = { _, _ -> }) {
     private var waiting: PlayerMessage? = null
+
+    // What was asked for last: of which recording, where it stops (negative: at its end), where it goes back to, and how many times in all.
+    private var asked: Asked? = null
+
+    private data class Asked(val track: String?, val ms: Long, val backTo: Long, val times: Int, val thenStop: Boolean)
 
     // How many times the stretch has been said through since it was asked for, or since it last stopped.
     private var said = 0
+        set(value) {
+            if (field != value) onSaid(asked?.track, value)
+            field = value
+        }
+
+    /** Whether the recitation stops when a recording ends, rather than going on to the next one queued. */
+    var atEnd = false
+        set(value) {
+            field = value
+            arm()
+        }
+
+    init {
+        player.addListener(object : Player.Listener {
+            // The player has paused itself at the end of a recording (see [arm]): what happens there is decided here.
+            override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) {
+                if (!playWhenReady && reason == Player.PLAY_WHEN_READY_CHANGE_REASON_END_OF_MEDIA_ITEM) ended()
+            }
+
+            override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) = arm()
+        })
+    }
 
     /**
-     * Pause when recording [track] gets to [ms]; with a negative [ms], or a recording the
-     * player doesn't have, don't. Where the stretch is to be said more than once ([times],
-     * 0 for until it is stopped by hand), the player goes back to [backTo] each time it
-     * gets there, and pauses only after the last.
+     * Pause when recording [track] gets to [ms]; with a recording the player doesn't have,
+     * don't. Where the stretch is to be said more than once ([times], 0 for until it is
+     * stopped by hand), the player goes back to [backTo] each time it gets there, and pauses
+     * only after the last. A negative [ms] is the recording's end: said once, the recitation
+     * goes on from there as ever (or stops, with [atEnd]); said more than once, it goes back
+     * to [backTo] from the end, and after the last time goes on or stops likewise. Verses
+     * chosen that happen to run to the recording's end stop there whatever [atEnd] says
+     * ([thenStop]): they were asked for, not the next surah. Asked for again just as it
+     * stands, the count of times said so far is kept.
      */
-    fun set(track: String?, ms: Long, backTo: Long = -1, times: Int = 1) {
+    fun set(track: String?, ms: Long, backTo: Long = -1, times: Int = 1, thenStop: Boolean = false) {
+        val now = Asked(track, ms, backTo, times, thenStop)
         waiting?.cancel()
         waiting = null
-        said = 0
+        if (now != asked) said = 0
+        asked = now
+        arm()
         if (ms < 0) return
         val item = (0 until player.mediaItemCount).firstOrNull { player.getMediaItemAt(it).mediaId == track } ?: return
         // Kept after it is acted on: the reader may go back and recite the same verses again.
         waiting = player.createMessage { _, _ ->
-            said++
-            if (saidAgain(times, said) && backTo in 0 until ms) {
+            if (saidAgain(times, said + 1) && backTo in 0 until ms) {
+                said++
                 player.seekTo(backTo)
             } else {
                 said = 0
@@ -261,6 +320,38 @@ class StopAt(private val player: ExoPlayer) {
             .setPosition(item, ms)
             .setDeleteAfterDelivery(false)
             .send()
+    }
+
+    // What was asked for, where it is of the recording being played and runs to that recording's end.
+    private fun toTheEnd(): Asked? = asked?.takeIf { it.ms < 0 && it.backTo >= 0 && player.currentMediaItem?.mediaId == it.track }
+
+    /**
+     * Has the player pause at the end of the recording it is playing where something is to
+     * be done there: going back to say it again, or stopping. Otherwise it runs on into the
+     * next recording without a break, as it always did.
+     */
+    private fun arm() {
+        val pause = atEnd || toTheEnd()?.let { it.times != 1 || it.thenStop } == true
+        if (player.pauseAtEndOfMediaItems != pause) player.pauseAtEndOfMediaItems = pause
+    }
+
+    private fun ended() {
+        val stretch = toTheEnd()
+        if (stretch != null) {
+            if (stretch.times != 1 && saidAgain(stretch.times, said + 1)) {
+                said++
+                player.seekTo(stretch.backTo)
+                player.play()
+                return
+            }
+            said = 0
+            if (stretch.thenStop) return
+        }
+        // Said for the last time: the recitation stops here if it is to, and otherwise goes on to the next recording.
+        if (!atEnd && player.hasNextMediaItem()) {
+            player.seekToNextMediaItem()
+            player.play()
+        }
     }
 
     companion object {

@@ -178,7 +178,7 @@ fun Listening.verses(surah: Int): KhatmaVerses = KhatmaVerses(heard[surah].orEmp
 /** The verses heard and recited of the surah on show: what its verses' numbers are dressed by. Empty where no surah is. */
 val LocalKhatmaVerses = compositionLocalOf { KhatmaVerses() }
 
-/** What a verse's wreath says of it, for one who cannot see it; null where neither sprig is gold. */
+/** What the bough round a verse's number says of it, for one who cannot see it; null where nothing of it is gold. */
 @Composable
 fun wreathSays(heard: Boolean, said: Boolean): String? = when {
     heard && said -> stringResource(R.string.verse_heard_recited)
@@ -187,7 +187,7 @@ fun wreathSays(heard: Boolean, said: Boolean): String? = when {
     else -> null
 }
 
-/** How wide the marks of the legend stand, so that its lines begin together: the width of a verse's wreath there. */
+/** How wide the marks of the legend stand, so that its lines begin together: the width of a verse's bough there. */
 private val LEGEND_MARK = 28.dp * 1.26f
 
 /** Which surahs the list shows: all of them, or those at one place in the khatma. */

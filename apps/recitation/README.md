@@ -70,16 +70,25 @@ is now one more of its surah said (not one recited for an exercise on a single r
 The tab showing, at the
 bottom of the first screen, has its icon in a soft pill, lighter than the bar, and its name in bold; the others are faint.
 (Until 1.118 it had a short line at the top edge of the bar, which was easy to miss.)
-A verse's number sits in an olive wreath: the number in a ring, with a sprig of four leaves
-up each side of it. The sprig on the left turns gold once the verse has been heard in this
-khatma, the one on the right once it has been recited to the phone (or its surah marked
-completed by hand); until then each is a faint outline, and a new khatma makes them all
-faint again. The ring is a little wider for a number of three figures, which is set a
-little smaller, and the number grows only a little with the reader's text size (three
-figures not at all), so it never leaves its ring. One who cannot see it is told "Heard in this khatma", "Recited in this
-khatma" or both, after "Verse 12". The same wreath is beside a verse found by searching;
-the list of marks in Progress and in a surah's sheet has a line saying what the sprigs
-mean. (`VerseNumber` in `ui/Ornaments.kt`; the surah's verses come to the page as
+A verse's number has an olive bough round it: the number in a fine ring, and one bough that
+comes out from behind it, low on the right, goes once round by the left and over the top,
+and draws away as it goes, so that its tip stands free. It is grown the way the boughs
+behind a surah's name are (a stem that tapers, leaves in near-opposite pairs of which no
+two are alike, some showing their paler side, young leaves at the tip, three olives
+hanging from it), with another bough out of focus behind it and a soft shade under its
+leaves; each verse's bough is its own, grown from the verse's number. Until something has
+been done with the verse in this khatma the bough is a ghost of itself, in the very mist of
+the title's boughs. Its leaves come up in a soft gold once the verse has been heard in this
+khatma; its olives, and the ring, once it has been recited to the phone (or its surah marked
+completed by hand); a new khatma makes it all mist again. The ring is a little wider for a
+number of three figures, which is set a little smaller, and the number grows only a little
+with the reader's text size (three figures not at all), so it never leaves its ring. One
+who cannot see it is told "Heard in this khatma", "Recited in this
+khatma" or both, after "Verse 12". The same bough is beside a verse found by searching;
+the list of marks in Progress and in a surah's sheet has a line saying what its gold
+means. (Until 1.131 it was a wreath of two sprigs of four leaves, one up each side of a
+ring: the left gold for hearing, the right for reciting, each a faint outline until then.)
+(`VerseBough` in `ui/VerseBough.kt` grows it and `VerseNumber` in `ui/Ornaments.kt` draws it; the surah's verses come to the page as
 `LocalKhatmaVerses`, from `Listening.verses(surah)` in `ui/Khatma.kt`. Until 1.125 the
 number sat in the flower the run of days is drawn with, an eight-pointed star with a petal
 between each two of its points, which three figures crowded and which said nothing of the
@@ -291,7 +300,7 @@ a playlist is for and offers the same button):
      it listened to. Words light up as far as the listening has got; the player says how
      far. Past that point the recitation
      plays and the words are there to read, but none is lit until the listening catches
-     up. Tapping a word, or **Next verse**, jumps only to words that have been placed.
+     up. Holding a word, or **Next verse**, jumps only to words that have been placed.
    - **The sounds are downloaded beside the listening, not in its way.** Downloading
      takes the connection and hardly any of the phone's strength; listening takes all of
      that strength and no connection. So the sounds are fetched one after another, with
@@ -365,9 +374,13 @@ a playlist is for and offers the same button):
      surah. A bough's course is one clean arc: it comes in from off the screen, rises, and
      levels to its tip. One comes in from the left and bends over the name; a second, the
      first turned half round, comes in from the right and bends under the name's lines,
-     so the two go round the title as a wreath would. Each of those two has one twig, at
-     its middle, on the side toward the title; a bough that only fills room has none, and
-     no blossom, so that the boughs themselves are what is seen. Wherever the title's space has more room than the
+     so the two go round the title as a wreath would. Each of those two divides once, late,
+     two thirds of the way along it, and so ends in two tips: its side branch leaves it
+     going nearly the bough's own way (13° off it) and draws off toward the title in one
+     arc, with no leaves on its first stretch, where it is still beside the bough. A bough
+     that only fills room has none, and no blossom, so that the boughs themselves are what
+     is seen. (Until 1.131 the side branch left the middle of its bough at 48° and stood
+     off it.) Wherever the title's space has more room than the
      two boughs take, above the name or below its lines (most below Al-Fatihah's and
      At-Tawbah's, which have no basmala), the same bough is set again for each band of it,
      from the left and the right by turns, each the same distance from the last: the space
@@ -406,21 +419,48 @@ a playlist is for and offers the same button):
    - While a recitation plays with its surah on show, the screen stays on: it doesn't dim
      or turn off, so the word can be glanced at without touching the phone. Paused, or
      with the surah left, the phone sleeps as usual.
-   - **Which verses to recite**, in the surah's settings, chooses a first and a
-     last verse, and how many times they are said: once, three times, or until the
-     recitation is stopped by hand. Said more than once, the player goes back to the first
-     of them by itself each time it reaches the end of the last, and stops after the last
-     time (`StopAt` in `player/PlaybackService.kt`). When that isn't the whole surah, the verses chosen are also written
-     small under the time line, where a tap opens the chooser again. Play starts at the first and stops after the last. The player itself is
-     told where to stop, so it does with the screen off or the app left, too. Left at the
-     whole surah, the playlist's next recording follows as before.
+   - **What to play.** Hold the play button, without moving the finger, and a sheet comes
+     up over the page (`ui/PlaySheet.kt`). The same sheet opens from the small label
+     between the two times in the player, which says **Once** while nothing has been
+     chosen, and from **What to play** in the surah's settings; the first time a recording
+     is open, a note over the play button says "Hold for verses and repeats", once.
+     - **Whole surah** or **Some verses**. For some verses there are two shortcuts for the
+       verse the recitation is at, **Only verse 5** and **Verse 5 to the end**, and under
+       them a first and a last verse, each set by its number with the verse's opening
+       words beside it, or by dragging the two ends of a line.
+     - **How many times**: once, 2, 3, 5, 10, or until stopped by hand. Said more than
+       once, the player goes back to the first verse by itself each time it reaches the
+       end of the last. A whole surah is said over in the same way, from its end.
+     - **Stop when the surah ends**, for a whole surah: the playlist's next recording
+       doesn't follow. It is kept for every surah until it is turned off. Verses that were
+       chosen always stop after their last time, also where they run to the surah's last
+       verse: it is they that were asked for, not the next surah.
+     - The sheet's button says what it is about to do ("Play verses 3 – 6, 3 times") and
+       starts it. Where the recitation is already inside the verses chosen it goes on from
+       where it is; otherwise it starts at their first.
+     - While it plays, the label in the player says what is being played ("3 – 5 · 2 of
+       3"), the play button carries the count (2/3, or ∞), and the verses chosen have a
+       faint tint and a line down their edge on the page. A tap on the label changes it;
+       the ✕ beside it goes back to the whole surah, once.
+     - The player itself is told where to stop and how often to go back (`StopAt` in
+       `player/PlaybackService.kt`), so it does with the screen off or the app left, too,
+       and tells the screen how many times have been said. Pressing play after it has
+       stopped at the end starts the same again from its first verse.
+
+     (Until 1.131 this was **Which verses to recite** in the surah's settings only: a
+     first and a last verse, said once, three times or until stopped. A whole surah could
+     not be said over or stopped at its end, and verses that ran to the surah's end went
+     on into the next recording.)
    - Turning the phone on its side, or setting it in a car's cradle, keeps everything as
      it was: the place in the page, the verses chosen, a recitation waiting for a verse
      to be heard.
    - On its side the app has the whole screen: the phone's status bar and its navigation
      buttons are put away, and a swipe in from an edge shows them for a moment. Held
      upright again, they are back.
-   - Tap a word to jump to it. The previous-verse and next-verse buttons are either side
+   - Hold a word, without moving the finger, to recite from it. A tap on a word is a tap on
+     its verse: it shows the translation and leaves the recitation where it is, so a finger
+     that lands on a word while reading or scrolling moves nothing. (Until 1.131 a tap on a
+     word jumped the recitation to it.) The previous-verse and next-verse buttons are either side
      of the play button. The player is one slim row: the three buttons, then a thin time
      line with the time gone and the whole time under it, and between those two, in
      pictures, what is being done to the recording. Its buttons, and the round one that
@@ -429,7 +469,7 @@ a playlist is for and offers the same button):
      other a button for light or dark and the sliders (see [The bar over a surah](#the-bar-over-a-surah)).
      The sliders open a sheet that comes up from the foot of the screen over the page. (Until
      1.116 it was a panel that came in from the side, pushing the page aside.) It holds
-     what belongs to reading a surah: which verses to recite, whether the meaning shows under each word, the
+     what belongs to reading a surah: what to play, whether the meaning shows under each word, the
      size of the verses, meanings and translation (70% to 200%), light or dark right
      under that (Auto, Light or Dark; it is the whole app's, and in the first screen's
      menu too), and the tajweed colours with their legend. All of these are remembered.
@@ -473,8 +513,8 @@ surahs among them are in the Quran's script already.
 **The adhkar are not verses, and the page does not treat them as verses.** They have no
 numbers and no fixed order: a reader says them in whatever order, and so does a reciter.
 Each stands under how many times it is said («ثَلَاثُ مَرَّاتٍ», "3 times"), where a verse
-has its number, with what can be done with it beside that: play from it, pin or keep it,
-and a menu to play it by itself, show where it is reported, copy or share it.
+has its number, with what can be done with it beside that: pin or keep it, and a menu
+to play from it, play it by itself, show where it is reported, copy or share it.
 
 There is no choosing a stretch "from verse to verse" in them.
 
@@ -1347,14 +1387,15 @@ exercises, and are said to be.
 
 Hold a verse, or tap its number, to open its pins and collections.
 
-Beside each verse's number, on its rule, are four small buttons. The triangle recites
-from that verse: the recitation goes to its start and plays (it is there only when the
-surah has a recording and the verse's start is known, exactly or by the quick look; if
-the verse lies outside the verses chosen to be recited, the whole surah is chosen again).
-The flag saves the verse for later at one press, and is gold once it is saved; pressed
+Beside each verse's number, on its rule, are three small buttons. A verse has no play
+button of its own: the one play button is the player's, at the foot of the page. (Until
+1.131 a triangle beside each number recited from that verse.) The flag saves the verse for later at one press, and is gold once it is saved; pressed
 again it takes the verse off. The bookmark opens all three ways a verse is kept (below),
-and is filled once the verse is in a collection. The three dots open the rest: recite this verse only, show or hide its
-translation, copy the verse, and share it. Copied or shared, a verse is its Arabic text,
+and is filled once the verse is in a collection. The three dots open the rest: recite from this verse (the recitation goes to its start and
+plays; it is there only when the surah has a recording and the verse's start is known,
+exactly or by the quick look; if the verse lies outside the verses chosen to be played,
+the whole surah is chosen again), recite this verse only, show or hide its
+translation, copy the verse, and share it. Holding a verse's first word recites from it too. Copied or shared, a verse is its Arabic text,
 its translation under it, and where it is from.
 
 - **A pin** marks a place reached. It has a name ("Reading", "Memorising"; left empty it
@@ -1388,7 +1429,7 @@ only by searching for its numbers or by saying it. Saying it is still a way: **S
 verse instead**, at the foot of the navigator, listens for a verse recited to the phone
 and goes to it, in this surah or another. At the bar's far end are a moon (a sun,
 by night) that turns the page dark or light at one press, and the sliders, which open what
-belongs to reading: which verses to recite, reciting to the phone, the meanings, the text's
+belongs to reading: what to play, reciting to the phone, the meanings, the text's
 size, light or dark, the tajweed colours, and what the page is made of. (Until 1.109 that
 button was three lines, like the first screen's menu; in 1.116 it was the letters "Aa",
 which said only the text's size. It is the sliders now.)
@@ -1397,7 +1438,7 @@ which said only the text's size. It is the sliders now.)
 
 What is chosen or set over a page comes up as a sheet from the foot of the screen (`SheetDialog`
 in `ui/Sheets.kt`), where until 1.116 it was a dialog in the middle of it: a surah's reading
-settings, which verses to recite, going to a verse, keeping a verse, choosing a surah, the
+settings, what to play, going to a verse, keeping a verse, choosing a surah, the
 day's target, adding a playlist, a script or translation, the tafsir of a verse, and finding
 a verse by saying it. What only asks for a yes or a no (removing a playlist, deleting a
 collection, installing an update) is still a small dialog, and so is the run of days.
@@ -1598,7 +1639,7 @@ any word to the start of that word or an earlier one (up to 60 words). Going bac
 enough that it is only chosen where it explains a good deal, and a passage said again is
 kept only if it has at least six sounds and three in five of them were heard clearly. The
 timings file then holds every word once, plus each passage said again with its own
-timings, and the light passes over those words a second time. Tapping a word, or a verse
+timings, and the light passes over those words a second time. Holding a word, or a verse
 button, still goes to where it was first said.
 
 Tried on what the model heard of four real recordings: it found the passages their
@@ -1693,7 +1734,7 @@ word is lit from it. Where it is wrong the reader lands off the mark; the listen
 sent to where they are, and what the model hears there takes the guess's place.
 
 With it, before a verse has been heard: the next and previous verse buttons and the
-"which verses to recite" chooser go to it; the page follows the verse being played,
+"what to play" sheet go to it; the page follows the verse being played,
 lights all of it (softly: every block of the verse, not its number alone) and brings
 all of it into view, in the middle of the page if it fits there; and the listening, which goes to where the recording is being played,
 gets there straight away. Going to such a verse (by those buttons, the chooser, or the
