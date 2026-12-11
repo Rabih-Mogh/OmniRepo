@@ -9,7 +9,9 @@ import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.unit.dp
 import java.time.LocalDate
 import java.time.chrono.HijrahDate
+import java.time.format.DateTimeFormatter
 import java.time.temporal.ChronoField
+import java.util.Locale
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
@@ -17,6 +19,7 @@ import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
@@ -394,6 +397,36 @@ class LanguageTest {
             compose.onNodeWithText((LocalDate.now().year - 1).toString()).assertIsDisplayed()
             compose.onNodeWithText(" Jan ${LocalDate.now().year - 1}", substring = true).assertIsDisplayed()
         }
+        // A day by its date: the selector opens on the picked day's month, in the calendar showing.
+        open<MainActivity>("en-year-date") {
+            compose.onNodeWithText("Year").performClick()
+            compose.waitForIdle()
+            compose.onNodeWithContentDescription("Pick a date").performClick()
+            compose.waitForIdle()
+            compose.onNodeWithText("Pick a date").assertIsDisplayed()
+            compose.onNodeWithText(LocalDate.now().month.getDisplayName(java.time.format.TextStyle.FULL_STANDALONE, Locale.US)).assertIsDisplayed()
+        }
+        // The fifteenth of the month before is gone to, in its own year, and Today is the way back.
+        open<MainActivity>("en-year-jumped") {
+            compose.onNodeWithText("Year").performClick()
+            compose.waitForIdle()
+            val todayButton = hasText("Today") and SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Button)
+            compose.onNode(todayButton).assertIsNotEnabled()
+            compose.onNodeWithContentDescription("Pick a date").performClick()
+            compose.waitForIdle()
+            compose.onNodeWithContentDescription("Previous month").performClick()
+            compose.waitForIdle()
+            compose.onNodeWithText("15").performClick()
+            compose.waitForIdle()
+            val day = LocalDate.now().minusMonths(1).withDayOfMonth(15)
+            compose.onNodeWithText(day.format(DateTimeFormatter.ofPattern("EEE d MMM yyyy", Locale.US))).assertIsDisplayed()
+            compose.onNodeWithText(day.year.toString()).assertIsDisplayed()
+            compose.onNode(todayButton).performClick()
+            compose.waitForIdle()
+            compose.onNodeWithText("Today, ", substring = true).assertIsDisplayed()
+            compose.onNodeWithText(LocalDate.now().year.toString()).assertIsDisplayed()
+            compose.onNode(todayButton).assertIsNotEnabled()
+        }
         // Back is today's page again.
         open<MainActivity>("en-main-after-year") {
             compose.onNodeWithText("Year").performClick()
@@ -437,6 +470,17 @@ class LanguageTest {
             compose.onNodeWithText("هجري").performClick()
             compose.waitForIdle()
             compose.onNodeWithText("اليوم، ", substring = true).assertIsDisplayed()
+        }
+        // The date selector by the Hijri calendar: its months, and the week from the right.
+        open<MainActivity>("ar-year-date") {
+            compose.onNodeWithText("السنة").performClick()
+            compose.waitForIdle()
+            compose.onNodeWithText("هجري").performClick()
+            compose.waitForIdle()
+            compose.onNodeWithContentDescription("اختيار تاريخ").performClick()
+            compose.waitForIdle()
+            compose.onNodeWithText("اختيار تاريخ").assertIsDisplayed()
+            compose.onNodeWithContentDescription("الشهر التالي").assertIsDisplayed()
         }
     }
 
