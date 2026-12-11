@@ -468,6 +468,9 @@
     <string name="calendar_hijri">Hijri</string>
     <string name="year_previous">Previous year</string>
     <string name="year_next">Next year</string>
+    <string name="year_pick_date">Pick a date</string>
+    <string name="month_previous">Previous month</string>
+    <string name="month_next">Next month</string>
     <string name="year_chart">Each prayer\'s time on every day of the year, on the clock from midnight to midnight</string>
     <!-- %1$s the date -->
     <string name="year_today">Today, %1$s</string>

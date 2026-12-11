@@ -2,7 +2,10 @@ package app.fajralarm.ui
 
 import android.text.format.DateFormat
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -10,21 +13,30 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowLeft
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
+import androidx.compose.material.icons.rounded.DateRange
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
@@ -37,6 +49,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
@@ -62,6 +75,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Dialog
 import app.fajralarm.R
 import app.fajralarm.core.AlarmSettings
 import app.fajralarm.core.PrayerTime
@@ -77,6 +91,8 @@ import java.time.ZonedDateTime
 import java.time.format.DateTimeFormatter
 import java.time.format.DecimalStyle
 import java.time.format.TextStyle
+import java.time.temporal.ChronoUnit
+import java.time.temporal.WeekFields
 import java.util.Locale
 import kotlin.math.abs
 import kotlin.math.floor
@@ -92,6 +108,11 @@ private val CHART_BOTTOM = 6.dp
 private val AXIS_ICON = 14.dp
 private val LENS = 22.dp
 private val LENS_BAND = 7.dp
+private val LENS_ICON = 12.dp
+private val LENS_CHIP = 8.dp
+
+/** What an icon is drawn in on one of the chart's lighter greens. */
+private val INK = Color(0xFF08261D)
 
 /** The five prayers of the band, in the order of the day. */
 private val PRAYERS = listOf(PrayerTime.FAJR, PrayerTime.DHUHR, PrayerTime.ASR, PrayerTime.MAGHRIB, PrayerTime.ISHA)
@@ -119,6 +140,18 @@ private val YearDark = YearColors(
     maghrib = Color(0xFF2FA37F), isha = Color(0xFF123F32), dot = Color(0xFF55615C),
 )
 
+/**
+ * The middle of each prayer's stretch on [row]'s clock, in the order of [PRAYERS]. Isha's
+ * is the evening's, or the night's before Fajr where the evening has little of it.
+ */
+private fun middles(row: YearDay): List<Float> = listOf(
+    (row.fajr + row.sunrise) / 2,
+    (row.dhuhr + row.asr) / 2,
+    (row.asr + row.maghrib) / 2,
+    (row.maghrib + min(row.isha, 1440f)) / 2,
+    if (1440f - row.isha >= 60f) (row.isha + 1440f) / 2 else row.fajr / 2,
+)
+
 /** How much paler the part of Asr's or Isha's time after the point the settings count down to is. */
 private const val AFTER_CHOSEN = 0.45f
 
@@ -128,6 +161,7 @@ private const val AFTER_CHOSEN = 0.45f
  * seasons can be seen at once. The year is the Gregorian one or the Hijri one, whose months
  * slide through the seasons from year to year. Today is the band itself, set into its row;
  * a tap on a day, or a hold and a drag, picks it, and the card under the chart has its times.
+ * Today goes back to today from any day or year, and a day can be chosen by its date.
  */
 @Composable
 internal fun YearPage(settings: AlarmSettings, onBack: () -> Unit) {
@@ -142,6 +176,9 @@ internal fun YearPage(settings: AlarmSettings, onBack: () -> Unit) {
     var gregorianYear by rememberSaveable { mutableIntStateOf(today.year) }
     var hijriYear by rememberSaveable { mutableIntStateOf(YearBand.hijriYearOf(today, adjust)) }
     var pickedDay by rememberSaveable { mutableLongStateOf(today.toEpochDay()) }
+    var choosing by rememberSaveable { mutableStateOf(false) }
+    // Counted up each time a day is gone to by its date, so the chart brings it into view.
+    var seek by remember { mutableIntStateOf(0) }
 
     fun spanOf(inHijri: Boolean, year: Int) = if (inHijri) YearBand.hijri(year, adjust) else YearBand.gregorian(year)
     val span = remember(hijri, gregorianYear, hijriYear, adjust) { spanOf(hijri, if (hijri) hijriYear else gregorianYear) }
@@ -157,6 +194,13 @@ internal fun YearPage(settings: AlarmSettings, onBack: () -> Unit) {
         }.toEpochDay()
         hijri = inHijri
         if (inHijri) hijriYear = year else gregorianYear = year
+    }
+
+    /** Goes to [date]: the year it is in by the calendar showing, with it picked and brought into view. */
+    fun goTo(date: LocalDate) {
+        if (hijri) hijriYear = YearBand.hijriYearOf(date, adjust) else gregorianYear = date.year
+        pickedDay = date.toEpochDay()
+        seek++
     }
 
     PageTitle(stringResource(R.string.year_title), onBack)
@@ -177,6 +221,8 @@ internal fun YearPage(settings: AlarmSettings, onBack: () -> Unit) {
         year = "%d".format(Locale.getDefault(), span.year),
         onPrevious = { show(hijri, span.year - 1) }.takeIf { span.year > years.first },
         onNext = { show(hijri, span.year + 1) }.takeIf { span.year < years.last },
+        onToday = { goTo(today) }.takeIf { picked != today },
+        onChooseDate = { choosing = true },
     )
 
     val rows = remember(span, params, zone) { YearBand.days(span, zone, params) }
@@ -195,6 +241,7 @@ internal fun YearPage(settings: AlarmSettings, onBack: () -> Unit) {
             today = today.takeIf { it in span },
             nowMinutes = now.toLocalTime().toSecondOfDay() / 60f,
             picked = picked,
+            seek = seek,
             modifier = Modifier.padding(start = 8.dp, end = 8.dp, top = 12.dp, bottom = 8.dp),
         ) { pickedDay = it.toEpochDay() }
     }
@@ -205,6 +252,16 @@ internal fun YearPage(settings: AlarmSettings, onBack: () -> Unit) {
         (rows.getOrNull(span.indexOf(picked) + 1)?.takeIf { it.date == picked.plusDays(1) } ?: YearBand.day(picked.plusDays(1), zone, params))?.fajr
     }
     DayCard(picked, picked == today, row, nextFajr, hijri, adjust)
+    if (choosing) {
+        DateDialog(
+            hijri, adjust, picked, today, months,
+            onPick = {
+                choosing = false
+                goTo(it)
+            },
+            onDismiss = { choosing = false },
+        )
+    }
     Text(
         stringResource(R.string.year_hint),
         style = MaterialTheme.typography.bodySmall,
@@ -244,25 +301,163 @@ private fun CalendarSwitch(hijri: Boolean, onChange: (Boolean) -> Unit) {
     }
 }
 
-/** The year showing, between a step back and a step on; a step that would leave the calendar isn't there. */
+/**
+ * The year showing, between a step back and a step on; a step that would leave the calendar
+ * isn't there. Before it is the way to a day by its date, and after it the way back to
+ * today, which is there to take when another day is picked.
+ */
 @Composable
-private fun YearStepper(year: String, onPrevious: (() -> Unit)?, onNext: (() -> Unit)?) {
+private fun YearStepper(year: String, onPrevious: (() -> Unit)?, onNext: (() -> Unit)?, onToday: (() -> Unit)?, onChooseDate: () -> Unit) {
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        IconButton(onClick = { onPrevious?.invoke() }, enabled = onPrevious != null) {
-            Icon(Icons.AutoMirrored.Rounded.KeyboardArrowLeft, contentDescription = stringResource(R.string.year_previous))
+        IconButton(onClick = onChooseDate) {
+            Icon(Icons.Rounded.DateRange, contentDescription = stringResource(R.string.year_pick_date))
         }
-        Text(year, style = MaterialTheme.typography.titleMedium, textAlign = TextAlign.Center, modifier = Modifier.weight(1f))
+        StepRow(year, R.string.year_previous, R.string.year_next, onPrevious, onNext, Modifier.weight(1f))
+        TextButton(onClick = { onToday?.invoke() }, enabled = onToday != null) { Text(stringResource(R.string.today)) }
+    }
+}
+
+/** [text] between a step back and a step on, each there only where there is somewhere to step to. */
+@Composable
+private fun StepRow(text: String, previous: Int, next: Int, onPrevious: (() -> Unit)?, onNext: (() -> Unit)?, modifier: Modifier = Modifier) {
+    Row(modifier, verticalAlignment = Alignment.CenterVertically) {
+        IconButton(onClick = { onPrevious?.invoke() }, enabled = onPrevious != null) {
+            Icon(Icons.AutoMirrored.Rounded.KeyboardArrowLeft, contentDescription = stringResource(previous))
+        }
+        Text(text, style = MaterialTheme.typography.titleMedium, textAlign = TextAlign.Center, maxLines = 1, modifier = Modifier.weight(1f))
         IconButton(onClick = { onNext?.invoke() }, enabled = onNext != null) {
-            Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, contentDescription = stringResource(R.string.year_next))
+            Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, contentDescription = stringResource(next))
         }
     }
 }
 
 /**
- * The chart: the clock across the top with the prayers' icons where the picked day has
- * them, the months down the side, and a row for each day of [span]. [today] and the day
- * [picked] are each set into their row as the app's band. In Arabic the clock runs from the right.
+ * A day chosen by its date, in the calendar the page is showing: a year and a month to step
+ * through, and the month's days under the days of the week. The day picked is filled and
+ * today is ringed; a tap on a day goes to it.
  */
+@Composable
+private fun DateDialog(
+    hijri: Boolean,
+    adjustDays: Int,
+    picked: LocalDate,
+    today: LocalDate,
+    hijriMonths: List<String>,
+    onPick: (LocalDate) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val locale = Locale.getDefault()
+    val years = if (hijri) YearBand.HIJRI_YEARS else GREGORIAN_YEARS
+    fun spanOf(year: Int) = if (hijri) YearBand.hijri(year, adjustDays) else YearBand.gregorian(year)
+    var year by rememberSaveable { mutableIntStateOf(if (hijri) YearBand.hijriYearOf(picked, adjustDays) else picked.year) }
+    var month by rememberSaveable { mutableIntStateOf(spanOf(year).months.last { !it.start.isAfter(picked) }.number) }
+    val span = remember(hijri, year, adjustDays) { spanOf(year) }
+    val start = span.months[month - 1].start
+    val length = ChronoUnit.DAYS.between(start, span.months.getOrNull(month)?.start ?: span.end.plusDays(1)).toInt()
+    val firstDay = remember(locale) { WeekFields.of(locale).firstDayOfWeek }
+    val lead = (start.dayOfWeek.value - firstDay.value + 7) % 7
+    val monthName = if (hijri) {
+        hijriMonths.getOrNull(month - 1).orEmpty()
+    } else {
+        Month.of(month).getDisplayName(TextStyle.FULL_STANDALONE, locale)
+    }
+
+    Dialog(onDismissRequest = onDismiss) {
+        Surface(shape = MaterialTheme.shapes.extraLarge, color = MaterialTheme.colorScheme.surfaceContainerHigh) {
+            Column(Modifier.padding(horizontal = 12.dp, vertical = 16.dp)) {
+                Text(
+                    stringResource(R.string.year_pick_date),
+                    style = MaterialTheme.typography.titleMedium,
+                    modifier = Modifier.padding(horizontal = 12.dp).padding(bottom = 4.dp),
+                )
+                StepRow(
+                    "%d".format(locale, year), R.string.year_previous, R.string.year_next,
+                    onPrevious = { year -= 1 }.takeIf { year > years.first },
+                    onNext = { year += 1 }.takeIf { year < years.last },
+                )
+                StepRow(
+                    monthName, R.string.month_previous, R.string.month_next,
+                    onPrevious = {
+                        if (month > 1) {
+                            month -= 1
+                        } else {
+                            year -= 1
+                            month = 12
+                        }
+                    }.takeIf { month > 1 || year > years.first },
+                    onNext = {
+                        if (month < 12) {
+                            month += 1
+                        } else {
+                            year += 1
+                            month = 1
+                        }
+                    }.takeIf { month < 12 || year < years.last },
+                )
+                Row(Modifier.fillMaxWidth().padding(top = 4.dp)) {
+                    repeat(7) {
+                        Text(
+                            firstDay.plus(it.toLong()).getDisplayName(TextStyle.NARROW, locale),
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            textAlign = TextAlign.Center,
+                            modifier = Modifier.weight(1f).padding(vertical = 6.dp),
+                        )
+                    }
+                }
+                repeat((lead + length + 6) / 7) { week ->
+                    Row(Modifier.fillMaxWidth()) {
+                        repeat(7) { cell ->
+                            val day = week * 7 + cell - lead
+                            if (day !in 0 until length) {
+                                Spacer(Modifier.weight(1f))
+                                return@repeat
+                            }
+                            val date = start.plusDays(day.toLong())
+                            val on = date == picked
+                            Box(
+                                Modifier
+                                    .weight(1f)
+                                    .aspectRatio(1f)
+                                    .padding(2.dp)
+                                    .clip(CircleShape)
+                                    .then(
+                                        when {
+                                            on -> Modifier.background(MaterialTheme.colorScheme.primary)
+                                            date == today -> Modifier.border(1.dp, MaterialTheme.colorScheme.primary, CircleShape)
+                                            else -> Modifier
+                                        },
+                                    )
+                                    .clickable(role = Role.Button) { onPick(date) },
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Text(
+                                    "%d".format(locale, day + 1),
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = if (on) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface,
+                                )
+                            }
+                        }
+                    }
+                }
+                Row(Modifier.fillMaxWidth().padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    TextButton(onClick = { onPick(today) }) { Text(stringResource(R.string.today)) }
+                    Spacer(Modifier.weight(1f))
+                    TextButton(onClick = onDismiss) { Text(stringResource(R.string.close)) }
+                }
+            }
+        }
+    }
+}
+
+/**
+ * The chart: the clock across the top with each prayer's icon over the middle of its
+ * ribbon where the year begins, the months down the side, and a row for each day of
+ * [span]. [today] and the day [picked] are each set into their row as the app's band, and
+ * the picked day has the icons again over it, each over the middle of its stretch. A new
+ * [seek] brings the picked day into view. In Arabic the clock runs from the right.
+ */
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun YearChart(
     span: YearSpan,
@@ -271,6 +466,7 @@ private fun YearChart(
     today: LocalDate?,
     nowMinutes: Float,
     picked: LocalDate,
+    seek: Int,
     modifier: Modifier = Modifier,
     onPick: (LocalDate) -> Unit,
 ) {
@@ -313,6 +509,14 @@ private fun YearChart(
         max(monthLabels.maxOf { it.size.width }, max(todayLabel.size.width, pickedLabel.size.width) + 14.dp.roundToPx()) + 8.dp.roundToPx()
     }
     val description = stringResource(R.string.year_chart)
+    val view = remember { BringIntoViewRequester() }
+    LaunchedEffect(seek) {
+        if (seek == 0) return@LaunchedEffect
+        with(density) {
+            val row = CHART_TOP.toPx() + ROW.toPx() * (span.indexOf(picked) + 0.5f)
+            view.bringIntoView(Rect(0f, row - 96.dp.toPx(), 1f, row + 96.dp.toPx()))
+        }
+    }
 
     fun dayAt(y: Float): LocalDate = with(density) {
         span.start.plusDays(floor((y - CHART_TOP.toPx()) / ROW.toPx()).toLong().coerceIn(0, span.days - 1L))
@@ -321,6 +525,7 @@ private fun YearChart(
         modifier
             .fillMaxWidth()
             .height(CHART_TOP + ROW * span.days + CHART_BOTTOM)
+            .bringIntoViewRequester(view)
             .semantics { contentDescription = description }
             .pointerInput(span) { detectTapGestures { onPick(dayAt(it.y)) } }
             .pointerInput(span) {
@@ -430,7 +635,7 @@ private fun YearChart(
             drawText(label, color = scheme.onSurfaceVariant, topLeft = Offset(left, place))
         }
 
-        /** A day set into the chart as the app's band, with its label beside it. */
+        /** A day set into the chart as the app's band, with its label beside it and, for the picked one, the icons over it. */
         fun lens(index: Int, label: TextLayoutResult, strong: Boolean, mark: Float?) {
             val row = rows[index]
             val cy = centre(index)
@@ -456,6 +661,21 @@ private fun YearChart(
                 drawRoundRect(scheme.surfaceContainer, Offset(x(it) - half * 2, cy - tall / 2), Size(half * 4, tall), CornerRadius(half * 2))
                 drawRoundRect(scheme.onSurface, Offset(x(it) - half, cy - tall / 2 + 1.dp.toPx()), Size(half * 2, tall - 2.dp.toPx()), CornerRadius(half))
             }
+            if (strong && row != null) {
+                // Each icon over the middle of its stretch, on a spot of its ribbon's own green: over the day,
+                // or under it where the day is at the head of the year and there is no chart over it.
+                val icon = LENS_ICON.toPx()
+                val chip = LENS_CHIP.toPx()
+                val over = cy - lensHalf - 2.dp.toPx() - chip
+                val at = if (over - chip >= top) over else cy + lensHalf + 2.dp.toPx() + chip
+                middles(row).forEachIndexed { i, minutes ->
+                    val fill = colors.of(PRAYERS[i])
+                    drawCircle(fill, chip, Offset(x(minutes), at))
+                    translate(x(minutes) - icon / 2, at - icon / 2) {
+                        with(icons[i]) { draw(Size(icon, icon), colorFilter = ColorFilter.tint(if (fill.luminance() > 0.25f) INK else Color.White)) }
+                    }
+                }
+            }
             val pad = 7.dp.toPx()
             val width = label.size.width + 2 * pad
             val pillHeight = 16.dp.toPx()
@@ -475,12 +695,12 @@ private fun YearChart(
             mark = nowMinutes.takeIf { todayIndex == pickedIndex },
         )
 
-        // The prayers' icons over the clock, each where the picked day has its start, moved along where two would touch.
-        rows[pickedIndex]?.let { row ->
+        // The prayers' icons over the clock, each over the middle of its ribbon where the year begins, moved along where two would touch.
+        rows.firstOrNull { it != null }?.let { row ->
             val icon = AXIS_ICON.toPx()
             var edge: Float? = null
-            listOf(row.fajr, row.dhuhr, row.asr, row.maghrib, row.isha).forEachIndexed { i, start ->
-                val wanted = if (rtl) x(start % 1440f) - icon else x(start % 1440f)
+            middles(row).withIndex().sortedBy { it.value }.forEach { (i, minutes) ->
+                val wanted = x(minutes) - icon / 2
                 val left = edge?.let { if (rtl) min(wanted, it - icon - 1.dp.toPx()) else max(wanted, it + 1.dp.toPx()) } ?: wanted
                 edge = if (rtl) left else left + icon
                 translate(left, 0f) {

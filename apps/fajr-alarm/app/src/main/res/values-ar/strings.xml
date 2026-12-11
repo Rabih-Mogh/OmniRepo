@@ -489,6 +489,9 @@
     <string name="calendar_hijri">هجري</string>
     <string name="year_previous">السنة السابقة</string>
     <string name="year_next">السنة التالية</string>
+    <string name="year_pick_date">اختيار تاريخ</string>
+    <string name="month_previous">الشهر السابق</string>
+    <string name="month_next">الشهر التالي</string>
     <string name="year_chart">وقت كل صلاة في كل يوم من السنة، على الساعة من منتصف الليل إلى منتصف الليل</string>
     <string name="year_today">اليوم، %1$s</string>
     <string name="year_daylight">النهار %1$s</string>
