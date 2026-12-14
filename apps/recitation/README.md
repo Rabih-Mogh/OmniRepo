@@ -78,8 +78,8 @@ two are alike, some showing their paler side, young leaves at the tip, three oli
 hanging from it), with another bough out of focus behind it and a soft shade under its
 leaves; each verse's bough is its own, grown from the verse's number. Until something has
 been done with the verse in this khatma the bough is a ghost of itself, in the very mist of
-the title's boughs. Its leaves come up in a soft gold once the verse has been heard in this
-khatma; its olives, and the ring, once it has been recited to the phone (or its surah marked
+the title's boughs. Its leaves come up in a soft gold once the verse has been heard through in this
+khatma; its olives, and the ring, once it has been recited through to the phone (or its surah marked
 completed by hand); a new khatma makes it all mist again. The ring is a little wider for a
 number of three figures, which is set a little smaller, and the number grows only a little
 with the reader's text size (three figures not at all), so it never leaves its ring. One
@@ -229,9 +229,18 @@ seven days and in all, and in how many of the week's there was nothing to correc
 how many days in a row; how many of the Quran's 6,236
 verses, and how many whole surahs, have been heard at least once; how many recordings are
 ready and how long they run; what is saved; and the room the app's files take on the
-phone. Listening is counted while a recitation plays with its surah on show, and a verse
-counts as heard once the recitation has passed through it. It is kept in a file on the
-phone and nowhere else.
+phone. Listening is counted while a recitation plays with its surah on show. A verse is
+marked only after the fact, and only if it happened. It is heard once the recitation has
+played through it unbroken, from its first word to its end (where the next verse begins):
+a verse the recitation was only in, one begun in the middle, one left before its end and
+one jumped over are not heard. Pausing and going on from the same place doesn't break it;
+going on from anywhere else begins again there. (`PlayedThrough` in `core`: the player is
+asked where it is four times a second, so each end of a verse has 0.6 s to spare.) And a
+verse is recited once it has been said through to the phone: its words may have been
+corrected, but a verse with a word left unsaid counts toward the day's verses and is not
+marked as one of its surah recited. (Until 1.134 a verse was marked heard as soon as the
+recitation was in it, every four seconds, and marked recited whatever was said of it.)
+What was marked before stays as it is. It is kept in a file on the phone and nowhere else.
 
 **Playlists**, on the Quran's page, is where its recitations come from. It is headed by
 how many playlists there are, how many recordings and how much recitation they hold, and

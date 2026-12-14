@@ -165,13 +165,17 @@ class Stats(private val file: File, private val grew: () -> Unit = {}, private v
     private val _listening = MutableStateFlow(load())
     val listening: StateFlow<Listening> = _listening.asStateFlow()
 
-    /** Notes [ms] more of listening today, and that [verses] of [surah] (counted from 0) have been heard. */
+    /**
+     * Notes [ms] more of listening today, and that [verses] of [surah] (counted from 0) have been heard: through, from their
+     * first word to their end (see [app.recitation.core.PlayedThrough]). Time listened is noted as it passes, with no verses.
+     */
     @Synchronized
-    fun listened(surah: Int, verses: IntRange, ms: Long) {
+    fun listened(surah: Int, verses: Iterable<Int>, ms: Long) {
         val now = _listening.value
         val day = today()
-        val heard = now.heard[surah].orEmpty() + verses.map { it + 1 }.filter { it in 1..(SURAHS.getOrNull(surah - 1)?.verses ?: 0) }
-        _listening.value = now.but(days = now.days + (day to (now.days[day] ?: 0L) + ms), heard = now.heard + (surah to heard))
+        val more = verses.map { it + 1 }.filter { it in 1..(SURAHS.getOrNull(surah - 1)?.verses ?: 0) }
+        val heard = if (more.isEmpty()) now.heard else now.heard + (surah to now.heard[surah].orEmpty() + more)
+        _listening.value = now.but(days = now.days + (day to (now.days[day] ?: 0L) + ms), heard = heard)
         save()
         if (!now.counts(day) && _listening.value.counts(day)) grew()
     }

@@ -58,6 +58,7 @@ import app.recitation.Screen
 import app.recitation.core.inPassages
 import app.recitation.core.surahOf
 import app.recitation.core.MORNING_ADHKAR
+import app.recitation.core.PlayedThrough
 import app.recitation.core.SURAHS
 import app.recitation.core.Timings
 import app.recitation.core.Topic
@@ -65,6 +66,7 @@ import app.recitation.data.Place
 import android.content.Context
 import android.os.Handler
 import android.os.Looper
+import android.os.SystemClock
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.ui.graphics.luminance
@@ -581,6 +583,9 @@ private const val WAIT_AT_MOST_MS = 90_000L
 /** How often, while a recitation plays, its place is kept and the listening noted. */
 private const val NOTE_EVERY_MS = 4_000
 
+/** How often the player is asked where it is while it sounds, to know which verses have been played through, in ms. */
+private const val HEAR_EVERY_MS = 250L
+
 /** How long after the playback service couldn't be reached it is tried again. */
 private const val RECONNECT_AFTER_MS = 2_000L
 
@@ -793,33 +798,47 @@ private fun PlayingReader(
             }
         }
     }
-    // For the stats: every few seconds of reciting, the time listened and the verses heard since the last note.
-    val heardUpTo = remember(track.id) { intArrayOf(-1, -1) } // the verse and the place, in ms, at the last note
+    // For the stats: every few seconds of reciting, the time listened.
     val noteListening by rememberUpdatedState {
+        // Kept on the phone each time, which isn't for the thread that draws the page to wait on.
+        if (controller != null && reading.timings != null && mine) scope.launch(Dispatchers.IO) { model.stats.listened(reading.surah, emptyList(), NOTE_EVERY_MS.toLong()) }
+    }
+    // And for the khatma, the verses heard: each only after the fact, once the recitation has played through it from its first word to
+    // its end. Being in a verse is not hearing it: one begun in the middle, left before its end or jumped over is not marked. The player
+    // is asked where it is a few times a second while it sounds, and once more where it stops.
+    val through = remember(track.id) { PlayedThrough() }
+    val askedAt = remember(track.id) { longArrayOf(0L) }
+    val noteHeard by rememberUpdatedState {
         val player = controller
         val timings = reading.timings
         if (player != null && timings != null && mine) {
-            val ms = player.currentPosition.toInt()
-            val verse = timings.verseAt(ms)
-            // Verses passed since the last note count as heard, unless the reciting jumped.
-            val ranOn = heardUpTo[1] >= 0 && ms - heardUpTo[1] in 0..2 * NOTE_EVERY_MS && heardUpTo[0] in 0..verse
-            val verses = if (ranOn) heardUpTo[0]..verse else verse..verse
-            // Kept on the phone each time, which isn't for the thread that draws the page to wait on.
-            scope.launch(Dispatchers.IO) { model.stats.listened(reading.surah, verses, NOTE_EVERY_MS.toLong()) }
-            heardUpTo[0] = verse
-            heardUpTo[1] = ms
+            val now = SystemClock.elapsedRealtime()
+            val heard = through.at(player.currentPosition.toInt(), now - askedAt[0], player.playbackParameters.speed, timings, player.duration.coerceIn(-1L, Int.MAX_VALUE.toLong()).toInt())
+            askedAt[0] = now
+            if (heard.isNotEmpty()) scope.launch(Dispatchers.IO) { model.stats.listened(reading.surah, heard, 0L) }
         }
     }
     LaunchedEffect(controller, sounding, track.id) {
         if (!sounding) {
             keepPlace()
-            heardUpTo[1] = -1
             return@LaunchedEffect
         }
         while (true) {
             delay(NOTE_EVERY_MS.toLong())
             keepPlace()
             noteListening()
+        }
+    }
+    LaunchedEffect(controller, sounding, track.id) {
+        if (!sounding) {
+            // Where it stopped is as far as it got: a verse it was stopped at the end of has been heard.
+            noteHeard()
+            through.paused()
+            return@LaunchedEffect
+        }
+        while (true) {
+            noteHeard()
+            delay(HEAR_EVERY_MS)
         }
     }
     DisposableEffect(track.id) { onDispose { keepPlace() } }
@@ -857,6 +876,7 @@ private fun PlayingReader(
         // Until the player has been given this recording, a place gone to would be one in the recording before.
         if (!mine) return
         player.seekTo(ms.toLong())
+        through.moved()
         position.intValue = ms
         PrepareWorker.playing = Playing(track.id, ms)
         if (heard(ms + HEARD_AHEAD_MS)) {
