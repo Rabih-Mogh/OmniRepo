@@ -14,6 +14,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
+import org.junit.Assume.assumeTrue
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -21,7 +22,10 @@ import org.junit.rules.TemporaryFolder
 import org.junit.runner.RunWith
 import java.io.ByteArrayOutputStream
 import java.io.File
+import java.nio.ByteBuffer
+import java.nio.ByteOrder
 import java.security.MessageDigest
+import java.util.zip.CRC32
 import java.util.zip.ZipEntry
 import java.util.zip.ZipOutputStream
 
@@ -29,6 +33,10 @@ import java.util.zip.ZipOutputStream
  * The one download of the models that read the camera's pictures, against a server on
  * this machine standing in for Google's: a whole file unpacked into its two models, one
  * carried on from where it stopped, and one that isn't the file the app was written for.
+ *
+ * Google's file is a zip with two bytes in front of its first entry. Android's ZipFile
+ * turns such a zip away, which this machine's doesn't, so the app reads the zip itself
+ * and a file of that shape is among those unpacked here.
  */
 @RunWith(AndroidJUnit4::class)
 class ModelDownloadTest {
@@ -118,6 +126,70 @@ class ModelDownloadTest {
     }
 
     @Test
+    fun `a file shaped as Google's, with two bytes before its first entry, is unpacked`() {
+        published = stored(front = 2, "pose_detector.tflite" to detector, "pose_landmarks_detector.tflite" to landmarks)
+        assertEquals(0, published[0].toInt())
+        assertEquals('P'.code, published[2].toInt())
+        Model.sha256 = sha256(published)
+        Model.size = published.size.toLong()
+        fetch()
+        assertArrayEquals(detector, File(dir, "pose_detector.tflite").readBytes())
+        assertArrayEquals(landmarks, File(dir, "pose_landmarks_detector.tflite").readBytes())
+        assertEquals(setOf("pose_detector.tflite", "pose_landmarks_detector.tflite"), dir.list().orEmpty().toSet())
+    }
+
+    @Test
+    fun `bytes put in front of a zip without moving its offsets along are stepped over`() {
+        published = ByteArray(7) + task
+        Model.sha256 = sha256(published)
+        Model.size = published.size.toLong()
+        fetch()
+        assertArrayEquals(detector, File(dir, "pose_detector.tflite").readBytes())
+        assertArrayEquals(landmarks, File(dir, "pose_landmarks_detector.tflite").readBytes())
+    }
+
+    @Test
+    fun `a whole file that can't be unpacked is kept and not fetched a second time`() {
+        published = zip("pose_detector.tflite" to detector, "something_else.tflite" to landmarks)
+        Model.sha256 = sha256(published)
+        Model.size = published.size.toLong()
+        val first = assertThrows(Model.Unusable::class.java) { fetch() }
+        assertEquals("pose_landmarks_detector.tflite isn't in the file.", first.message)
+        assertTrue(part.exists())
+        assertFalse(File(dir, "pose_landmarks_detector.tflite").exists())
+        assertEquals(1, server.requestCount)
+        assertThrows(Model.Unusable::class.java) { fetch() }
+        assertEquals(1, server.requestCount)
+    }
+
+    @Test
+    fun `an entry that doesn't come out as the zip says it should is not kept as a model`() {
+        // The same file with one byte of the first model changed and the zip's own check left as it was.
+        published = stored(front = 2, "pose_detector.tflite" to detector, "pose_landmarks_detector.tflite" to landmarks)
+            .also { it[2 + 30 + "pose_detector.tflite".length + 100] = 99 }
+        Model.sha256 = sha256(published)
+        Model.size = published.size.toLong()
+        assertThrows(Model.Unusable::class.java) { fetch() }
+        assertFalse(File(dir, "pose_detector.tflite").exists())
+    }
+
+    /**
+     * The real download, from Google, through the app's own code: run with
+     * RAKAAT_REAL_DOWNLOAD=1, since the other tests must pass with no network.
+     */
+    @Test
+    fun `Google's file itself comes down and unpacks into the two models`() {
+        assumeTrue(System.getenv("RAKAAT_REAL_DOWNLOAD") == "1")
+        Model.url = was.first
+        Model.sha256 = was.second
+        Model.size = was.third
+        fetch()
+        assertEquals("46837eb883e6ec75b52c5f5ff6a9b78bd35e66c13f95e8c3566c582d146cb1d9", sha256(File(dir, "pose_detector.tflite").readBytes()))
+        assertEquals("ad6cfd3c903eb31a4ee788b809e45ecf9fa69923b69b9f3f2d9ae616ff433e58", sha256(File(dir, "pose_landmarks_detector.tflite").readBytes()))
+        assertEquals(setOf("pose_detector.tflite", "pose_landmarks_detector.tflite"), dir.list().orEmpty().toSet())
+    }
+
+    @Test
     fun `the build is written for the file Google publishes`() {
         assertEquals(64, was.second.length)
         assertTrue(was.first.startsWith("https://storage.googleapis.com/mediapipe-models/pose_landmarker/"))
@@ -134,6 +206,37 @@ class ModelDownloadTest {
             }
         }
         return bytes.toByteArray()
+    }
+
+    /** A zip as Google's is written: entries stored as they are, [front] bytes before the first, offsets counted from the file's start. */
+    private fun stored(front: Int, vararg files: Pair<String, ByteArray>): ByteArray {
+        val out = ByteArrayOutputStream()
+        out.write(ByteArray(front))
+        fun little(size: Int, fill: ByteBuffer.() -> Unit) = ByteBuffer.allocate(size).order(ByteOrder.LITTLE_ENDIAN).apply(fill).array()
+        val directory = ByteArrayOutputStream()
+        for ((name, content) in files) {
+            val at = out.size()
+            val crc = CRC32().apply { update(content) }.value.toInt()
+            out.write(little(30) {
+                putInt(0x04034b50); putShort(20); putShort(0); putShort(0); putShort(0); putShort(0)
+                putInt(crc); putInt(content.size); putInt(content.size); putShort(name.length.toShort()); putShort(0)
+            })
+            out.write(name.toByteArray())
+            out.write(content)
+            directory.write(little(46) {
+                putInt(0x02014b50); putShort(0x0314); putShort(20); putShort(0); putShort(0); putShort(0); putShort(0)
+                putInt(crc); putInt(content.size); putInt(content.size); putShort(name.length.toShort()); putShort(0); putShort(0)
+                putShort(0); putShort(0); putInt(0); putInt(at)
+            })
+            directory.write(name.toByteArray())
+        }
+        val directoryAt = out.size()
+        out.write(directory.toByteArray())
+        out.write(little(22) {
+            putInt(0x06054b50); putShort(0); putShort(0); putShort(files.size.toShort()); putShort(files.size.toShort())
+            putInt(directory.size()); putInt(directoryAt); putShort(0)
+        })
+        return out.toByteArray()
     }
 
     private fun sha256(bytes: ByteArray) = MessageDigest.getInstance("SHA-256").digest(bytes).joinToString("") { "%02x".format(it) }

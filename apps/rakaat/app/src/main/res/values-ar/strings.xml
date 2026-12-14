@@ -72,6 +72,8 @@
     <string name="model_failed_title">توقّف التنزيل</string>
     <string name="model_offline">هل الهاتف متصل بالإنترنت؟ يُستكمل التنزيل من حيث توقّف.</string>
     <string name="model_refused">تعذّر جلب الملف. حاول مجدداً بعد دقائق.</string>
+    <string name="model_unusable_title">تعذّر فتح الملف</string>
+    <string name="model_unusable">وصل الملف كاملاً لكن الهاتف لم يستطع فكّه. المحاولة مجدداً لا تنزّله مرة ثانية.</string>
 
     <!-- Counting -->
     <string name="not_seeing">لا أراك</string>
