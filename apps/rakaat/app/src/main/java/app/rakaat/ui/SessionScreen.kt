@@ -140,22 +140,34 @@ internal fun ModelContent(state: Model.State, onRetry: () -> Unit, onCancel: () 
 
         Column(Modifier.align(Alignment.BottomStart).widthIn(max = 560.dp).padding(start = 20.dp, end = 20.dp, bottom = 28.dp)) {
             Text(
-                stringResource(if (failed != null) R.string.model_failed_title else R.string.model_title),
+                stringResource(
+                    when (failed?.why) {
+                        null -> R.string.model_title
+                        Model.Why.Unusable -> R.string.model_unusable_title
+                        else -> R.string.model_failed_title
+                    },
+                ),
                 style = MaterialTheme.typography.displayMedium,
                 color = tones.onField,
             )
             Spacer(Modifier.height(8.dp))
             Text(
                 stringResource(
-                    when {
-                        failed == null -> R.string.model_body
-                        failed.offline -> R.string.model_offline
-                        else -> R.string.model_refused
+                    when (failed?.why) {
+                        null -> R.string.model_body
+                        Model.Why.Offline -> R.string.model_offline
+                        Model.Why.Refused -> R.string.model_refused
+                        Model.Why.Unusable -> R.string.model_unusable
                     },
                 ),
                 style = MaterialTheme.typography.titleLarge,
                 color = tones.onField.copy(alpha = 0.8f),
             )
+            // The fault as the phone gave it, for whoever is asked what went wrong.
+            if (failed != null && failed.detail.isNotEmpty()) {
+                Spacer(Modifier.height(12.dp))
+                Text(failed.detail, style = MaterialTheme.typography.bodySmall, color = tones.onField.copy(alpha = 0.6f))
+            }
             Spacer(Modifier.height(28.dp))
             if (failed != null) {
                 OutlinedButton(

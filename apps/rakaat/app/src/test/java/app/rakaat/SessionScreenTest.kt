@@ -330,11 +330,30 @@ class SessionScreenTest {
     @Test
     @Config(qualifiers = "en-rUS-w411dp-h891dp-420dpi")
     fun aDownloadThatStoppedCanBeTriedAgain() {
-        download(Model.State.Failed(offline = true), "en-model-failed")
+        download(Model.State.Failed(Model.Why.Offline, "UnknownHostException: storage.googleapis.com"), "en-model-failed")
         compose.onNodeWithText("The download stopped").assertIsDisplayed()
         compose.onNodeWithText("Is the phone online? It carries on from where it stopped.").assertIsDisplayed()
+        // What the phone said, for telling what went wrong.
+        compose.onNodeWithText("UnknownHostException: storage.googleapis.com").assertIsDisplayed()
         compose.onNodeWithText("Try again").performClick()
         assertEquals(1, flipped)
+    }
+
+    @Test
+    @Config(qualifiers = "en-rUS-w411dp-h891dp-420dpi")
+    fun aFileThatArrivedAndCannotBeOpenedIsNotBlamedOnTheConnection() {
+        download(Model.State.Failed(Model.Why.Unusable, "IOException: Not a zip: no end record."), "en-model-unusable")
+        compose.onNodeWithText("The file couldn't be opened").assertIsDisplayed()
+        compose.onNodeWithText("It arrived whole, but the phone couldn't unpack it. Trying again doesn't fetch it a second time.").assertIsDisplayed()
+        compose.onNodeWithText("IOException: Not a zip: no end record.").assertIsDisplayed()
+        compose.onNodeWithText("Try again").assertIsDisplayed()
+    }
+
+    @Test
+    @Config(qualifiers = "ar-rLB-w411dp-h891dp-420dpi")
+    fun aFileThatCannotBeOpenedInArabic() {
+        download(Model.State.Failed(Model.Why.Unusable), "ar-model-unusable")
+        compose.onNodeWithText("تعذّر فتح الملف").assertIsDisplayed()
     }
 
     @Test

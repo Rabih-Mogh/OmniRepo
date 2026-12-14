@@ -198,6 +198,12 @@ alone was 38 MB of the app's file. Now:
   SHA-256 the build was written for, a download that stops carries on from where it
   stopped, and the two models are kept in the app's own storage. They are deleted with
   the app, or by clearing its storage, after which they are fetched again.
+- The file is a zip of the two models with two bytes in front of its first entry.
+  Android's own `ZipFile` turns such a zip away, so the app reads the zip itself. When
+  the download fails, the page says which of three things happened (the phone couldn't
+  reach the file, the file wasn't given or isn't the right one, or it arrived whole and
+  couldn't be unpacked) and shows the fault as the phone gave it; a file that arrived
+  whole is kept, so trying again doesn't fetch it a second time.
 - Nothing about you is sent to fetch them: it is a plain download of a public file. The
   camera's pictures are read on the phone as before.
 
@@ -275,14 +281,17 @@ Tested on the JVM, with no phone:
   the picture sampling grey level for grey level in all four ways a camera's sensor can
   lie;
 - the models' download against a server on this machine: a whole file unpacked, one
-  carried on from where it stopped, one that isn't the right file thrown away;
+  shaped as Google's with two bytes before its first entry, one carried on from where it
+  stopped, one that isn't the right file thrown away, one that can't be unpacked kept
+  and not fetched again; and, when asked for with `RAKAAT_REAL_DOWNLOAD=1`, Google's
+  own file fetched and unpacked by the app's code on this machine;
 - the screens in English and Arabic, light and dark, upright and on its side, with a
   picture of each saved to `app/build/screens`;
 - storage, and the updater.
 
 Not tested: **the two models actually being run**. They only run on a phone, so the few
-lines that hand them a picture and take their answer (`Reader.kt`) have never run, and
-neither has the download from Google's own server from inside the app. Nor the camera,
+lines that hand them a picture and take their answer (`Reader.kt`) have never run here, and
+neither has the download from inside the app on a phone. Nor the camera,
 the models' reading of a real person in these positions, and above
 all their guess at depth, which the app leans on from the front and the back and which the
 figure in the tests gets exactly right. Nor the reading of the phone's lean from its

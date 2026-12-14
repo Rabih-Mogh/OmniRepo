@@ -60,6 +60,8 @@
     <string name="model_failed_title">The download stopped</string>
     <string name="model_offline">Is the phone online? It carries on from where it stopped.</string>
     <string name="model_refused">The file couldn\'t be fetched. Try again in a few minutes.</string>
+    <string name="model_unusable_title">The file couldn\'t be opened</string>
+    <string name="model_unusable">It arrived whole, but the phone couldn\'t unpack it. Trying again doesn\'t fetch it a second time.</string>
 
     <!-- Counting -->
     <string name="not_seeing">Can\'t see you</string>

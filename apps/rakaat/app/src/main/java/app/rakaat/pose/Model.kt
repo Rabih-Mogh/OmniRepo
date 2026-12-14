@@ -15,10 +15,14 @@ import kotlinx.coroutines.sync.withLock
 import java.io.File
 import java.io.FileOutputStream
 import java.io.IOException
+import java.io.RandomAccessFile
 import java.net.HttpURLConnection
 import java.net.URL
+import java.nio.ByteBuffer
+import java.nio.ByteOrder
 import java.security.MessageDigest
-import java.util.zip.ZipFile
+import java.util.zip.CRC32
+import java.util.zip.Inflater
 import kotlin.coroutines.coroutineContext
 
 /**
@@ -46,8 +50,19 @@ object Model {
         data class Downloading(val progress: Float) : State
         data object Ready : State
 
-        /** The download didn't finish. [offline] when the phone couldn't reach it at all. */
-        data class Failed(val offline: Boolean) : State
+        /** The models aren't on the phone, and why; [detail] is the fault as the phone gave it. */
+        data class Failed(val why: Why, val detail: String = "") : State
+    }
+
+    enum class Why {
+        /** The phone couldn't reach the file, or the connection dropped. */
+        Offline,
+
+        /** The file was reached but not given, or isn't the one this build was written for. */
+        Refused,
+
+        /** The file is whole and on the phone, and the models couldn't be taken out of it. */
+        Unusable,
     }
 
     /** The two models on the phone. */
@@ -91,11 +106,15 @@ object Model {
                 } catch (e: CancellationException) {
                     throw e
                 } catch (e: HttpError) {
-                    State.Failed(offline = false)
+                    State.Failed(Why.Refused, said(e))
                 } catch (e: Mismatch) {
-                    State.Failed(offline = false)
+                    State.Failed(Why.Refused, said(e))
+                } catch (e: Unusable) {
+                    State.Failed(Why.Unusable, said(e.cause ?: e))
+                } catch (e: IOException) {
+                    State.Failed(Why.Offline, said(e))
                 } catch (e: Exception) {
-                    State.Failed(offline = true)
+                    State.Failed(Why.Unusable, said(e))
                 }
             }
         }
@@ -121,6 +140,12 @@ object Model {
 
     /** The downloaded file isn't the one this build was written for. */
     internal class Mismatch : IOException("checksum mismatch")
+
+    /** The file is the right one, and the models couldn't be taken out of it or kept. */
+    internal class Unusable(cause: Throwable) : IOException(cause.message, cause)
+
+    // The fault in the phone's own words, short enough for one line under the message.
+    private fun said(e: Throwable) = listOfNotNull(e.javaClass.simpleName, e.message).joinToString(": ").take(140)
 
     /** Downloads the file into [dir], checks it and unpacks the two models beside it. */
     internal suspend fun fetch(dir: File, onProgress: (Float) -> Unit = {}) {
@@ -170,23 +195,142 @@ object Model {
             part.delete()
             throw Mismatch()
         }
-        // Each model is written under another name and given its own only when whole, so a
-        // half-written one is never taken for the model.
+        // The file is kept until the models are out of it, so a fault here doesn't fetch it again.
         try {
-            ZipFile(part).use { zip ->
-                for (name in listOf(DETECTOR, LANDMARKS)) {
-                    val entry = zip.getEntry(name) ?: throw Mismatch()
-                    val unpacking = File(dir, "$name.part")
-                    zip.getInputStream(entry).use { input -> FileOutputStream(unpacking).use { input.copyTo(it) } }
-                    val model = File(dir, name)
-                    model.delete()
-                    if (!unpacking.renameTo(model)) throw IOException("Couldn't keep the download.")
-                }
+            unpack(part, dir)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            throw Unusable(e)
+        }
+        part.delete()
+    }
+
+    /**
+     * Takes the two models out of [task], which is a zip of them, into [dir].
+     *
+     * The zip is read here and not by ZipFile: Google's file has two bytes in front of its
+     * first entry, and Android's ZipFile turns away any zip that doesn't begin with one
+     * ("Entry at offset zero has invalid LFH signature"), though the desktop's reads it.
+     * What is read: the directory at the file's end, which says where each entry is, and
+     * then each wanted entry, stored as it is or deflated, checked against its CRC.
+     */
+    internal fun unpack(task: File, dir: File) {
+        RandomAccessFile(task, "r").use { file ->
+            val entries = entries(file)
+            for (name in listOf(DETECTOR, LANDMARKS)) {
+                val entry = entries[name] ?: throw IOException("$name isn't in the file.")
+                // Each model is written under another name and given its own only when whole,
+                // so a half-written one is never taken for the model.
+                val unpacking = File(dir, "$name.part")
+                FileOutputStream(unpacking).use { copy(file, entry, it) }
+                val model = File(dir, name)
+                model.delete()
+                if (!unpacking.renameTo(model)) throw IOException("Couldn't keep $name.")
             }
-        } finally {
-            part.delete()
         }
     }
+
+    private class Entry(val header: Long, val method: Int, val crc: Long, val packed: Long, val size: Long)
+
+    private const val END_SIGNATURE = 0x06054b50
+    private const val DIRECTORY_SIGNATURE = 0x02014b50
+    private const val ENTRY_SIGNATURE = 0x04034b50
+
+    // The entries by name, from the directory at the end of the zip.
+    private fun entries(file: RandomAccessFile): Map<String, Entry> {
+        val length = file.length()
+        // The end record is 22 bytes and may be followed by a comment of up to 65 535.
+        val tail = ByteArray(minOf(length, 22L + 65_535L).toInt())
+        file.seek(length - tail.size)
+        file.readFully(tail)
+        val end = (tail.size - 22 downTo 0).firstOrNull { little(tail, it).int == END_SIGNATURE } ?: throw IOException("Not a zip: no end record.")
+        val record = little(tail, end)
+        val count = record.getShort(end + 10).toInt() and 0xFFFF
+        val directorySize = record.getInt(end + 12).toLong() and 0xFFFFFFFFL
+        val directoryOffset = record.getInt(end + 16).toLong() and 0xFFFFFFFFL
+        val directoryAt = length - tail.size + end - directorySize
+        if (directoryAt < 0 || directorySize > 1 shl 20) throw IOException("Not a zip: bad directory.")
+        // Where the directory is against where it says it is: bytes put in front of a zip
+        // without its offsets being moved along. Nothing, in Google's file.
+        val shift = directoryAt - directoryOffset
+        val directory = ByteArray(directorySize.toInt())
+        file.seek(directoryAt)
+        file.readFully(directory)
+        val found = HashMap<String, Entry>()
+        var at = 0
+        repeat(count) {
+            if (at + 46 > directory.size) throw IOException("Not a zip: short directory.")
+            val row = little(directory, at)
+            if (row.int != DIRECTORY_SIGNATURE) throw IOException("Not a zip: bad directory entry.")
+            val nameLength = row.getShort(at + 28).toInt() and 0xFFFF
+            val extraLength = row.getShort(at + 30).toInt() and 0xFFFF
+            val commentLength = row.getShort(at + 32).toInt() and 0xFFFF
+            if (at + 46 + nameLength > directory.size) throw IOException("Not a zip: short directory.")
+            found[String(directory, at + 46, nameLength, Charsets.UTF_8)] = Entry(
+                header = (row.getInt(at + 42).toLong() and 0xFFFFFFFFL) + shift,
+                method = row.getShort(at + 10).toInt() and 0xFFFF,
+                crc = row.getInt(at + 16).toLong() and 0xFFFFFFFFL,
+                packed = row.getInt(at + 20).toLong() and 0xFFFFFFFFL,
+                size = row.getInt(at + 24).toLong() and 0xFFFFFFFFL,
+            )
+            at += 46 + nameLength + extraLength + commentLength
+        }
+        return found
+    }
+
+    // Writes one entry's bytes to [out], inflating them if they were deflated, and checks them.
+    private fun copy(file: RandomAccessFile, entry: Entry, out: FileOutputStream) {
+        val header = ByteArray(30)
+        file.seek(entry.header)
+        file.readFully(header)
+        val row = little(header, 0)
+        if (row.int != ENTRY_SIGNATURE) throw IOException("Not a zip: bad entry.")
+        // The name and extra field are given again before the bytes, and can be of another length here.
+        file.seek(entry.header + 30 + (row.getShort(26).toInt() and 0xFFFF) + (row.getShort(28).toInt() and 0xFFFF))
+        val crc = CRC32()
+        val packed = ByteArray(1 shl 16)
+        var left = entry.packed
+        var written = 0L
+        when (entry.method) {
+            0 -> while (left > 0) {
+                val n = file.read(packed, 0, minOf(left, packed.size.toLong()).toInt())
+                if (n < 0) throw IOException("The file ends inside an entry.")
+                out.write(packed, 0, n)
+                crc.update(packed, 0, n)
+                written += n
+                left -= n
+            }
+            8 -> {
+                val inflater = Inflater(true)
+                try {
+                    val plain = ByteArray(1 shl 16)
+                    while (!inflater.finished()) {
+                        if (inflater.needsInput()) {
+                            if (left <= 0) throw IOException("The file ends inside an entry.")
+                            val n = file.read(packed, 0, minOf(left, packed.size.toLong()).toInt())
+                            if (n < 0) throw IOException("The file ends inside an entry.")
+                            inflater.setInput(packed, 0, n)
+                            left -= n
+                        }
+                        val n = inflater.inflate(plain)
+                        out.write(plain, 0, n)
+                        crc.update(plain, 0, n)
+                        written += n
+                    }
+                } finally {
+                    inflater.end()
+                }
+            }
+            else -> throw IOException("Packed in a way this app can't unpack (${entry.method}).")
+        }
+        if (written != entry.size || crc.value != entry.crc) throw IOException("An entry didn't come out whole.")
+    }
+
+    // Read from [at] on with the lowest byte first, as a zip has its numbers. A number asked
+    // for by its place is counted from the start of [bytes], not from [at].
+    private fun little(bytes: ByteArray, at: Int): ByteBuffer =
+        ByteBuffer.wrap(bytes, at, bytes.size - at).order(ByteOrder.LITTLE_ENDIAN)
 
     private fun sha256(file: File): String {
         val digest = MessageDigest.getInstance("SHA-256")
