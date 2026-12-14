@@ -56,7 +56,8 @@ data class Ruku(
  *
  * @param ruku null when no ruku was seen
  * @param rose whether the body stood straight again between the ruku and the sujud
- * @param sujud the longest the body stayed still in each sujud seen, at most two
+ * @param sujud the longest the body stayed still in each sujud, at most two; [UNSEEN]
+ *   for one that wasn't read itself and is known from what came before and after it
  * @param sat whether the body sat up between the two sujud
  * @param ms how long it took, from standing up for it to the end of its last sujud; 0 when not timed
  * @param stoodMs how long the body stood before its ruku, which is where the Fatiha is recited
@@ -77,7 +78,12 @@ data class Rakaa(
     val roseMs: Long? = null,
     val satMs: Long? = null,
     val restMs: Long? = null,
-)
+) {
+    companion object {
+        /** In [sujud]: a sujud that was made and not measured. */
+        const val UNSEEN = -1L
+    }
+}
 
 /**
  * What has been seen so far of the rakaa in progress.
@@ -243,10 +249,12 @@ fun Rakaa.notes(): List<Note> = buildList {
         add(pause(Check.PAUSE, ruku.holdMs))
         add(if (!rose) Note(Check.RISE, Verdict.MISSING) else roseMs?.let { pause(Check.RISE, it, Limits.REST_MS) } ?: Note(Check.RISE, Verdict.GOOD))
     }
-    sujud.getOrNull(0)?.let { add(pause(Check.SUJUD_1, it)) }
+    // A sujud that wasn't read itself has no stillness to judge.
+    fun sujud(check: Check, heldMs: Long) = if (heldMs == Rakaa.UNSEEN) Note(check, Verdict.GOOD) else pause(check, heldMs)
+    sujud.getOrNull(0)?.let { add(sujud(Check.SUJUD_1, it)) }
     if (sujud.size >= 2) {
         add(if (!sat) Note(Check.SIT, Verdict.MISSING) else satMs?.let { pause(Check.SIT, it, Limits.REST_MS) } ?: Note(Check.SIT, Verdict.GOOD))
-        add(pause(Check.SUJUD_2, sujud[1]))
+        add(sujud(Check.SUJUD_2, sujud[1]))
     } else {
         add(Note(Check.SUJUD_2, Verdict.MISSING))
     }

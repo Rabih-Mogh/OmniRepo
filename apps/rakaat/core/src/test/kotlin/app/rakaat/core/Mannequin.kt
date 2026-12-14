@@ -249,6 +249,17 @@ class Film(private val facing: Int = 1, private val shake: Float = 0f, private v
         }
     }
 
+    /** Moves to another position over [ms] with the camera making nothing of it on the way. */
+    fun unread(next: Key, ms: Long) = apply {
+        gone(ms)
+        key = next
+    }
+
+    /** Stays as it is, read as it is in one picture and as [other] in the next two. */
+    fun flicker(other: Key, ms: Long) = apply {
+        repeat((ms / STEP).toInt()) { shot(if (it % 3 == 0) key else other) }
+    }
+
     /** A whole rakaa from standing, ending in its second sujud. */
     fun rakaa(ruku: Key = Mannequin.ruku(), inRuku: Long = 2000) = apply {
         hold(3000)

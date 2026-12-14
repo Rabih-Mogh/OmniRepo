@@ -81,6 +81,7 @@ object Live {
             firstAt = at
             clockAt = System.currentTimeMillis()
         }
+        Trace.write(at, pose)
         session.see(at, pose)
         // The prayer being made, from its takbir on.
         val tracker = session.tracker?.takeIf { it.active }

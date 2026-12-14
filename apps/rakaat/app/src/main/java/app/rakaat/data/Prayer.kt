@@ -18,6 +18,7 @@ import org.json.JSONObject
  * @param takbir whether it is timed from its takbir; from its first standing if not
  * @param salam whether it is timed to its salam; to when counting stopped if not
  * @param course the whole of it, position by position; empty for a prayer kept before this was
+ * @param time whose prayer time it began in, as the Prayer Times app names it; null when that wasn't to be had
  */
 data class Prayer(
     val startedAt: Long,
@@ -26,6 +27,7 @@ data class Prayer(
     val takbir: Boolean = false,
     val salam: Boolean = false,
     val course: List<Stretch> = emptyList(),
+    val time: String? = null,
 ) {
     /** How many things there are to note in it. */
     val faults: Int get() = faults(rakaat, takbir, salam)
@@ -41,6 +43,7 @@ object Codec {
                     .put("lengthMs", prayer.lengthMs)
                     .put("takbir", prayer.takbir)
                     .put("salam", prayer.salam)
+                    .putOpt("time", prayer.time)
                     .put("rakaat", JSONArray().apply { prayer.rakaat.forEach { put(rakaa(it)) } })
                     // Each stretch as three numbers: the position, how long, and which rakaa.
                     .put("course", JSONArray().apply { prayer.course.forEach { put(it.posture.ordinal).put(it.ms).put(it.rakaa) } }),
@@ -67,6 +70,7 @@ object Codec {
                             postures.getOrNull(at.getInt(3 * n))?.let { Stretch(it, at.getLong(3 * n + 1), at.getInt(3 * n + 2)) }
                         }
                     }.orEmpty(),
+                    time = if (o.has("time")) o.getString("time") else null,
                 )
             } catch (_: Exception) {
                 null

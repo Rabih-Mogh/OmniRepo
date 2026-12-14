@@ -4,6 +4,7 @@ import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.BackHandler
 import androidx.activity.enableEdgeToEdge
+import androidx.annotation.StringRes
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
@@ -70,6 +71,7 @@ import app.rakaat.core.Hint
 import app.rakaat.core.Joint
 import app.rakaat.core.Point
 import app.rakaat.core.Pose
+import app.rakaat.core.Posture
 import app.rakaat.core.body
 import app.rakaat.core.Steps
 import app.rakaat.data.Store
@@ -351,7 +353,7 @@ private fun Counting(view: Live.View, onFinish: () -> Unit) {
             Column(Modifier.fillMaxSize()) {
                 if (panel != null) panel(Modifier.statusBarsPadding()) else Spacer(Modifier.statusBarsPadding())
                 number(Modifier.weight(1f).fillMaxWidth().padding(horizontal = 24.dp, vertical = 20.dp))
-                Steps(view, Modifier.fillMaxWidth().height(204.dp).padding(horizontal = 16.dp))
+                Steps(view, Modifier.fillMaxWidth().height(232.dp).padding(horizontal = 16.dp))
                 foot(Modifier.fillMaxWidth().navigationBarsPadding().padding(start = 20.dp, end = 20.dp, top = 18.dp, bottom = 18.dp))
             }
         }
@@ -371,44 +373,101 @@ private fun Panel(over: String?, text: String, ground: Color, ink: Color, inner:
     }
 }
 
+/** A part of the prayer as the carousel shows it: its pictogram, its name and how it stands. */
+internal data class Stage(val sign: Sign, @StringRes val name: Int, val mark: Mark = Mark.SEEN)
+
 /**
- * The prayer as its parts, in the order they are made. The takbir stays lit through the
- * prayer. The parts of a rakaa light as they are seen; when it is over they stay as they
- * ended, anything it was short of in amber, until the next one's ruku. The tashahhud
- * lights once the body has sat long enough after a rakaa, and the salam when it ends
- * the prayer.
+ * Where the prayer is: the part the body is in, the one before it and the one that comes
+ * next, where that is known. [key] is different for every part of every rakaa.
+ */
+internal data class Turn(val before: Stage?, val now: Stage, val after: Stage?, val key: Any)
+
+/**
+ * Where the prayer is, from what has been seen of it.
+ *
+ * A rakaa is the standing, the ruku, the rising from it, a sujud, the sitting and the
+ * second sujud, and its parts follow one another in that order. Before the first standing
+ * comes the takbir, and nowhere else. The tashahhud is the sitting after a rakaa, and is
+ * only shown coming after an even one, where it is due. The salam is only shown coming
+ * once a prayer has had three rakaat or more and is sitting after them; after two there
+ * may be more of the prayer to come, so nothing is shown as next.
+ */
+internal fun turn(view: Live.View): Turn {
+    val steps = view.steps
+    val last = view.finished
+    val qiyam = Stage(Sign.QIYAM, R.string.check_qiyam)
+    val ruku = Stage(Sign.RUKU, R.string.check_ruku)
+    val itidal = Stage(Sign.ITIDAL, R.string.check_rise)
+    val first = Stage(Sign.SUJUD, R.string.check_sujud_1)
+    val jalsa = Stage(Sign.JALSA, R.string.check_sit)
+    val second = Stage(Sign.SUJUD, R.string.check_sujud_2)
+    val tashahhud = Stage(Sign.TASHAHHUD, R.string.check_tashahhud)
+    val salam = Stage(Sign.SALAM, R.string.check_salam)
+    fun seen(stage: Stage, seen: Boolean) = stage.copy(mark = if (seen) Mark.SEEN else Mark.MISSED)
+    // How the rakaa before this one ended: its tashahhud where it was sat for, or its second sujud.
+    fun tail(): Stage? = when {
+        last == null -> seen(Stage(Sign.TAKBIR, R.string.check_takbir), view.takbir)
+        view.tashahhud -> tashahhud
+        else -> seen(second, last.sujud >= 2)
+    }
+    // The rakaa in progress, counted from 1; the one just finished while none is.
+    val rakaa = if (steps.stood && steps.sujud < 2) view.count + 1 else view.count
+
+    // What comes after a second sujud: the tashahhud after an even rakaa, the standing after
+    // the first, and after a third it may be either.
+    val onward = when {
+        view.count % 2 == 0 -> tashahhud
+        view.count == 1 -> qiyam
+        else -> null
+    }
+    // No rakaa is in progress: the last one is over and the body hasn't stood for another.
+    val between = !steps.stood && last != null
+    // Sitting on after a rakaa is the tashahhud where one is due, after an even rakaa. After
+    // an odd one it is taken for the tashahhud only once it has lasted as long as one, since
+    // some sit for a moment before standing up.
+    val sitting = between && when (view.posture) {
+        Posture.SITTING -> view.count % 2 == 0 || view.tashahhud
+        Posture.MOVING -> view.tashahhud
+        else -> false
+    }
+
+    val (before, now, after) = when {
+        view.salam -> Triple(tashahhud.copy(mark = if (view.tashahhud) Mark.SEEN else Mark.WAITING), salam, null)
+        sitting -> Triple(seen(second, last!!.sujud >= 2), tashahhud, if (view.count >= 3) salam else null)
+        // A sujud made from the sitting, as the two of forgetfulness are.
+        between && view.posture == Posture.PROSTRATING -> Triple(tashahhud, second.copy(name = R.string.check_sujud), tashahhud)
+        // Getting up from the second sujud, or sitting for a moment after it.
+        between && view.posture != Posture.STANDING && view.posture != Posture.BOWING ->
+            Triple(seen(jalsa, last!!.sat), seen(second, last.sujud >= 2), onward)
+        steps.sujud >= 2 -> Triple(seen(jalsa, steps.sat), second, onward)
+        steps.sujud == 1 && view.posture == Posture.SITTING -> Triple(first, jalsa, second)
+        steps.sujud == 1 -> Triple(if (steps.ruku) seen(itidal, steps.rose) else seen(ruku, false), first, jalsa)
+        view.posture == Posture.BOWING || (steps.ruku && !steps.rose && view.posture != Posture.STANDING) -> Triple(qiyam, ruku, itidal)
+        steps.ruku -> Triple(ruku, itidal, first)
+        else -> Triple(tail(), qiyam, ruku)
+    }
+    return Turn(before, now, after, key = Triple(rakaa, now.name, view.salam))
+}
+
+/**
+ * Where the prayer is, as a row of three pictograms that moves along as the body does,
+ * with the name of the part it is in under the middle one.
  */
 @Composable
 private fun Steps(view: Live.View, modifier: Modifier = Modifier) {
-    // Standing for the next rakaa, the one before it is still what is on show.
-    val fresh = !view.steps.ruku && view.steps.sujud == 0
-    val last = view.finished.takeIf { fresh }
-    val steps = last ?: view.steps
-    fun step(seen: Boolean, missed: Boolean = true) = when {
-        seen -> Mark.SEEN
-        last != null && missed -> Mark.MISSED
-        else -> Mark.WAITING
+    val tones = LocalTones.current
+    val turn = turn(view)
+    Column(modifier, horizontalAlignment = Alignment.CenterHorizontally) {
+        Carousel(
+            before = turn.before?.let { Slide(it.sign, it.mark) },
+            now = Slide(turn.now.sign, turn.now.mark),
+            after = turn.after?.let { Slide(it.sign, it.mark) },
+            turn = turn.key,
+            modifier = Modifier.fillMaxWidth().weight(1f).clearAndSetSemantics { },
+        )
+        Spacer(Modifier.height(8.dp))
+        Text(stringResource(turn.now.name), style = MaterialTheme.typography.titleLarge, color = tones.onField, maxLines = 1)
     }
-    val marks = listOf(
-        (if (view.takbir) Mark.SEEN else Mark.MISSED) to R.string.check_takbir,
-        step(steps.stood) to R.string.check_qiyam,
-        step(steps.ruku) to R.string.check_ruku,
-        // Standing up after a ruku that wasn't seen can't be told from the standing before it.
-        step(steps.rose, missed = steps.ruku) to R.string.check_rise,
-        step(steps.sujud >= 1) to R.string.check_sujud_1,
-        // The sitting can only be told missing once there were two sujud to sit between.
-        step(steps.sat, missed = steps.sujud >= 2) to R.string.check_sit,
-        step(steps.sujud >= 2) to R.string.check_sujud_2,
-        (if (last != null && view.tashahhud) Mark.SEEN else Mark.WAITING) to R.string.check_tashahhud,
-        (if (view.salam) Mark.SEEN else Mark.WAITING) to R.string.check_salam,
-    )
-    val names = marks.filter { it.first == Mark.SEEN }.map { stringResource(it.second) }
-    val spoken = if (names.isEmpty()) {
-        stringResource(R.string.steps_none)
-    } else {
-        stringResource(R.string.steps_spoken, names.reduce { all, next -> stringResource(R.string.joined, all, next) })
-    }
-    StepsStrip(marks.map { it.first }, modifier.clearAndSetSemantics { contentDescription = spoken })
 }
 
 /** The body as the camera reads it, both its sides, drawn over the camera's view where the body is. */

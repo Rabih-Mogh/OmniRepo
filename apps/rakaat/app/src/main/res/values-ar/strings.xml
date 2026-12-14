@@ -37,6 +37,17 @@
     </plurals>
     <string name="nothing_to_note">لا ملاحظات</string>
     <string name="when">%1$s، %2$s</string>
+
+    <!-- What a prayer is called, from the time it was made in -->
+    <string name="prayer_fajr">الفجر</string>
+    <string name="prayer_duha">الضحى</string>
+    <string name="prayer_dhuhr">الظهر</string>
+    <string name="prayer_asr">العصر</string>
+    <string name="prayer_maghrib">المغرب</string>
+    <string name="prayer_isha">العشاء</string>
+    <string name="prayer_night">قيام الليل</string>
+    <string name="prayer_witr">الوتر</string>
+    <string name="prayer_within">في وقت %1$s</string>
     <string name="length_min_s">%1$d د %2$d ث</string>
     <string name="length_min">%1$d د</string>
     <string name="length_s">%1$d ث</string>
@@ -78,8 +89,6 @@
     <!-- Counting -->
     <string name="not_seeing">لا أراك</string>
     <string name="finish">إنهاء</string>
-    <string name="steps_none">لم يُرَ شيء من الصلاة بعد</string>
-    <string name="steps_spoken">ما رُئي حتى الآن: %1$s</string>
     <string name="short_in">الركعة %1$d: %2$s</string>
     <string name="short_ruku">لم يُرَ ركوع</string>
     <string name="short_sujud">لم تُرَ إلا سجدة واحدة</string>
@@ -132,6 +141,7 @@
     <string name="check_head">الرأس</string>
     <string name="check_hands">اليدان</string>
     <string name="check_rise">الرفع من الركوع</string>
+    <string name="check_sujud">السجود</string>
     <string name="check_sujud_1">السجدة الأولى</string>
     <string name="check_sit">الجلوس بين السجدتين</string>
     <string name="check_sujud_2">السجدة الثانية</string>
@@ -152,6 +162,7 @@
     <string name="hands_off">ليستا على الركبتين</string>
     <string name="pause_good">سكون %1$s ث</string>
     <string name="pause_short">بلا طمأنينة. سكون %1$s ث فقط.</string>
+    <string name="sujud_unread">أُدّيت ولم تُقَس</string>
     <string name="rise_good">اعتدلت قائماً</string>
     <string name="rise_missing">هويت إلى السجود قبل أن تعتدل قائماً</string>
     <string name="sit_good">جلست</string>

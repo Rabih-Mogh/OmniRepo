@@ -25,6 +25,17 @@
     </plurals>
     <string name="nothing_to_note">Nothing to note</string>
     <string name="when">%1$s, %2$s</string>
+
+    <!-- What a prayer is called, from the time it was made in -->
+    <string name="prayer_fajr">Fajr</string>
+    <string name="prayer_duha">Duha</string>
+    <string name="prayer_dhuhr">Dhuhr</string>
+    <string name="prayer_asr">Asr</string>
+    <string name="prayer_maghrib">Maghrib</string>
+    <string name="prayer_isha">Isha</string>
+    <string name="prayer_night">Night prayer</string>
+    <string name="prayer_witr">Witr</string>
+    <string name="prayer_within">In the time of %1$s</string>
     <string name="length_min_s">%1$d min %2$d s</string>
     <string name="length_min">%1$d min</string>
     <string name="length_s">%1$d s</string>
@@ -66,8 +77,6 @@
     <!-- Counting -->
     <string name="not_seeing">Can\'t see you</string>
     <string name="finish">Finish</string>
-    <string name="steps_none">Nothing of the prayer seen yet</string>
-    <string name="steps_spoken">Seen so far: %1$s</string>
     <string name="short_in">Rakaa %1$d: %2$s</string>
     <string name="short_ruku">no ruku seen</string>
     <string name="short_sujud">only one sujud seen</string>
@@ -120,6 +129,7 @@
     <string name="check_head">Head</string>
     <string name="check_hands">Hands</string>
     <string name="check_rise">Rising from ruku</string>
+    <string name="check_sujud">Sujud</string>
     <string name="check_sujud_1">First sujud</string>
     <string name="check_sit">Sitting between the two</string>
     <string name="check_sujud_2">Second sujud</string>
@@ -140,6 +150,7 @@
     <string name="hands_off">Not on the knees</string>
     <string name="pause_good">Still for %1$s s</string>
     <string name="pause_short">No pause. Still for only %1$s s.</string>
+    <string name="sujud_unread">Made, not measured</string>
     <string name="rise_good">Stood up straight</string>
     <string name="rise_missing">Went down without standing straight and still</string>
     <string name="sit_good">Sat up</string>

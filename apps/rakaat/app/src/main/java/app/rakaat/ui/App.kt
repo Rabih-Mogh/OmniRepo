@@ -27,6 +27,7 @@ import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.rakaat.R
 import app.rakaat.camera.Live
+import app.rakaat.camera.Trace
 import app.rakaat.data.Store
 import app.rakaat.pose.Model
 
@@ -41,6 +42,7 @@ fun App() {
     var refused by remember { mutableStateOf(false) }
 
     fun begin() {
+        Trace.begin(context)
         Live.begin()
         counting = true
     }
@@ -57,6 +59,7 @@ fun App() {
             counting -> SessionScreen(
                 onFinish = {
                     val made = Live.end()
+                    Trace.end()
                     made.forEach { Store.add(context, it) }
                     // One prayer is shown straight away; several are in the list to choose from.
                     shown = made.singleOrNull()?.startedAt
