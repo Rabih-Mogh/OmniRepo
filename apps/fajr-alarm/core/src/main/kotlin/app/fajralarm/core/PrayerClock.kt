@@ -68,7 +68,35 @@ data class PrayerNow(
         }
         return DayBand(prayers[first].moment.at, prayers[last].moment.at, segments)
     }
+
+    /**
+     * The prayer whose time [moment] is in, with where that time starts and where it is
+     * over: what a prayer said then is to be called. A point chosen inside Asr's or Isha's
+     * time doesn't end it here unless the choice is the end of the time itself, since a
+     * prayer said after the preferred time is still that prayer. Where an obligatory
+     * prayer's time and a voluntary one's both hold the moment (Isha running to Fajr, and
+     * the last third of the night), the obligatory one is given. Null where no prayer's
+     * time holds it: from sunrise to Duha, the minutes between Duha's end and Dhuhr, and
+     * after Isha where the settings end its time at midnight. Good for moments within a
+     * day or so of [asOf].
+     */
+    fun windowAt(moment: ZonedDateTime): PrayerWindow? {
+        val holding = spans.indices.mapNotNull { i ->
+            val span = spans[i]
+            val prayer = span.moment.prayer
+            val over = if (prayer.obligatory && span.kind != EndKind.TIME) {
+                spans.drop(i + 1).firstOrNull { it.moment.prayer.obligatory }?.moment?.at
+            } else {
+                span.ends
+            }
+            over?.takeIf { prayer.hasEnd }?.let { PrayerWindow(prayer, span.moment.at, it) }
+        }.filter { !moment.isBefore(it.start) && moment.isBefore(it.end) }
+        return holding.firstOrNull { it.prayer.obligatory } ?: holding.firstOrNull()
+    }
 }
+
+/** A prayer's time: from [start] up to, and not including, [end]. */
+data class PrayerWindow(val prayer: PrayerTime, val start: ZonedDateTime, val end: ZonedDateTime)
 
 /** A day from one Fajr to the next, as [PrayerNow.bandAt] lays it out. */
 data class DayBand(val start: ZonedDateTime, val end: ZonedDateTime, val segments: List<BandSegment>) {
@@ -226,4 +254,8 @@ object PrayerClock {
         }
         return PrayerNow(current, currentEnds, next, nextEvent, day, dayEnds, upcoming, hijriDay, spans, now)
     }
+
+    /** The prayer whose time [moment] is in, as [PrayerNow.windowAt] has it; null where none is, or with no times to go by. */
+    fun windowAt(moment: ZonedDateTime, params: PrayerCalcParams, zone: ZoneId = moment.zone): PrayerWindow? =
+        at(moment, params, zone)?.windowAt(moment)
 }

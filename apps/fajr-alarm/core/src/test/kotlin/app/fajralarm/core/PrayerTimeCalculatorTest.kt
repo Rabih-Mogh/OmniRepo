@@ -420,6 +420,46 @@ class PrayerClockTest {
     }
 
     @Test
+    fun aMomentIsInTheTimeOfThePrayerItFallsIn() {
+        val yesterday = PrayerTimeCalculator.compute(date.minusDays(1), zone, params)
+        val tomorrow = PrayerTimeCalculator.compute(date.plusDays(1), zone, params)
+        fun window(moment: ZonedDateTime, with: PrayerCalcParams = params) = PrayerClock.windowAt(moment, with)
+
+        // Each prayer's time holds its first moment and not its last.
+        val fajr = PrayerWindow(PrayerTime.FAJR, today.fajr!!, today.sunrise!!)
+        assertEquals(fajr, window(today.fajr))
+        assertEquals(fajr, window(today.sunrise.minusSeconds(1)))
+        assertNull(window(today.sunrise), "from sunrise to Duha no prayer's time is in")
+        assertEquals(PrayerWindow(PrayerTime.DUHA, today.duha!!, today.dhuhr!!.minusMinutes(10)), window(today.duha))
+        assertNull(window(today.dhuhr.minusMinutes(5)), "nor in the minutes kept clear before Dhuhr")
+        assertEquals(PrayerWindow(PrayerTime.DHUHR, today.dhuhr, today.asr!!), window(today.dhuhr.plusHours(1)))
+        assertEquals(PrayerWindow(PrayerTime.ASR, today.asr, today.maghrib!!), window(today.asr))
+        assertEquals(PrayerWindow(PrayerTime.MAGHRIB, today.maghrib, today.isha!!), window(today.maghrib))
+        val isha = PrayerWindow(PrayerTime.ISHA, today.isha, tomorrow.fajr!!)
+        assertEquals(isha, window(today.isha.plusHours(1)))
+        // In the last third of the night both Isha's time and the night prayer's are in: the obligatory one is given.
+        assertEquals(isha, window(today.lastThird!!.plusMinutes(5)))
+        // Before dawn it is still the Isha of the evening before.
+        assertEquals(PrayerWindow(PrayerTime.ISHA, yesterday.isha!!, today.fajr), window(today.fajr.minusMinutes(1)))
+
+        // A point chosen inside Asr's or Isha's time is not where the time is over: a prayer said after it is still that prayer.
+        val school = params.copy(asrEnd = AsrEnd.SHADOW_TWICE, ishaEnd = IshaEnd.FIRST_THIRD)
+        assertEquals(PrayerWindow(PrayerTime.ASR, today.asr, today.maghrib), window(today.asrShadowTwice!!.plusMinutes(5), school))
+        assertEquals(isha, window(today.firstThird!!.plusMinutes(5), school))
+        // Unless the choice is the end of the time itself: then nothing is in until the last third, which is the night prayer's.
+        val ends = params.copy(ishaEnd = IshaEnd.MIDNIGHT_END)
+        assertEquals(PrayerWindow(PrayerTime.ISHA, today.isha, today.midnight!!), window(today.isha.plusMinutes(5), ends))
+        assertNull(window(today.midnight.plusMinutes(5), ends))
+        assertEquals(PrayerWindow(PrayerTime.LAST_THIRD, today.lastThird, tomorrow.fajr), window(today.lastThird.plusMinutes(5), ends))
+
+        // A day long past is worked out as it was, and the moment is the same one whatever zone it is given in.
+        val then = PrayerTimeCalculator.compute(date.minusDays(70), zone, params)
+        val past = PrayerWindow(PrayerTime.DHUHR, then.dhuhr!!, then.asr!!)
+        assertEquals(past, window(then.dhuhr.plusMinutes(30)))
+        assertEquals(past, PrayerClock.windowAt(then.dhuhr.plusMinutes(30).withZoneSameInstant(ZoneId.of("UTC")), params, zone))
+    }
+
+    @Test
     fun theHijriDayTurnsOverAtMaghrib() {
         assertEquals(date, at(15).hijriDay)
         assertEquals(date, at(16, 20).hijriDay)
