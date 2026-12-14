@@ -170,6 +170,12 @@ class WordRecited(
  */
 object Corrections {
     /**
+     * Whether a verse recited as [words] was said through: every word of it said. Its words may have been corrected; a verse
+     * with a word left unsaid has not been recited, and is not counted as one of its surah said.
+     */
+    fun saidThrough(words: List<WordRecited>): Boolean = words.isNotEmpty() && words.none { it.unsaid }
+
+    /**
      * How careful it is before it says one letter was said for another, which is where the
      * model is least to be trusted: of the letters it said so about on expert reciters (who
      * said them right) and on learners, nearly all were its own mishearing.

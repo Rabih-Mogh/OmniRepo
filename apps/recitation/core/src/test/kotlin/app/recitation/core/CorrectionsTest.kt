@@ -364,6 +364,11 @@ class CorrectionsTest {
         assertEquals(false, stood[2].unsaid)
         // Not heard either time, it was not said.
         assertEquals(listOf("2:WORD_MISSING"), faultsOf(Corrections.confirmed(first, first)))
+        // A verse with a word left unsaid has not been said through; said whole it has, corrected or not; and nothing said is no verse.
+        assertEquals(false, Corrections.saidThrough(first))
+        assertEquals(true, Corrections.saidThrough(stood))
+        assertEquals(true, Corrections.saidThrough(listOf(WordRecited(0, false, listOf(Correction(Fault.MADD_SHORT, clear = true)), emptyList()))))
+        assertEquals(false, Corrections.saidThrough(emptyList()))
     }
 
     @Test

@@ -35,6 +35,11 @@ class StatsTest {
         // A verse number the surah doesn't have is not counted.
         stats.listened(1, 6..9, 0)
         assertEquals(setOf(1, 2, 3, 4, 7), stats.listening.value.heard[1])
+        // Time listened with no verse heard through is time, and nothing of the surah: a surah only begun on is not marked.
+        stats.listened(3, emptyList(), 4_000)
+        assertEquals(8_000L, stats.listening.value.days[friday.plusDays(1)])
+        assertEquals(null, stats.listening.value.heard[3])
+        assertEquals(false, stats.listening.value.progress(3).begun)
     }
 
     @Test

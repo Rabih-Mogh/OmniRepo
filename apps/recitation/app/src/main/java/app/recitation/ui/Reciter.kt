@@ -427,8 +427,8 @@ class Reciter(private val context: Context, private val scope: CoroutineScope, p
                     // Kept for the exercises: what was corrected, and what has been put right.
                     Mistakes.get(context).note(surah, verse, it.words, only)
                     // And for the day: a verse recited, sound or not.
-                    // And, recited whole and not for an exercise on one thing, it is one more verse of its surah said.
-                    if (it.words.isNotEmpty()) Stats.get(context).recited(it.words.all { word -> word.sound }, if (only == null) surah else 0, verse)
+                    // And, said through (no word of it left unsaid) and not for an exercise on one thing, it is one more verse of its surah said.
+                    if (it.words.isNotEmpty()) Stats.get(context).recited(it.words.all { word -> word.sound }, if (only == null && Corrections.saidThrough(it.words)) surah else 0, verse)
                 }
             }
         }
@@ -507,7 +507,8 @@ class Reciter(private val context: Context, private val scope: CoroutineScope, p
                 for (verse in finished) {
                     heard[verse.verse + 1] = verse.words
                     Mistakes.get(context).note(surah, verse.verse + 1, verse.words)
-                    if (verse.words.isNotEmpty()) Stats.get(context).recited(verse.words.all { it.sound }, surah, verse.verse + 1)
+                    // One more verse of the surah said only where it was said through: a verse with a word left unsaid counts for the day, and no more.
+                    if (verse.words.isNotEmpty()) Stats.get(context).recited(verse.words.all { it.sound }, if (Corrections.saidThrough(verse.words)) surah else 0, verse.verse + 1)
                 }
                 // Dropped from the front of what is kept; more has come in at the back meanwhile.
                 var drop = cut
