@@ -7,6 +7,7 @@ import android.app.NotificationManager
 import android.appwidget.AppWidgetManager
 import android.content.Context
 import android.os.Looper
+import androidx.core.content.ContextCompat
 import androidx.test.espresso.Espresso
 import android.os.Bundle
 import android.util.SizeF
@@ -60,7 +61,9 @@ import app.fajralarm.core.WidgetTheme
 import app.fajralarm.data.SettingsStore
 import app.fajralarm.prayer.PrayerTicker
 import app.fajralarm.ui.MainActivity
+import app.fajralarm.ui.endingIcon
 import app.fajralarm.ui.icon
+import app.fajralarm.ui.startingIcon
 import app.fajralarm.ui.clockTime
 import app.fajralarm.ui.label
 import app.fajralarm.ui.PrayerAlertActivity
@@ -73,6 +76,7 @@ import com.github.takahirom.roborazzi.captureScreenRoboImage
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -276,13 +280,25 @@ class PrayerTimesTest {
             assertTrue(it.extras.getBoolean(Notification.EXTRA_CHRONOMETER_COUNT_DOWN))
             assertNull("never over the whole screen", it.fullScreenIntent)
             assertTrue("gone once the time has come", abs(it.timeoutAfter - 10 * 60_000) < 5_000)
+            assertEquals("the prayer's icon in a ring of dots: about to start", R.drawable.ic_prayer_asr_starting, it.smallIcon.resId)
         }
         arrive(NoticeKind.ENDING, 15, PrayerAlert(fullScreen = true, ending = true)).let {
             assertEquals(FajrAlarmApp.CHANNEL_PRAYER, it.channelId)
             assertTrue(it.extras.getString(Notification.EXTRA_TITLE)!!.startsWith("Asr ends at "))
             assertEquals("In 15 minutes", it.extras.getString(Notification.EXTRA_TEXT))
             assertNull(it.fullScreenIntent)
+            assertEquals("the prayer's icon in a ring nearly drawn round: about to end", R.drawable.ic_prayer_asr_ending, it.smallIcon.resId)
         }
+        // Every time has its icon for a reminder before it starts, and every prayer one for before it ends;
+        // a moment with no end has none of those. Each is a drawing of its own that the phone can draw.
+        PrayerTime.values().forEach { time ->
+            val ringed = listOf(time.startingIcon) + listOfNotNull(time.endingIcon.takeIf { time.hasEnd })
+            assertTrue("$time", time.icon !in ringed && ringed.distinct().size == ringed.size)
+            ringed.forEach { assertNotNull("$time", ContextCompat.getDrawable(app, it)) }
+            if (!time.hasEnd) assertEquals("$time has no end", time.icon, time.endingIcon)
+        }
+        val ringed = PrayerTime.values().flatMap { listOf(it.startingIcon, it.endingIcon) }.toSet() - PrayerTime.values().map { it.icon }.toSet()
+        assertEquals("ten that start and seven that end", 17, ringed.size)
         // Turned off in the meantime, it says nothing.
         store.save(beirut.copy(alerts = bells(PrayerTime.ASR)))
         store.awaited = Awaited(PrayerTime.ASR, System.currentTimeMillis() - 1_000, NoticeKind.ENDING)

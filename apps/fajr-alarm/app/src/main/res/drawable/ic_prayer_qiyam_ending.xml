@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Qiyam, about to end: inside a ring drawn most of the way round, the two dots at its end being what is left. The icon is ic_prayer_qiyam's, brought down to fit the ring. Made from it: change that one and make this again. White, to be tinted where it is shown. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <group
+        android:scaleX="0.860"
+        android:scaleY="0.860"
+        android:translateX="0.381"
+        android:translateY="3.003">
+        <path
+            android:fillColor="#FFFFFFFF"
+            android:pathData="M19.53,14.02 A7.38,7.38 0 1 1 11.2,4.82 A6.3,6.3 0 0 0 19.53,14.02 Z" />
+        <path
+            android:fillColor="#FFFFFFFF"
+            android:pathData="M18.4,0.9 Q19.08,4.82 23,5.5 Q19.08,6.18 18.4,10.1 Q17.72,6.18 13.8,5.5 Q17.72,4.82 18.4,0.9 Z" />
+    </group>
+    <!-- The ring -->
+    <path
+        android:pathData="M14.15,1.21 A11.0,11.0 0 1 1 2.85,5.89"
+        android:strokeColor="#FFFFFFFF"
+        android:strokeLineCap="round"
+        android:strokeWidth="1.6" />
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M5.04,2.85 a0.85,0.85 0 1,0 1.7,0 a0.85,0.85 0 1,0 -1.7,0 Z M9,1.21 a0.85,0.85 0 1,0 1.7,0 a0.85,0.85 0 1,0 -1.7,0 Z" />
+</vector>

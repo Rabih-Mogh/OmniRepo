@@ -1,20 +1,14 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Qiyam, the night prayer: the moon and a star. White, to be tinted where it is shown. -->
+<!-- Qiyam, the night prayer: the moon and a star in its hollow's corner. Drawn large, with the weight of the two together in the middle of the square. White, to be tinted where it is shown. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="24dp"
     android:height="24dp"
     android:viewportWidth="24"
     android:viewportHeight="24">
-    <group
-        android:scaleX="0.88"
-        android:scaleY="0.88"
-        android:translateX="-0.8"
-        android:translateY="3.2">
-        <path
-            android:fillColor="#FFFFFFFF"
-            android:pathData="M19.32,14.73 A8.2,8.2 0 1 1 10.07,4.51 A7,7 0 0 0 19.32,14.73 Z" />
-    </group>
     <path
         android:fillColor="#FFFFFFFF"
-        android:pathData="M18.4,2.2 Q18.8,5.6 22.2,6 Q18.8,6.4 18.4,9.8 Q18,6.4 14.6,6 Q18,5.6 18.4,2.2 Z" />
+        android:pathData="M19.53,14.02 A7.38,7.38 0 1 1 11.2,4.82 A6.3,6.3 0 0 0 19.53,14.02 Z" />
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M18.4,0.9 Q19.08,4.82 23,5.5 Q19.08,6.18 18.4,10.1 Q17.72,6.18 13.8,5.5 Q17.72,4.82 18.4,0.9 Z" />
 </vector>

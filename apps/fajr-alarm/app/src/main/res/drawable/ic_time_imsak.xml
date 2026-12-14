@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Imsak, when eating stops: a fork, struck through. The fork is plain, three straight tines on a round neck, and
-     the stroke stands clear of it: the fork's lines stop short of it at each side. White, to be tinted where it is shown. -->
+     the stroke stands clear of it: the fork's lines stop short of it at each side. Set with its weight in the middle of the square. White, to be tinted where it is shown. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="24dp"
     android:height="24dp"
@@ -8,9 +8,9 @@
     android:viewportHeight="24">
     <!-- The fork, cut away for 2.2 at each side of the stroke's middle -->
     <group>
-        <clip-path android:pathData="M2.4,-1 L25,-1 L25,22.19 Z M-1,1.81 L21.6,25 L-1,25 Z" />
+        <clip-path android:pathData="M1.96,0.3 L24.56,0.3 L24.56,23.49 Z M-1.44,3.11 L21.16,26.3 L-1.44,26.3 Z" />
         <path
-            android:pathData="M8.4,3.2 V8 a3.6,3.6 0 0 0 7.2,0 V3.2 M12,3.2 V21"
+            android:pathData="M7.96,4.5 V9.3 a3.6,3.6 0 0 0 7.2,0 V4.5 M11.56,4.5 V22.3"
             android:strokeColor="#FFFFFFFF"
             android:strokeLineCap="round"
             android:strokeLineJoin="round"
@@ -18,7 +18,7 @@
     </group>
     <!-- The stroke -->
     <path
-        android:pathData="M4.4,4.2 L19.6,19.8"
+        android:pathData="M3.96,5.5 L19.16,21.1"
         android:strokeColor="#FFFFFFFF"
         android:strokeLineCap="round"
         android:strokeWidth="2" />
