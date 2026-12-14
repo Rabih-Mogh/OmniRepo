@@ -3,6 +3,7 @@ package app.rakaat.ui
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -23,6 +24,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.HorizontalDivider
@@ -48,23 +50,25 @@ import app.rakaat.core.Check
 import app.rakaat.core.Note
 import app.rakaat.core.Posture
 import app.rakaat.core.Rakaa
-import app.rakaat.core.faults
-import app.rakaat.core.missed
+import app.rakaat.core.Rank
+import app.rakaat.core.parts
+import app.rakaat.core.shortfalls
 import app.rakaat.core.notes
 import app.rakaat.data.Prayer
 import kotlin.math.roundToInt
 
 /**
  * A prayer looked back at. The header says how many rakaat and how long. Then what was
- * missed, where the time went, each ruku drawn as it was read, and rakaa by rakaa what
- * was found. Only what is to be noted is marked; the rest is plain.
+ * missed, where the time went, each ruku drawn as it was read, and the prayer part by
+ * part from its takbir to its salam: each with its pictogram, whether it is a rukn or a
+ * sunnah, and what was found. Only what is to be noted is marked in amber.
  */
 @Composable
 internal fun ReviewScreen(prayer: Prayer, onBack: () -> Unit, onDelete: () -> Unit) {
     val context = LocalContext.current
     val tones = LocalTones.current
     val quiet = MaterialTheme.colorScheme.onSurfaceVariant
-    val faults = prayer.rakaat.faults()
+    val faults = prayer.faults
     val sides = Modifier.windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))
     var asking by remember { mutableStateOf(false) }
     BackHandler(onBack = onBack)
@@ -100,7 +104,7 @@ internal fun ReviewScreen(prayer: Prayer, onBack: () -> Unit, onDelete: () -> Un
             Column(Modifier.widthIn(max = 560.dp).padding(horizontal = 20.dp)) {
                 // What was missed comes before everything measured.
                 Spacer(Modifier.height(20.dp))
-                val short = prayer.rakaat.mapIndexedNotNull { index, rakaa -> rakaa.missed().takeIf { it.isNotEmpty() }?.let { index + 1 to it } }
+                val short = shortfalls(prayer.rakaat)
                 if (short.isEmpty()) {
                     Text(stringResource(R.string.all_seen), style = MaterialTheme.typography.titleMedium)
                 } else {
@@ -153,14 +157,27 @@ internal fun ReviewScreen(prayer: Prayer, onBack: () -> Unit, onDelete: () -> Un
                     }
                 }
 
+                // The prayer from its takbir to its salam. What belongs to the whole of it
+                // stands where it was made: the takbir opens the first rakaa, the first
+                // tashahhud closes the second, the last tashahhud and the salam close the last.
+                val whole = parts(prayer.rakaat, prayer.takbir, prayer.salam)
+                fun whole(check: Check) = whole.firstOrNull { it.check == check }
                 prayer.rakaat.forEachIndexed { index, rakaa ->
                     Heading(stringResource(R.string.rakaa_number, index + 1), if (rakaa.ms > 0) Words.length(context, rakaa.ms) else null)
                     Spacer(Modifier.height(6.dp))
+                    if (index == 0) whole(Check.TAKBIR)?.let { Line(it) }
                     val notes = rakaa.notes()
-                    val inRuku = setOf(Check.RUKU, Check.BACK, Check.KNEES, Check.HEAD, Check.HANDS, Check.PAUSE)
-                    notes.filter { it.check in inRuku }.forEach { Line(it) }
-                    HorizontalDivider(Modifier.padding(vertical = 6.dp), color = MaterialTheme.colorScheme.outlineVariant)
-                    notes.filter { it.check !in inRuku }.forEach { Line(it) }
+                    // The ruku's own line comes before how it was made.
+                    val how = setOf(Check.BACK, Check.KNEES, Check.HEAD, Check.HANDS)
+                    notes.filter { it.check == Check.QIYAM }.forEach { Line(it) }
+                    notes.filter { it.check == Check.RUKU || it.check == Check.PAUSE }.forEach { Line(it) }
+                    notes.filter { it.check in how }.forEach { Line(it) }
+                    notes.filter { it.check != Check.QIYAM && it.check != Check.RUKU && it.check != Check.PAUSE && it.check !in how }.forEach { Line(it) }
+                    if (index == 1) whole(Check.TASHAHHUD_1)?.let { Line(it) }
+                    if (index == prayer.rakaat.lastIndex) {
+                        whole(Check.TASHAHHUD_2)?.let { Line(it) }
+                        whole(Check.SALAM)?.let { Line(it) }
+                    }
                 }
 
                 Spacer(Modifier.height(32.dp))
@@ -224,24 +241,71 @@ private fun RukuTile(number: Int, rakaa: Rakaa, modifier: Modifier = Modifier) {
     }
 }
 
-/** One thing looked at and what was found. Something to note has an amber mark before it and is set heavier. */
+/** The pictogram of a part of the prayer. The four ways the ruku is made have none: they are set in under it. */
+private fun Check.sign(): Sign? = when (this) {
+    Check.TAKBIR -> Sign.TAKBIR
+    Check.QIYAM -> Sign.QIYAM
+    Check.RUKU, Check.PAUSE -> Sign.RUKU
+    Check.RISE -> Sign.ITIDAL
+    Check.SUJUD_1, Check.SUJUD_2 -> Sign.SUJUD
+    Check.SIT -> Sign.JALSA
+    Check.TASHAHHUD_1, Check.TASHAHHUD_2 -> Sign.TASHAHHUD
+    Check.SALAM -> Sign.SALAM
+    Check.BACK, Check.KNEES, Check.HEAD, Check.HANDS -> null
+}
+
+/**
+ * One part of the prayer: its pictogram, its name over what was found, and rukn or sunnah
+ * at the line's end, where the tags stand under one another and can be run down by eye.
+ * Something to note has its pictogram on an amber plate and its finding set heavier.
+ */
 @Composable
 private fun Line(note: Note) {
     val context = LocalContext.current
     val tones = LocalTones.current
+    val ink = MaterialTheme.colorScheme.onBackground
     val quiet = MaterialTheme.colorScheme.onSurfaceVariant
-    Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), verticalAlignment = Alignment.Top) {
-        Canvas(Modifier.padding(top = 6.dp).size(10.dp)) {
-            if (note.fault) drawRect(tones.signal)
+    val sign = note.check.sign()
+    Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), verticalAlignment = Alignment.Top) {
+        Box(Modifier.size(40.dp), contentAlignment = Alignment.Center) {
+            when {
+                sign != null -> PartIcon(
+                    sign,
+                    if (note.fault) tones.onSignal else ink,
+                    Modifier.fillMaxSize().then(if (note.fault) Modifier.background(tones.signal, MaterialTheme.shapes.small) else Modifier).padding(5.dp),
+                )
+                note.fault -> Canvas(Modifier.size(10.dp)) { drawRect(tones.signal) }
+            }
         }
-        Spacer(Modifier.width(10.dp))
-        Text(stringResource(Words.check(note.check)), style = MaterialTheme.typography.bodyMedium, color = quiet, modifier = Modifier.weight(0.4f))
+        Spacer(Modifier.width(14.dp))
+        Column(Modifier.weight(1f)) {
+            Text(stringResource(Words.check(note.check)), style = MaterialTheme.typography.bodySmall, color = quiet)
+            Text(
+                Words.note(context, note),
+                style = MaterialTheme.typography.bodyMedium,
+                fontWeight = if (note.fault) FontWeight.SemiBold else FontWeight.Normal,
+                color = ink,
+            )
+        }
         Spacer(Modifier.width(12.dp))
-        Text(
-            Words.note(context, note),
-            style = MaterialTheme.typography.bodyMedium,
-            fontWeight = if (note.fault) FontWeight.SemiBold else FontWeight.Normal,
-            modifier = Modifier.weight(0.6f),
-        )
+        Box(Modifier.padding(top = 2.dp)) { RankTag(note.check.rank) }
     }
+}
+
+/**
+ * Rukn or sunnah. The two are told apart by form, not colour, which is kept for what is
+ * to be noted: a rukn is a solid tag, a sunnah an outlined one.
+ */
+@Composable
+private fun RankTag(rank: Rank) {
+    val ink = MaterialTheme.colorScheme.onBackground
+    val quiet = MaterialTheme.colorScheme.onSurfaceVariant
+    val shape = RoundedCornerShape(3.dp)
+    val solid = rank == Rank.RUKN
+    Text(
+        stringResource(Words.rank(rank)),
+        style = MaterialTheme.typography.labelSmall,
+        color = if (solid) MaterialTheme.colorScheme.background else quiet,
+        modifier = (if (solid) Modifier.background(ink, shape) else Modifier.border(1.dp, quiet, shape)).padding(horizontal = 6.dp, vertical = 1.dp),
+    )
 }

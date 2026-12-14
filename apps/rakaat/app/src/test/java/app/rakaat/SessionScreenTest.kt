@@ -19,6 +19,8 @@ import app.rakaat.core.Point
 import app.rakaat.core.Check
 import app.rakaat.core.Posture
 import app.rakaat.core.Steps
+import app.rakaat.pose.Model
+import app.rakaat.ui.ModelContent
 import app.rakaat.ui.RakaatTheme
 import app.rakaat.ui.SessionContent
 import com.github.takahirom.roborazzi.captureScreenRoboImage
@@ -89,7 +91,22 @@ class SessionScreenTest {
     fun standingReadyCountsDownToTheStart() {
         show(Live.View(hint = Hint.GOOD, ready = 0.6f, seeing = true, pose = standing), "en-framing-ready")
         compose.onNodeWithText("Hold still").assertIsDisplayed()
-        compose.onNodeWithText("Counting starts in a moment.").assertIsDisplayed()
+        compose.onNodeWithText("Getting ready.").assertIsDisplayed()
+    }
+
+    @Test
+    @Config(qualifiers = "en-rUS-w411dp-h891dp-420dpi")
+    fun allReadyWaitsForTheTakbir() {
+        show(Live.View(hint = Hint.GOOD, ready = 1f, poised = true, seeing = true, pose = standing), "en-framing-poised")
+        compose.onNodeWithText("Ready").assertIsDisplayed()
+        compose.onNodeWithText("Counting starts when you raise your hands for the takbir.").assertIsDisplayed()
+    }
+
+    @Test
+    @Config(qualifiers = "ar-rLB-w411dp-h891dp-420dpi")
+    fun allReadyInArabic() {
+        show(Live.View(hint = Hint.GOOD, ready = 1f, poised = true, seeing = true, pose = standing), "ar-framing-poised")
+        compose.onNodeWithText("جاهز").assertIsDisplayed()
     }
 
     @Test
@@ -106,7 +123,7 @@ class SessionScreenTest {
         compose.onNodeWithContentDescription("2 rakaat").assertIsDisplayed()
         // How long the prayer has taken so far, as a clock counts it.
         compose.onNodeWithText("4:07").assertIsDisplayed()
-        compose.onNodeWithContentDescription("Nothing of this rakaa seen yet").assertIsDisplayed()
+        compose.onNodeWithContentDescription("Nothing of the prayer seen yet").assertIsDisplayed()
         compose.onNodeWithText("Finish").performClick()
         assertEquals(1, finished)
     }
@@ -117,11 +134,14 @@ class SessionScreenTest {
         show(
             Live.View(
                 counting = true, count = 2, posture = Posture.SITTING, seeing = true,
-                steps = Steps(ruku = true, sujud = 1, sat = true), shortRakaa = 2, short = listOf(Check.RUKU), elapsedMs = 191_000,
+                takbir = true, steps = Steps(ruku = true, sujud = 1, sat = true, stood = true, rose = true),
+                shortRakaa = 2, short = listOf(Check.RUKU), elapsedMs = 191_000,
             ),
             "en-counting-steps",
         )
-        compose.onNodeWithContentDescription("Seen of this rakaa so far: Ruku, First sujud, Sitting").assertIsDisplayed()
+        compose.onNodeWithContentDescription(
+            "Seen so far: Opening takbir, Standing, Ruku, Rising from ruku, First sujud, Sitting between the two",
+        ).assertIsDisplayed()
         compose.onNodeWithText("Rakaa 2").assertIsDisplayed()
         compose.onNodeWithText("No ruku").assertIsDisplayed()
     }
@@ -132,11 +152,14 @@ class SessionScreenTest {
         show(
             Live.View(
                 counting = true, count = 2, posture = Posture.SITTING, seeing = true,
-                finished = Steps(ruku = false, sujud = 2, sat = true), shortRakaa = 2, short = listOf(Check.RUKU),
+                takbir = true, finished = Steps(ruku = false, sujud = 2, sat = true, stood = true),
+                shortRakaa = 2, short = listOf(Check.RUKU),
             ),
             "en-counting-missed",
         )
-        compose.onNodeWithContentDescription("Seen of this rakaa so far: First sujud, Sitting, Second sujud").assertIsDisplayed()
+        compose.onNodeWithContentDescription(
+            "Seen so far: Opening takbir, Standing, First sujud, Sitting between the two, Second sujud",
+        ).assertIsDisplayed()
         compose.onNodeWithText("No ruku").assertIsDisplayed()
     }
 
@@ -146,7 +169,8 @@ class SessionScreenTest {
         show(
             Live.View(
                 counting = true, count = 3, posture = Posture.STANDING, seeing = true,
-                finished = Steps(ruku = true, sujud = 2, sat = false), shortRakaa = 3, short = listOf(Check.SIT), elapsedMs = 305_000,
+                takbir = true, finished = Steps(ruku = true, sujud = 2, sat = false, stood = true, rose = true),
+                shortRakaa = 3, short = listOf(Check.SIT), elapsedMs = 305_000,
             ),
             "ar-counting-missed",
         )
@@ -159,13 +183,59 @@ class SessionScreenTest {
     @Config(qualifiers = "en-rUS-w411dp-h891dp-420dpi")
     fun nothingOfTheRakaaSeenYet() {
         show(Live.View(counting = true, count = 1, posture = Posture.STANDING, seeing = true), "en-counting-start")
-        compose.onNodeWithContentDescription("Nothing of this rakaa seen yet").assertIsDisplayed()
+        compose.onNodeWithContentDescription("Nothing of the prayer seen yet").assertIsDisplayed()
+    }
+
+    @Test
+    @Config(qualifiers = "en-rUS-w411dp-h891dp-420dpi")
+    fun theTakbirAloneBeginsThePrayer() {
+        show(
+            Live.View(counting = true, count = 0, posture = Posture.STANDING, seeing = true, takbir = true, steps = Steps(stood = true), elapsedMs = 12_000),
+            "en-counting-takbir",
+        )
+        compose.onNodeWithContentDescription("0 rakaat").assertIsDisplayed()
+        compose.onNodeWithContentDescription("Seen so far: Opening takbir, Standing").assertIsDisplayed()
+    }
+
+    @Test
+    @Config(qualifiers = "en-rUS-w411dp-h891dp-420dpi")
+    fun sittingOnAfterTheSecondRakaaIsTheTashahhud() {
+        show(
+            Live.View(
+                counting = true, count = 2, posture = Posture.SITTING, seeing = true, takbir = true, tashahhud = true,
+                finished = Steps(ruku = true, sujud = 2, sat = true, stood = true, rose = true), elapsedMs = 214_000,
+            ),
+            "en-counting-tashahhud",
+        )
+        compose.onNodeWithContentDescription(
+            "Seen so far: Opening takbir, Standing, Ruku, Rising from ruku, First sujud, Sitting between the two, Second sujud, Tashahhud",
+        ).assertIsDisplayed()
+    }
+
+    @Test
+    @Config(qualifiers = "en-rUS-w411dp-h891dp-420dpi")
+    fun aFourWithoutItsFirstTashahhudIsSaid() {
+        show(
+            Live.View(
+                counting = true, count = 3, posture = Posture.BOWING, seeing = true, takbir = true,
+                steps = Steps(ruku = true, stood = true), shortRakaa = 2, short = listOf(Check.TASHAHHUD_1), elapsedMs = 301_000,
+            ),
+            "en-counting-no-tashahhud",
+        )
+        compose.onNodeWithText("Rakaa 2").assertIsDisplayed()
+        compose.onNodeWithText("No first tashahhud").assertIsDisplayed()
     }
 
     @Test
     @Config(qualifiers = "en-rUS-w411dp-h891dp-420dpi")
     fun thePrayerEndedAtItsSalamStaysOnTheScreen() {
-        show(Live.View(counting = true, count = 4, posture = Posture.SITTING, seeing = true, endedMs = 380_000, ended = 1), "en-counting-ended")
+        show(
+            Live.View(
+                counting = true, count = 4, posture = Posture.SITTING, seeing = true, endedMs = 380_000, ended = 1,
+                takbir = true, tashahhud = true, salam = true, finished = Steps(ruku = true, sujud = 2, sat = true, stood = true, rose = true),
+            ),
+            "en-counting-ended",
+        )
         compose.onNodeWithContentDescription("4 rakaat").assertIsDisplayed()
         compose.onNodeWithText("Prayer ended").assertIsDisplayed()
         compose.onNodeWithText("6 min 20 s").assertIsDisplayed()
@@ -177,7 +247,8 @@ class SessionScreenTest {
         show(
             Live.View(
                 counting = true, count = 3, posture = Posture.PROSTRATING, seeing = true,
-                steps = Steps(ruku = true, sujud = 2, sat = false), shortRakaa = 1, short = listOf(Check.SUJUD_2),
+                takbir = true, steps = Steps(ruku = true, sujud = 2, sat = false, stood = true, rose = true),
+                shortRakaa = 1, short = listOf(Check.SUJUD_2),
             ),
             "en-counting-steps-land",
         )
@@ -212,7 +283,13 @@ class SessionScreenTest {
     @Test
     @Config(qualifiers = "ar-rLB-w411dp-h891dp-420dpi")
     fun inArabic() {
-        show(Live.View(counting = true, count = 1, posture = Posture.PROSTRATING, seeing = true), "ar-counting")
+        show(
+            Live.View(
+                counting = true, count = 1, posture = Posture.PROSTRATING, seeing = true, takbir = true,
+                steps = Steps(ruku = true, sujud = 1, stood = true, rose = true), elapsedMs = 95_000,
+            ),
+            "ar-counting",
+        )
         compose.onNodeWithContentDescription("ركعة واحدة").assertIsDisplayed()
         compose.onNodeWithText("إنهاء").assertIsDisplayed()
     }
@@ -222,6 +299,57 @@ class SessionScreenTest {
     fun gettingIntoViewInArabic() {
         show(Live.View(hint = Hint.NO_ROOM, seeing = true, pose = standing), "ar-framing")
         compose.onNodeWithText("اترك مساحة للسجود").assertIsDisplayed()
+    }
+
+    @Test
+    @Config(qualifiers = "en-rUS-w411dp-h891dp-420dpi")
+    fun thePageClosesItselfOnceThePrayerIsOverAndNobodyIsLeft() {
+        show(Live.View(counting = true, count = 2, posture = Posture.SITTING, endedMs = 200_000, ended = 1, salam = true, left = true), "en-counting-left")
+        assertEquals(1, finished)
+    }
+
+    private fun download(state: Model.State, picture: String) {
+        compose.setContent {
+            RakaatTheme { ModelContent(state, onRetry = { flipped++ }, onCancel = { finished++ }) }
+        }
+        compose.waitForIdle()
+        captureScreenRoboImage("build/screens/$picture.png")
+    }
+
+    @Test
+    @Config(qualifiers = "en-rUS-w411dp-h891dp-420dpi")
+    fun theFirstTimeSaysWhatIsBeingDownloadedAndHowFarItIs() {
+        download(Model.State.Downloading(0.43f), "en-model")
+        compose.onNodeWithText("One download first").assertIsDisplayed()
+        compose.onNodeWithText("To read your positions from the camera, Rakaat needs a 6 MB file that isn't part of the app. It is fetched once and kept on the phone.").assertIsDisplayed()
+        compose.onNodeWithText("43%").assertIsDisplayed()
+        compose.onNodeWithText("Cancel").performClick()
+        assertEquals(1, finished)
+    }
+
+    @Test
+    @Config(qualifiers = "en-rUS-w411dp-h891dp-420dpi")
+    fun aDownloadThatStoppedCanBeTriedAgain() {
+        download(Model.State.Failed(offline = true), "en-model-failed")
+        compose.onNodeWithText("The download stopped").assertIsDisplayed()
+        compose.onNodeWithText("Is the phone online? It carries on from where it stopped.").assertIsDisplayed()
+        compose.onNodeWithText("Try again").performClick()
+        assertEquals(1, flipped)
+    }
+
+    @Test
+    @Config(qualifiers = "ar-rLB-w411dp-h891dp-420dpi")
+    fun theDownloadInArabic() {
+        download(Model.State.Downloading(0.43f), "ar-model")
+        compose.onNodeWithText("تنزيل واحد أولاً").assertIsDisplayed()
+        compose.onNodeWithText("٤٣٪").assertIsDisplayed()
+    }
+
+    @Test
+    @Config(qualifiers = "en-rUS-w891dp-h411dp-land-420dpi")
+    fun theDownloadWithThePhoneOnItsSide() {
+        download(Model.State.Downloading(0.8f), "en-model-land")
+        compose.onNodeWithText("80%").assertIsDisplayed()
     }
 
     @Test

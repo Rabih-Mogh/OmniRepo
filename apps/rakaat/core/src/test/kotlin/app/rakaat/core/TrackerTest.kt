@@ -21,7 +21,7 @@ class TrackerTest {
         assertEquals(4, tracker.rakaat.size)
         assertEquals(0, tracker.rakaat.faults())
         tracker.rakaat.forEach { rakaa ->
-            assertEquals(listOf(Check.BACK, Check.KNEES, Check.HEAD, Check.HANDS, Check.PAUSE, Check.RISE, Check.SUJUD_1, Check.SIT, Check.SUJUD_2), rakaa.notes().map { it.check })
+            assertEquals(listOf(Check.QIYAM, Check.BACK, Check.KNEES, Check.HEAD, Check.HANDS, Check.PAUSE, Check.RISE, Check.SUJUD_1, Check.SIT, Check.SUJUD_2), rakaa.notes().map { it.check })
             assertEquals(2f, rakaa.value(Check.PAUSE), 0.3f)
         }
     }
@@ -249,18 +249,23 @@ class TrackerTest {
     fun `the steps of a rakaa show as they are made`() {
         fun steps(film: Film) = film.play(finish = false).steps
         val film = Film().hold(3000)
-        assertEquals(Steps(), steps(film))
+        assertEquals(Steps(stood = true), steps(film))
         film.to(Mannequin.ruku(), 700).hold(2000)
-        assertEquals(Steps(ruku = true), steps(film))
-        film.to(Mannequin.standing, 700).hold(1000).to(Mannequin.sujud, 1200).hold(2000)
-        assertEquals(Steps(ruku = true, sujud = 1), steps(film))
+        assertEquals(Steps(stood = true, ruku = true), steps(film))
+        film.to(Mannequin.standing, 700).hold(1000)
+        assertEquals(Steps(stood = true, ruku = true, rose = true), steps(film))
+        film.to(Mannequin.sujud, 1200).hold(2000)
+        assertEquals(Steps(stood = true, ruku = true, rose = true, sujud = 1), steps(film))
         film.to(Mannequin.sitting, 700).hold(1000)
-        assertEquals(Steps(ruku = true, sujud = 1, sat = true), steps(film))
+        assertEquals(Steps(stood = true, ruku = true, rose = true, sujud = 1, sat = true), steps(film))
         film.to(Mannequin.sujud, 700).hold(2000)
-        assertEquals(Steps(ruku = true, sujud = 2, sat = true), steps(film))
-        // Up for the next one: it starts with nothing.
-        film.stand().hold(1000)
+        assertEquals(Steps(stood = true, ruku = true, rose = true, sujud = 2, sat = true), steps(film))
+        // Sitting after it: nothing of a next one yet.
+        film.to(Mannequin.sitting, 700).hold(1000)
         assertEquals(Steps(), steps(film))
+        // Up for the next one: it starts with the standing.
+        film.stand().hold(1000)
+        assertEquals(Steps(stood = true), steps(film))
     }
 
     @Test
@@ -318,7 +323,8 @@ class TrackerTest {
         val ended = film.now
         val tracker = film.stand().rakaa().sit().play()
         val salam = assertNotNull(tracker.salamAt)
-        assertTrue(salam in turnedFrom..turnedFrom + 700, "salam at $salam")
+        // It ends at the second turn of the head, not the first.
+        assertTrue(salam in turnedFrom + 1500..turnedFrom + 2500, "salam at $salam")
         assertEquals(salam, tracker.to)
         assertTrue(salam < ended)
         assertEquals(2, tracker.count)
@@ -378,5 +384,64 @@ class TrackerTest {
         assertEquals(0, course.last().rakaa)
         // The ruku was held for two seconds; getting into it and out of it is part of it too.
         assertTrue(course.first { it.posture == Posture.BOWING }.ms in 2000L..3200L)
+    }
+
+    @Test
+    fun `every part of a rakaa is measured, the standing before the ruku and the stillness after it too`() {
+        val rakaa = Film().takbir().rakaa().sit().play().rakaat.single()
+        // Stood four seconds from the takbir to bowing, a second after it, and sat a second between the two sujud.
+        assertEquals(4000f, rakaa.stoodMs!!.toFloat(), 700f)
+        assertEquals(1000f, rakaa.roseMs!!.toFloat(), 400f)
+        assertEquals(1000f, rakaa.satMs!!.toFloat(), 400f)
+        assertEquals(Verdict.GOOD, rakaa.verdict(Check.QIYAM))
+        assertEquals(Verdict.GOOD, rakaa.verdict(Check.RISE))
+        assertEquals(Verdict.GOOD, rakaa.verdict(Check.SIT))
+
+        // Barely up from the ruku and barely up between the two sujud.
+        val hurried = Film().apply {
+            hold(3000).to(Mannequin.ruku(), 700).hold(2000)
+            to(Mannequin.standing, 500).hold(450).to(Mannequin.sujud, 900).hold(2000)
+            to(Mannequin.sitting, 500).hold(450).to(Mannequin.sujud, 500).hold(2000)
+        }.sit().play().rakaat.single()
+        assertEquals(Verdict.SHORT, hurried.verdict(Check.RISE))
+        assertEquals(Verdict.SHORT, hurried.verdict(Check.SIT))
+    }
+
+    @Test
+    fun `the sitting after a rakaa is measured, and is a tashahhud when it is long`() {
+        // Four rakaat: a tashahhud after the second, a moment's sitting after the third, a tashahhud at the end.
+        val film = Film().takbir().rakaa().stand().rakaa().tashahhud().stand().rakaa()
+            .to(Mannequin.sitting, 700).hold(1000).stand().rakaa().tashahhud().salam()
+        val tracker = film.play()
+        val rakaat = tracker.rakaat
+        assertEquals(4, rakaat.size)
+        assertEquals(0f, rakaat[0].restMs!!.toFloat(), 600f)
+        assertEquals(8000f, rakaat[1].restMs!!.toFloat(), 1500f)
+        assertTrue(rakaat[2].restMs!! in 500L..2500L, "sat ${rakaat[2].restMs}")
+        assertTrue(rakaat[3].restMs!! >= 8000L, "sat ${rakaat[3].restMs}")
+
+        val parts = parts(rakaat, takbir = tracker.takbirAt != null, salam = tracker.salamAt != null)
+        assertEquals(listOf(Check.TAKBIR, Check.TASHAHHUD_1, Check.TASHAHHUD_2, Check.SALAM), parts.map { it.check })
+        assertFalse(parts.any { it.fault })
+        assertEquals(0, faults(rakaat, takbir = true, salam = true))
+    }
+
+    @Test
+    fun `standing straight up after the second rakaa of four is a first tashahhud not seen`() {
+        val tracker = Film().takbir().rakaa().stand().rakaa().stand().rakaa().stand().rakaa().tashahhud().play()
+        val parts = parts(tracker.rakaat, takbir = true, salam = false)
+        assertEquals(Verdict.MISSING, parts.first { it.check == Check.TASHAHHUD_1 }.verdict)
+        assertEquals(Verdict.GOOD, parts.first { it.check == Check.TASHAHHUD_2 }.verdict)
+        assertEquals(Verdict.MISSING, parts.first { it.check == Check.SALAM }.verdict)
+        assertEquals(2, faults(tracker.rakaat, takbir = true, salam = false))
+        // Two rakaat have no first tashahhud to miss.
+        val two = Film().takbir().rakaa().stand().rakaa().tashahhud().salam().play()
+        assertEquals(listOf(Check.TAKBIR, Check.TASHAHHUD_2, Check.SALAM), parts(two.rakaat, takbir = true, salam = true).map { it.check })
+    }
+
+    @Test
+    fun `each part is a rukn or a sunnah`() {
+        val sunnah = Check.entries.filter { it.rank == Rank.SUNNAH }
+        assertEquals(listOf(Check.BACK, Check.KNEES, Check.HEAD, Check.HANDS, Check.TASHAHHUD_1), sunnah)
     }
 }

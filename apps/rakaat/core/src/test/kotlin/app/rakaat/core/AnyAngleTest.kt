@@ -121,7 +121,7 @@ class AnyAngleTest {
             assertNull(ruku.figure, "turned $turn")
             assertEquals(2000f, ruku.holdMs.toFloat(), 400f, "turned $turn")
             assertEquals(
-                listOf(Check.BACK, Check.PAUSE, Check.RISE, Check.SUJUD_1, Check.SIT, Check.SUJUD_2),
+                listOf(Check.QIYAM, Check.BACK, Check.PAUSE, Check.RISE, Check.SUJUD_1, Check.SIT, Check.SUJUD_2),
                 rakaa.notes().map { it.check }, "turned $turn",
             )
             assertFalse(rakaa.notes().any { it.fault }, "turned $turn")

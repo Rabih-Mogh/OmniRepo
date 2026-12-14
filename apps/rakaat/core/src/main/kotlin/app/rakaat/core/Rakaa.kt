@@ -59,11 +59,39 @@ data class Ruku(
  * @param sujud the longest the body stayed still in each sujud seen, at most two
  * @param sat whether the body sat up between the two sujud
  * @param ms how long it took, from standing up for it to the end of its last sujud; 0 when not timed
+ * @param stoodMs how long the body stood before its ruku, which is where the Fatiha is recited
+ * @param roseMs the longest the body stayed still standing after the ruku
+ * @param satMs the longest the body stayed still sitting between the two sujud
+ * @param restMs how long the body sat after its second sujud, before standing for the next
+ *   rakaa or ending the prayer: the sitting of a tashahhud when it is long enough
+ *
+ * The last four are null in a rakaa kept before they were measured.
  */
-data class Rakaa(val ruku: Ruku?, val rose: Boolean, val sujud: List<Long>, val sat: Boolean, val ms: Long = 0)
+data class Rakaa(
+    val ruku: Ruku?,
+    val rose: Boolean,
+    val sujud: List<Long>,
+    val sat: Boolean,
+    val ms: Long = 0,
+    val stoodMs: Long? = null,
+    val roseMs: Long? = null,
+    val satMs: Long? = null,
+    val restMs: Long? = null,
+)
 
-/** What has been seen so far of the rakaa in progress. */
-data class Steps(val ruku: Boolean = false, val sujud: Int = 0, val sat: Boolean = false)
+/**
+ * What has been seen so far of the rakaa in progress.
+ *
+ * @param stood whether the body has stood for it
+ * @param rose whether it stood straight again after the ruku
+ */
+data class Steps(
+    val ruku: Boolean = false,
+    val sujud: Int = 0,
+    val sat: Boolean = false,
+    val stood: Boolean = false,
+    val rose: Boolean = false,
+)
 
 /**
  * A prayer as it was followed, with its times in the camera's milliseconds.
@@ -88,8 +116,37 @@ data class Followed(
  */
 data class Stretch(val posture: Posture, val ms: Long, val rakaa: Int = 0)
 
-/** The things looked at in a rakaa, in the order they happen. */
-enum class Check { RUKU, BACK, KNEES, HEAD, HANDS, PAUSE, RISE, SUJUD_1, SIT, SUJUD_2 }
+/**
+ * How a part of the prayer is counted: a rukn, which the prayer doesn't stand without, or
+ * a sunnah, which it is better for. They are marked as the Shafi'i school counts them,
+ * which the Maliki and Hanbali schools mostly share. The schools differ on a few: the
+ * Hanafi and the Hanbali count the first tashahhud as wajib, and the Hanafi count the
+ * rising from ruku, the sitting between the two sujud and the salam as wajib too.
+ */
+enum class Rank { RUKN, SUNNAH }
+
+/**
+ * The things looked at in a prayer, in the order they happen. [BACK] to [HANDS] are how
+ * the ruku is made and [PAUSE] is its stillness; [RISE] is standing straight again after
+ * it and [SIT] is sitting up between the two sujud.
+ */
+enum class Check(val rank: Rank) {
+    TAKBIR(Rank.RUKN),
+    QIYAM(Rank.RUKN),
+    RUKU(Rank.RUKN),
+    BACK(Rank.SUNNAH),
+    KNEES(Rank.SUNNAH),
+    HEAD(Rank.SUNNAH),
+    HANDS(Rank.SUNNAH),
+    PAUSE(Rank.RUKN),
+    RISE(Rank.RUKN),
+    SUJUD_1(Rank.RUKN),
+    SIT(Rank.RUKN),
+    SUJUD_2(Rank.RUKN),
+    TASHAHHUD_1(Rank.SUNNAH),
+    TASHAHHUD_2(Rank.RUKN),
+    SALAM(Rank.RUKN),
+}
 
 enum class Verdict {
     GOOD,
@@ -141,11 +198,21 @@ object Limits {
 
     /** The shortest stillness that counts as a pause, in ruku and in sujud. */
     const val PAUSE_MS = 1000L
+
+    /** The same standing after the ruku and sitting between the two sujud, which are brief by nature. */
+    const val REST_MS = 500L
+
+    /**
+     * The shortest sitting after a rakaa that is taken as the sitting of a tashahhud. The
+     * moment some sit before standing up for the next rakaa is over much sooner.
+     */
+    const val TASHAHHUD_MS = 5000L
 }
 
 /** What was found in this rakaa, good and not, in the order it happened. */
 fun Rakaa.notes(): List<Note> = buildList {
     val ruku = ruku
+    stoodMs?.let { add(Note(Check.QIYAM, Verdict.GOOD, it / 1000f)) }
     if (ruku == null) {
         add(Note(Check.RUKU, Verdict.MISSING))
     } else {
@@ -174,19 +241,19 @@ fun Rakaa.notes(): List<Note> = buildList {
         }
         ruku.reach?.let { add(Note(Check.HANDS, if (it > Limits.REACH) Verdict.OFF else Verdict.GOOD)) }
         add(pause(Check.PAUSE, ruku.holdMs))
-        add(Note(Check.RISE, if (rose) Verdict.GOOD else Verdict.MISSING))
+        add(if (!rose) Note(Check.RISE, Verdict.MISSING) else roseMs?.let { pause(Check.RISE, it, Limits.REST_MS) } ?: Note(Check.RISE, Verdict.GOOD))
     }
     sujud.getOrNull(0)?.let { add(pause(Check.SUJUD_1, it)) }
     if (sujud.size >= 2) {
-        add(Note(Check.SIT, if (sat) Verdict.GOOD else Verdict.MISSING))
+        add(if (!sat) Note(Check.SIT, Verdict.MISSING) else satMs?.let { pause(Check.SIT, it, Limits.REST_MS) } ?: Note(Check.SIT, Verdict.GOOD))
         add(pause(Check.SUJUD_2, sujud[1]))
     } else {
         add(Note(Check.SUJUD_2, Verdict.MISSING))
     }
 }
 
-private fun pause(check: Check, heldMs: Long) =
-    Note(check, if (heldMs < Limits.PAUSE_MS) Verdict.SHORT else Verdict.GOOD, heldMs / 1000f)
+private fun pause(check: Check, heldMs: Long, least: Long = Limits.PAUSE_MS) =
+    Note(check, if (heldMs < least) Verdict.SHORT else Verdict.GOOD, heldMs / 1000f)
 
 /**
  * What this rakaa is short of, out of one ruku and two sujud with a sitting between them:
@@ -197,5 +264,43 @@ fun Rakaa.missed(): List<Check> = buildList {
     if (sujud.size < 2) add(Check.SUJUD_2) else if (!sat) add(Check.SIT)
 }
 
-/** How many notes in a prayer are faults. */
+/** Whether the first tashahhud is due in a prayer of this many rakaat: after the second, when there is a third. */
+fun firstTashahhudDue(rakaat: Int): Boolean = rakaat >= 3
+
+/**
+ * What was found of the parts that belong to the prayer as a whole rather than to one
+ * rakaa: its opening takbir, the sitting for the first tashahhud where there is one, the
+ * sitting for the last, and the salam. A sitting's measure is how long it lasted, in
+ * seconds. The sittings are left out of a prayer kept before they were measured.
+ */
+fun parts(rakaat: List<Rakaa>, takbir: Boolean, salam: Boolean): List<Note> = buildList {
+    add(Note(Check.TAKBIR, if (takbir) Verdict.GOOD else Verdict.MISSING))
+    if (firstTashahhudDue(rakaat.size)) rakaat[1].restMs?.let { add(sitting(Check.TASHAHHUD_1, it)) }
+    rakaat.lastOrNull()?.restMs?.let { add(sitting(Check.TASHAHHUD_2, it)) }
+    add(Note(Check.SALAM, if (salam) Verdict.GOOD else Verdict.MISSING))
+}
+
+private fun sitting(check: Check, ms: Long) =
+    Note(check, if (ms >= Limits.TASHAHHUD_MS) Verdict.GOOD else Verdict.MISSING, ms / 1000f)
+
+/**
+ * What each rakaa fell short of, by its number: what [Rakaa.missed] gives, and for the
+ * second rakaa the sitting for the first tashahhud, where the prayer went on to a third
+ * without it. Rakaat short of nothing are left out.
+ *
+ * @param more whether the prayer is going on past the rakaat given, when they aren't all of it yet
+ */
+fun shortfalls(rakaat: List<Rakaa>, more: Boolean = false): List<Pair<Int, List<Check>>> =
+    rakaat.mapIndexedNotNull { index, rakaa ->
+        val due = index == 1 && (firstTashahhudDue(rakaat.size) || more)
+        val rest = rakaa.restMs
+        val short = rakaa.missed() + if (due && rest != null && rest < Limits.TASHAHHUD_MS) listOf(Check.TASHAHHUD_1) else emptyList()
+        if (short.isEmpty()) null else index + 1 to short
+    }
+
+/** How many notes in these rakaat are faults. */
 fun List<Rakaa>.faults(): Int = sumOf { rakaa -> rakaa.notes().count { it.fault } }
+
+/** How many notes in a prayer are faults, its rakaat and the parts that belong to the whole of it. */
+fun faults(rakaat: List<Rakaa>, takbir: Boolean, salam: Boolean): Int =
+    rakaat.faults() + parts(rakaat, takbir, salam).count { it.fault }

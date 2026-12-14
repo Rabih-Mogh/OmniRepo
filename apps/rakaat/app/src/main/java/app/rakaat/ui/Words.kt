@@ -8,6 +8,7 @@ import app.rakaat.R
 import app.rakaat.core.Check
 import app.rakaat.core.Hint
 import app.rakaat.core.Note
+import app.rakaat.core.Rank
 import app.rakaat.core.Verdict
 import app.rakaat.data.Prayer
 import java.util.Date
@@ -19,23 +20,36 @@ internal object Words {
 
     @StringRes
     fun check(check: Check): Int = when (check) {
+        Check.TAKBIR -> R.string.check_takbir
+        Check.QIYAM -> R.string.check_qiyam
+        Check.TASHAHHUD_1 -> R.string.check_tashahhud_1
+        Check.TASHAHHUD_2 -> R.string.check_tashahhud_2
+        Check.SALAM -> R.string.check_salam
         Check.RUKU -> R.string.check_ruku
         Check.BACK -> R.string.check_back
         Check.KNEES -> R.string.check_knees
         Check.HEAD -> R.string.check_head
         Check.HANDS -> R.string.check_hands
-        Check.PAUSE -> R.string.check_pause
+        // The ruku's own line says how long it was still.
+        Check.PAUSE -> R.string.check_ruku
         Check.RISE -> R.string.check_rise
         Check.SUJUD_1 -> R.string.check_sujud_1
         Check.SIT -> R.string.check_sit
         Check.SUJUD_2 -> R.string.check_sujud_2
     }
 
+    @StringRes
+    fun rank(rank: Rank): Int = if (rank == Rank.RUKN) R.string.rank_rukn else R.string.rank_sunnah
+
     /** What a check found, with its measure where it has one. */
     fun note(context: Context, note: Note): String {
         val degrees = note.value?.roundToInt() ?: 0
         val seconds = String.format(locale(context), "%.1f", note.value ?: 0f)
+        val took = length(context, ((note.value ?: 0f) * 1000).toLong())
         return when (note.check) {
+            Check.TAKBIR, Check.SALAM -> context.getString(if (note.fault) R.string.not_seen else R.string.seen)
+            Check.QIYAM -> context.getString(R.string.stood_for, took)
+            Check.TASHAHHUD_1, Check.TASHAHHUD_2 -> if (note.fault) context.getString(R.string.not_seen) else context.getString(R.string.sat_for, took)
             Check.RUKU -> context.getString(R.string.not_seen)
             Check.BACK -> when (note.verdict) {
                 Verdict.HIGH -> context.getString(if (note.about) R.string.back_high_about else R.string.back_high, degrees)
@@ -54,19 +68,29 @@ internal object Words {
                 Verdict.SHORT -> context.getString(R.string.pause_short, seconds)
                 else -> context.getString(R.string.pause_good, seconds)
             }
-            Check.RISE -> context.getString(if (note.fault) R.string.rise_missing else R.string.rise_good)
-            Check.SIT -> context.getString(if (note.fault) R.string.sit_missing else R.string.sit_good)
+            Check.RISE -> when {
+                note.verdict == Verdict.MISSING -> context.getString(R.string.rise_missing)
+                note.value == null -> context.getString(R.string.rise_good)
+                note.fault -> context.getString(R.string.pause_short, seconds)
+                else -> context.getString(R.string.pause_good, seconds)
+            }
+            Check.SIT -> when {
+                note.verdict == Verdict.MISSING -> context.getString(R.string.sit_missing)
+                note.value == null -> context.getString(R.string.sit_good)
+                note.fault -> context.getString(R.string.pause_short, seconds)
+                else -> context.getString(R.string.pause_good, seconds)
+            }
         }
     }
 
-    /** The two lines shown while getting into view: what to do, and why. */
-    fun hint(hint: Hint): Pair<Int, Int> = when (hint) {
+    /** The two lines shown while getting into view: what to do, and why. [poised] once all is ready and the takbir is waited for. */
+    fun hint(hint: Hint, poised: Boolean = false): Pair<Int, Int> = when (hint) {
+        Hint.GOOD -> if (poised) R.string.hint_poised to R.string.hint_poised_more else R.string.hint_good to R.string.hint_good_more
         Hint.NOBODY -> R.string.hint_nobody to R.string.hint_nobody_more
         Hint.CUT_OFF -> R.string.hint_cut_off to R.string.hint_cut_off_more
         Hint.TOO_FAR -> R.string.hint_too_far to R.string.hint_too_far_more
         Hint.NOT_STANDING -> R.string.hint_not_standing to R.string.hint_not_standing_more
         Hint.NO_ROOM -> R.string.hint_no_room to R.string.hint_no_room_more
-        Hint.GOOD -> R.string.hint_good to R.string.hint_good_more
     }
 
     /** A number in the digits of the language the app is shown in. */
@@ -114,6 +138,7 @@ internal object Words {
             when (it) {
                 Check.RUKU -> R.string.miss_ruku
                 Check.SIT -> R.string.miss_sit
+                Check.TASHAHHUD_1 -> R.string.miss_tashahhud
                 else -> R.string.miss_sujud
             },
         )
@@ -126,6 +151,7 @@ internal object Words {
                 when (it) {
                     Check.RUKU -> R.string.short_ruku
                     Check.SIT -> R.string.short_sit
+                    Check.TASHAHHUD_1 -> R.string.short_tashahhud
                     else -> R.string.short_sujud
                 },
             )

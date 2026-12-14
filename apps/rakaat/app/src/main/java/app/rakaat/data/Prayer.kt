@@ -6,6 +6,7 @@ import app.rakaat.core.Rakaa
 import app.rakaat.core.Ruku
 import app.rakaat.core.Spot
 import app.rakaat.core.Stretch
+import app.rakaat.core.faults
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -25,7 +26,10 @@ data class Prayer(
     val takbir: Boolean = false,
     val salam: Boolean = false,
     val course: List<Stretch> = emptyList(),
-)
+) {
+    /** How many things there are to note in it. */
+    val faults: Int get() = faults(rakaat, takbir, salam)
+}
 
 /** Prayers to and from the text they are kept as. */
 object Codec {
@@ -77,6 +81,10 @@ object Codec {
         .put("sat", rakaa.sat)
         .put("sujud", JSONArray(rakaa.sujud))
         .put("ms", rakaa.ms)
+        .putOpt("stood", rakaa.stoodMs)
+        .putOpt("roseMs", rakaa.roseMs)
+        .putOpt("satMs", rakaa.satMs)
+        .putOpt("rest", rakaa.restMs)
         .apply {
             rakaa.ruku?.let { ruku ->
                 put(
@@ -95,6 +103,7 @@ object Codec {
 
     private fun rakaa(o: JSONObject): Rakaa {
         val sujud = o.getJSONArray("sujud")
+        fun time(name: String) = if (o.has(name)) o.getLong(name) else null
         return Rakaa(
             ruku = o.optJSONObject("ruku")?.let { r ->
                 fun number(name: String) = if (r.has(name)) r.getDouble(name).toFloat() else null
@@ -115,6 +124,10 @@ object Codec {
             sujud = (0 until sujud.length()).map { sujud.getLong(it) },
             sat = o.getBoolean("sat"),
             ms = o.optLong("ms"),
+            stoodMs = time("stood"),
+            roseMs = time("roseMs"),
+            satMs = time("satMs"),
+            restMs = time("rest"),
         )
     }
 }

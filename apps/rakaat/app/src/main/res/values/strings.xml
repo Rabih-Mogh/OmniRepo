@@ -3,7 +3,7 @@
     <string name="app_name">Rakaat</string>
 
     <!-- The first page -->
-    <string name="home_about">Counts your rakaat through the camera, tells you when a ruku or a sujud was missed, and times each prayer.</string>
+    <string name="home_about">Counts your rakaat through the camera from your takbir to your salam, and tells you when a part of the prayer was missed.</string>
     <string name="home_place">Stand the phone up in front of you, two or three steps away and about waist high, with its screen toward you. It has to see all of you, with room for sujud.</string>
     <string name="place_steps">2 to 3 steps</string>
     <string name="placement_drawing">The phone stood on a shelf at waist height, two to three steps in front of a person standing, taking in all of them from head to feet</string>
@@ -45,18 +45,27 @@
     <string name="hint_too_far">Come closer</string>
     <string name="hint_too_far_more">You are too small in the picture to read.</string>
     <string name="hint_not_standing">Stand straight</string>
-    <string name="hint_not_standing_more">Counting starts from standing.</string>
+    <string name="hint_not_standing_more">The prayer starts from standing.</string>
     <string name="hint_no_room">Leave room for sujud</string>
     <string name="hint_no_room_more">It has to fit in the picture. Move the phone further back.</string>
     <string name="hint_good">Hold still</string>
-    <string name="hint_good_more">Counting starts in a moment.</string>
+    <string name="hint_good_more">Getting ready.</string>
+    <string name="hint_poised">Ready</string>
+    <string name="hint_poised_more">Counting starts when you raise your hands for the takbir.</string>
+
+    <!-- The one download before the first prayer -->
+    <string name="model_title">One download first</string>
+    <string name="model_body">To read your positions from the camera, Rakaat needs a 6 MB file that isn\'t part of the app. It is fetched once and kept on the phone.</string>
+    <string name="model_progress">%1$s%%</string>
+    <string name="model_failed_title">The download stopped</string>
+    <string name="model_offline">Is the phone online? It carries on from where it stopped.</string>
+    <string name="model_refused">The file couldn\'t be fetched. Try again in a few minutes.</string>
 
     <!-- Counting -->
-    <string name="posture_sitting">Sitting</string>
     <string name="not_seeing">Can\'t see you</string>
     <string name="finish">Finish</string>
-    <string name="steps_none">Nothing of this rakaa seen yet</string>
-    <string name="steps_spoken">Seen of this rakaa so far: %1$s</string>
+    <string name="steps_none">Nothing of the prayer seen yet</string>
+    <string name="steps_spoken">Seen so far: %1$s</string>
     <string name="short_in">Rakaa %1$d: %2$s</string>
     <string name="short_ruku">no ruku seen</string>
     <string name="short_sujud">only one sujud seen</string>
@@ -65,6 +74,8 @@
     <string name="miss_ruku">No ruku</string>
     <string name="miss_sujud">One sujud only</string>
     <string name="miss_sit">No sitting between</string>
+    <string name="miss_tashahhud">No first tashahhud</string>
+    <string name="short_tashahhud">no sitting for the first tashahhud</string>
 
     <!-- A prayer looked back at -->
     <string name="back">Back</string>
@@ -83,22 +94,32 @@
     <string name="rakaa_number">Rakaa %1$d</string>
     <string name="ruku_drawing">Your ruku in rakaa %1$d, drawn from the side</string>
     <string name="degrees">%1$d°</string>
-    <string name="about_notes">Measured by the camera from where the phone stood, so take the angles as a guide. Seen from the front, the back\'s angle is an estimate and is noted from 30° off level. Seen from the side it is measured and noted from 20°, and the knees from 25°. A pause is noted under a second. The knees, the head and the hands can only be told from the side.</string>
+    <string name="about_notes">Measured by the camera from where the phone stood, so take the angles as a guide. Seen from the front, the back\'s angle is an estimate and is noted from 30° off level. Seen from the side it is measured and noted from 20°, and the knees from 25°. A pause is noted under a second in ruku and sujud, and under half a second standing after the ruku and sitting between the two sujud. The knees, the head and the hands can only be told from the side. A sitting of five seconds or more after a rakaa is taken as a tashahhud. Each part is marked rukn or sunnah as the Shafi\'i school counts them; the Hanafi and Hanbali schools count the first tashahhud as wajib.</string>
     <string name="timed_both">From the takbir to the salam.</string>
     <string name="timed_no_salam">From the takbir. The salam wasn\'t seen, so the time runs to when counting stopped.</string>
     <string name="timed_no_takbir">To the salam. The takbir wasn\'t seen, so the time runs from the first standing.</string>
     <string name="timed_neither">The takbir and the salam weren\'t seen, so the time runs from the first standing to when counting stopped.</string>
     <string name="all_seen">Every rakaa had its ruku and its two sujud.</string>
+    <string name="rank_rukn">Rukn</string>
+    <string name="rank_sunnah">Sunnah</string>
+    <string name="check_takbir">Opening takbir</string>
+    <string name="check_qiyam">Standing</string>
+    <string name="check_tashahhud_1">First tashahhud</string>
+    <string name="check_tashahhud_2">Last tashahhud</string>
+    <string name="check_tashahhud">Tashahhud</string>
+    <string name="check_salam">Salam</string>
+    <string name="seen">Seen</string>
+    <string name="stood_for">Stood for %1$s</string>
+    <string name="sat_for">Sat for %1$s</string>
 
     <string name="check_ruku">Ruku</string>
     <string name="check_back">Back</string>
     <string name="check_knees">Knees</string>
     <string name="check_head">Head</string>
     <string name="check_hands">Hands</string>
-    <string name="check_pause">Pause in ruku</string>
-    <string name="check_rise">After ruku</string>
+    <string name="check_rise">Rising from ruku</string>
     <string name="check_sujud_1">First sujud</string>
-    <string name="check_sit">Between the two</string>
+    <string name="check_sit">Sitting between the two</string>
     <string name="check_sujud_2">Second sujud</string>
 
     <string name="not_seen">Not seen</string>

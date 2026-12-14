@@ -25,7 +25,10 @@ object Samples {
         return Ruku(tilt, 180f - bend, head, reach, holdMs, Figure(ear, shoulder, elbow, wrist, hip, knee, Spot(0f, 0f), Spot(0.41f, -0.1f)))
     }
 
-    private val good = Rakaa(ruku(), rose = true, sujud = listOf(2400, 2100), sat = true, ms = 88_000)
+    private val good = Rakaa(
+        ruku(), rose = true, sujud = listOf(2400, 2100), sat = true, ms = 88_000,
+        stoodMs = 34_000, roseMs = 1600, satMs = 1400, restMs = 0,
+    )
 
     /**
      * A prayer's course made up from its rakaat: each one a standing, its ruku, its sujud
@@ -67,28 +70,42 @@ object Samples {
     fun four(startedAt: Long): Prayer {
         val rakaat = listOf(
             good,
-            Rakaa(ruku(tilt = 27f, bend = 33f), rose = true, sujud = listOf(2000, 1900), sat = true, ms = 71_000),
-            Rakaa(ruku(tilt = -2f, holdMs = 600), rose = false, sujud = listOf(1800, 2200), sat = true, ms = 64_000),
-            Rakaa(ruku(tilt = 6f, head = 52f), rose = true, sujud = listOf(2600, 700), sat = false, ms = 79_000),
+            Rakaa(
+                ruku(tilt = 27f, bend = 33f), rose = true, sujud = listOf(2000, 1900), sat = true, ms = 71_000,
+                stoodMs = 29_000, roseMs = 1200, satMs = 1100, restMs = 31_000,
+            ),
+            Rakaa(
+                ruku(tilt = -2f, holdMs = 600), rose = false, sujud = listOf(1800, 2200), sat = true, ms = 64_000,
+                stoodMs = 31_000, satMs = 900, restMs = 1200,
+            ),
+            Rakaa(
+                ruku(tilt = 6f, head = 52f), rose = true, sujud = listOf(2600, 700), sat = false, ms = 79_000,
+                stoodMs = 30_000, roseMs = 1900, restMs = 42_000,
+            ),
         )
         return Prayer(startedAt, 6 * 60_000L + 20_000, rakaat, takbir = true, salam = true, course = course(rakaat))
     }
 
     /**
      * Three rakaat seen from the front, where the back is an estimate and nothing else of
-     * the ruku is read: the first bowed short of level, the second with no ruku, the third
-     * with one sujud.
+     * the ruku is read: the first bowed short of level, the second with no ruku and no
+     * sitting after it for the first tashahhud, the third with one sujud. Finish was
+     * tapped before the salam.
      */
     fun fromTheFront(startedAt: Long): Prayer {
         fun seen(tilt: Float) = Ruku(tilt = tilt, knee = null, head = null, reach = null, holdMs = 2100, figure = null, about = true)
         val rakaat = listOf(
-            Rakaa(seen(38f), rose = true, sujud = listOf(2400, 2100), sat = true, ms = 62_000),
-            Rakaa(null, rose = false, sujud = listOf(2000, 1900), sat = true, ms = 41_000),
-            Rakaa(seen(6f), rose = true, sujud = listOf(2200), sat = false, ms = 48_000),
+            Rakaa(seen(38f), rose = true, sujud = listOf(2400, 2100), sat = true, ms = 62_000, stoodMs = 27_000, roseMs = 1400, satMs = 1000, restMs = 0),
+            Rakaa(null, rose = false, sujud = listOf(2000, 1900), sat = true, ms = 41_000, stoodMs = 25_000, satMs = 1200, restMs = 800),
+            Rakaa(seen(6f), rose = true, sujud = listOf(2200), sat = false, ms = 48_000, stoodMs = 26_000, roseMs = 300, restMs = 24_000),
         )
         return Prayer(startedAt, 4 * 60_000L + 5_000, rakaat, takbir = true, salam = false, course = course(rakaat, sits = 75))
     }
 
     /** Two rakaat with nothing to note, kept before the course of a prayer was. */
-    fun two(startedAt: Long) = Prayer(startedAt, 3 * 60_000L, listOf(good, good.copy(ruku = ruku(tilt = -5f))))
+    fun two(startedAt: Long) = Prayer(
+        startedAt, 3 * 60_000L,
+        listOf(good, good.copy(ruku = ruku(tilt = -5f))).map { it.copy(stoodMs = null, roseMs = null, satMs = null, restMs = null) },
+        takbir = true, salam = true,
+    )
 }
