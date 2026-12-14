@@ -7,6 +7,7 @@ import android.hardware.SensorEventListener
 import android.hardware.SensorManager
 import android.hardware.camera2.CameraCharacteristics
 import android.os.SystemClock
+import android.util.Log
 import android.util.Size
 import androidx.annotation.OptIn
 import androidx.camera.camera2.interop.Camera2CameraInfo
@@ -74,6 +75,7 @@ fun Eye(front: Boolean, modifier: Modifier = Modifier, onPose: (at: Long, pose: 
         val models = Model.files(context)
         var reader: Reader? = null
         var unreadable = false
+        var failures = 0
         var bytes = ByteArray(0)
         // The camera's view and the pictures that are read have the same shape, so a body
         // drawn over the view lands where the body is.
@@ -113,8 +115,10 @@ fun Eye(front: Boolean, modifier: Modifier = Modifier, onPose: (at: Long, pose: 
                 val lift = lean.degrees?.let { if (facesUser) it else -it }
                 val focal = lens?.focal(upright.width.toFloat(), upright.height.toFloat())
                 reader?.read(upright, at)?.pose(upright.width.toFloat(), upright.height.toFloat(), lift, focal)
-            } catch (_: Exception) {
-                // A picture that can't be read is a picture with nobody in it.
+            } catch (e: Exception) {
+                // A picture that can't be read is a picture with nobody in it. Said in the
+                // phone's log the first time and now and then after, so it can be found out.
+                if (failures++ % 200 == 0) Log.w("Rakaat", "A picture couldn't be read", e)
                 null
             } finally {
                 picture.close()

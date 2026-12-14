@@ -6,10 +6,13 @@ import android.text.format.DateUtils
 import androidx.annotation.StringRes
 import app.rakaat.R
 import app.rakaat.core.Check
+import app.rakaat.core.Kind
 import app.rakaat.core.Hint
 import app.rakaat.core.Note
 import app.rakaat.core.Rank
 import app.rakaat.core.Verdict
+import app.rakaat.core.Window
+import app.rakaat.core.named
 import app.rakaat.data.Prayer
 import java.util.Date
 import java.util.Locale
@@ -63,9 +66,11 @@ internal object Words {
                 else -> context.getString(R.string.head_good)
             }
             Check.HANDS -> context.getString(if (note.fault) R.string.hands_off else R.string.hands_good)
-            Check.PAUSE, Check.SUJUD_1, Check.SUJUD_2 -> when (note.verdict) {
-                Verdict.MISSING -> context.getString(R.string.not_seen)
-                Verdict.SHORT -> context.getString(R.string.pause_short, seconds)
+            Check.PAUSE, Check.SUJUD_1, Check.SUJUD_2 -> when {
+                note.verdict == Verdict.MISSING -> context.getString(R.string.not_seen)
+                note.verdict == Verdict.SHORT -> context.getString(R.string.pause_short, seconds)
+                // A sujud counted from what came before and after it, with nothing of it measured.
+                note.value == null -> context.getString(R.string.sujud_unread)
                 else -> context.getString(R.string.pause_good, seconds)
             }
             Check.RISE -> when {
@@ -97,6 +102,28 @@ internal object Words {
     fun number(context: Context, value: Int): String = String.format(locale(context), "%d", value)
 
     private fun locale(context: Context): Locale = context.resources.configuration.locales[0]
+
+    /**
+     * What a prayer is called, from whose time it began in and how many rakaat it had:
+     * "Maghrib", "Witr", "In Dhuhr's time". Null when its time isn't known.
+     */
+    fun name(context: Context, prayer: Prayer): String? {
+        val named = named(Window.of(prayer.time), prayer.rakaat.size) ?: return null
+        val time = when (named.window) {
+            Window.FAJR -> R.string.prayer_fajr
+            Window.DUHA -> R.string.prayer_duha
+            Window.DHUHR -> R.string.prayer_dhuhr
+            Window.ASR -> R.string.prayer_asr
+            Window.MAGHRIB -> R.string.prayer_maghrib
+            Window.ISHA -> R.string.prayer_isha
+            Window.LAST_THIRD -> R.string.prayer_night
+        }
+        return when (named.kind) {
+            Kind.FARD, Kind.DUHA, Kind.NIGHT -> context.getString(time)
+            Kind.WITR -> context.getString(R.string.prayer_witr)
+            Kind.WITHIN -> context.getString(R.string.prayer_within, context.getString(time))
+        }
+    }
 
     /** "Today, 13:02". */
     fun whenStarted(context: Context, prayer: Prayer, now: Long = System.currentTimeMillis()): String {

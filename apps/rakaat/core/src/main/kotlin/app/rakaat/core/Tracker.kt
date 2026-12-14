@@ -15,6 +15,13 @@ import kotlin.math.sign
  * provided its ruku was seen. Whatever of the ruku, the second sujud and the sitting
  * wasn't seen is kept with the rakaa.
  *
+ * A sujud is the position a camera reads worst, folded over with the head on the floor,
+ * and from the front the hips are behind the shoulders. So a sujud doesn't have to be
+ * read to be counted, where the order of the prayer leaves nothing else it could have
+ * been: the body was standing after its ruku and is next made out sitting, or it sat
+ * after one sujud, went unread for a while and is sitting again, or stands up after
+ * longer than standing up takes. Such a sujud is counted and kept as not measured.
+ *
  * The takbir is the first time a hand goes up to the shoulders while standing, before
  * anything else of the prayer. The salam is the head turning twice in the sitting that
  * follows a rakaa; nothing is read after it.
@@ -138,6 +145,9 @@ class Tracker(val stance: Stance, standing: Boolean = true, takbir: Long? = null
             if (quickRise) {
                 open(Posture.MOVING, away.toList())
                 open(Posture.PROSTRATING, listOf(sample))
+            } else if (unread(sample.posture, at)) {
+                // Sitting, then unread for as long as a sujud takes, then sitting again.
+                open(sample.posture, listOf(sample))
             } else {
                 current.add(sample, stance)
                 gestures(sample, current)
@@ -150,6 +160,12 @@ class Tracker(val stance: Stance, standing: Boolean = true, takbir: Long? = null
 
         raisedSince = -1
         away += sample
+        // A picture read as nothing in particular, in the middle of a position being taken
+        // up, doesn't start its wait again: a folded body is read as one thing and then
+        // another from one picture to the next.
+        val flicker = sample.posture == Posture.MOVING && rival != null && rival != Posture.MOVING &&
+            waiting.isNotEmpty() && at - waiting.last().at <= FLICKER_MS
+        if (flicker) return
         if (sample.posture != rival) {
             rival = sample.posture
             waiting.clear()
@@ -200,10 +216,16 @@ class Tracker(val stance: Stance, standing: Boolean = true, takbir: Long? = null
     /** Takes up a new position, from the first of the pictures that showed it. */
     private fun open(next: Posture, samples: List<Sample>) {
         val start = samples.first().at
-        span?.end = start
+        // Asked before the position being left is run on to here: what it ran to is what tells.
+        val hidden = unread(next, start)
+        if (!hidden) span?.end = start
         turns.reset()
         // The second sujud has just ended: that rakaa is whole.
         if (draft.counted) seal()
+        if (hidden) {
+            hide(start)
+            if (draft.counted) seal()
+        }
         when (next) {
             Posture.STANDING -> when {
                 // Up from ruku.
@@ -233,6 +255,50 @@ class Tracker(val stance: Stance, standing: Boolean = true, takbir: Long? = null
         posture = next
     }
 
+    /** The last position taken up in the rakaa in progress that was a position, and not the moving between two. */
+    private fun settled(): Span? = draft.spans.lastOrNull { it.posture != Posture.MOVING }
+
+    /**
+     * Whether a sujud went by unread between the last position taken up and [next], taken
+     * up at [at]: the order of the prayer leaves nothing else for that time to have been.
+     */
+    private fun unread(next: Posture, at: Long): Boolean {
+        if (!draft.stood) return false
+        val last = settled() ?: return false
+        val gap = at - last.end
+        val wasUp = last.posture == Posture.STANDING || last.posture == Posture.BOWING
+        return when {
+            // Down from standing and next seen sitting: nobody sits down from standing in a
+            // prayer without a sujud first. Only once the prayer is plainly under way.
+            next == Posture.SITTING && wasUp && draft.sujud == 0 && (draft.hasRuku || count > 0) -> gap >= HIDDEN_MS
+            // Sitting after the first sujud, unread, and sitting again.
+            next == Posture.SITTING && last.posture == Posture.SITTING && draft.sujud == 1 -> gap >= HIDDEN_MS
+            // Sitting after the first sujud and then standing, after longer than standing up takes.
+            next == Posture.STANDING && last.posture == Posture.SITTING && draft.sujud == 1 -> gap >= HIDDEN_RISE_MS
+            else -> false
+        }
+    }
+
+    /**
+     * Puts a sujud that went by unread where it has to have been: from when the body was
+     * last made out in a position until [until]. Whatever was read as moving in that time
+     * was part of it.
+     */
+    private fun hide(until: Long) {
+        val last = settled() ?: return
+        while (draft.spans.last() !== last) {
+            all -= draft.spans.removeAt(draft.spans.lastIndex)
+        }
+        if (draft.sujud == 1) {
+            count++
+            draft.counted = true
+        }
+        val sujud = Span(Posture.PROSTRATING, last.end, unseen = true)
+        sujud.end = until
+        draft.spans += sujud
+        all += sujud
+    }
+
     private fun seal() {
         if (beganAt == null) beganAt = draft.start
         done += draft.rakaa(stance, takbirAt)
@@ -242,8 +308,12 @@ class Tracker(val stance: Stance, standing: Boolean = true, takbir: Long? = null
 
     private class Sample(val at: Long, val body: Body, val posture: Posture, val rise: Float)
 
-    /** A stretch of time in one position. */
-    private class Span(val posture: Posture, val start: Long) {
+    /**
+     * A stretch of time in one position.
+     *
+     * @param unseen a sujud that wasn't read, and is known only from what came before and after it
+     */
+    private class Span(val posture: Posture, val start: Long, val unseen: Boolean = false) {
         var end = start
 
         /** Which rakaa it turned out to be part of; 0 for none. */
@@ -367,7 +437,7 @@ class Tracker(val stance: Stance, standing: Boolean = true, takbir: Long? = null
             return Rakaa(
                 ruku = bow?.let { spans[it].ruku(stance) },
                 rose = rose,
-                sujud = downs.take(2).map { spans[it].hold },
+                sujud = downs.take(2).map { if (spans[it].unseen) Rakaa.UNSEEN else spans[it].hold },
                 sat = sat(downs),
                 ms = (last - from).coerceAtLeast(0),
                 stoodMs = before.sumOf { (spans[it].end - maxOf(spans[it].start, from)).coerceAtLeast(0) },
@@ -432,6 +502,15 @@ class Tracker(val stance: Stance, standing: Boolean = true, takbir: Long? = null
 
         /** How long without a body before a half-seen change is dropped. */
         const val LOST_MS = 1500L
+
+        /** How long a picture read as nothing in particular may come after one of a position being taken up without starting its wait again. */
+        const val FLICKER_MS = 300L
+
+        /** The least time unread, between two positions that have a sujud between them, for that sujud to be counted. */
+        const val HIDDEN_MS = 1500L
+
+        /** The same between sitting and standing, where standing up alone takes a while. */
+        const val HIDDEN_RISE_MS = 3500L
 
         /** How far the shoulder may wander and still be still, in lengths of the torso. */
         const val STILL = 0.12f

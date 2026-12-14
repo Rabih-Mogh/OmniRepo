@@ -95,9 +95,16 @@ internal fun HomeScreen(prayers: List<Prayer>, onStart: () -> Unit, onOpen: (Pra
                             modifier = Modifier.width(48.dp),
                         )
                         Column(Modifier.weight(1f)) {
-                            Text(Words.whenStarted(context, prayer), style = MaterialTheme.typography.titleMedium)
+                            // What it is called, where its time is known, and then when it was;
+                            // without a name, when it was and how many rakaat.
+                            val name = Words.name(context, prayer)
+                            Text(name ?: Words.whenStarted(context, prayer), style = MaterialTheme.typography.titleMedium)
                             Text(
-                                stringResource(R.string.`when`, Words.rakaat(context, prayer.rakaat.size), Words.length(context, prayer.lengthMs)),
+                                if (name != null) {
+                                    stringResource(R.string.`when`, Words.whenStarted(context, prayer), Words.length(context, prayer.lengthMs))
+                                } else {
+                                    stringResource(R.string.`when`, Words.rakaat(context, prayer.rakaat.size), Words.length(context, prayer.lengthMs))
+                                },
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = quiet,
                             )

@@ -163,7 +163,7 @@ class TrackerTest {
     }
 
     @Test
-    fun `a rakaa whose second sujud wasn't seen is counted on standing up again`() {
+    fun `a rakaa whose second sujud the camera lost the body for is counted with both`() {
         val tracker = Film().apply {
             hold(3000).to(Mannequin.ruku(), 700).hold(2000).to(Mannequin.standing, 700).hold(1000)
             to(Mannequin.sujud, 1200).hold(2000).to(Mannequin.sitting, 700).hold(1000)
@@ -173,7 +173,9 @@ class TrackerTest {
         }
         val playing = tracker.play(finish = false)
         assertEquals(1, playing.count)
-        assertEquals(Verdict.MISSING, playing.rakaat.single().verdict(Check.SUJUD_2))
+        // Sitting, out of sight for as long as a sujud takes, sitting again: that was the sujud.
+        assertEquals(Verdict.GOOD, playing.rakaat.single().verdict(Check.SUJUD_2))
+        assertEquals(Rakaa.UNSEEN, playing.rakaat.single().sujud[1])
         // And the next rakaa starts clean.
         assertEquals(2, tracker.rakaa().sit().play().count)
     }
@@ -443,5 +445,112 @@ class TrackerTest {
     fun `each part is a rukn or a sunnah`() {
         val sunnah = Check.entries.filter { it.rank == Rank.SUNNAH }
         assertEquals(listOf(Check.BACK, Check.KNEES, Check.HEAD, Check.HANDS, Check.TASHAHHUD_1), sunnah)
+    }
+
+    /** A rakaa up to standing straight after its ruku. */
+    private fun Film.toItidal() = hold(3000).to(Mannequin.ruku(), 700).hold(2000).to(Mannequin.standing, 700).hold(1000)
+
+    @Test
+    fun `a first sujud the camera made nothing of is counted from the sitting after it`() {
+        val tracker = Film().toItidal()
+            // Down, the sujud and up again, with nothing read.
+            .unread(Mannequin.sitting, 3200).hold(1000)
+            .to(Mannequin.sujud, 700).hold(2000)
+            .sit().play()
+        assertEquals(1, tracker.count)
+        val rakaa = tracker.rakaat.single()
+        assertEquals(Rakaa.UNSEEN, rakaa.sujud[0])
+        assertEquals(2000f, rakaa.sujud[1].toFloat(), 300f)
+        assertTrue(rakaa.sat)
+        assertTrue(rakaa.missed().isEmpty())
+        // Counted, with nothing said about a stillness that wasn't measured.
+        assertEquals(Verdict.GOOD, rakaa.verdict(Check.SUJUD_1))
+        assertNull(rakaa.notes().first { it.check == Check.SUJUD_1 }.value)
+        assertEquals(0, tracker.rakaat.faults())
+        // The time it took is in the prayer's course as a sujud.
+        assertTrue(tracker.course.any { it.posture == Posture.PROSTRATING && it.ms >= 3000 })
+    }
+
+    @Test
+    fun `a second sujud the camera made nothing of is counted from the sitting either side of it`() {
+        val film = Film().toItidal()
+            .to(Mannequin.sujud, 1200).hold(2000)
+            .to(Mannequin.sitting, 700).hold(1000)
+        val before = Film().toItidal().to(Mannequin.sujud, 1200).hold(2000).to(Mannequin.sitting, 700).hold(1000).play(finish = false)
+        assertEquals(0, before.count)
+        val tracker = film.unread(Mannequin.sitting, 3000).hold(4000).play(finish = false)
+        // Counted as soon as the body is sitting again.
+        assertEquals(1, tracker.count)
+        val rakaa = tracker.finish().single()
+        assertEquals(Rakaa.UNSEEN, rakaa.sujud[1])
+        assertTrue(rakaa.sat)
+        assertTrue(rakaa.missed().isEmpty())
+    }
+
+    @Test
+    fun `the same where it is read as nothing in particular rather than not at all`() {
+        val halfway = Mannequin.sujud.toward(Mannequin.sitting, 0.5f)
+        val tracker = Film().toItidal()
+            .to(Mannequin.sujud, 1200).hold(2000)
+            .to(Mannequin.sitting, 700).hold(1000)
+            .to(halfway, 400).hold(2500).to(Mannequin.sitting, 400).hold(4000)
+            .play()
+        assertEquals(1, tracker.count)
+        assertEquals(2, tracker.rakaat.single().sujud.size)
+    }
+
+    @Test
+    fun `a second sujud unread before standing up is counted when that took longer than standing up does`() {
+        val tracker = Film().toItidal()
+            .to(Mannequin.sujud, 1200).hold(2000)
+            .to(Mannequin.sitting, 700).hold(1000)
+            .unread(Mannequin.standing, 5000)
+            .rakaa().sit().play()
+        assertEquals(2, tracker.count)
+        assertEquals(Rakaa.UNSEEN, tracker.rakaat[0].sujud[1])
+        assertTrue(tracker.rakaat[0].missed().isEmpty())
+        assertEquals(0, tracker.rakaat.faults())
+    }
+
+    @Test
+    fun `standing straight up from the sitting is still a sujud short`() {
+        val tracker = Film().toItidal()
+            .to(Mannequin.sujud, 1200).hold(2000)
+            .to(Mannequin.sitting, 700).hold(1000)
+            // Up in the time it takes, some of it unread.
+            .unread(Mannequin.standing, 2000)
+            .rakaa().sit().play()
+        assertEquals(2, tracker.count)
+        assertEquals(listOf(Check.SUJUD_2), tracker.rakaat[0].missed())
+    }
+
+    @Test
+    fun `the camera losing the body for a moment in the sitting adds no sujud`() {
+        val tracker = Film().toItidal()
+            .to(Mannequin.sujud, 1200).hold(2000)
+            .to(Mannequin.sitting, 700).hold(500).gone(800).hold(500)
+            .play(finish = false)
+        assertEquals(0, tracker.count)
+        assertEquals(1, tracker.steps.sujud)
+    }
+
+    @Test
+    fun `sitting down before anything of a prayer was seen is not a sujud`() {
+        val tracker = Film().hold(3000).unread(Mannequin.sitting, 3000).hold(3000).unread(Mannequin.sitting, 3000).hold(3000).play()
+        assertEquals(0, tracker.count)
+        assertTrue(tracker.rakaat.isEmpty())
+    }
+
+    @Test
+    fun `a sujud read one picture in three is still taken up`() {
+        val halfway = Mannequin.sujud.toward(Mannequin.sitting, 0.35f)
+        val tracker = Film().toItidal()
+            .to(Mannequin.sujud, 1200).flicker(halfway, 2400)
+            .to(Mannequin.sitting, 700).hold(1000)
+            .to(Mannequin.sujud, 700).flicker(halfway, 2400)
+            .sit().play()
+        assertEquals(1, tracker.count)
+        assertEquals(2, tracker.rakaat.single().sujud.size)
+        assertTrue(tracker.rakaat.single().sat)
     }
 }

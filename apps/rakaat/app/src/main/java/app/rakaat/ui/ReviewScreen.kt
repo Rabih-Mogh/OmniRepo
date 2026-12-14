@@ -81,6 +81,8 @@ internal fun ReviewScreen(prayer: Prayer, onBack: () -> Unit, onDelete: () -> Un
                     IconButton(onClick = { asking = true }) { Icon(Icons.Delete, contentDescription = stringResource(R.string.delete), tint = tones.onFieldQuiet) }
                 }
                 Column(Modifier.padding(start = 20.dp, end = 20.dp, bottom = 24.dp)) {
+                    // What it is called, from whose time it was made in.
+                    Words.name(context, prayer)?.let { Text(it, style = MaterialTheme.typography.headlineMedium, color = tones.onField) }
                     Row(verticalAlignment = Alignment.Bottom) {
                         Text(Words.number(context, prayer.rakaat.size), style = MaterialTheme.typography.displayLarge, color = tones.onField)
                         Spacer(Modifier.width(12.dp))

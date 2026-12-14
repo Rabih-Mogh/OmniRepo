@@ -16,6 +16,11 @@
     <uses-permission android:name="android.permission.WAKE_LOCK" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 
+    <!-- To ask the Prayer Times app, when it is on the phone, whose prayer time a prayer was made in. -->
+    <queries>
+        <package android:name="app.fajralarm" />
+    </queries>
+
     <application
         android:allowBackup="false"
         android:icon="@mipmap/ic_launcher"

@@ -1,8 +1,17 @@
 package app.rakaat.ui
 
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -193,65 +202,105 @@ private fun Figure.reach(): Pair<Float, Float> = (joints.minOf { it.x } - 0.3f) 
 /** Where a step of the rakaa stands: seen, not seen in a rakaa that is over, or still to come. */
 internal enum class Mark { SEEN, MISSED, WAITING }
 
-/** The prayer in the order it is made, a rakaa and what opens and closes it. */
-internal val Course = listOf(
-    Sign.TAKBIR, Sign.QIYAM, Sign.RUKU, Sign.ITIDAL, Sign.SUJUD, Sign.JALSA, Sign.SUJUD, Sign.TASHAHHUD, Sign.SALAM,
-)
+/** A part of the prayer on the carousel, and how it stands. */
+internal data class Slide(val sign: Sign, val mark: Mark)
+
+/** The carousel as it stands at one moment. [turn] is different for every part of every rakaa. */
+private data class Trio(val before: Slide?, val now: Slide, val after: Slide?, val turn: Any)
 
 /**
- * The prayer in the order it is made, as pictograms standing on a floor: the takbir, the
- * standing, the ruku, the rising from it, a sujud, the sitting, the second sujud, the
- * tashahhud and the salam. They are drawn to one scale, so a row goes down and up the
- * way the body does. A part is white once the camera has seen it, amber when it was
- * passed without being seen, and faint until then. Where the box is tall enough for it
- * they stand in two rows, down to the first sujud and from there on, which makes them
- * larger. Runs the other way in Arabic.
+ * The prayer as it is being made, three parts at a time standing on one floor: the part
+ * the body is in, large in the middle; the one before it, small on the side the row
+ * began from, white if it was seen and amber if it was passed without being seen; and
+ * the one that comes next, small and faint on the other side, where it is known. When
+ * the body moves on the row moves one place along: what was in the middle goes small to
+ * the side, what was next comes to the middle, and what was before leaves. They are drawn
+ * to one scale, so the row goes down and up the way the body does. Runs the other way in
+ * Arabic.
+ *
+ * Parts that have no place at that point of the prayer aren't in the row at all: the
+ * takbir is only ever before the first standing, and the tashahhud and the salam are only
+ * there where they are made.
  */
 @Composable
-internal fun StepsStrip(marks: List<Mark>, modifier: Modifier = Modifier) {
+internal fun Carousel(before: Slide?, now: Slide, after: Slide?, turn: Any, modifier: Modifier = Modifier) {
     val tones = LocalTones.current
     val faint = lerp(tones.field, tones.onField, 0.26f)
     val mirrored = LocalLayoutDirection.current == LayoutDirection.Rtl
-    Canvas(modifier) {
-        val gap = 0.42f
-        val line = 3.dp.toPx()
-        fun wide(row: List<Sign>) = row.sumOf { (it.reach().second - it.reach().first).toDouble() }.toFloat() + gap * (row.size - 1)
-        fun tall(row: List<Sign>) = row.maxOf { it.tall() } + FLOOR
-        val one = listOf(Course)
-        val two = listOf(Course.take(5), Course.drop(5))
-        // Room between two rows, in lengths of the torso.
-        val between = 0.5f
-        val unitOne = min(size.width / wide(Course), (size.height - line) / tall(Course))
-        val unitTwo = min(size.width / two.maxOf { wide(it) }, (size.height - 2 * line) / (two.sumOf { tall(it).toDouble() }.toFloat() + between))
-        val rows = if (unitTwo > unitOne * 1.15f) two else one
-        val unit = if (rows === two) unitTwo else unitOne
+    val asked = Trio(before, now, after, turn)
+    // What is on show, and what it is moving on from while it does.
+    var shown by remember { mutableStateOf(asked) }
+    var from by remember { mutableStateOf<Trio?>(null) }
+    val along = remember { Animatable(1f) }
+    LaunchedEffect(turn) {
+        if (shown.turn == turn) return@LaunchedEffect
+        along.snapTo(0f)
+        from = shown
+        shown = asked
+        along.animateTo(1f, tween(durationMillis = 420, easing = FastOutSlowInEasing))
+        from = null
+    }
+    // A part can change how it stands without the row moving.
+    SideEffect { if (shown.turn == turn && shown != asked) shown = asked }
 
-        var index = 0
-        var top = size.height - rows.sumOf { tall(it).toDouble() }.toFloat() * unit - rows.size * line - (rows.size - 1) * between * unit
-        rows.forEach { row ->
-            val floor = top + tall(row) * unit + line / 2
-            drawLine(faint, Offset(0f, floor), Offset(size.width, floor), strokeWidth = line)
-            var at = 0f
-            row.forEach { sign ->
-                val (behind, ahead) = sign.reach()
-                val ankle = at - behind * unit
-                val color = when (marks.getOrElse(index) { Mark.WAITING }) {
-                    Mark.SEEN -> tones.onField
-                    Mark.MISSED -> tones.signal
-                    Mark.WAITING -> faint
-                }
-                sign(
-                    sign,
-                    { spot ->
-                        val x = ankle + spot.x * unit
-                        Offset(if (mirrored) size.width - x else x, floor - line / 2 - (spot.y + FLOOR) * unit)
-                    },
-                    unit, color,
-                )
-                at += (ahead - behind + gap) * unit
-                index++
+    Canvas(modifier) {
+        val line = 3.dp.toPx()
+        val floor = size.height - line / 2
+        // A torso's length for the part in the middle: the tallest fits the height, and
+        // the widest three fit the width.
+        val unit = min((size.height - line) / (3.55f + FLOOR), size.width / 8.4f)
+        drawLine(faint, Offset(0f, floor), Offset(size.width, floor), strokeWidth = line)
+
+        fun tone(mark: Mark) = when (mark) {
+            Mark.SEEN -> tones.onField
+            Mark.MISSED -> tones.signal
+            Mark.WAITING -> faint
+        }
+        // The places along the row: off the leading end, before, now, after, off the other end.
+        val middles = floatArrayOf(-0.16f, 0.16f, 0.5f, 0.84f, 1.16f)
+        val sizes = floatArrayOf(0.4f, 0.52f, 1f, 0.52f, 0.4f)
+        fun draw(sign: Sign, place: Float, color: Color, show: Float) {
+            if (show <= 0f) return
+            val low = place.toInt().coerceIn(0, 3)
+            val part = place - low
+            val middle = (middles[low] + (middles[low + 1] - middles[low]) * part) * size.width
+            val scaled = unit * (sizes[low] + (sizes[low + 1] - sizes[low]) * part)
+            val (behind, ahead) = sign.reach()
+            val ankle = middle - (behind + ahead) / 2 * scaled
+            sign(
+                sign,
+                { spot ->
+                    val x = ankle + spot.x * scaled
+                    Offset(if (mirrored) size.width - x else x, floor - line / 2 - (spot.y + FLOOR) * scaled)
+                },
+                scaled, color.copy(alpha = color.alpha * show.coerceIn(0f, 1f)),
+            )
+        }
+        fun still(trio: Trio, show: Float) {
+            trio.before?.let { draw(it.sign, 1f, tone(it.mark), show) }
+            trio.after?.let { draw(it.sign, 3f, faint, show) }
+            draw(trio.now.sign, 2f, tone(trio.now.mark), show)
+        }
+
+        val old = from
+        val t = along.value
+        when {
+            old == null || t >= 1f -> still(shown, 1f)
+            // One place along: each part goes to the place of the one before it.
+            old.now.sign == shown.before?.sign -> {
+                old.before?.let { draw(it.sign, 1f - t, tone(it.mark), 1f - t) }
+                draw(old.now.sign, 2f - t, lerp(tone(old.now.mark), tone(shown.before!!.mark), t), 1f)
+                shown.after?.let { draw(it.sign, 4f - t, faint, t) }
+                // What comes to the middle was standing there waiting, unless something else was thought to be next.
+                val expected = old.after?.sign == shown.now.sign
+                if (!expected) old.after?.let { draw(it.sign, 3f, faint, 1f - t) }
+                draw(shown.now.sign, 3f - t, lerp(faint, tone(shown.now.mark), t), if (expected) 1f else t)
             }
-            top = floor + line / 2 + between * unit
+            // Anything else: the one gives way to the other where it stands.
+            else -> {
+                still(old, 1f - t)
+                still(shown, t)
+            }
         }
     }
 }

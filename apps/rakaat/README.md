@@ -7,11 +7,14 @@ part of the prayer between them has its own pictogram and is followed: the stand
 ruku, the rising from it, the two sujud and the sitting between them, the first and the
 last tashahhud. Whatever it didn't see, it tells you, and each part is marked rukn or
 sunnah. It shows where the prayer's time went and draws each ruku with how far the back
-was off level.
+was off level. With the [Prayer Times](../fajr-alarm/) app on the same phone, each
+prayer is named by the time it was made in.
 
-Nothing has been tried on a real phone yet. The counting and the measuring are tested on
-a jointed figure moved through whole prayers and watched from every side, not on video
-of a person; see [What is and isn't tested](#what-is-and-isnt-tested).
+On a phone it has been seen to download its models, load them and read the camera's
+pictures. A person praying in front of it has not been watched from these chats: the
+counting and the measuring are tested on a jointed figure moved through whole prayers
+and watched from every side, not on video of a person; see
+[What is and isn't tested](#what-is-and-isnt-tested).
 
 ## Features
 
@@ -25,19 +28,35 @@ of a person; see [What is and isn't tested](#what-is-and-isnt-tested).
   has ended and nobody has been in view for a minute and a half, the counting page closes
   itself; the prayers are kept either way.
 - **A screen read like a sign**: while you pray it is one blue field holding the count in
-  white, as large as the screen allows. Under it the prayer is its nine parts as small
-  figures on two floor lines: the takbir with a hand raised, the standing, the ruku, the
-  rising from it with an arrow up, a sujud, the sitting, the second sujud, the tashahhud
-  with a finger pointing, and the salam with the head turning. Each turns white as it is
-  seen, and the figures of a rakaa stay until the next one's ruku. Beside the Finish
-  button is how long the prayer has run. Amber is kept for what needs your attention and
-  used for nothing else: a panel over the count when it can't see you or a part was
-  missed. A white panel says the prayer has ended and how long it took.
-- **Tells you what was missed**: when a rakaa ends short of a part, that part's figure
-  turns amber and the panel says which rakaa and what: "No ruku", "One sujud only",
-  "No sitting between", and, in a prayer that goes on to a third rakaa, "No first
-  tashahhud". They stay until the next rakaa is under way, and the prayer says the same
-  when it is looked back at.
+  white, as large as the screen allows. Under it, on one floor line, are three figures:
+  the part of the prayer you are in, large and in the middle with its name under it, the
+  part before it small on one side, and the part that comes next small and faint on the
+  other. As you move on, the row steps along by one. A part is one of nine: the takbir
+  with a hand raised, the standing, the ruku, the rising from it with an arrow up, a
+  sujud, the sitting, the second sujud, the tashahhud with a finger pointing, and the
+  salam with the head turning. Only the parts that belong where you are in the prayer
+  are shown: the takbir before the first standing and not again, the tashahhud after the
+  second rakaa and after the last, and the salam once you sit for the last tashahhud.
+  Beside the Finish button is how long the prayer has run. Amber is kept for what needs
+  your attention and used for nothing else: a panel over the count when it can't see you
+  or a part was missed. A white panel says the prayer has ended and how long it took.
+- **Tells you what was missed**: when a rakaa ends short of a part, the panel says which
+  rakaa and what: "No ruku", "One sujud only", "No sitting between", and, in a prayer
+  that goes on to a third rakaa, "No first tashahhud"; a part passed over is amber where
+  it is the figure before the one you are in. The panel stays until the next rakaa is
+  under way, and the prayer says the same when it is looked back at.
+- **A sujud the camera lost is still counted**: folded down and facing the phone, a body
+  is the hardest thing for it to read. Where the order of the prayer leaves nothing else
+  that you could have been doing, the sujud is counted, and the prayer looked back at
+  says "Made, not measured" for it in place of how long it was held. See
+  [How it counts](#how-it-counts).
+- **Names the prayer**: with the Prayer Times app on the phone, a prayer is called by the
+  time it was made in: Fajr, Dhuhr, Asr, Maghrib or Isha when it has as many rakaat as
+  that prayer, Witr for an odd number in the night, Duha in the forenoon, Night prayer in
+  the last third of the night, and otherwise "In the time of Asr". The times, the place
+  and the method are Prayer Times' own; Rakaat asks it only whose time a moment was in.
+  Without that app, or before it has been told where the phone is, prayers go unnamed as
+  before.
 - **Rukn or sunnah**: when a prayer is looked back at, each part carries a tag, solid for
   a rukn and outlined for a sunnah. The takbir, the standing, the ruku and its pause, the
   rising, both sujud, the sitting between them, the last tashahhud and the salam are
@@ -79,8 +98,9 @@ of a person; see [What is and isn't tested](#what-is-and-isnt-tested).
   sujud. The panel turns white when you stand well, a line runs along its top for two
   seconds while where you stand is taken in, and then it says **Ready**: counting starts
   when you raise your hands for the takbir.
-- **Earlier prayers** are listed on the first page, the last sixty of them, with how many
-  rakaat, how long, and how many things to note. A prayer can be deleted.
+- **Earlier prayers** are listed on the first page, the last sixty of them, with the
+  prayer's name where it is known, how many rakaat, when, how long, and how many things
+  to note. A prayer can be deleted.
 - **Private**: each picture from the camera is read on the phone and dropped. No photo or
   video is kept and none leaves the phone. What is kept of a ruku is the place of eight
   joints, enough to draw the figure.
@@ -151,8 +171,20 @@ phone that can't give its lean or its lens is taken to stand at hip height.
 
 - A rakaa is counted at its **second sujud**, as long as you stood before it. The two
   sujud of forgetfulness, made from sitting, add nothing.
-- If only **one sujud** of a rakaa was made out, the rakaa is counted when you are
-  standing again, provided its ruku was seen, and it is listed as having one sujud.
+- A **sujud that wasn't read** is counted where nothing else fits. Three places: you
+  were standing or in ruku, the body wasn't read for a second and a half or more, and
+  you are next seen sitting, so the first sujud was in between; you were sitting after
+  one sujud, the body wasn't read for a second and a half or more, and you are sitting
+  again, so that was the second; you were sitting after one sujud, the body wasn't read
+  for three and a half seconds or more, and you are standing, so the second sujud was on
+  the way. "Wasn't read" covers the body not being found and its joints being read as no
+  position at all. Such a sujud counts toward the rakaa and is marked as made and not
+  measured; nothing is said about how long it was held.
+- A position that is read only now and then, with gaps of under a third of a second
+  where it is read as nothing, is still taken up: the gaps don't start the wait again.
+- If only **one sujud** of a rakaa was made and you stood straight up from the sitting,
+  the rakaa is counted when you are standing again, provided its ruku was seen, and it
+  is listed as having one sujud.
 - A rakaa whose **ruku wasn't made out** still counts at its second sujud, and says so.
 - A bow has to last 0.6 seconds to be a ruku, and a full second when you go straight
   down from it to sujud, because the body leans like that on the way down anyway.
@@ -229,8 +261,20 @@ models are Apache 2.0, as is LiteRT.
   second can be lost, and the rakaa shows as having one sujud.
 - A salam made with **one turn** of the head isn't seen as the salam, so that prayer runs
   on until Finish, or into the next one if you pray again.
-- It reads **one person**. It doesn't know which prayer it is, so it doesn't say that a
-  rakaa is missing or extra.
+- It reads **one person**. It doesn't say that a rakaa is missing or extra: the name it
+  gives a prayer comes from the time and the count, not the other way round.
+- **The name is the time's and the count's**, which is all a camera can tell. Two rakaat
+  in Fajr's time are called Fajr whether they were the sunnah before it or the prayer
+  itself; four in Dhuhr's time on a Friday are Dhuhr; a prayer shortened on a journey or
+  made up later is only said to be in the time it was made in. It needs the Prayer Times
+  app installed and told where the phone is, and goes by that app's settings and the
+  phone's time zone as they are when it is asked: when the prayer is kept, or, for a
+  prayer kept before that app could say, the next time Rakaat is opened. A prayer made
+  in another place is then named by where the phone is now.
+- A **sujud counted without being read** is a judgement from the order of the prayer. If
+  the camera loses you for a few seconds at just those points for another reason, a
+  sujud is counted that wasn't made. And where both sujud of a rakaa go unread between
+  two standings, the rakaa is still lost.
 - It **hears nothing**: the Fatiha, the takbirs' words and the words of the tashahhud
   are beyond a camera. A tashahhud is a long enough sitting, whatever was said in it.
 - With **no takbir seen**, the prayer starts at its first ruku, so the first standing
@@ -252,6 +296,17 @@ Tested on the JVM, with no phone:
   each fault in turn (back high and low, knees, head, hands, no pause, not standing up
   after ruku, not sitting between the sujud), the sujud of forgetfulness, a rakaa with a
   sujud or a ruku the camera lost, the reading shaking, the body out of sight for a moment;
+- a sujud the camera didn't read: the first of a rakaa, the second between two sittings,
+  one read as no position at all, the second before standing up after a long gap, a quick
+  stand-up from one sujud still coming out a sujud short, a moment out of sight adding
+  none, sitting down before a prayer not being taken for one, and a sujud read in only
+  one picture of three;
+- which three figures the counting page shows at each point of two, three and four
+  rakaat: the takbir only before the first standing, the tashahhud and the salam only
+  where they belong, a missed part in amber;
+- what a prayer is called from its time and its count, and the asking of Prayer Times
+  against a stand-in for it: a named prayer in the list and looked back at, an unnamed
+  one where that app isn't there or doesn't know, and a name asked for once and kept;
 - the same four rakaat, a ruku left out, a second sujud left out and a sitting left out,
   **watched by a camera every 30° round the figure, at four heights from the floor to
   above the head and three distances**, with nearer things coming out larger as in a
@@ -289,11 +344,17 @@ Tested on the JVM, with no phone:
   picture of each saved to `app/build/screens`;
 - storage, and the updater.
 
-Not tested: **the two models actually being run**. They only run on a phone, so the few
-lines that hand them a picture and take their answer (`Reader.kt`) have never run here, and
-neither has the download from inside the app on a phone. Nor the camera,
-the models' reading of a real person in these positions, and above
-all their guess at depth, which the app leans on from the front and the back and which the
+On a phone (a Galaxy A05 with Android 15, version 1.137): the models were downloaded,
+unpacked and loaded, the front camera opened and its pictures went through both models
+without a crash, with nobody in view.
+
+Not tested: **the models' reading of a real person**. Nobody has been watched praying in
+front of the phone from these chats, so the takbir, the sujud and the salam on a real
+body are unseen, and so is how fast the pictures are read with a body in view. The rules
+for a sujud the camera lost are reasoned from the order of the prayer, not measured on
+one (see [Recording what the models saw](#recording-what-the-models-saw)). The asking
+of Prayer Times has run only against a stand-in on this machine, not between the two
+apps on a phone. Nor the models' guess at depth, which the app leans on from the front and the back and which the
 figure in the tests gets exactly right. Nor the reading of the phone's lean from its
 gravity sensor and of the lens from the camera, which the estimate of the back from the
 front depends on: in the tests both are given, exactly. How well the screen reads from
@@ -302,6 +363,21 @@ body; a real one will
 be read less cleanly, sujud most of all, and a head seen from behind hardly at all, so
 the salam may not be seen from there. Expect the limits in `core/.../Posture.kt`,
 `Tracker.kt` and `Rakaa.kt` (`Limits`) to need adjusting after the first real prayers.
+
+## Recording what the models saw
+
+To find out why a part was missed, the app can keep what the models made of each picture
+during a counting: the time and the places of the joints, and nothing else. No picture is
+kept. It is off unless the app is started for it from a computer:
+
+```bash
+adb shell am start -n app.rakaat/.MainActivity --ez trace true
+adb pull /sdcard/Android/data/app.rakaat/files/traces/
+```
+
+Each counting then writes one `trace-<time>.rkt` file there until the app is closed. The
+format is in `app/src/main/java/app/rakaat/camera/Trace.kt`. The files stay on the phone
+and are deleted with the app.
 
 ## Build & install
 
@@ -376,6 +452,11 @@ at the bottom of the first page. The pop-up never comes up over a prayer being c
 | `FOREGROUND_SERVICE`, `FOREGROUND_SERVICE_DATA_SYNC` | Keep an update downloading when the screen turns off |
 | `WAKE_LOCK` | Keep the phone awake while an update downloads |
 | `POST_NOTIFICATIONS` | An update's download progress (Android 13+) |
+
+The manifest also names the Prayer Times app (`app.fajralarm`) under `<queries>`, which
+is what lets Rakaat ask it whose prayer time a moment was in. That is not a permission
+and nothing is asked of you for it; Prayer Times answers only an app signed with the same
+key as itself.
 
 ## Credits
 

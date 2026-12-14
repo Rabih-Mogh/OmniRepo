@@ -119,11 +119,17 @@ class SessionScreenTest {
     @Test
     @Config(qualifiers = "en-rUS-w411dp-h891dp-420dpi")
     fun theCountFillsTheScreen() {
-        show(Live.View(counting = true, count = 2, posture = Posture.BOWING, seeing = true, elapsedMs = 247_300), "en-counting")
+        show(
+            Live.View(
+                counting = true, count = 2, posture = Posture.BOWING, seeing = true, takbir = true, tashahhud = true,
+                steps = Steps(stood = true), finished = Steps(ruku = true, sujud = 2, sat = true, stood = true, rose = true), elapsedMs = 247_300,
+            ),
+            "en-counting",
+        )
         compose.onNodeWithContentDescription("2 rakaat").assertIsDisplayed()
         // How long the prayer has taken so far, as a clock counts it.
         compose.onNodeWithText("4:07").assertIsDisplayed()
-        compose.onNodeWithContentDescription("Nothing of the prayer seen yet").assertIsDisplayed()
+        compose.onNodeWithText("Ruku").assertIsDisplayed()
         compose.onNodeWithText("Finish").performClick()
         assertEquals(1, finished)
     }
@@ -139,9 +145,8 @@ class SessionScreenTest {
             ),
             "en-counting-steps",
         )
-        compose.onNodeWithContentDescription(
-            "Seen so far: Opening takbir, Standing, Ruku, Rising from ruku, First sujud, Sitting between the two",
-        ).assertIsDisplayed()
+        // The part the body is in is named under the row.
+        compose.onNodeWithText("Sitting between the two").assertIsDisplayed()
         compose.onNodeWithText("Rakaa 2").assertIsDisplayed()
         compose.onNodeWithText("No ruku").assertIsDisplayed()
     }
@@ -157,9 +162,7 @@ class SessionScreenTest {
             ),
             "en-counting-missed",
         )
-        compose.onNodeWithContentDescription(
-            "Seen so far: Opening takbir, Standing, First sujud, Sitting between the two, Second sujud",
-        ).assertIsDisplayed()
+        compose.onNodeWithText("Tashahhud").assertIsDisplayed()
         compose.onNodeWithText("No ruku").assertIsDisplayed()
     }
 
@@ -183,7 +186,7 @@ class SessionScreenTest {
     @Config(qualifiers = "en-rUS-w411dp-h891dp-420dpi")
     fun nothingOfTheRakaaSeenYet() {
         show(Live.View(counting = true, count = 1, posture = Posture.STANDING, seeing = true), "en-counting-start")
-        compose.onNodeWithContentDescription("Nothing of the prayer seen yet").assertIsDisplayed()
+        compose.onNodeWithText("Standing").assertIsDisplayed()
     }
 
     @Test
@@ -194,7 +197,7 @@ class SessionScreenTest {
             "en-counting-takbir",
         )
         compose.onNodeWithContentDescription("0 rakaat").assertIsDisplayed()
-        compose.onNodeWithContentDescription("Seen so far: Opening takbir, Standing").assertIsDisplayed()
+        compose.onNodeWithText("Standing").assertIsDisplayed()
     }
 
     @Test
@@ -207,9 +210,7 @@ class SessionScreenTest {
             ),
             "en-counting-tashahhud",
         )
-        compose.onNodeWithContentDescription(
-            "Seen so far: Opening takbir, Standing, Ruku, Rising from ruku, First sujud, Sitting between the two, Second sujud, Tashahhud",
-        ).assertIsDisplayed()
+        compose.onNodeWithText("Tashahhud").assertIsDisplayed()
     }
 
     @Test
@@ -239,6 +240,7 @@ class SessionScreenTest {
         compose.onNodeWithContentDescription("4 rakaat").assertIsDisplayed()
         compose.onNodeWithText("Prayer ended").assertIsDisplayed()
         compose.onNodeWithText("6 min 20 s").assertIsDisplayed()
+        compose.onNodeWithText("Salam").assertIsDisplayed()
     }
 
     @Test

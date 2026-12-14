@@ -139,7 +139,9 @@ fun Body.posture(stance: Stance): Posture {
     val hipUp = (stance.ground - pelvis.y) / stance.hip
     val rise = rise(stance)
     val bend = bend(stance)
-    val headUp = if (ear.sure >= SURE) (stance.ground - ear.y) / stance.shoulder else null
+    // The ear, or the nose where the ear isn't read: either says where the head is.
+    val head = if (ear.sure >= SURE) ear else nose.takeIf { it.sure >= SURE }
+    val headUp = head?.let { (stance.ground - it.y) / stance.shoulder }
     return when {
         hipUp >= 0.8f && bend < 25f && rise > 0.75f -> Posture.STANDING
         hipUp >= 0.78f && (bend >= 40f || rise <= 0.6f) -> Posture.BOWING
