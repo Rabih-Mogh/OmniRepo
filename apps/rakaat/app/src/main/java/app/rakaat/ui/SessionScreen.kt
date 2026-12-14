@@ -30,6 +30,7 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
@@ -72,6 +73,7 @@ import app.rakaat.core.Pose
 import app.rakaat.core.body
 import app.rakaat.core.Steps
 import app.rakaat.data.Store
+import app.rakaat.pose.Model
 import kotlin.math.max
 
 /** Counting a prayer: first getting into the camera's view, then the count. */
@@ -100,6 +102,14 @@ internal fun SessionScreen(onFinish: () -> Unit) {
         Live.ended().forEach { Store.add(context, it) }
     }
 
+    // The camera is only opened once what reads its pictures is on the phone.
+    val model by Model.state.collectAsStateWithLifecycle()
+    LaunchedEffect(model == Model.State.Missing) { Model.prepare(context) }
+    if (model != Model.State.Ready) {
+        ModelContent(model, onRetry = { Model.prepare(context) }, onCancel = onFinish)
+        return
+    }
+
     SessionContent(
         view = view,
         mirrored = front,
@@ -107,6 +117,66 @@ internal fun SessionScreen(onFinish: () -> Unit) {
         onFlip = { Store.useFront(context, !front) },
         onFinish = onFinish,
     )
+}
+
+/**
+ * What stands in for the camera the first time, while the models that read its pictures
+ * are fetched: what is being downloaded and why, how far it has got, and a way to try
+ * again when it stops. It gives way to the camera by itself once the download is whole.
+ */
+@Composable
+internal fun ModelContent(state: Model.State, onRetry: () -> Unit, onCancel: () -> Unit) {
+    val tones = LocalTones.current
+    val context = LocalContext.current
+    val failed = state as? Model.State.Failed
+    val progress = (state as? Model.State.Downloading)?.progress ?: 0f
+    Box(Modifier.fillMaxSize().background(tones.field).safeDrawingPadding()) {
+        TextButton(
+            onClick = onCancel,
+            modifier = Modifier.padding(12.dp).height(48.dp),
+            shape = MaterialTheme.shapes.medium,
+            colors = ButtonDefaults.textButtonColors(containerColor = tones.onField.copy(alpha = 0.12f), contentColor = tones.onField),
+        ) { Text(stringResource(R.string.cancel), style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(horizontal = 8.dp)) }
+
+        Column(Modifier.align(Alignment.BottomStart).widthIn(max = 560.dp).padding(start = 20.dp, end = 20.dp, bottom = 28.dp)) {
+            Text(
+                stringResource(if (failed != null) R.string.model_failed_title else R.string.model_title),
+                style = MaterialTheme.typography.displayMedium,
+                color = tones.onField,
+            )
+            Spacer(Modifier.height(8.dp))
+            Text(
+                stringResource(
+                    when {
+                        failed == null -> R.string.model_body
+                        failed.offline -> R.string.model_offline
+                        else -> R.string.model_refused
+                    },
+                ),
+                style = MaterialTheme.typography.titleLarge,
+                color = tones.onField.copy(alpha = 0.8f),
+            )
+            Spacer(Modifier.height(28.dp))
+            if (failed != null) {
+                OutlinedButton(
+                    onClick = onRetry,
+                    modifier = Modifier.height(52.dp).widthIn(min = 148.dp),
+                    shape = MaterialTheme.shapes.medium,
+                    border = BorderStroke(2.dp, tones.onField),
+                    colors = ButtonDefaults.outlinedButtonColors(contentColor = tones.onField),
+                ) { Text(stringResource(R.string.try_again), style = MaterialTheme.typography.labelLarge) }
+            } else {
+                val percent = (progress * 100).toInt()
+                val spoken = stringResource(R.string.model_progress, Words.number(context, percent))
+                Text(spoken, style = MaterialTheme.typography.headlineLarge, color = tones.onField)
+                Spacer(Modifier.height(10.dp))
+                // The same line that runs out along the top of the panel as the body is taken in.
+                Box(Modifier.fillMaxWidth().height(10.dp).background(tones.onField.copy(alpha = 0.16f)).clearAndSetSemantics { }) {
+                    Box(Modifier.fillMaxWidth(progress.coerceIn(0f, 1f)).height(10.dp).background(tones.onField))
+                }
+            }
+        }
+    }
 }
 
 /**
@@ -122,6 +192,10 @@ internal fun SessionContent(
     onFinish: () -> Unit,
 ) {
     val tones = LocalTones.current
+    // A prayer has ended and nobody has been in view for a while: there is nothing left to count.
+    LaunchedEffect(view.left) {
+        if (view.left) onFinish()
+    }
     Box(Modifier.fillMaxSize().background(Color.Black)) {
         camera()
         if (view.counting) {
@@ -148,20 +222,31 @@ internal fun SessionContent(
             }
 
             // What is in the way, in type that reads from where the body stands. The panel
-            // is the field's blue while something is; it turns white once all is well, and
-            // the line along its top runs out as counting comes.
-            val (title, more) = Words.hint(view.hint)
+            // is the field's blue while something is; it turns white once all is well, the
+            // line along its top runs out as the body is taken in, and then it says that
+            // the takbir is all that is waited for.
             val good = view.hint == Hint.GOOD
+            val (title, more) = Words.hint(view.hint, poised = view.poised)
             val ground = if (good) tones.onField else tones.field
             val ink = if (good) tones.field else tones.onField
             Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth().background(ground)) {
                 Box(Modifier.fillMaxWidth().height(10.dp).background(ink.copy(alpha = 0.16f))) {
-                    Box(Modifier.fillMaxWidth(if (good) view.ready else 0f).height(10.dp).background(ink))
+                    Box(Modifier.fillMaxWidth(if (good) view.ready.coerceIn(0f, 1f) else 0f).height(10.dp).background(ink))
                 }
-                Column(Modifier.navigationBarsPadding().padding(start = 20.dp, end = 20.dp, top = 16.dp, bottom = 22.dp)) {
-                    Text(stringResource(title), style = MaterialTheme.typography.displayMedium, color = ink)
-                    Spacer(Modifier.height(4.dp))
-                    Text(stringResource(more), style = MaterialTheme.typography.titleLarge, color = ink.copy(alpha = 0.8f))
+                Row(
+                    Modifier.navigationBarsPadding().padding(start = 20.dp, end = 20.dp, top = 16.dp, bottom = 22.dp),
+                    verticalAlignment = Alignment.Bottom,
+                ) {
+                    Column(Modifier.weight(1f)) {
+                        Text(stringResource(title), style = MaterialTheme.typography.displayMedium, color = ink)
+                        Spacer(Modifier.height(4.dp))
+                        Text(stringResource(more), style = MaterialTheme.typography.titleLarge, color = ink.copy(alpha = 0.8f))
+                    }
+                    // What is waited for, as the figure that will light first on the next page.
+                    if (view.poised && good) {
+                        Spacer(Modifier.width(16.dp))
+                        PartIcon(Sign.TAKBIR, ink, Modifier.size(width = 56.dp, height = 112.dp).clearAndSetSemantics { })
+                    }
                 }
             }
         }
@@ -170,7 +255,7 @@ internal fun SessionContent(
 
 /**
  * The count, made to be read from where the prayer is, two or three steps away. The
- * number is as large as the screen allows. Under it the rakaa in progress is four
+ * number is as large as the screen allows. Under it the prayer is its parts as
  * pictograms on a floor. Whatever has to be said is a panel across the top in large
  * type: amber for what needs looking at, white when the prayer has ended.
  */
@@ -246,8 +331,7 @@ private fun Counting(view: Live.View, onFinish: () -> Unit) {
                 number(Modifier.weight(1f).fillMaxHeight().statusBarsPadding().navigationBarsPadding().padding(20.dp))
                 Column(Modifier.weight(0.85f).fillMaxHeight()) {
                     if (panel != null) panel(Modifier.statusBarsPadding()) else Spacer(Modifier.statusBarsPadding())
-                    Spacer(Modifier.weight(1f))
-                    Steps(view, Modifier.fillMaxWidth().height(84.dp).padding(horizontal = 16.dp))
+                    Steps(view, Modifier.fillMaxWidth().weight(1f).padding(horizontal = 16.dp).padding(top = 12.dp))
                     foot(Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 20.dp, vertical = 16.dp))
                 }
             }
@@ -255,7 +339,7 @@ private fun Counting(view: Live.View, onFinish: () -> Unit) {
             Column(Modifier.fillMaxSize()) {
                 if (panel != null) panel(Modifier.statusBarsPadding()) else Spacer(Modifier.statusBarsPadding())
                 number(Modifier.weight(1f).fillMaxWidth().padding(horizontal = 24.dp, vertical = 20.dp))
-                Steps(view, Modifier.fillMaxWidth().height(96.dp).padding(horizontal = 16.dp))
+                Steps(view, Modifier.fillMaxWidth().height(204.dp).padding(horizontal = 16.dp))
                 foot(Modifier.fillMaxWidth().navigationBarsPadding().padding(start = 20.dp, end = 20.dp, top = 18.dp, bottom = 18.dp))
             }
         }
@@ -276,37 +360,43 @@ private fun Panel(over: String?, text: String, ground: Color, ink: Color, inner:
 }
 
 /**
- * The rakaa in progress as its four steps. When a rakaa is over its steps stay as they
- * ended, anything it was short of in amber, until the first step of the next one is seen.
+ * The prayer as its parts, in the order they are made. The takbir stays lit through the
+ * prayer. The parts of a rakaa light as they are seen; when it is over they stay as they
+ * ended, anything it was short of in amber, until the next one's ruku. The tashahhud
+ * lights once the body has sat long enough after a rakaa, and the salam when it ends
+ * the prayer.
  */
 @Composable
 private fun Steps(view: Live.View, modifier: Modifier = Modifier) {
-    val last = view.finished.takeIf { view.steps == Steps() }
+    // Standing for the next rakaa, the one before it is still what is on show.
+    val fresh = !view.steps.ruku && view.steps.sujud == 0
+    val last = view.finished.takeIf { fresh }
     val steps = last ?: view.steps
-    // Each step: whether it was seen, and its name. The sitting can only be told missing
-    // once there were two sujud to sit between.
-    val seen = listOf(
-        steps.ruku to R.string.check_ruku,
-        (steps.sujud >= 1) to R.string.check_sujud_1,
-        steps.sat to R.string.posture_sitting,
-        (steps.sujud >= 2) to R.string.check_sujud_2,
+    fun step(seen: Boolean, missed: Boolean = true) = when {
+        seen -> Mark.SEEN
+        last != null && missed -> Mark.MISSED
+        else -> Mark.WAITING
+    }
+    val marks = listOf(
+        (if (view.takbir) Mark.SEEN else Mark.MISSED) to R.string.check_takbir,
+        step(steps.stood) to R.string.check_qiyam,
+        step(steps.ruku) to R.string.check_ruku,
+        // Standing up after a ruku that wasn't seen can't be told from the standing before it.
+        step(steps.rose, missed = steps.ruku) to R.string.check_rise,
+        step(steps.sujud >= 1) to R.string.check_sujud_1,
+        // The sitting can only be told missing once there were two sujud to sit between.
+        step(steps.sat, missed = steps.sujud >= 2) to R.string.check_sit,
+        step(steps.sujud >= 2) to R.string.check_sujud_2,
+        (if (last != null && view.tashahhud) Mark.SEEN else Mark.WAITING) to R.string.check_tashahhud,
+        (if (view.salam) Mark.SEEN else Mark.WAITING) to R.string.check_salam,
     )
-    val names = seen.filter { it.first }.map { stringResource(it.second) }
+    val names = marks.filter { it.first == Mark.SEEN }.map { stringResource(it.second) }
     val spoken = if (names.isEmpty()) {
         stringResource(R.string.steps_none)
     } else {
         stringResource(R.string.steps_spoken, names.reduce { all, next -> stringResource(R.string.joined, all, next) })
     }
-    StepsStrip(
-        seen.mapIndexed { index, (done, _) ->
-            when {
-                done -> Mark.SEEN
-                last != null && (index != 2 || steps.sujud >= 2) -> Mark.MISSED
-                else -> Mark.WAITING
-            }
-        },
-        modifier.clearAndSetSemantics { contentDescription = spoken },
-    )
+    StepsStrip(marks.map { it.first }, modifier.clearAndSetSemantics { contentDescription = spoken })
 }
 
 /** The body as the camera reads it, both its sides, drawn over the camera's view where the body is. */

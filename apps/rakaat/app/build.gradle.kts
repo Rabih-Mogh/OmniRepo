@@ -26,7 +26,7 @@ android {
         targetSdk = 35
         versionCode = buildNumber
         versionName = "1.$buildNumber"
-        // Phones are ARM. Leaving the emulator's x86 builds of the pose detector out halves the APK.
+        // Phones are ARM. Leaving the emulator's x86 builds of the model runner out halves the APK.
         ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a") }
     }
 
@@ -81,12 +81,13 @@ dependencies {
     implementation("androidx.compose.foundation:foundation")
     implementation("androidx.compose.material3:material3")
 
-    // The camera, and finding the body's joints in what it sees. Both run on the phone:
-    // no picture leaves it.
+    // The camera, and what runs the two models that find the body's joints in what it
+    // sees (the models themselves are downloaded once, see pose/Model.kt). Both run on
+    // the phone: no picture leaves it.
     implementation("androidx.camera:camera-camera2:1.4.1")
     implementation("androidx.camera:camera-lifecycle:1.4.1")
     implementation("androidx.camera:camera-view:1.4.1")
-    implementation("com.google.mlkit:pose-detection:18.0.0-beta5")
+    implementation("com.google.ai.edge.litert:litert:1.4.2")
 
     // The screens are opened on the JVM (no phone needed) by the screens test.
     debugImplementation("androidx.compose.ui:ui-test-manifest")

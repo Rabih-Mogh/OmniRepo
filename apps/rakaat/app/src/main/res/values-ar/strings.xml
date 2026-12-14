@@ -3,7 +3,7 @@
     <string name="app_name">ركعات</string>
 
     <!-- The first page -->
-    <string name="home_about">يعدّ ركعاتك بالكاميرا، وينبّهك إذا فاتك ركوع أو سجود، ويحسب وقت كل صلاة.</string>
+    <string name="home_about">يعدّ ركعاتك بالكاميرا من تكبيرة الإحرام إلى التسليم، وينبّهك إذا فاتك شيء من الصلاة.</string>
     <string name="home_place">أسند الهاتف أمامك على بُعد خطوتين أو ثلاث وبارتفاع الخصر تقريباً، وشاشته نحوك. يجب أن يراك كاملاً مع مساحة للسجود.</string>
     <string name="place_steps">خطوتان إلى ثلاث</string>
     <string name="placement_drawing">الهاتف مسنود على رفّ بارتفاع الخصر، أمام شخص واقف على بُعد خطوتين إلى ثلاث، ويراه كاملاً من الرأس إلى القدمين</string>
@@ -57,18 +57,27 @@
     <string name="hint_too_far">اقترب</string>
     <string name="hint_too_far_more">تبدو صغيراً في الصورة فلا تُقرأ أوضاعك.</string>
     <string name="hint_not_standing">قف معتدلاً</string>
-    <string name="hint_not_standing_more">يبدأ العدّ من القيام.</string>
+    <string name="hint_not_standing_more">تبدأ الصلاة من القيام.</string>
     <string name="hint_no_room">اترك مساحة للسجود</string>
     <string name="hint_no_room_more">يجب أن يظهر السجود في الصورة. أبعِد الهاتف أكثر.</string>
     <string name="hint_good">اثبت</string>
-    <string name="hint_good_more">يبدأ العدّ بعد لحظة.</string>
+    <string name="hint_good_more">لحظة للاستعداد.</string>
+    <string name="hint_poised">جاهز</string>
+    <string name="hint_poised_more">يبدأ العدّ عند رفع يديك لتكبيرة الإحرام.</string>
+
+    <!-- The one download before the first prayer -->
+    <string name="model_title">تنزيل واحد أولاً</string>
+    <string name="model_body">ليقرأ «ركعات» وضعياتك من الكاميرا يحتاج إلى ملف حجمه ٦ ميغابايت ليس جزءاً من التطبيق. يُنزَّل مرة واحدة ويبقى على الهاتف.</string>
+    <string name="model_progress">%1$s٪</string>
+    <string name="model_failed_title">توقّف التنزيل</string>
+    <string name="model_offline">هل الهاتف متصل بالإنترنت؟ يُستكمل التنزيل من حيث توقّف.</string>
+    <string name="model_refused">تعذّر جلب الملف. حاول مجدداً بعد دقائق.</string>
 
     <!-- Counting -->
-    <string name="posture_sitting">جلوس</string>
     <string name="not_seeing">لا أراك</string>
     <string name="finish">إنهاء</string>
-    <string name="steps_none">لم يُرَ شيء من هذه الركعة بعد</string>
-    <string name="steps_spoken">ما رُئي من هذه الركعة حتى الآن: %1$s</string>
+    <string name="steps_none">لم يُرَ شيء من الصلاة بعد</string>
+    <string name="steps_spoken">ما رُئي حتى الآن: %1$s</string>
     <string name="short_in">الركعة %1$d: %2$s</string>
     <string name="short_ruku">لم يُرَ ركوع</string>
     <string name="short_sujud">لم تُرَ إلا سجدة واحدة</string>
@@ -77,6 +86,8 @@
     <string name="miss_ruku">بلا ركوع</string>
     <string name="miss_sujud">سجدة واحدة فقط</string>
     <string name="miss_sit">بلا جلوس بين السجدتين</string>
+    <string name="miss_tashahhud">بلا تشهّد أول</string>
+    <string name="short_tashahhud">لا جلوس للتشهّد الأول</string>
 
     <!-- A prayer looked back at -->
     <string name="back">رجوع</string>
@@ -95,22 +106,32 @@
     <string name="rakaa_number">الركعة %1$d</string>
     <string name="ruku_drawing">ركوعك في الركعة %1$d مرسوماً من الجانب</string>
     <string name="degrees">%1$d°</string>
-    <string name="about_notes">القياس بالكاميرا من حيث وُضع الهاتف، فالزوايا للاسترشاد. من الأمام تكون زاوية الظهر تقديرية وتبدأ الملاحظة عند ٣٠° عن المستوى. ومن الجانب تُقاس وتبدأ الملاحظة عند ٢٠°، وللركبتين عند ٢٥°. وتُلاحَظ الطمأنينة إذا قلّت عن ثانية. ولا تُعرف الركبتان والرأس واليدان إلا من الجانب.</string>
+    <string name="about_notes">القياس بالكاميرا من حيث وُضع الهاتف، فالزوايا للاسترشاد. من الأمام تكون زاوية الظهر تقديرية وتبدأ الملاحظة عند ٣٠° عن المستوى. ومن الجانب تُقاس وتبدأ الملاحظة عند ٢٠°، وللركبتين عند ٢٥°. وتُلاحَظ الطمأنينة إذا قلّت عن ثانية في الركوع والسجود، وعن نصف ثانية في القيام بعد الركوع والجلوس بين السجدتين. ولا تُعرف الركبتان والرأس واليدان إلا من الجانب. والجلوس خمس ثوانٍ أو أكثر بعد الركعة يُعدّ تشهّداً. وكل جزء موسوم بأنه ركن أو سنّة على ما عند الشافعية، والتشهّد الأول واجب عند الحنفية والحنابلة.</string>
     <string name="timed_both">من تكبيرة الإحرام إلى التسليم.</string>
     <string name="timed_no_salam">من تكبيرة الإحرام. لم يُرَ التسليم، فالوقت محسوب إلى توقّف العدّ.</string>
     <string name="timed_no_takbir">إلى التسليم. لم تُرَ تكبيرة الإحرام، فالوقت محسوب من أول قيام.</string>
     <string name="timed_neither">لم تُرَ تكبيرة الإحرام ولا التسليم، فالوقت محسوب من أول قيام إلى توقّف العدّ.</string>
     <string name="all_seen">في كل ركعة ركوعها وسجدتاها.</string>
+    <string name="rank_rukn">ركن</string>
+    <string name="rank_sunnah">سنّة</string>
+    <string name="check_takbir">تكبيرة الإحرام</string>
+    <string name="check_qiyam">القيام</string>
+    <string name="check_tashahhud_1">التشهّد الأول</string>
+    <string name="check_tashahhud_2">التشهّد الأخير</string>
+    <string name="check_tashahhud">التشهّد</string>
+    <string name="check_salam">التسليم</string>
+    <string name="seen">رُئي</string>
+    <string name="stood_for">قيام %1$s</string>
+    <string name="sat_for">جلوس %1$s</string>
 
     <string name="check_ruku">الركوع</string>
     <string name="check_back">الظهر</string>
     <string name="check_knees">الركبتان</string>
     <string name="check_head">الرأس</string>
     <string name="check_hands">اليدان</string>
-    <string name="check_pause">الطمأنينة في الركوع</string>
-    <string name="check_rise">بعد الركوع</string>
+    <string name="check_rise">الرفع من الركوع</string>
     <string name="check_sujud_1">السجدة الأولى</string>
-    <string name="check_sit">بين السجدتين</string>
+    <string name="check_sit">الجلوس بين السجدتين</string>
     <string name="check_sujud_2">السجدة الثانية</string>
 
     <string name="not_seen">لم يُرَ</string>

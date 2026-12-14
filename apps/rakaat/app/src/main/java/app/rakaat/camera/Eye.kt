@@ -12,7 +12,6 @@ import androidx.annotation.OptIn
 import androidx.camera.camera2.interop.Camera2CameraInfo
 import androidx.camera.camera2.interop.ExperimentalCamera2Interop
 import androidx.camera.core.CameraSelector
-import androidx.camera.core.ExperimentalGetImage
 import androidx.camera.core.ImageAnalysis
 import androidx.camera.core.Preview
 import androidx.camera.core.resolutionselector.AspectRatioStrategy
@@ -33,20 +32,20 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import app.rakaat.core.Joint
 import app.rakaat.core.Point
 import app.rakaat.core.Pose
-import com.google.mlkit.vision.common.InputImage
-import com.google.mlkit.vision.pose.PoseDetection
-import com.google.mlkit.vision.pose.PoseLandmark
-import com.google.mlkit.vision.pose.defaults.PoseDetectorOptions
+import app.rakaat.pose.Landmark
+import app.rakaat.pose.Model
+import app.rakaat.pose.Picture
+import app.rakaat.pose.Reader
 import java.util.concurrent.Executors
 import kotlin.math.asin
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.sqrt
-import com.google.mlkit.vision.pose.Pose as Found
 
 /**
  * The camera's view, and the body found in each picture of it. Each picture is read on
- * the phone and dropped: none is kept, and none leaves the phone.
+ * the phone and dropped: none is kept, and none leaves the phone. The models that read
+ * them have to be on the phone already (see Model); without them nobody is ever found.
  *
  * @param front the front camera; the back one if not, or if the phone hasn't the one asked for
  * @param onPose called off the main thread with the time of each picture and the body in it,
@@ -71,9 +70,11 @@ fun Eye(front: Boolean, modifier: Modifier = Modifier, onPose: (at: Long, pose: 
         val lean = Lean(context)
         var lens: Lens? = null
         var facesUser = front
-        val detector = PoseDetection.getClient(
-            PoseDetectorOptions.Builder().setDetectorMode(PoseDetectorOptions.STREAM_MODE).build(),
-        )
+        // Made on the worker's thread with the first picture, since loading the models takes a moment.
+        val models = Model.files(context)
+        var reader: Reader? = null
+        var unreadable = false
+        var bytes = ByteArray(0)
         // The camera's view and the pictures that are read have the same shape, so a body
         // drawn over the view lands where the body is.
         val shape = ResolutionSelector.Builder()
@@ -82,28 +83,43 @@ fun Eye(front: Boolean, modifier: Modifier = Modifier, onPose: (at: Long, pose: 
             .build()
         val analysis = ImageAnalysis.Builder()
             .setResolutionSelector(shape)
+            .setOutputImageFormat(ImageAnalysis.OUTPUT_IMAGE_FORMAT_RGBA_8888)
             .setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST)
             .build()
-        analysis.setAnalyzer(worker) @OptIn(ExperimentalGetImage::class) { picture ->
+        analysis.setAnalyzer(worker) { picture ->
             // Follows the phone being turned, which doesn't start the screen again.
             view.display?.rotation?.let { if (analysis.targetRotation != it) analysis.targetRotation = it }
-            val image = picture.image
-            if (image == null) {
-                picture.close()
-                return@setAnalyzer
-            }
             val at = SystemClock.elapsedRealtime()
-            val turn = picture.imageInfo.rotationDegrees
-            val sideways = turn % 180 != 0
-            val width = (if (sideways) picture.height else picture.width).toFloat()
-            val height = (if (sideways) picture.width else picture.height).toFloat()
-            // The screen's side looks up as far as the phone leans back; the other side looks down by as much.
-            val lift = lean.degrees?.let { if (facesUser) it else -it }
-            val focal = lens?.focal(width, height)
-            detector.process(InputImage.fromMediaImage(image, turn))
-                .addOnSuccessListener(worker) { found -> report(at, found.pose(width, height, lift, focal)) }
-                .addOnFailureListener(worker) { report(at, null) }
-                .addOnCompleteListener(worker) { picture.close() }
+            val found = try {
+                val turn = picture.imageInfo.rotationDegrees
+                val plane = picture.planes[0]
+                val pixels = plane.buffer
+                if (bytes.size != pixels.remaining()) bytes = ByteArray(pixels.remaining())
+                pixels.get(bytes)
+                val upright = Picture(bytes, picture.width, picture.height, plane.rowStride, turn)
+                if (reader == null && models != null && !unreadable) {
+                    try {
+                        reader = Reader(models.detector, models.landmarks)
+                    } catch (e: Exception) {
+                        // The models on the phone can't be loaded: they are fetched afresh, once.
+                        unreadable = true
+                        Model.discard(context)
+                    } catch (e: LinkageError) {
+                        // A phone the model runner wasn't built for. Nobody is ever found.
+                        unreadable = true
+                    }
+                }
+                // The screen's side looks up as far as the phone leans back; the other side looks down by as much.
+                val lift = lean.degrees?.let { if (facesUser) it else -it }
+                val focal = lens?.focal(upright.width.toFloat(), upright.height.toFloat())
+                reader?.read(upright, at)?.pose(upright.width.toFloat(), upright.height.toFloat(), lift, focal)
+            } catch (_: Exception) {
+                // A picture that can't be read is a picture with nobody in it.
+                null
+            } finally {
+                picture.close()
+            }
+            report(at, found)
         }
 
         val cameras = ProcessCameraProvider.getInstance(context)
@@ -137,7 +153,8 @@ fun Eye(front: Boolean, modifier: Modifier = Modifier, onPose: (at: Long, pose: 
             lean.stop()
             bound?.unbindAll()
             analysis.clearAnalyzer()
-            detector.close()
+            // After the picture being read, if one is.
+            worker.execute { reader?.close() }
             worker.shutdown()
         }
     }
@@ -214,28 +231,25 @@ private class Lens(private val length: Float, private val long: Float, private v
     }
 }
 
-/** What the detector found, as the app's own body. Null when it found nobody. */
-private fun Found.pose(width: Float, height: Float, lift: Float?, focal: Float?): Pose? {
-    if (allPoseLandmarks.isEmpty()) return null
-    fun point(type: Int): Point =
-        getPoseLandmark(type)?.let { Point(it.position3D.x, it.position3D.y, it.inFrameLikelihood, it.position3D.z) } ?: Point(0f, 0f, 0f)
+/**
+ * The joints the reader found, as the app's own body. They are numbered as BlazePose
+ * numbers them. How sure a joint is, is how sure the model is that it is in the picture.
+ */
+private fun List<Landmark>.pose(width: Float, height: Float, lift: Float?, focal: Float?): Pose {
+    fun point(index: Int): Point = this[index].let { Point(it.x, it.y, it.presence, it.z) }
     return Pose(
         width = width,
         height = height,
-        nose = point(PoseLandmark.NOSE),
+        nose = point(0),
         left = mapOf(
-            Joint.EAR to point(PoseLandmark.LEFT_EAR), Joint.SHOULDER to point(PoseLandmark.LEFT_SHOULDER),
-            Joint.ELBOW to point(PoseLandmark.LEFT_ELBOW), Joint.WRIST to point(PoseLandmark.LEFT_WRIST),
-            Joint.HIP to point(PoseLandmark.LEFT_HIP), Joint.KNEE to point(PoseLandmark.LEFT_KNEE),
-            Joint.ANKLE to point(PoseLandmark.LEFT_ANKLE), Joint.HEEL to point(PoseLandmark.LEFT_HEEL),
-            Joint.TOE to point(PoseLandmark.LEFT_FOOT_INDEX),
+            Joint.EAR to point(7), Joint.SHOULDER to point(11), Joint.ELBOW to point(13), Joint.WRIST to point(15),
+            Joint.HIP to point(23), Joint.KNEE to point(25), Joint.ANKLE to point(27), Joint.HEEL to point(29),
+            Joint.TOE to point(31),
         ),
         right = mapOf(
-            Joint.EAR to point(PoseLandmark.RIGHT_EAR), Joint.SHOULDER to point(PoseLandmark.RIGHT_SHOULDER),
-            Joint.ELBOW to point(PoseLandmark.RIGHT_ELBOW), Joint.WRIST to point(PoseLandmark.RIGHT_WRIST),
-            Joint.HIP to point(PoseLandmark.RIGHT_HIP), Joint.KNEE to point(PoseLandmark.RIGHT_KNEE),
-            Joint.ANKLE to point(PoseLandmark.RIGHT_ANKLE), Joint.HEEL to point(PoseLandmark.RIGHT_HEEL),
-            Joint.TOE to point(PoseLandmark.RIGHT_FOOT_INDEX),
+            Joint.EAR to point(8), Joint.SHOULDER to point(12), Joint.ELBOW to point(14), Joint.WRIST to point(16),
+            Joint.HIP to point(24), Joint.KNEE to point(26), Joint.ANKLE to point(28), Joint.HEEL to point(30),
+            Joint.TOE to point(32),
         ),
         lift = lift,
         focal = focal,

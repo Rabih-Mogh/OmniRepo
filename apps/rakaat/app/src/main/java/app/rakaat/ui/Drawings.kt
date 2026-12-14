@@ -13,6 +13,7 @@ import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.toArgb
@@ -72,6 +73,89 @@ internal object Positions {
     }
 
     val ruku = ruku()
+
+    /** Standing with a hand up beside the head, as in the opening takbir. */
+    val takbir = standing.copy(elbow = Spot(0.5f, 2.5f), wrist = Spot(0.54f, 3.12f))
+}
+
+/**
+ * The parts of a prayer, each with a pictogram of its own. Three of them are a position
+ * with a mark beside it, since the position alone doesn't tell them apart: the rising
+ * from ruku is standing with an arrow up, the tashahhud is sitting with a finger
+ * pointing, and the salam is sitting with the head's two turns either side of it.
+ */
+internal enum class Sign { TAKBIR, QIYAM, RUKU, ITIDAL, SUJUD, JALSA, TASHAHHUD, SALAM }
+
+private fun Sign.figure(): Figure = when (this) {
+    Sign.TAKBIR -> Positions.takbir
+    Sign.QIYAM, Sign.ITIDAL -> Positions.standing
+    Sign.RUKU -> Positions.ruku
+    Sign.SUJUD -> Positions.sujud
+    Sign.JALSA, Sign.TASHAHHUD, Sign.SALAM -> Positions.sitting
+}
+
+/** How far a sign reaches behind its ankle and in front of it, its mark included, in lengths of the torso. */
+private fun Sign.reach(): Pair<Float, Float> {
+    val (behind, ahead) = figure().reach()
+    return when (this) {
+        Sign.ITIDAL -> behind to 1.16f
+        Sign.SALAM -> -0.56f to ahead
+        else -> behind to ahead
+    }
+}
+
+/** How high a sign stands above its ankle, in lengths of the torso. */
+private fun Sign.tall(): Float = when (this) {
+    Sign.TAKBIR, Sign.QIYAM, Sign.ITIDAL -> 3.55f
+    Sign.RUKU -> 1.96f
+    Sign.SUJUD -> 1.05f
+    Sign.JALSA, Sign.TASHAHHUD, Sign.SALAM -> 2.24f
+}
+
+/** A part of the prayer as its pictogram, with the mark that tells it from the others in the same position. */
+internal fun DrawScope.sign(sign: Sign, place: (Spot) -> Offset, unit: Float, color: Color) {
+    pictogram(sign.figure(), place, unit, color)
+    fun stroke(width: Float, vararg spots: Spot) {
+        val path = Path()
+        spots.forEachIndexed { index, spot ->
+            val at = place(spot)
+            if (index == 0) path.moveTo(at.x, at.y) else path.lineTo(at.x, at.y)
+        }
+        drawPath(path, color, style = Stroke(width * unit, cap = StrokeCap.Round, join = StrokeJoin.Round))
+    }
+    when (sign) {
+        Sign.ITIDAL -> {
+            stroke(0.15f, Spot(0.82f, 1.45f), Spot(0.82f, 2.86f))
+            stroke(0.15f, Spot(0.56f, 2.58f), Spot(0.82f, 2.86f), Spot(1.08f, 2.58f))
+        }
+        Sign.TASHAHHUD -> stroke(0.13f, Spot(0.8f, 0.56f), Spot(1.22f, 0.74f))
+        Sign.SALAM -> {
+            stroke(0.13f, Spot(-0.26f, 2.14f), Spot(-0.47f, 1.93f), Spot(-0.26f, 1.72f))
+            stroke(0.13f, Spot(0.88f, 2.14f), Spot(1.09f, 1.93f), Spot(0.88f, 1.72f))
+        }
+        else -> Unit
+    }
+}
+
+/** One part of the prayer as a small picture beside its name. */
+@Composable
+internal fun PartIcon(sign: Sign, color: Color, modifier: Modifier = Modifier) {
+    val mirrored = LocalLayoutDirection.current == LayoutDirection.Rtl
+    Canvas(modifier) {
+        val (behind, ahead) = sign.reach()
+        val tall = sign.tall() + FLOOR
+        val unit = min(size.width / (ahead - behind), size.height / tall)
+        val left = (size.width - (ahead - behind) * unit) / 2
+        val bottom = (size.height + tall * unit) / 2
+        sign(
+            sign,
+            { spot ->
+                val x = left + (spot.x - behind) * unit
+                Offset(if (mirrored) size.width - x else x, bottom - (spot.y + FLOOR) * unit)
+            },
+            unit, color,
+        )
+    }
 }
 
 /** Where the floor is under a pictogram, below its ankle, in lengths of the torso. */
@@ -109,11 +193,19 @@ private fun Figure.reach(): Pair<Float, Float> = (joints.minOf { it.x } - 0.3f) 
 /** Where a step of the rakaa stands: seen, not seen in a rakaa that is over, or still to come. */
 internal enum class Mark { SEEN, MISSED, WAITING }
 
+/** The prayer in the order it is made, a rakaa and what opens and closes it. */
+internal val Course = listOf(
+    Sign.TAKBIR, Sign.QIYAM, Sign.RUKU, Sign.ITIDAL, Sign.SUJUD, Sign.JALSA, Sign.SUJUD, Sign.TASHAHHUD, Sign.SALAM,
+)
+
 /**
- * What makes a rakaa, in the order it is made, as four pictograms on one floor: the ruku,
- * a sujud, the sitting, the second sujud. They are drawn to one scale, so the row goes
- * down and up the way the body does. A step is white once the camera has seen it, amber
- * when its rakaa ended without it, and faint until then. Runs the other way in Arabic.
+ * The prayer in the order it is made, as pictograms standing on a floor: the takbir, the
+ * standing, the ruku, the rising from it, a sujud, the sitting, the second sujud, the
+ * tashahhud and the salam. They are drawn to one scale, so a row goes down and up the
+ * way the body does. A part is white once the camera has seen it, amber when it was
+ * passed without being seen, and faint until then. Where the box is tall enough for it
+ * they stand in two rows, down to the first sujud and from there on, which makes them
+ * larger. Runs the other way in Arabic.
  */
 @Composable
 internal fun StepsStrip(marks: List<Mark>, modifier: Modifier = Modifier) {
@@ -121,33 +213,45 @@ internal fun StepsStrip(marks: List<Mark>, modifier: Modifier = Modifier) {
     val faint = lerp(tones.field, tones.onField, 0.26f)
     val mirrored = LocalLayoutDirection.current == LayoutDirection.Rtl
     Canvas(modifier) {
-        val figures = listOf(Positions.ruku, Positions.sujud, Positions.sitting, Positions.sujud)
-        val gap = 0.5f
-        val wide = figures.sumOf { (it.reach().second - it.reach().first).toDouble() }.toFloat() + gap * (figures.size - 1)
-        // The tallest is the ruku: its head is two torsos off the floor.
-        val tall = 2.1f + FLOOR
+        val gap = 0.42f
         val line = 3.dp.toPx()
-        val unit = min(size.width / wide, (size.height - line) / tall)
-        val floor = size.height - line / 2
-        drawLine(faint, Offset(0f, floor), Offset(size.width, floor), strokeWidth = line)
-        var at = (size.width - wide * unit) / 2
-        figures.forEachIndexed { index, figure ->
-            val (behind, ahead) = figure.reach()
-            val ankle = at - behind * unit
-            val color = when (marks.getOrElse(index) { Mark.WAITING }) {
-                Mark.SEEN -> tones.onField
-                Mark.MISSED -> tones.signal
-                Mark.WAITING -> faint
+        fun wide(row: List<Sign>) = row.sumOf { (it.reach().second - it.reach().first).toDouble() }.toFloat() + gap * (row.size - 1)
+        fun tall(row: List<Sign>) = row.maxOf { it.tall() } + FLOOR
+        val one = listOf(Course)
+        val two = listOf(Course.take(5), Course.drop(5))
+        // Room between two rows, in lengths of the torso.
+        val between = 0.5f
+        val unitOne = min(size.width / wide(Course), (size.height - line) / tall(Course))
+        val unitTwo = min(size.width / two.maxOf { wide(it) }, (size.height - 2 * line) / (two.sumOf { tall(it).toDouble() }.toFloat() + between))
+        val rows = if (unitTwo > unitOne * 1.15f) two else one
+        val unit = if (rows === two) unitTwo else unitOne
+
+        var index = 0
+        var top = size.height - rows.sumOf { tall(it).toDouble() }.toFloat() * unit - rows.size * line - (rows.size - 1) * between * unit
+        rows.forEach { row ->
+            val floor = top + tall(row) * unit + line / 2
+            drawLine(faint, Offset(0f, floor), Offset(size.width, floor), strokeWidth = line)
+            var at = 0f
+            row.forEach { sign ->
+                val (behind, ahead) = sign.reach()
+                val ankle = at - behind * unit
+                val color = when (marks.getOrElse(index) { Mark.WAITING }) {
+                    Mark.SEEN -> tones.onField
+                    Mark.MISSED -> tones.signal
+                    Mark.WAITING -> faint
+                }
+                sign(
+                    sign,
+                    { spot ->
+                        val x = ankle + spot.x * unit
+                        Offset(if (mirrored) size.width - x else x, floor - line / 2 - (spot.y + FLOOR) * unit)
+                    },
+                    unit, color,
+                )
+                at += (ahead - behind + gap) * unit
+                index++
             }
-            pictogram(
-                figure,
-                { spot ->
-                    val x = ankle + spot.x * unit
-                    Offset(if (mirrored) size.width - x else x, floor - line / 2 - (spot.y + FLOOR) * unit)
-                },
-                unit, color,
-            )
-            at += (ahead - behind + gap) * unit
+            top = floor + line / 2 + between * unit
         }
     }
 }

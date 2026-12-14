@@ -14,6 +14,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -27,6 +28,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.rakaat.R
 import app.rakaat.camera.Live
 import app.rakaat.data.Store
+import app.rakaat.pose.Model
 
 /** The app's three screens and the way between them: the first page, counting, and a prayer looked back at. */
 @Composable
@@ -42,6 +44,9 @@ fun App() {
         Live.begin()
         counting = true
     }
+    // What reads the camera's pictures is fetched as soon as the app is first opened, so it
+    // is usually there by the time a prayer is to be counted.
+    LaunchedEffect(Unit) { Model.prepare(context) }
     val askCamera = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         if (granted) begin() else refused = true
     }

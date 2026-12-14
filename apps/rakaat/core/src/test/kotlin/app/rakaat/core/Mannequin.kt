@@ -261,8 +261,11 @@ class Film(private val facing: Int = 1, private val shake: Float = 0f, private v
 
     fun stand() = to(Mannequin.standing, 1500)
 
-    /** Sitting for the tashahhud. */
+    /** Sitting for a few seconds. */
     fun sit() = to(Mannequin.sitting, 700).hold(4000)
+
+    /** Sitting for as long as a tashahhud takes. */
+    fun tashahhud() = to(Mannequin.sitting, 700).hold(8000)
 
     /** The hands up for the takbir and down again. */
     fun takbir() = to(Mannequin.takbir, 400).hold(300).to(Mannequin.standing, 400)

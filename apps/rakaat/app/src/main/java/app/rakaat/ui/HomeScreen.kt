@@ -33,7 +33,6 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import app.rakaat.R
-import app.rakaat.core.faults
 import app.rakaat.data.Prayer
 
 /**
@@ -84,7 +83,7 @@ internal fun HomeScreen(prayers: List<Prayer>, onStart: () -> Unit, onOpen: (Pra
                     Text(stringResource(R.string.earlier_empty), style = MaterialTheme.typography.bodyMedium, color = quiet)
                 }
                 prayers.forEach { prayer ->
-                    val faults = prayer.rakaat.faults()
+                    val faults = prayer.faults
                     Row(
                         Modifier.fillMaxWidth().clickable { onOpen(prayer) }.padding(vertical = 12.dp),
                         verticalAlignment = Alignment.CenterVertically,

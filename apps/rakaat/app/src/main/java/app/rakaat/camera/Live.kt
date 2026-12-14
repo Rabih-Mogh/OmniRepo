@@ -8,7 +8,8 @@ import app.rakaat.core.Posture
 import app.rakaat.core.Session
 import app.rakaat.core.Steps
 import app.rakaat.core.body
-import app.rakaat.core.missed
+import app.rakaat.core.Limits
+import app.rakaat.core.shortfalls
 import app.rakaat.data.Prayer
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -21,9 +22,12 @@ import kotlinx.coroutines.flow.asStateFlow
 object Live {
     /** What the screen shows of it. */
     data class View(
+        /** Whether the count is on the screen: a prayer is being made, or one has ended and the next hasn't begun. */
         val counting: Boolean = false,
         val hint: Hint = Hint.NOBODY,
         val ready: Float = 0f,
+        /** Whether all is ready and the takbir is what is waited for. */
+        val poised: Boolean = false,
         /** The rakaat of the prayer being made, or of the one just ended while the next hasn't begun. */
         val count: Int = 0,
         val posture: Posture = Posture.STANDING,
@@ -32,6 +36,12 @@ object Live {
         val steps: Steps = Steps(),
         /** The same of the last rakaa finished, as it ended. Null before the first. */
         val finished: Steps? = null,
+        /** Whether the prayer's opening takbir was seen. */
+        val takbir: Boolean = false,
+        /** Whether the body has sat, since the last rakaa finished, for as long as a tashahhud takes. */
+        val tashahhud: Boolean = false,
+        /** Whether the prayer on the screen ended with its salam. */
+        val salam: Boolean = false,
         /** The last rakaa finished in this prayer that was short of something: its number and what. */
         val shortRakaa: Int = 0,
         val short: List<Check> = emptyList(),
@@ -43,6 +53,8 @@ object Live {
         val elapsedMs: Long? = null,
         /** The last picture as it was read, to draw the body over the camera's view. */
         val pose: Pose? = null,
+        /** Whether a prayer has ended and nobody has been in view for a while since: counting is over. */
+        val left: Boolean = false,
     )
 
     private val _view = MutableStateFlow(View())
@@ -70,26 +82,34 @@ object Live {
             clockAt = System.currentTimeMillis()
         }
         session.see(at, pose)
-        val tracker = session.tracker
+        // The prayer being made, from its takbir on.
+        val tracker = session.tracker?.takeIf { it.active }
         val body = pose?.body()
         // After a salam the prayer it ended stays on the screen until the next one begins.
-        val last = session.ended.lastOrNull()?.takeIf { tracker?.active == false }
-        val short = tracker?.rakaat?.withIndex()?.lastOrNull { it.value.missed().isNotEmpty() }
+        val last = session.ended.lastOrNull()?.takeIf { tracker == null }
+        val rakaat = last?.rakaat ?: tracker?.rakaat.orEmpty()
+        val steps = tracker?.steps ?: Steps()
+        val short = if (tracker == null) null else shortfalls(rakaat, more = steps.stood).lastOrNull()
         _view.value = View(
-            counting = session.counting,
+            counting = tracker != null || last != null,
             hint = session.hint,
             ready = session.ready,
+            poised = session.poised && last == null,
             count = last?.rakaat?.size ?: tracker?.count ?: 0,
             posture = tracker?.posture ?: Posture.STANDING,
             seeing = body != null,
-            steps = if (last != null) Steps() else tracker?.steps ?: Steps(),
-            finished = (last?.rakaat ?: tracker?.rakaat)?.lastOrNull()?.let { Steps(it.ruku != null, it.sujud.size, it.sat) },
-            shortRakaa = if (last != null || short == null) 0 else short.index + 1,
-            short = if (last != null || short == null) emptyList() else short.value.missed(),
+            steps = steps,
+            finished = rakaat.lastOrNull()?.let { Steps(it.ruku != null, it.sujud.size, it.sat, stood = true, rose = it.rose) },
+            takbir = last?.takbir ?: (tracker?.takbirAt != null),
+            tashahhud = (rakaat.lastOrNull()?.restMs ?: 0) >= Limits.TASHAHHUD_MS,
+            salam = last?.salam == true,
+            shortRakaa = short?.first ?: 0,
+            short = short?.second.orEmpty(),
             endedMs = last?.let { it.to - it.from },
             ended = session.ended.size,
-            elapsedMs = if (last != null) null else tracker?.takeIf { it.active }?.let { (at - it.from).coerceAtLeast(0) },
+            elapsedMs = tracker?.let { (at - it.from).coerceAtLeast(0) },
             pose = pose?.takeIf { body != null },
+            left = session.left,
         )
     }
 
