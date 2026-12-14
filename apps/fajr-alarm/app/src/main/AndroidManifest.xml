@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
 
     <!-- Exact alarms: auto-granted USE_EXACT_ALARM on 13+, SCHEDULE_EXACT_ALARM on 12/12L. -->
     <uses-permission android:name="android.permission.USE_EXACT_ALARM" />
@@ -115,6 +116,15 @@
                 android:name="android.appwidget.provider"
                 android:resource="@xml/widget_times_info" />
         </receiver>
+
+        <!-- Answers "whose prayer time is this moment in?" for the maker's other apps (Rakaat names the
+             prayers it counts by it). Open to be asked, but it answers only an app signed with this
+             app's own certificate, which it checks itself; nothing can be written through it. -->
+        <provider
+            android:name=".data.TimesProvider"
+            android:authorities="app.fajralarm.times"
+            android:exported="true"
+            tools:ignore="ExportedContentProvider" />
 
         <!-- Keeps an update downloading, with its progress in a notification, while the app isn't on screen. -->
         <service

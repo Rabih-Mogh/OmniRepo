@@ -257,6 +257,8 @@ The widget is also marked as allowed on the lock screen for the devices whose An
 
 None of this adds a library: the widgets and notifications use what Android has built in. The app's size is still set almost entirely by the sink detector (about 10 MB as published in 1.51).
 
+**Asked by another app.** Rakaat names each prayer it counts by the time it was said, and asks Prayer Times for that and doesn't work the times out by a place and a method of its own. `content://app.fajralarm.times/at/<epoch millis>` answers with one row where a prayer's time holds that moment, by the settings and the place as they are when it is asked: `prayer`, the name of the time (`FAJR`, `DUHA`, `DHUHR`, `ASR`, `MAGHRIB`, `ISHA`, `LAST_THIRD`), and `start` and `end` in epoch milliseconds, the time running from the first up to and not including the second. Any moment can be asked about, a day months back as well as today. A prayer's time here is the whole of it: a point chosen inside Asr's or Isha's time, the end of the preferred time say, doesn't end it, since a prayer said after that point is still Asr or Isha; only the choice that takes midnight as the end of Isha's time itself does. In the last third of the night, where Isha's time and the night prayer's both hold the moment, Isha is given. There is no row from sunrise to Duha, in the ten minutes kept clear before Dhuhr, after an Isha that ends at midnight until the last third, with no place set, or for an address that isn't one of these, and nothing is thrown. The times give away roughly where the phone is, so only an app signed with the same certificate as Prayer Times is answered, and any other gets no row; the app checks that itself and doesn't declare a permission for it, which an app installed before Prayer Times would never be given. Nothing can be written through it. Not tried between two apps on a phone yet.
+
 ## Dar al-Fatwa, Lebanon
 
 The **Dar al-Fatwa, Lebanon** method follows Lebanon's official Sunni timetable, and is the one the app starts with. It is worked out from the sun for your own coordinates, with nothing downloaded, so it holds for any place in Lebanon and works offline.
@@ -278,7 +280,7 @@ fajr-alarm/
 ├── core/   Pure Kotlin/JVM: prayer-time astronomy, alarm planning, the year's rows, sink check logic (unit-tested)
 └── app/    Android app (Kotlin, Jetpack Compose, Material 3)
     ├── alarm/  AlarmScheduler (AlarmManager.setAlarmClock), receivers, ringing service
-    ├── data/   SharedPreferences settings, one-shot location
+    ├── data/   SharedPreferences settings, one-shot location, the times another app can ask for
     ├── prayer/ The wake-up at each time of the day, its notification, the lock screen notification
     ├── widget/ The home screen widget
     ├── detect/ On-phone sink detector (LiteRT + bundled model in assets/)
