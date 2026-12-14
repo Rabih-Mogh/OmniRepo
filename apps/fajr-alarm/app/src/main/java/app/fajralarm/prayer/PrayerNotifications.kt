@@ -21,9 +21,11 @@ import app.fajralarm.ui.PrayerAlertActivity
 import app.fajralarm.ui.alertText
 import app.fajralarm.ui.clockTime
 import app.fajralarm.ui.countdown
+import app.fajralarm.ui.endingIcon
 import app.fajralarm.ui.icon
 import app.fajralarm.ui.plain
 import app.fajralarm.ui.reminder
+import app.fajralarm.ui.startingIcon
 import app.fajralarm.ui.label
 import java.time.ZonedDateTime
 
@@ -101,7 +103,9 @@ object PrayerNotifications {
             AlertSound.SILENT -> FajrAlarmApp.CHANNEL_PRAYER_SILENT
         }
         val n = NotificationCompat.Builder(context, channel)
-            .setSmallIcon(notice.moment.prayer.icon)
+            // The time's icon inside a ring, so the status bar says which way the reminder looks:
+            // dotted before the time starts, drawn nearly round before it ends.
+            .setSmallIcon(if (ending) notice.moment.prayer.endingIcon else notice.moment.prayer.startingIcon)
             .setColor(accent(context))
             .setContentTitle(
                 context.getString(

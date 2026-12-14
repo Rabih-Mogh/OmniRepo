@@ -130,6 +130,39 @@ val PrayerTime.icon: Int
         PrayerTime.LAST_THIRD -> R.drawable.ic_prayer_qiyam
     }
 
+/** The same picture inside a ring of dots, none of it drawn yet: a time that is about to start. */
+@get:DrawableRes
+val PrayerTime.startingIcon: Int
+    get() = when (this) {
+        PrayerTime.IMSAK -> R.drawable.ic_time_imsak_starting
+        PrayerTime.SUNRISE -> R.drawable.ic_time_shuruq_starting
+        PrayerTime.MIDNIGHT -> R.drawable.ic_time_midnight_starting
+        PrayerTime.FAJR -> R.drawable.ic_prayer_fajr_starting
+        PrayerTime.DUHA -> R.drawable.ic_prayer_duha_starting
+        PrayerTime.DHUHR -> R.drawable.ic_prayer_dhuhr_starting
+        PrayerTime.ASR -> R.drawable.ic_prayer_asr_starting
+        PrayerTime.MAGHRIB -> R.drawable.ic_prayer_maghrib_starting
+        PrayerTime.ISHA -> R.drawable.ic_prayer_isha_starting
+        PrayerTime.LAST_THIRD -> R.drawable.ic_prayer_qiyam_starting
+    }
+
+/**
+ * The same picture inside a ring drawn most of the way round: a prayer whose time is about
+ * to run out. Imsak, sunrise and midnight are moments with no end and keep their own icon.
+ */
+@get:DrawableRes
+val PrayerTime.endingIcon: Int
+    get() = when (this) {
+        PrayerTime.IMSAK, PrayerTime.SUNRISE, PrayerTime.MIDNIGHT -> icon
+        PrayerTime.FAJR -> R.drawable.ic_prayer_fajr_ending
+        PrayerTime.DUHA -> R.drawable.ic_prayer_duha_ending
+        PrayerTime.DHUHR -> R.drawable.ic_prayer_dhuhr_ending
+        PrayerTime.ASR -> R.drawable.ic_prayer_asr_ending
+        PrayerTime.MAGHRIB -> R.drawable.ic_prayer_maghrib_ending
+        PrayerTime.ISHA -> R.drawable.ic_prayer_isha_ending
+        PrayerTime.LAST_THIRD -> R.drawable.ic_prayer_qiyam_ending
+    }
+
 @get:StringRes
 val MoonPhaseName.label: Int
     get() = when (this) {

@@ -1,17 +1,17 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Midnight: half the night gone. White, to be tinted where it is shown. -->
+<!-- Midnight: half the night gone. Drawn large, with its weight in the middle of the square, so the disc stands a little to the side of its empty half. White, to be tinted where it is shown. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="24dp"
     android:height="24dp"
     android:viewportWidth="24"
     android:viewportHeight="24">
     <path
-        android:pathData="M4.4,12 a7.6,7.6 0 1,0 15.2,0 a7.6,7.6 0 1,0 -15.2,0 Z"
+        android:pathData="M4.3,12 a8.9,8.9 0 1,0 17.8,0 a8.9,8.9 0 1,0 -17.8,0 Z"
         android:strokeColor="#FFFFFFFF"
         android:strokeLineCap="round"
         android:strokeLineJoin="round"
         android:strokeWidth="2" />
     <path
         android:fillColor="#FFFFFFFF"
-        android:pathData="M12,4.4 A7.6,7.6 0 0 0 12,19.6 Z" />
+        android:pathData="M13.2,3.1 A8.9,8.9 0 0 0 13.2,20.9 Z" />
 </vector>
