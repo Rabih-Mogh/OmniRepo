@@ -32,9 +32,10 @@ and watched from every side, not on video of a person; see
   the part of the prayer you are in, large and in the middle with its name under it, the
   part before it small on one side, and the part that comes next small and faint on the
   other. As you move on, the row steps along by one. A part is one of nine: the takbir
-  with a hand raised, the standing, the ruku, the rising from it with an arrow up, a
-  sujud, the sitting, the second sujud, the tashahhud with a finger pointing, and the
-  salam with the head turning. Only the parts that belong where you are in the prayer
+  with a hand raised, the standing with a speech bubble at the head for the Fatiha, the
+  ruku, the rising from it with an arrow up, a sujud, the sitting, the second sujud, the
+  tashahhud with a speech bubble and a finger pointing, and the salam with the head
+  turning. Only the parts that belong where you are in the prayer
   are shown: the takbir before the first standing and not again, the tashahhud after the
   second rakaa and after the last, and the salam once you sit for the last tashahhud.
   Beside the Finish button is how long the prayer has run. Amber is kept for what needs
@@ -189,19 +190,27 @@ phone that can't give its lean or its lens is taken to stand at hip height.
 - A bow has to last 0.6 seconds to be a ruku, and a full second when you go straight
   down from it to sujud, because the body leans like that on the way down anyway.
 - Rising from a sujud and going straight back down is two sujud with nothing sat between.
-- The **takbir** is the first time a hand is at shoulder height or above while you
-  stand, before the first ruku. It is where the prayer begins: nothing is counted or
-  timed before it. Raising the hands later in the prayer changes nothing. A prayer whose
-  takbir wasn't seen begins at its first ruku instead, and says the takbir wasn't seen.
+- The **takbir** is the first time both hands are at shoulder height or above while you
+  stand, before the first ruku, and stay there for a quarter of a second: up in three
+  pictures or more, the wrists above the elbows. One hand at the face is not it, and nor
+  is a picture or two misread while you get into place. Where only one hand can be read,
+  as from the side, that one is gone by. It is where the prayer begins: nothing is
+  counted or timed before it. Raising the hands later in the prayer changes nothing. A
+  prayer whose takbir wasn't seen begins at its first ruku instead, and says the takbir
+  wasn't seen.
 - The **standing** of a rakaa is timed from the takbir, or from standing up into the
   rakaa, to its ruku. The **rising** is how long you stood still between the ruku and
   the first sujud, and the **sitting** how long you sat still between the two sujud.
 - A **tashahhud** is a sitting of five seconds or more after a rakaa's second sujud. The
   first is looked for after the second rakaa, once the prayer goes on to a third; the
   last after the final rakaa.
-- The **salam** is the head turning twice, by 35° or more each time, in a sitting that
-  follows a rakaa and has lasted four seconds. One turn alone is not taken as the salam.
-  The prayer ends at the second turn.
+- The **salam** is the head turning to one side and then the other, in a sitting that
+  follows a rakaa and has lasted four seconds. One of the two turns has to be by 30° or
+  more; the other may be as little as 18°, since a camera in front reads one side's turn
+  smaller than the other's as often as not. Two turns of 30° to the same side are taken
+  as well. The turns are measured from where the head has rested through the sitting,
+  not from any one picture, and a sitting read as nothing for a moment is still the same
+  sitting. One turn alone is not taken as the salam. The prayer ends at the second turn.
 - Where you stand is taken in again each time you stand ready and nothing has begun, so
   stepping nearer or further before the takbir doesn't throw the measuring off.
 
@@ -301,6 +310,12 @@ Tested on the JVM, with no phone:
   stand-up from one sujud still coming out a sujud short, a moment out of sight adding
   none, sitting down before a prayer not being taken for one, and a sujud read in only
   one picture of three;
+- the takbir not being taken from one hand up at the head, from a picture or two read as
+  hands up, or from a picture misread while getting into place, and still being taken
+  when the hands are read up in two pictures of three;
+- the salam from a wide turn one way and a slight one the other, in either order, two
+  slight turns and a wide one with a glance the same way not being it, a sitting read as
+  nothing for a moment keeping its salam, and a head that rests to one side;
 - which three figures the counting page shows at each point of two, three and four
   rakaat: the takbir only before the first standing, the tashahhud and the salam only
   where they belong, a missed part in amber;
@@ -351,8 +366,9 @@ without a crash, with nobody in view.
 Not tested: **the models' reading of a real person**. Nobody has been watched praying in
 front of the phone from these chats, so the takbir, the sujud and the salam on a real
 body are unseen, and so is how fast the pictures are read with a body in view. The rules
-for a sujud the camera lost are reasoned from the order of the prayer, not measured on
-one (see [Recording what the models saw](#recording-what-the-models-saw)). The asking
+for a sujud the camera lost, and the limits for the takbir and the salam, are reasoned
+from reports of what went wrong on a phone and from the order of the prayer, not measured
+on one (see [Recording what the models saw](#recording-what-the-models-saw)). The asking
 of Prayer Times has run only against a stand-in on this machine, not between the two
 apps on a phone. Nor the models' guess at depth, which the app leans on from the front and the back and which the
 figure in the tests gets exactly right. Nor the reading of the phone's lean from its
