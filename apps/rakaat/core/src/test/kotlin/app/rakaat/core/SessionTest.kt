@@ -232,4 +232,17 @@ class SessionTest {
         assertTrue(prayer.takbir)
         assertEquals(raised, prayer.from)
     }
+
+    @Test
+    fun `a picture misread as hands up while getting into place begins nothing`() {
+        val session = Session()
+        var at = 0L
+        repeat(100) {
+            session.see(at, if (it == 10 || it == 30 || it == 70) Mannequin.pose(Mannequin.takbir) else standing)
+            at += 50
+        }
+        assertTrue(session.poised)
+        assertFalse(session.counting)
+        assertNull(session.tracker!!.takbirAt)
+    }
 }

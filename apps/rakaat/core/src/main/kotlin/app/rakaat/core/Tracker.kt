@@ -1,8 +1,11 @@
 package app.rakaat.core
 
 import kotlin.math.abs
+import kotlin.math.atan2
+import kotlin.math.cos
 import kotlin.math.min
 import kotlin.math.sign
+import kotlin.math.sin
 
 /**
  * Follows one prayer a picture at a time: its opening takbir, its rakaat, and its salam.
@@ -109,8 +112,11 @@ class Tracker(val stance: Stance, standing: Boolean = true, takbir: Long? = null
     private var firstAt = -1L
     private var lastSeen = 0L
     private var beganAt: Long? = null
-    private var raisedSince = -1L
+    private val raise = Raise()
     private val turns = Turns()
+
+    /** When the sitting the body is in began, a moment of something else in the middle of it not counted. */
+    private var satSince = 0L
 
     /** The next picture: when it was taken, in milliseconds, and the body in it, or null when none could be read. */
     fun feed(at: Long, body: Body?) {
@@ -118,7 +124,7 @@ class Tracker(val stance: Stance, standing: Boolean = true, takbir: Long? = null
         if (firstAt < 0) firstAt = at
         if (body == null) {
             seeing = false
-            raisedSince = -1
+            raise.see(at, false)
             if (at - lastSeen > LOST_MS) {
                 away.clear()
                 waiting.clear()
@@ -158,7 +164,7 @@ class Tracker(val stance: Stance, standing: Boolean = true, takbir: Long? = null
             return
         }
 
-        raisedSince = -1
+        raise.see(at, false)
         away += sample
         // A picture read as nothing in particular, in the middle of a position being taken
         // up, doesn't start its wait again: a folded body is read as one thing and then
@@ -198,18 +204,14 @@ class Tracker(val stance: Stance, standing: Boolean = true, takbir: Long? = null
     private fun gestures(sample: Sample, current: Span) {
         val at = sample.at
         if (current.posture == Posture.STANDING && takbirAt == null && count == 0 && draft.stood && !draft.hasRuku) {
-            if (!sample.body.raised) {
-                raisedSince = -1
-            } else {
-                if (raisedSince < 0) raisedSince = at
-                if (at - raisedSince >= TAKBIR_MS) takbirAt = raisedSince
-            }
+            raise.see(at, sample.body.raised)?.let { takbirAt = it }
         }
-        // Only in a sitting that has lasted: the one between the two sujud is over sooner.
-        val prayed = count > 0 || (draft.stood && draft.hasRuku && draft.sujud == 1)
-        if (current.posture == Posture.SITTING && prayed && at - current.start >= SIT_MS) {
+        if (current.posture == Posture.SITTING) {
             val look = sample.body.look ?: return
-            turns.see(at, look)?.let { salamAt = it }
+            // A turn is the salam only in a sitting that has lasted: the one between the two
+            // sujud is over sooner. Until then the pictures say where the head rests.
+            val prayed = count > 0 || (draft.stood && draft.hasRuku && draft.sujud == 1)
+            turns.see(at, look, armed = prayed && at - satSince >= SIT_MS)?.let { salamAt = it }
         }
     }
 
@@ -218,8 +220,14 @@ class Tracker(val stance: Stance, standing: Boolean = true, takbir: Long? = null
         val start = samples.first().at
         // Asked before the position being left is run on to here: what it ran to is what tells.
         val hidden = unread(next, start)
+        // Sitting, a moment read as nothing in particular, and sitting again is one sitting.
+        val resumed = next == Posture.SITTING && !hidden &&
+            settled()?.let { it.posture == Posture.SITTING && start - it.end <= RESUME_MS } == true
         if (!hidden) span?.end = start
-        turns.reset()
+        if (next != Posture.MOVING && !resumed) {
+            turns.reset()
+            if (next == Posture.SITTING) satSince = start
+        }
         // The second sujud has just ended: that rakaa is whole.
         if (draft.counted) seal()
         if (hidden) {
@@ -448,48 +456,142 @@ class Tracker(val stance: Stance, standing: Boolean = true, takbir: Long? = null
     }
 
     /**
-     * The head turning to one side and then the other, each time by [TURN] or more from
-     * where it rests in the sitting.
+     * The head turning to one side and then the other from where it rests in the sitting.
+     * One of the two turns has to be by [TURN] or more; the other, to the other side, may
+     * be as little as [TURN_BACK], since a camera in front reads one side's turn smaller
+     * than the other's as often as not. Two turns of [TURN] to the same side are taken as
+     * well.
+     *
+     * Where the head rests is the middle of where it has been seen facing through the
+     * sitting, not any one picture, so one misread picture at the start doesn't leave
+     * every turn measured from the wrong place.
      */
     private class Turns {
-        private var rest: Float? = null
+        private class Turn(val side: Int, val wide: Boolean, val at: Long)
+
+        // Where the head rests, as the sum of the directions it has been seen facing.
+        private var across = 0.0
+        private var along = 0.0
         private var side = 0
         private var since = -1L
-        private var taken = false
-        private var firstAt = -1L
+        private var wide = false
+        private var held = false
+        private var before: Turn? = null
 
         fun reset() {
-            rest = null
+            across = 0.0
+            along = 0.0
             side = 0
             since = -1
-            taken = false
-            firstAt = -1
+            wide = false
+            held = false
+            before = null
         }
 
-        /** The next picture. Gives when the second turn was made, once it has been. */
-        fun see(at: Long, look: Float): Long? {
-            val rest = rest ?: look.also { this.rest = it }
+        /**
+         * The next picture. Gives when the second turn was made, once it has been.
+         *
+         * @param armed whether a turn would be the salam yet; until then the pictures only
+         *   say where the head rests
+         */
+        fun see(at: Long, look: Float, armed: Boolean): Long? {
+            val angle = Math.toRadians(look.toDouble())
+            if (across == 0.0 && along == 0.0) learn(angle, keep = 0.0)
+            val rest = degrees(atan2(across, along).toFloat())
             // The shorter way round from where the head rests.
             val off = ((look - rest + 540f) % 360f) - 180f
-            val now = if (abs(off) >= TURN) sign(off).toInt() else 0
+            val far = abs(off)
+            if (!armed) {
+                learn(angle)
+                return null
+            }
+            val now = if (far >= TURN_BACK) sign(off).toInt() else 0
             if (now == 0) {
-                if (abs(off) < TURN / 2) {
-                    // Facing forward: this is where the head rests, which may drift.
-                    side = 0
-                    this.rest = rest + 0.05f * off
+                if (far < TURN_BACK / 2) {
+                    // Facing forward again: the turn is over, and this is where the head rests, which may drift.
+                    close()
+                    learn(angle)
                 }
                 return null
             }
             if (now != side) {
+                close()
                 side = now
                 since = at
-                taken = false
             }
-            if (taken || at - since < TURN_MS) return null
-            taken = true
-            if (firstAt >= 0 && since - firstAt <= SALAM_MS) return at
-            firstAt = since
-            return null
+            if (far >= TURN) wide = true
+            if (at - since > STUCK_MS) {
+                // Nobody holds a turn of the salam this long: it is how the head rests now.
+                learn(angle, keep = 0.0)
+                side = 0
+                wide = false
+                held = false
+                before = null
+                return null
+            }
+            if (at - since < TURN_MS) return null
+            held = true
+            val first = before ?: return null
+            if (since - first.at > SALAM_MS) return null
+            val made = if (first.side != side) first.wide || wide else first.wide && wide
+            return if (made) at else null
+        }
+
+        private fun learn(angle: Double, keep: Double = KEEP) {
+            across = keep * across + sin(angle)
+            along = keep * along + cos(angle)
+        }
+
+        /** The turn the head was in is over. A wide one isn't forgotten for a slight one after it. */
+        private fun close() {
+            val last = before
+            if (side != 0 && held && (wide || last == null || !last.wide || since - last.at > SALAM_MS)) {
+                before = Turn(side, wide, since)
+            }
+            side = 0
+            wide = false
+            held = false
+        }
+
+        private companion object {
+            /** How much of where the head rested is kept with each new picture of it. */
+            const val KEEP = 0.97
+        }
+    }
+
+    /**
+     * The hands held up. One picture of them up is not the takbir: they have to be up in
+     * [PICTURES] pictures over [TAKBIR_MS], with no more than [GAP_MS] between two of them.
+     */
+    internal class Raise {
+        private var since = -1L
+        private var last = -1L
+        private var seen = 0
+
+        /** Whether the hands are up now, long enough or not. */
+        val begun: Boolean get() = since >= 0
+
+        fun reset() {
+            since = -1
+            last = -1
+            seen = 0
+        }
+
+        /** The next picture. Gives when the hands went up, once they have stayed up long enough. */
+        fun see(at: Long, raised: Boolean): Long? {
+            if (!raised) {
+                if (since >= 0 && at - last > GAP_MS) reset()
+                return null
+            }
+            if (since < 0) since = at
+            last = at
+            seen++
+            return since.takeIf { seen >= PICTURES && at - it >= TAKBIR_MS }
+        }
+
+        private companion object {
+            const val PICTURES = 3
+            const val GAP_MS = 200L
         }
     }
 
@@ -521,14 +623,23 @@ class Tracker(val stance: Stance, standing: Boolean = true, takbir: Long? = null
         /** The shortest bow that is a ruku when the body goes straight down from it to sujud. */
         const val DOWN_MS = 1000L
 
-        /** How long a hand has to stay up to be the takbir. */
-        const val TAKBIR_MS = 150L
+        /** How long the hands have to stay up to be the takbir. */
+        const val TAKBIR_MS = 250L
+
+        /** The longest a sitting may be read as nothing in particular and still be the same sitting. */
+        const val RESUME_MS = 1500L
 
         /** How long the sitting has to have lasted before a turn of the head is the salam. */
         const val SIT_MS = 4000L
 
-        /** How far the head has to turn from where it rests, in degrees. */
-        const val TURN = 35f
+        /** How far the head has to turn from where it rests, in degrees, in one of the salam's two turns. */
+        const val TURN = 30f
+
+        /** How far it has to turn in the other, to the other side. */
+        const val TURN_BACK = 18f
+
+        /** How long a turn may be held; longer, and it is where the head rests. */
+        const val STUCK_MS = 5000L
 
         /** How long the head has to stay turned. */
         const val TURN_MS = 200L

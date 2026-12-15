@@ -553,4 +553,89 @@ class TrackerTest {
         assertEquals(2, tracker.rakaat.single().sujud.size)
         assertTrue(tracker.rakaat.single().sat)
     }
+
+    /** The pictures from [from] on, read as [pose] instead. */
+    private fun Film.misread(from: Int, pose: Pose, every: Int = 1) = apply {
+        for (i in from until frames.size) if ((i - from) % every == 0) frames[i] = frames[i].first to pose
+    }
+
+    private val handsUp = Mannequin.pose(Mannequin.takbir)
+
+    @Test
+    fun `one hand up at the head is not the takbir`() {
+        val oneHand = Pose(handsUp.width, handsUp.height, handsUp.nose, handsUp.left, Mannequin.pose(Mannequin.standing).right)
+        val film = Film().hold(1000)
+        val from = film.frames.size
+        val tracker = film.hold(1000).misread(from, oneHand).rakaa().sit().play()
+        assertNull(tracker.takbirAt)
+        assertEquals(1, tracker.count)
+    }
+
+    @Test
+    fun `hands read up in a picture or two are not the takbir`() {
+        val film = Film().hold(1000)
+        val from = film.frames.size
+        // Two pictures in six, a little apart.
+        val tracker = film.hold(300).misread(from, handsUp, every = 3).rakaa().sit().play()
+        assertNull(tracker.takbirAt)
+    }
+
+    @Test
+    fun `hands up that are read in two pictures of three are still the takbir`() {
+        val film = Film().hold(1000)
+        val from = film.frames.size
+        film.takbir().hold(1000)
+        val tracker = film.misread(from + 2, Mannequin.pose(Mannequin.standing), every = 3).rakaa().sit().play()
+        // The hands were on their way up or down in some of what was left out, so it is the takbir a little late at most.
+        val takbir = assertNotNull(tracker.takbirAt)
+        assertTrue(takbir in 1000L..1700L, "takbir at $takbir")
+    }
+
+    /** From in front, a rakaa, a sitting, and the head turned [first] and then [second] degrees. */
+    private fun turned(first: Float, second: Float) = Film(camera = Camera(90f)).rakaa().sit().apply {
+        to(Mannequin.sitting.turned(first), 500).hold(600)
+        to(Mannequin.sitting.turned(second), 800).hold(600)
+        to(Mannequin.sitting, 500).hold(1000)
+    }.play()
+
+    @Test
+    fun `a wide turn one way and a slight one the other is the salam, whichever comes first`() {
+        assertNotNull(turned(-60f, 22f).salamAt)
+        assertNotNull(turned(-22f, 60f).salamAt)
+        assertNotNull(turned(60f, -22f).salamAt)
+    }
+
+    @Test
+    fun `two slight turns are not the salam, and nor is a wide one with a glance the same way`() {
+        assertNull(turned(-22f, 22f).salamAt, "slight both ways")
+        val glance = Film(camera = Camera(90f)).rakaa().sit().apply {
+            to(Mannequin.sitting.turned(-60f), 500).hold(600).to(Mannequin.sitting, 500).hold(500)
+            to(Mannequin.sitting.turned(-22f), 500).hold(600).to(Mannequin.sitting, 500).hold(1000)
+        }.play()
+        assertNull(glance.salamAt, "glance")
+    }
+
+    @Test
+    fun `a sitting read as nothing for a moment is the same sitting, and its salam is seen`() {
+        val between = Mannequin.sitting.toward(Mannequin.standing, 0.5f)
+        val tracker = Film(camera = Camera(90f)).rakaa().apply {
+            to(Mannequin.sitting, 700).hold(3000)
+            to(between, 50).hold(600).to(Mannequin.sitting, 50).hold(1500)
+        }.salam().play()
+        assertNotNull(tracker.salamAt)
+        assertEquals(1, tracker.count)
+    }
+
+    @Test
+    fun `a head held to one side is where it rests, not a turn held`() {
+        // Sat with the head a little to one side the whole time, then the salam from there.
+        val aside = Mannequin.sitting.turned(30f)
+        val tracker = Film(camera = Camera(90f)).rakaa().apply {
+            to(aside, 700).hold(8000)
+            to(aside.turned(-45f), 500).hold(600)
+            to(aside.turned(95f), 800).hold(600)
+            to(aside, 500).hold(1000)
+        }.play()
+        assertNotNull(tracker.salamAt)
+    }
 }

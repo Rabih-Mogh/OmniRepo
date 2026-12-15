@@ -44,6 +44,7 @@ class Session {
     private var goodSince = -1L
     private var badSince = -1L
     private var raisedAt: Long? = null
+    private val raise = Tracker.Raise()
     private val stances = mutableListOf<Stance>()
     private var now = 0L
     private var seenAt = 0L
@@ -83,6 +84,7 @@ class Session {
                 hint = if (found == Hint.GOOD) Hint.CUT_OFF else found
                 goodSince = -1
                 raisedAt = null
+                raise.reset()
                 stances.clear()
                 if (tracker == null) ready = 0f
             }
@@ -91,13 +93,15 @@ class Session {
         badSince = -1
         hint = Hint.GOOD
         if (goodSince < 0) goodSince = at
-        // A takbir made while still waiting is the prayer's all the same.
-        if (body.raised && raisedAt == null) raisedAt = at
+        // A takbir made while still waiting is the prayer's all the same. The hands have to
+        // stay up as long here as anywhere: one picture misread while getting into place is none.
+        val up = raise.see(at, body.raised)
+        if (raisedAt == null) raisedAt = up
         stances += standing
         if (tracker == null) ready = ((at - goodSince) / READY_MS.toFloat()).coerceIn(0f, 1f)
         if (at - goodSince < READY_MS) return
         // With a stance already taken and the hands on their way up, this is no time to take another.
-        if (tracker == null || raisedAt == null) {
+        if (tracker == null || (raisedAt == null && !raise.begun)) {
             val taken = Stance(
                 ground = middle(stances.map { it.ground }),
                 hip = middle(stances.map { it.hip }),
@@ -122,6 +126,7 @@ class Session {
         goodSince = -1
         badSince = -1
         raisedAt = null
+        raise.reset()
         stances.clear()
     }
 

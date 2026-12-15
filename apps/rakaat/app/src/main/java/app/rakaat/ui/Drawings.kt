@@ -88,10 +88,12 @@ internal object Positions {
 }
 
 /**
- * The parts of a prayer, each with a pictogram of its own. Three of them are a position
- * with a mark beside it, since the position alone doesn't tell them apart: the rising
- * from ruku is standing with an arrow up, the tashahhud is sitting with a finger
- * pointing, and the salam is sitting with the head's two turns either side of it.
+ * The parts of a prayer, each with a pictogram of its own. Four of them are a position
+ * with a mark beside it, since the position alone doesn't tell them apart: the standing
+ * is where the Fatiha is said and the tashahhud is said sitting, so each has a speech
+ * bubble at the head, the tashahhud with a finger pointing as well; the rising from ruku
+ * is standing with an arrow up; and the salam is sitting with the head's two turns
+ * either side of it.
  */
 internal enum class Sign { TAKBIR, QIYAM, RUKU, ITIDAL, SUJUD, JALSA, TASHAHHUD, SALAM }
 
@@ -107,7 +109,9 @@ private fun Sign.figure(): Figure = when (this) {
 private fun Sign.reach(): Pair<Float, Float> {
     val (behind, ahead) = figure().reach()
     return when (this) {
+        Sign.QIYAM -> behind to 1.6f
         Sign.ITIDAL -> behind to 1.16f
+        Sign.TASHAHHUD -> behind to 1.84f
         Sign.SALAM -> -0.56f to ahead
         else -> behind to ahead
     }
@@ -132,12 +136,42 @@ internal fun DrawScope.sign(sign: Sign, place: (Spot) -> Offset, unit: Float, co
         }
         drawPath(path, color, style = Stroke(width * unit, cap = StrokeCap.Round, join = StrokeJoin.Round))
     }
+    // What is said, as a speech bubble in front of the head: one shape, its tail toward the mouth.
+    fun bubble(left: Float, bottom: Float) {
+        val right = left + 0.88f
+        val top = bottom + 0.58f
+        val round = 0.2f
+        val path = Path()
+        fun move(x: Float, y: Float) = place(Spot(x, y)).let { path.moveTo(it.x, it.y) }
+        fun line(x: Float, y: Float) = place(Spot(x, y)).let { path.lineTo(it.x, it.y) }
+        fun corner(x: Float, y: Float, toX: Float, toY: Float) {
+            val at = place(Spot(x, y))
+            val to = place(Spot(toX, toY))
+            path.quadraticBezierTo(at.x, at.y, to.x, to.y)
+        }
+        move(left + round, top)
+        line(right - round, top)
+        corner(right, top, right, top - round)
+        line(right, bottom + round)
+        corner(right, bottom, right - round, bottom)
+        line(left + 0.5f, bottom)
+        line(left - 0.12f, bottom - 0.28f)
+        line(left, bottom + round)
+        line(left, top - round)
+        corner(left, top, left + round, top)
+        path.close()
+        drawPath(path, color)
+    }
     when (sign) {
+        Sign.QIYAM -> bubble(0.62f, 2.94f)
         Sign.ITIDAL -> {
             stroke(0.15f, Spot(0.82f, 1.45f), Spot(0.82f, 2.86f))
             stroke(0.15f, Spot(0.56f, 2.58f), Spot(0.82f, 2.86f), Spot(1.08f, 2.58f))
         }
-        Sign.TASHAHHUD -> stroke(0.13f, Spot(0.8f, 0.56f), Spot(1.22f, 0.74f))
+        Sign.TASHAHHUD -> {
+            stroke(0.13f, Spot(0.8f, 0.56f), Spot(1.22f, 0.74f))
+            bubble(0.86f, 1.64f)
+        }
         Sign.SALAM -> {
             stroke(0.13f, Spot(-0.26f, 2.14f), Spot(-0.47f, 1.93f), Spot(-0.26f, 1.72f))
             stroke(0.13f, Spot(0.88f, 2.14f), Spot(1.09f, 1.93f), Spot(0.88f, 1.72f))
