@@ -22,17 +22,22 @@ enum class Completing { NONE, BEGUN, WHOLE }
 
 /**
  * Where the reader stands with one surah in this khatma: how many of its [verses] have been
- * [heard] and how many [said] to the phone, and whether it was [marked] completed by hand.
+ * [heard] and how many [said] to the phone, and whether it was marked by hand as recited
+ * ([marked]) or as listened to ([markedHeard]). The two marks are apart, as the hearing
+ * and the reciting are: one doesn't give the other.
  */
-class SurahProgress(val heard: Int = 0, val said: Int = 0, val verses: Int = 0, val marked: Boolean = false) {
-    /** The part of it heard, 0 to 1. */
-    val heardShare: Float get() = if (verses > 0) heard.toFloat() / verses else 0f
+class SurahProgress(val heard: Int = 0, val said: Int = 0, val verses: Int = 0, val marked: Boolean = false, val markedHeard: Boolean = false) {
+    /** The part of it heard, 0 to 1: all of it where it was marked listened to by hand. */
+    val heardShare: Float get() = if (markedHeard) 1f else if (verses > 0) heard.toFloat() / verses else 0f
 
-    /** The part of it said to the phone, 0 to 1: all of it where it was marked completed by hand. */
+    /** The part of it said to the phone, 0 to 1: all of it where it was marked recited by hand. */
     val saidShare: Float get() = if (marked) 1f else if (verses > 0) said.toFloat() / verses else 0f
 
-    /** Heard to its end. */
-    val heardWhole: Boolean get() = verses > 0 && heard >= verses
+    /** Heard to its end, or marked listened to by hand. */
+    val heardWhole: Boolean get() = markedHeard || (verses > 0 && heard >= verses)
+
+    /** Whether any of it has been heard, or it was marked listened to by hand. */
+    val heardAny: Boolean get() = markedHeard || heard > 0
 
     val completing: Completing get() = when {
         marked || (verses > 0 && said >= verses) -> Completing.WHOLE
@@ -41,7 +46,7 @@ class SurahProgress(val heard: Int = 0, val said: Int = 0, val verses: Int = 0, 
     }
 
     /** Whether anything at all has been done with it. */
-    val begun: Boolean get() = heard > 0 || completing != Completing.NONE
+    val begun: Boolean get() = heardAny || completing != Completing.NONE
 }
 
 /**
@@ -51,23 +56,26 @@ class SurahProgress(val heard: Int = 0, val said: Int = 0, val verses: Int = 0, 
  *
  * What is kept of each surah belongs to the khatma the reader is in, the [khatma]th, begun
  * on [begun] (null where it began before khatmas were kept): the verses [heard], the verses
- * [said] to the phone, and the surahs [marked] completed by hand. A new khatma clears the
- * three and puts the one left into [past]; the days, and so the run of them, are not touched.
+ * [said] to the phone, the surahs [marked] recited by hand and the surahs [markedHeard],
+ * marked listened to by hand. A new khatma clears the four and puts the one left into
+ * [past]; the days, and so the run of them, are not touched.
  */
 class Listening(
     val days: Map<LocalDate, Long> = emptyMap(), val heard: Map<Int, Set<Int>> = emptyMap(), val recited: Map<LocalDate, Recited> = emptyMap(),
     val said: Map<Int, Set<Int>> = emptyMap(), val marked: Set<Int> = emptySet(), val khatma: Int = 1, val begun: LocalDate? = null, val past: List<Khatma> = emptyList(),
+    val markedHeard: Set<Int> = emptySet(),
 ) {
 
     /** The same with what is given changed. */
     fun but(
         days: Map<LocalDate, Long> = this.days, heard: Map<Int, Set<Int>> = this.heard, recited: Map<LocalDate, Recited> = this.recited,
         said: Map<Int, Set<Int>> = this.said, marked: Set<Int> = this.marked, khatma: Int = this.khatma, begun: LocalDate? = this.begun, past: List<Khatma> = this.past,
-    ) = Listening(days, heard, recited, said, marked, khatma, begun, past)
+        markedHeard: Set<Int> = this.markedHeard,
+    ) = Listening(days, heard, recited, said, marked, khatma, begun, past, markedHeard)
 
     /** Where the reader stands with [surah]. */
     fun progress(surah: Int): SurahProgress =
-        SurahProgress(heard[surah]?.size ?: 0, said[surah]?.size ?: 0, SURAHS.getOrNull(surah - 1)?.verses ?: 0, surah in marked)
+        SurahProgress(heard[surah]?.size ?: 0, said[surah]?.size ?: 0, SURAHS.getOrNull(surah - 1)?.verses ?: 0, surah in marked, surah in markedHeard)
 
     /** The surahs completed, by number: every verse of each recited to the phone, or the surah marked by hand. */
     fun completed(): Set<Int> = marked + said.filter { (surah, verses) -> SURAHS.getOrNull(surah - 1)?.verses == verses.size }.keys
@@ -78,8 +86,11 @@ class Listening(
     /** The day the khatma began, as far as it is known: where it began before khatmas were kept, the first day anything was listened to or recited. */
     val khatmaBegun: LocalDate? get() = begun ?: (days.keys + recited.keys).minOrNull()?.takeIf { past.isEmpty() }
 
-    /** The surahs heard to their end, by number: every verse of each has been heard at least once. */
-    fun heardInFull(): Set<Int> = heard.filter { (surah, verses) -> SURAHS.getOrNull(surah - 1)?.verses == verses.size }.keys
+    /** The surahs heard to their end, by number: every verse of each has been heard at least once, or the surah was marked listened to by hand. */
+    fun heardInFull(): Set<Int> = markedHeard + heard.filter { (surah, verses) -> SURAHS.getOrNull(surah - 1)?.verses == verses.size }.keys
+
+    /** How many verses have been heard: every verse of a surah marked heard by hand, and those heard of the others. */
+    fun versesHeard(): Int = SURAHS.sumOf { if (it.number in markedHeard) it.verses else heard[it.number]?.size ?: 0 }
 
     /** Whether [day] counts towards the run of days: a minute of listening, or a verse recited. */
     fun counts(day: LocalDate): Boolean = (days[day] ?: 0L) >= A_MINUTE || (recited[day]?.verses ?: 0) > 0
@@ -196,7 +207,7 @@ class Stats(private val file: File, private val grew: () -> Unit = {}, private v
         grew()
     }
 
-    /** Marks [surah] completed by hand ([on]), for one read or recited away from the phone; or takes that mark off. */
+    /** Marks [surah] recited by hand ([on]), for one read or recited away from the phone; or takes that mark off. */
     @Synchronized
     fun markCompleted(surah: Int, on: Boolean) {
         if (surah !in 1..SURAHS.size) return
@@ -205,11 +216,20 @@ class Stats(private val file: File, private val grew: () -> Unit = {}, private v
         save()
     }
 
-    /** Clears what is kept of [surah] in this khatma: what was heard of it, what was said, and its mark by hand. */
+    /** Marks [surah] listened to by hand ([on]), for one heard away from the phone; or takes that mark off. It says nothing of reciting it. */
+    @Synchronized
+    fun markHeard(surah: Int, on: Boolean) {
+        if (surah !in 1..SURAHS.size) return
+        val now = _listening.value
+        _listening.value = now.but(markedHeard = if (on) now.markedHeard + surah else now.markedHeard - surah)
+        save()
+    }
+
+    /** Clears what is kept of [surah] in this khatma: what was heard of it, what was said, and its marks by hand. */
     @Synchronized
     fun clearSurah(surah: Int) {
         val now = _listening.value
-        _listening.value = now.but(heard = now.heard - surah, said = now.said - surah, marked = now.marked - surah)
+        _listening.value = now.but(heard = now.heard - surah, said = now.said - surah, marked = now.marked - surah, markedHeard = now.markedHeard - surah)
         save()
     }
 
@@ -222,7 +242,7 @@ class Stats(private val file: File, private val grew: () -> Unit = {}, private v
         val now = _listening.value
         val day = today()
         val closed = Khatma(now.khatma, now.khatmaBegun, day, now.heardInFull().size, now.completed().size)
-        _listening.value = now.but(heard = emptyMap(), said = emptyMap(), marked = emptySet(), khatma = now.khatma + 1, begun = day, past = now.past + closed)
+        _listening.value = now.but(heard = emptyMap(), said = emptyMap(), marked = emptySet(), khatma = now.khatma + 1, begun = day, past = now.past + closed, markedHeard = emptySet())
         save()
     }
 
@@ -234,6 +254,8 @@ class Stats(private val file: File, private val grew: () -> Unit = {}, private v
         // What 1.117 and earlier kept has none of these: it is the first khatma, begun before khatmas were kept.
         val said = json.optJSONObject("said")
         val marked = json.optJSONArray("marked")
+        // What 1.140 and earlier kept has no such marks: the one mark there was is the mark for reciting.
+        val markedHeard = json.optJSONArray("markedHeard")
         val past = json.optJSONArray("past")
         Listening(
             days.keys().asSequence().associate { LocalDate.parse(it) to days.getLong(it) },
@@ -249,6 +271,7 @@ class Stats(private val file: File, private val grew: () -> Unit = {}, private v
                     Khatma(one.getInt(0), one.getString(1).takeIf { it.isNotEmpty() }?.let(LocalDate::parse), LocalDate.parse(one.getString(2)), one.getInt(3), one.getInt(4))
                 }
             }.orEmpty(),
+            markedHeard?.let { all -> (0 until all.length()).map(all::getInt).toSet() }.orEmpty(),
         )
     } catch (_: Exception) {
         // One that can't be read: start counting afresh, but not by writing over it.
@@ -264,6 +287,7 @@ class Stats(private val file: File, private val grew: () -> Unit = {}, private v
             .put("recited", JSONObject().apply { for ((day, done) in now.recited) put(day.toString(), org.json.JSONArray().put(done.verses).put(done.sound)) })
             .put("said", JSONObject().apply { for ((surah, verses) in now.said) put(surah.toString(), written(verses)) })
             .put("marked", org.json.JSONArray(now.marked.sorted()))
+            .put("markedHeard", org.json.JSONArray(now.markedHeard.sorted()))
             .put("khatma", now.khatma)
             .put("begun", now.begun?.toString().orEmpty())
             .put("past", org.json.JSONArray().apply { for (one in now.past) put(org.json.JSONArray().put(one.number).put(one.from?.toString().orEmpty()).put(one.to.toString()).put(one.heard).put(one.completed)) })

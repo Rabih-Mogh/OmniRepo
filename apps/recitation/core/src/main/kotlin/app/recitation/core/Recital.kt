@@ -14,6 +14,12 @@ class Recital(surah: Int, verses: List<List<String>>, withOpening: Boolean = tru
     /** How many words each verse has. */
     private val verseSizes: IntArray = IntArray(verses.size) { verses[it].size }
 
+    /**
+     * For each word, where its last letter ends when that letter is merged into the next
+     * word's first (see [Phonemizer.mergedInto]); -1 for every other word.
+     */
+    private val mergedEnd: IntArray = verses.flatMap { verse -> verse.indices.map { Phonemizer.mergedInto(verse[it], verse.getOrNull(it + 1)) } }.toIntArray()
+
     init {
         val all = ArrayList<Phone>()
         val words = ArrayList<Int>()
@@ -203,6 +209,15 @@ class Recital(surah: Int, verses: List<List<String>>, withOpening: Boolean = tru
                         // A word that opens on a held consonant begins where the hold is let go.
                         first = if (phones[p].sound in HELD) maxOf(0, frameOfRow[released(p, row, starts, sounds, frameOfRow, heard)] * SoundColumns.FRAME_MS - LEAD_MS) else ms
                         firstOptional = phones[p].optional
+                        // Until then the hold is the word before's: where that word's last letter is merged
+                        // into this one's first (the ن of «مِن نِّعْمَةٍ»), it is that letter the hold is on, and
+                        // the light goes to it for as long as the hold lasts, rather than staying a letter behind.
+                        val before = if (word > 0) letters[word - 1] else null
+                        val merged = if (word > 0) mergedEnd[word - 1] else -1
+                        if (first > ms && merged >= 0 && before != null && before.isNotEmpty() && merged > before[before.size - 2]) {
+                            before += merged
+                            before += maxOf(ms, before[before.size - 2])
+                        }
                     } else if (second < 0) {
                         second = ms
                     }
@@ -445,8 +460,11 @@ class Timings(
     companion object {
         const val GOOD_ENOUGH = 0.65f
 
-        /** The way the words are placed now: 1 since a short word at the start of a passage said again stopped being missed. */
-        const val METHOD = 1
+        /**
+         * The way the words are placed now: 1 since a short word at the start of a passage said again stopped being missed;
+         * 2 since a letter merged into the next word is lit through the hold, and a short word said twice is found.
+         */
+        const val METHOD = 2
 
         /** [heardMs] when the whole recording has been listened to. */
         const val COMPLETE = -1

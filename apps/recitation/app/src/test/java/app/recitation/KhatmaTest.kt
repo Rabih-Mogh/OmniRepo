@@ -32,6 +32,7 @@ import app.recitation.ui.SavedStats
 import app.recitation.ui.StatsTab
 import app.recitation.ui.StatusActions
 import app.recitation.ui.SurahFilter
+import app.recitation.ui.verses
 import com.github.takahirom.roborazzi.captureRoboImage
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -80,11 +81,51 @@ class KhatmaTest {
         now = stats.listening.value
         assertEquals(setOf(18, 112), now.completed())
         assertTrue(now.progress(18).marked && now.progress(18).completing == Completing.WHOLE && now.progress(18).begun)
+        // The mark is the reciting's alone: it closes the inner ring and turns no petal gold.
+        assertTrue(!now.progress(18).heardAny && now.progress(18).heardShare == 0f && 18 !in now.heardInFull())
         stats.markCompleted(18, false)
         assertEquals(setOf(112), stats.listening.value.completed())
         // There is no surah 200.
         stats.markCompleted(200, true)
         assertEquals(setOf(112), stats.listening.value.completed())
+    }
+
+    @Test
+    fun aSurahListenedToAwayFromThePhoneIsMarkedHeardByHandWhichSaysNothingOfRecitingIt() {
+        val file = File(folder.root, "stats.json")
+        val stats = Stats(file) { friday }
+        stats.listened(1, 0..6, 60_000)
+        stats.listened(36, 0..9, 60_000)
+        stats.markHeard(36, true)
+        var now = stats.listening.value
+        assertEquals(setOf(1, 36), now.heardInFull())
+        assertEquals(emptySet<Int>(), now.completed())
+        val yasin = now.progress(36)
+        assertTrue(yasin.markedHeard && yasin.heardWhole && yasin.heardShare == 1f && yasin.completing == Completing.NONE && !yasin.marked)
+        assertTrue(SurahFilter.HEARD.holds(yasin) && !SurahFilter.COMPLETED.holds(yasin))
+        // Every verse of it counts as heard, on its page and in the khatma's count.
+        assertTrue(now.verses(36).heard(83) && !now.verses(36).said(83))
+        assertEquals(7 + 83, now.versesHeard())
+        // The mark is kept with the rest, and one written before there was such a mark reads as without it.
+        assertEquals(setOf(36), Stats(file) { friday }.listening.value.markedHeard)
+        // Marking it recited is the other mark, and neither takes the other off.
+        stats.markCompleted(36, true)
+        stats.markHeard(36, false)
+        now = stats.listening.value
+        assertEquals(setOf(36), now.completed())
+        assertEquals(setOf(1), now.heardInFull())
+        assertEquals(10, now.progress(36).heard)
+        // A mark alone is something done with the surah, and is cleared with its other marks; a new khatma clears it too.
+        stats.markHeard(2, true)
+        assertTrue(stats.listening.value.progress(2).begun)
+        stats.clearSurah(2)
+        assertTrue(!stats.listening.value.progress(2).begun)
+        stats.markHeard(3, true)
+        stats.markHeard(200, true)
+        assertEquals(setOf(3), stats.listening.value.markedHeard)
+        stats.newKhatma()
+        assertTrue(stats.listening.value.markedHeard.isEmpty())
+        assertEquals(2, stats.listening.value.past.single().heard)
     }
 
     @Test
@@ -217,12 +258,13 @@ class KhatmaTest {
     @Config(qualifiers = "en-rUS-w411dp-h891dp-420dpi")
     fun aLongPressOnASurahBringsUpWhereItStandsAndMarksItOrClearsItsMarks() {
         var marked: Pair<Int, Boolean>? = null
+        var heard: Pair<Int, Boolean>? = null
         var cleared: Int? = null
         compose.setContent {
             RecitationTheme {
                 HomeContent(
                     0, {}, emptyList(), null, StatusActions(), recited = setOf(1, 2), onSurah = {}, onOpen = {}, onAdd = {}, listening = second,
-                    onMark = { surah, on -> marked = surah to on }, onClear = { cleared = it },
+                    onMark = { surah, on -> marked = surah to on }, onMarkHeard = { surah, on -> heard = surah to on }, onClear = { cleared = it },
                 )
             }
         }
@@ -234,7 +276,14 @@ class KhatmaTest {
         compose.onNodeWithText("Recited 0 of 286 verses").assertIsDisplayed()
         // What the marks mean is told here, where a mark was just asked about.
         compose.onNodeWithText("What the marks mean").assertIsDisplayed()
-        compose.onNodeWithText("Completed: recited in full, or marked by you").assertIsDisplayed()
+        compose.onNodeWithText("Completed: recited in full, or marked recited by you").assertIsDisplayed()
+        // Two marks by hand, one for a surah listened to away from the phone and one for a surah recited away from it.
+        compose.onNodeWithText("Mark as heard").assertIsDisplayed()
+        compose.onNodeWithText("For a surah listened to away from the phone").assertIsDisplayed()
+        compose.onNodeWithText("Mark as recited").assertIsDisplayed()
+        compose.onNodeWithTag("surah-mark-heard").performClick()
+        assertEquals(2 to true, heard)
+        assertNull(marked)
         compose.onNodeWithTag("surah-mark").performClick()
         assertEquals(2 to true, marked)
         // Clearing can't be put back, so it is asked for twice.

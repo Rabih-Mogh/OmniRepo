@@ -263,6 +263,8 @@ private fun Screens(model: AppModel, choices: Choices) {
             // The reader's own marks on the surahs, of the khatma they are in.
             listening = listening,
             onMark = { surah, on -> scope.launch(Dispatchers.IO) { model.stats.markCompleted(surah, on) } },
+            onMarkHeard = { surah, on -> scope.launch(Dispatchers.IO) { model.stats.markHeard(surah, on) } },
+            onRemovePlaylist = model::remove,
             onClear = { surah -> scope.launch(Dispatchers.IO) { model.stats.clearSurah(surah) } },
             lastRead = remember(model.lastRead, playlists) { model.lastReadable() }
                 ?.takeIf { it.trackId != playback.trackId }?.let { place -> surahOf(place.surah)?.let { LastRead(it, place.verse) } },

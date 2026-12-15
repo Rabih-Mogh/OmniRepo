@@ -115,6 +115,19 @@ object Phonemizer {
         }
 
     /**
+     * Where [word]'s last letter ends in it, when that letter is written and not said: a
+     * bare consonant merged into the doubled letter [next] begins with, as the ن of
+     * «مِن نِّعْمَةٍ» and of «مَن يَقُولُ» is. The reciter holds the doubled letter instead, and
+     * it is this letter the hold is written at. -1 where the word's last letter is said.
+     */
+    fun mergedInto(word: String, next: String?): Int {
+        val last = units(word).lastOrNull() ?: return -1
+        if (last.base !in CONSONANTS || last.marks.any { it in VOWELLING || it in SILENT }) return -1
+        val after = next?.let(::units)?.dropWhile { it.base == WASLA }?.firstOrNull() ?: return -1
+        return if (SHADDA in after.marks) last.end else -1
+    }
+
+    /**
      * The sounds of [word]. [next] is the word after it: it decides whether a final n or m
      * merges into it. [stop]: the reciter may pause after this word, dropping its last vowel.
      */

@@ -89,6 +89,25 @@ class RepeatsTest {
     }
 
     @Test
+    fun `a short word said twice is passed over twice`() {
+        // «يَوْمِ», of five sounds: said, and said again, before he goes on.
+        val day = (0..7) + (7..7) + (8..15)
+        assertEquals(listOf(7), placed(day).repeats.map { it.first })
+        assertEquals(listOf(1), placed(day).repeats.map { it.words.size })
+        // Heard less than clearly, so short a passage is not believed: the word is passed over once.
+        val (rows, frames) = heard(day)
+        val second = (0..7).sumOf { soundsOfWord[it].size }
+        val faint = rows.copyOf()
+        val sound = recital.phones[soundsOfWord[7][1]].sound.ordinal + 1
+        faint[(second + 1) * width + sound] = -3f
+        assertTrue(recital.place(faint, frames)!!.repeats.isEmpty())
+        // Nor is it with the first time less than clear: that is how other speech before a word looks.
+        val first = rows.copyOf()
+        first[(second - soundsOfWord[7].size + 1) * width + sound] = -3f
+        assertTrue(recital.place(first, frames)!!.repeats.isEmpty())
+    }
+
+    @Test
     fun `a passage said three times is passed over three times`() {
         val said = (0..8) + (6..8) + (6..8) + (9..15)
         assertEquals(said, order(placed(said)))
