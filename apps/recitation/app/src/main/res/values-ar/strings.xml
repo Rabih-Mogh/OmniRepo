@@ -1011,10 +1011,15 @@
     <string name="filter_none">لا سورة هنا بعد.</string>
     <string name="surah_heard_of">سُمعت %1$d من %2$d آية</string>
     <string name="surah_said_of">تُليت %1$d من %2$d آية</string>
-    <string name="surah_marked">مكتملة: علّمتَها أنت</string>
-    <string name="mark_completed">علّمها مكتملة</string>
+    <string name="surah_marked">متلوّة: علّمتَها أنت</string>
+    <string name="surah_heard_whole">سُمعت إلى آخرها</string>
+    <string name="surah_marked_heard">مسموعة: علّمتَها أنت</string>
+    <string name="mark_heard">علّمها مسموعة</string>
+    <string name="mark_heard_note">لسورة سُمعت بعيداً عن الهاتف</string>
+    <string name="unmark_heard">أزل علامة السماع</string>
+    <string name="mark_completed">علّمها متلوّة</string>
     <string name="mark_completed_note">لسورة قُرئت أو تُليت بعيداً عن الهاتف</string>
-    <string name="unmark_completed">أزل علامة الاكتمال</string>
+    <string name="unmark_completed">أزل علامة التلاوة</string>
     <string name="clear_surah">امحُ علامات هذه السورة</string>
     <string name="clear_surah_sure">اضغط مرة أخرى للمحو: لا يمكن استرجاعها</string>
     <string name="marks_mean">معنى العلامات</string>
@@ -1023,7 +1028,7 @@
     <string name="verse_heard">سُمعت في هذه الختمة</string>
     <string name="verse_recited">تُليت في هذه الختمة</string>
     <string name="verse_heard_recited">سُمعت وتُليت في هذه الختمة</string>
-    <string name="legend_heard">سُمعت إلى آخرها</string>
+    <string name="legend_heard">سُمعت إلى آخرها، أو علّمتَها مسموعة</string>
     <string name="legend_begun">تكبر الحلقة الداخلية كلما تلوتَ منها</string>
-    <string name="legend_completed">مكتملة: تُليت كاملة، أو علّمتَها أنت</string>
+    <string name="legend_completed">مكتملة: تُليت كاملة، أو علّمتَها متلوّة</string>
 </resources>

@@ -3286,6 +3286,42 @@ class ScreensTest {
     }
 
     @Test
+    @Config(qualifiers = "en-rUS-w411dp-h891dp-420dpi")
+    fun aPlaylistIsRemovedFromThePlaylistsTabAfterBeingAskedAboutByName() {
+        val other = playlist.copy(url = "https://www.youtube.com/playlist?list=PLadhkar", title = "Morning adhkar")
+        var removed: Playlist? = null
+        compose.setContent {
+            RecitationTheme {
+                HomeContent(
+                    1, {}, listOf(playlist, other), null, StatusActions(), recited = emptySet(), onSurah = {}, onOpen = {}, onAdd = {},
+                    onRemovePlaylist = { removed = it },
+                )
+            }
+        }
+        // The menu on the second card: the one thing in it is removing the playlist.
+        compose.onAllNodesWithTag("playlist-more")[1].performClick()
+        compose.waitForIdle()
+        compose.onNodeWithText("Remove playlist").performClick()
+        compose.waitForIdle()
+        // Nothing is removed before it is asked about, by the playlist's name.
+        assertNull(removed)
+        compose.onAllNodesWithText("Morning adhkar").assertCountEquals(2)
+        compose.onNodeWithText("The playlist and everything downloaded for it will be removed from this phone.").assertIsDisplayed()
+        compose.onAllNodes(isRoot()).onLast().captureRoboImage("build/screens/en-day-playlist-remove.png")
+        compose.onNodeWithText("Cancel").performClick()
+        compose.waitForIdle()
+        assertNull(removed)
+        // A long press on a card opens the same menu.
+        compose.onAllNodesWithTag("playlist-card")[1].performTouchInput { longClick() }
+        compose.waitForIdle()
+        compose.onNodeWithText("Remove playlist").performClick()
+        compose.waitForIdle()
+        compose.onNodeWithTag("playlist-remove-sure").performClick()
+        compose.waitForIdle()
+        assertEquals(other.url, removed?.url)
+    }
+
+    @Test
     @Config(qualifiers = "ar-rLB-w411dp-h891dp-night-420dpi")
     fun theQuranTabInArabicByNight() {
         show("ar-night-quran") { Home(tab = 0) }

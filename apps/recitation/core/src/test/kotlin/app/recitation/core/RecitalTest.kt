@@ -80,4 +80,37 @@ class RecitalTest {
         assertEquals(Uttered(0, 3, 0.5f, before = 0, sinceMs = 600), word.utteredAt(1600, 11_000))
         assertEquals(null, WordTiming(1000, intArrayOf()).utteredAt(1000, 2000))
     }
+
+    @Test
+    fun `a letter merged into the next word is lit while the next word's first letter is held`() {
+        // «مِن رَّبِّهِمْ»: the ن is written and not said, and the ر after it is held. The model writes a held
+        // sound once for every count of it: here three times, 200 ms apart, before the word goes on.
+        val recital = Recital(1, listOf(listOf("مِن", "رَّبِّهِمْ")))
+        val width = SoundColumns.WIDTH
+        val said = recital.phones.filter { !it.optional }.map { it.sound }
+        assertEquals(listOf(Sound.M, Sound.I, Sound.R), said.take(3))
+        val columns = ArrayList<Int>()
+        val frames = ArrayList<Int>()
+        for ((n, sound) in said.withIndex()) {
+            repeat(if (n == 2) 3 else 1) {
+                columns += sound.ordinal + 1
+                frames += 50 + frames.size * 10
+            }
+        }
+        val rows = FloatArray(columns.size * width) { -9f }
+        for ((row, column) in columns.withIndex()) rows[row * width + column] = -0.05f
+        val (from, into) = recital.place(rows, frames.toIntArray())!!.verses.single()
+        // The م at 50 frames, the kasra at 60, the ر first at 70 and last at 90: 20 ms a frame, lit 100 ms early.
+        val merged = Phonemizer.mergedInto("مِن", "رَّبِّهِمْ")
+        assertEquals("مِن".length, merged)
+        assertEquals(listOf(merged, 1300), from.letters.toList().takeLast(2))
+        assertEquals(1700, into.startMs)
+        // Through the hold the light is on the ن, where before it stayed on the letter before it.
+        assertEquals(merged, from.utteredAt(1500, into.startMs)!!.to)
+        assertTrue(from.letters[from.letters.size - 4] < merged)
+        // A last letter that is said has nothing of the kind.
+        assertEquals(-1, Phonemizer.mergedInto("مِن", "تَفَـٰوُتٍۢ"))
+        assertEquals(-1, Phonemizer.mergedInto("مِنَ", "ٱلشَّيْطَـٰنِ"))
+        assertEquals(-1, Phonemizer.mergedInto("رَبِّهِمْ", null))
+    }
 }

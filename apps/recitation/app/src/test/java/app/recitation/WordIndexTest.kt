@@ -54,6 +54,24 @@ class WordIndexTest {
     }
 
     @Test
+    fun aWordSaidTwiceIsAPassageOfOneWord() {
+        // The fifth word (at 4.0 s) is said once more at 5.2 s, by itself, and the sixth comes at 7 s.
+        val twice = WordIndex(Timings(once, 0.9f, repeats = listOf(Repeat(4, listOf(WordTiming(5200, intArrayOf(3, 5200)))))), listOf(3, 3))
+        assertEquals(listOf(4, 4, 5), listOf(4500, 5300, 7200).map(twice::at))
+        assertEquals(4..4, twice.goesBack(twice.said(5300)))
+        assertEquals(null, twice.goneBack(4500))
+        assertEquals(WordIndex.GoneBack(4..4, 5200, 7000), twice.goneBack(5600))
+        // The same word placed twice at the same moment is one saying of it: no wave.
+        val double = WordIndex(Timings(once, 0.9f, repeats = listOf(Repeat(4, listOf(WordTiming(4050, intArrayOf(3, 4050)))))), listOf(3, 3))
+        assertEquals(null, double.goneBack(4500))
+        // Nor is a word carried on with after a break in it: its second part begins further in than the word did.
+        val carriedOn = WordIndex(Timings(once, 0.9f, repeats = listOf(Repeat(4, listOf(WordTiming(4400, intArrayOf(5, 4400)))))), listOf(3, 3))
+        assertEquals(null, carriedOn.goneBack(4500))
+        assertEquals(null, carriedOn.goesBack(carriedOn.said(4500)))
+        assertEquals(4, carriedOn.at(4500))
+    }
+
+    @Test
     fun tappingAWordStillGoesToWhereItWasFirstSaid() {
         assertEquals(4000, index.starts[4])
         assertEquals(3000, index.startOfVerse(1))

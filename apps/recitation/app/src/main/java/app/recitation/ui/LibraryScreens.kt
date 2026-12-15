@@ -196,6 +196,8 @@ fun HomeContent(
     onGet: (List<Track>) -> Unit = {},
     listening: Listening = Listening(),
     onMark: (Int, Boolean) -> Unit = { _, _ -> },
+    onMarkHeard: (Int, Boolean) -> Unit = { _, _ -> },
+    onRemovePlaylist: (Playlist) -> Unit = {},
     onClear: (Int) -> Unit = {},
 ) {
     // Where the work is: the surah being worked on shows the work's picture under its number.
@@ -213,7 +215,7 @@ fun HomeContent(
     var filter by rememberSaveable { mutableStateOf(SurahFilter.ALL) }
     about?.let { number ->
         SURAHS.getOrNull(number - 1)?.let { surah ->
-            SurahSheet(surah, listening.progress(number), onMark = { onMark(number, it) }, onClear = { onClear(number); about = null }, onDismiss = { about = null })
+            SurahSheet(surah, listening.progress(number), onMarkHeard = { onMarkHeard(number, it) }, onMark = { onMark(number, it) }, onClear = { onClear(number); about = null }, onDismiss = { about = null })
         }
     }
     // The menu's panel comes in beside the page when its button is pressed, pushing the page
@@ -251,7 +253,7 @@ fun HomeContent(
         } else if (tab == ADHKAR_TAB) {
             adhkar(Modifier.weight(1f))
         } else {
-            PlaylistsTab(playlists, status, actions, onOpen, onAdd, onPlay, onGet, Modifier.weight(1f))
+            PlaylistsTab(playlists, status, actions, onOpen, onAdd, onPlay, onGet, onRemovePlaylist, Modifier.weight(1f))
         }
         nowPlaying()
         // The tabs step aside while searching.
@@ -367,13 +369,16 @@ fun AdhkarTab(onRead: () -> Unit, modifier: Modifier = Modifier, adhkar: List<Ve
  * The playlists: how many there are and how much recitation they hold, what the app is
  * doing (in words), each playlist as a card, and a button that floats over the list for
  * adding one. With none yet, the page says what a playlist is for and offers the same button.
+ * A playlist is removed from here too, from its card's menu, after being asked about by
+ * name: the adhkar's playlist as any other. (Until 1.141 only from the playlist's own page.)
  */
 @Composable
 private fun PlaylistsTab(
     playlists: List<Playlist>, status: Status?, actions: StatusActions, onOpen: (Playlist) -> Unit, onAdd: () -> Unit,
-    onPlay: (Track) -> Unit, onGet: (List<Track>) -> Unit, modifier: Modifier = Modifier,
+    onPlay: (Track) -> Unit, onGet: (List<Track>) -> Unit, onRemove: (Playlist) -> Unit, modifier: Modifier = Modifier,
 ) {
     val colors = MaterialTheme.colorScheme
+    var removing by remember { mutableStateOf<Playlist?>(null) }
     if (playlists.isEmpty()) {
         Column(modifier.fillMaxWidth()) {
             if (status != null) Box(Modifier.padding(16.dp)) { StatusCard(status, actions, told = true) }
@@ -411,8 +416,22 @@ private fun PlaylistsTab(
             }
             if (status != null) item { StatusCard(status, actions, told = true) }
             items(playlists, key = { it.url }) { playlist ->
-                PlaylistCard(playlist, status, onClick = { onOpen(playlist) }, onPlay = onPlay, onGet = onGet)
+                PlaylistCard(playlist, status, onClick = { onOpen(playlist) }, onPlay = onPlay, onGet = onGet, onRemove = { removing = playlist })
             }
+        }
+        removing?.let { playlist ->
+            AlertDialog(
+                onDismissRequest = { removing = null },
+                title = { Text(stringResource(R.string.remove_playlist)) },
+                text = {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text(playlist.title, style = MaterialTheme.typography.titleSmall, color = colors.onSurface)
+                        Text(stringResource(R.string.remove_playlist_body))
+                    }
+                },
+                confirmButton = { TextButton(onClick = { removing = null; onRemove(playlist) }, modifier = Modifier.testTag("playlist-remove-sure")) { Text(stringResource(R.string.remove)) } },
+                dismissButton = { TextButton(onClick = { removing = null }) { Text(stringResource(R.string.cancel)) } },
+            )
         }
         ExtendedFloatingActionButton(
             onClick = onAdd, modifier = Modifier.align(Alignment.BottomEnd).padding(16.dp),
@@ -485,17 +504,22 @@ private fun RoundAction(icon: ImageVector, says: String, ground: Color, ink: Col
  * A playlist in the list of them: a tile that holds the picture of the work while one of
  * its recordings is being worked on; its title, its channel and how much recitation it
  * holds; a round button that opens its first recording that can be played, or, while none
- * can, asks for those that haven't been; one line for how its recordings stand; and the
- * same in words.
+ * can, asks for those that haven't been; a menu, which a long press on the card opens as
+ * well, for removing it; one line for how its recordings stand; and the same in words.
  */
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun PlaylistCard(playlist: Playlist, status: Status?, onClick: () -> Unit, onPlay: (Track) -> Unit = {}, onGet: (List<Track>) -> Unit = {}) {
+private fun PlaylistCard(playlist: Playlist, status: Status?, onClick: () -> Unit, onPlay: (Track) -> Unit = {}, onGet: (List<Track>) -> Unit = {}, onRemove: () -> Unit = {}) {
     val colors = MaterialTheme.colorScheme
+    var menu by remember { mutableStateOf(false) }
     val work = (status as? Status.Working)?.let { all -> playlist.tracks.firstNotNullOfOrNull { all.on(it.id) } }
     val playable = playlist.tracks.firstOrNull { it.canPlay }
     val toGet = playlist.tracks.filter { !it.canPlay && !it.wanted && it.surah > 0 }
-    Card(Modifier.fillMaxWidth().clickable(onClick = onClick), shape = RoundedCornerShape(Corner.large), colors = CardDefaults.cardColors(containerColor = colors.surfaceContainerLow)) {
-        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+    Card(
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(Corner.large)).combinedClickable(onClick = onClick, onLongClick = { menu = true }).testTag("playlist-card"),
+        shape = RoundedCornerShape(Corner.large), colors = CardDefaults.cardColors(containerColor = colors.surfaceContainerLow),
+    ) {
+        Column(Modifier.padding(start = 16.dp, top = 16.dp, end = 8.dp, bottom = 16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Box(Modifier.size(56.dp).clip(RoundedCornerShape(Corner.medium)).background(colors.primaryContainer), contentAlignment = Alignment.Center) {
                     if (work != null) WorkIcon(work.picture(), work.says(), size = 40.dp, color = colors.onPrimaryContainer, ground = colors.primaryContainer)
@@ -515,9 +539,20 @@ private fun PlaylistCard(playlist: Playlist, status: Status?, onClick: () -> Uni
                     playable != null -> RoundAction(AppIcons.Play, stringResource(R.string.play), colors.primary, colors.onPrimary) { onPlay(playable) }
                     toGet.isNotEmpty() -> RoundAction(AppIcons.Download, pluralStringResource(R.plurals.get_all, toGet.size, toGet.size), colors.surfaceContainerHighest, colors.primary) { onGet(toGet) }
                 }
+                Box {
+                    IconButton(onClick = { menu = true }, modifier = Modifier.size(40.dp).testTag("playlist-more")) {
+                        Icon(Icons.Filled.MoreVert, stringResource(R.string.more), Modifier.size(20.dp), tint = colors.onSurfaceVariant)
+                    }
+                    DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                        DropdownMenuItem(text = { Text(stringResource(R.string.remove_playlist)) }, onClick = { menu = false; onRemove() })
+                    }
+                }
             }
-            ShareBar(playlist.tracks)
-            Counts(playlist)
+            // The card's end padding is the menu button's own room: what is under the first line keeps the 16 dp of its start.
+            Column(Modifier.padding(end = 8.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                ShareBar(playlist.tracks)
+                Counts(playlist)
+            }
         }
     }
 }

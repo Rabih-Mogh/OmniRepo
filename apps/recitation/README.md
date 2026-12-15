@@ -46,13 +46,21 @@ read as a chart that goes round is. The outer ring is the listening: eight petal
 turn gold from the top round, clockwise, as far as the surah's verses have been heard, all
 eight when all have. The inner ring is the completing: an arc that grows the same way as
 the surah is recited to the phone, and closes into a ring with the dot in it once every
-verse has been recited, or the reader has marked the surah completed by hand. What isn't
+verse has been recited, or the reader has marked the surah recited by hand; and the petals
+are all gold as well for a surah marked heard by hand. What isn't
 gold yet is in faint line. A surah nothing has been done with has no mark. (In 1.118 the
 mark was the eight-pointed star filling from its foot, with a ring and a dot at its heart:
 how far the listening had got was hard to read off it.) A long press on a surah brings up where it stands (verses heard,
-verses recited), **Mark as completed** for one read or recited away from the phone,
+verses recited), two marks to put on by hand, **Mark as heard** for one listened to away
+from the phone and **Mark as recited** for one read or recited away from it,
 **Clear this surah's marks** (asked for twice, since it can't be put back), and what the
-marks mean. At the head of the list are the khatma on a line (which it is, how many surahs
+marks mean. The two marks are apart, as the listening and the reciting are: a surah
+marked heard counts with those heard to their end, every verse of it as heard, and says
+nothing of reciting it; either is taken off again in the same place, and a surah heard to
+its end on the phone, or said in full to it, has no such mark to put on. The recited
+mark closes the inner ring and turns no petal gold, and its button, like the two lines of
+the legend that are about reciting, shows the flower that way. (Until 1.141
+there was the one, **Mark as completed**, which stood for reciting.) At the head of the list are the khatma on a line (which it is, how many surahs
 are heard to their end and how many completed; a tap goes to the whole of it on Progress)
 and filters, each with how many surahs it holds: all, not begun, begun, heard, completed.
 
@@ -79,8 +87,8 @@ hanging from it), with another bough out of focus behind it and a soft shade und
 leaves; each verse's bough is its own, grown from the verse's number. Until something has
 been done with the verse in this khatma the bough is a ghost of itself, in the very mist of
 the title's boughs. Its leaves come up in a soft gold once the verse has been heard through in this
-khatma; its olives, and the ring, once it has been recited through to the phone (or its surah marked
-completed by hand); a new khatma makes it all mist again. The ring is a little wider for a
+khatma (or its surah marked heard by hand); its olives, and the ring, once it has been recited through to the phone (or its surah marked
+recited by hand); a new khatma makes it all mist again. The ring is a little wider for a
 number of three figures, which is set a little smaller, and the number grows only a little
 with the reader's text size (three figures not at all), so it never leaves its ring. One
 who cannot see it is told "Heard in this khatma", "Recited in this
@@ -257,7 +265,10 @@ a playlist is for and offers the same button):
      played, or, while none can, asks for the ones that haven't been; one line cut in
      the shares of its recordings that are ready, wait their turn, couldn't be got ready
      or haven't been asked for; and the same in words ("2 of 7 ready", "2 waiting",
-     "1 failed").
+     "1 failed"). The ⋮ at the card's end, or a long press on the card, has **Remove
+     playlist**: asked about first, by the playlist's name, since everything downloaded
+     for it goes from the phone with it. Any playlist goes this way, one of adhkar
+     included. (Until 1.141 a playlist could only be removed from its own page.)
    - Opened, it is headed by a card with how many are ready of how many, how much
      recitation that is, the same line, and **Get all … ready**. Under it a row chooses
      which recordings show: all, those ready, those waiting, or those with something to
@@ -1617,7 +1628,16 @@ Hafs (see [Readings other than Hafs](#readings-other-than-hafs)).
   A nun or tanween merged into the next word («لَهُم مَّغْفِرَةٌ», «مَن يَقُولُ») is that
   word's first letter held through the nose, and a doubled ل or sun letter is held too.
   The word is taken to begin where the hold is let go, not where it starts
-  (`Recital.released`): that is where the published timings put it.
+  (`Recital.released`): that is where the published timings put it. Until then the hold
+  is the word before's, and where that word ends in a letter written and not said, merged
+  into the letter held (the ن of «فَلَن نَّزِيدَكُمْ», of «مِّن رَّبِّكَ», of «مَن يَقُولُ»), the light
+  goes to that letter when the hold begins and stays on it until the next word does
+  (`Phonemizer.mergedInto`). Until 1.141 the merged letter had no time of its own, so for
+  the whole hold, 0.4 to 0.95 s in five reciters' recordings of surahs 67 and 78, the
+  light stood on the letter before it. A recording prepared before is listened to again
+  by itself when it is opened, to get this. Within a word (a doubled ن or م, a hidden ن)
+  the letter held was lit through its hold already: in 117 of 119 such holds in five
+  recordings of An-Naba its light began at the first of the model's writings of it.
 - **Alignment:** `core/Aligner.kt` finds the best way to place the surah's sounds, in
   order, on what the model heard across the whole recording. Sounds a reciter may leave
   out (a vowel dropped at a stop, the opening *a'udhu* and *basmala*) are optional, and
@@ -1646,7 +1666,17 @@ at a time, between places where a long run of sounds was each heard clearly wher
 put. Each stretch is placed afresh, this time letting the reciter go back from the end of
 any word to the start of that word or an earlier one (up to 60 words). Going back costs
 enough that it is only chosen where it explains a good deal, and a passage said again is
-kept only if it has at least six sounds and three in five of them were heard clearly. The
+kept only if it has at least six sounds and three in five of them were heard clearly, or
+has three to five sounds and every one of them was heard clearly both times it was said.
+(Until 1.141 none under six sounds was kept, so a short word said twice, «كَلَّا», «إِنَّ»,
+was never found. The lower limit was tried on fifteen whole recordings, five reciters'
+of surahs 1, 67 and 78: it found the same passages as the higher and no other. Of 42
+passages put in a second time by hand in two of them, 23 a single word, it found 33,
+17 of the single words, where the higher limit found 28 and 12; the five more are
+«إِنَّ» and «كَلَّا» in both recordings and «أَذِنَ» in one. A word of two sounds, «لَا»,
+«مَا», is still not found: it is too little to tell from the word carried on with. Both
+sayings have to be clear because other speech before a word fits a few of that word's
+sounds often enough to pass for its first saying.) The
 timings file then holds every word once, plus each passage said again with its own
 timings, and the light passes over those words a second time. Holding a word, or a verse
 button, still goes to where it was first said.
@@ -1691,7 +1721,15 @@ the words from the passage's end, with a crest at its head, where before it came
 all of them at once; and under each word he has said the second time the water settles,
 lower and fainter, so the wave is seen to be used up as he goes (`wave` in
 `ui/ReaderScreen.kt`). (A gold thread with the words "said again" on the verse's rule was
-tried in its place and taken out again the same day: Rabih wanted the wave.) It goes by where the
+tried in its place and taken out again the same day: Rabih wanted the wave.) Since 1.141
+the water is under every word of the passage from the moment he goes back, the word he
+went back to included, and only the crest sweeps: before, the water came with the crest,
+which reaches the word gone back to last, 0.4 s on, so the very word he was saying again
+had none while he said it; and the tint comes up in 0.16 s, not 0.3. A single word said
+twice is a passage of one word and has the wave too: until 1.141 the wave was only drawn
+where he went back to an earlier word, so a word said twice had none even where it had
+been found. (A word broken off and carried on with is also held as two sayings of it; the
+second begins further into the word than its first letter, and has no wave.) It goes by where the
 recitation is, not by the phone's clock, so it shows whatever the phone does with
 animations, stands still when the recitation is paused, and is there again when that
 place is gone back to.

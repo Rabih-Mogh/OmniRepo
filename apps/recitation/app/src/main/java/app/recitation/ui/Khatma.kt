@@ -108,7 +108,7 @@ internal fun DrawScope.surahMark(cx: Float, cy: Float, r: Float, progress: Surah
     val petals = Path().apply { for (k in 0 until 8) addPath(petalOf(cx, cy, k * 45f, r * 0.56f, r, 0.74f)) }
     val line = maxOf(1.dp.toPx(), r * 0.085f)
     drawPath(petals, faint, style = Stroke(line, join = StrokeJoin.Round))
-    if (progress.heard > 0) {
+    if (progress.heardAny) {
         val share = if (progress.heardWhole) 1f else progress.heardShare.coerceIn(0.04f, 0.94f)
         clipPath(turn(cx, cy, r * 1.2f, share)) {
             drawPath(petals, gold)
@@ -150,7 +150,8 @@ private fun turn(cx: Float, cy: Float, reach: Float, share: Float): Path = Path(
 fun markSays(progress: SurahProgress): String? {
     if (!progress.begun) return null
     val heard = when {
-        progress.heardWhole -> stringResource(R.string.legend_heard)
+        progress.markedHeard -> stringResource(R.string.surah_marked_heard)
+        progress.heardWhole -> stringResource(R.string.surah_heard_whole)
         progress.heard > 0 -> stringResource(R.string.surah_heard_of, progress.heard, progress.verses)
         else -> null
     }
@@ -164,16 +165,17 @@ fun markSays(progress: SurahProgress): String? {
 
 /**
  * The verses of one surah the reader has [heard] and [said] to the phone in this khatma, by
- * number from 1; [marked] where the surah was marked completed by hand, which counts every
- * verse of it as recited (as the surah's own mark does).
+ * number from 1; [marked] where the surah was marked recited by hand and [markedHeard]
+ * where it was marked heard, each of which counts every verse of it as that (as the
+ * surah's own mark does).
  */
-data class KhatmaVerses(val heard: Set<Int> = emptySet(), val said: Set<Int> = emptySet(), val marked: Boolean = false) {
-    fun heard(verse: Int): Boolean = verse in heard
+data class KhatmaVerses(val heard: Set<Int> = emptySet(), val said: Set<Int> = emptySet(), val marked: Boolean = false, val markedHeard: Boolean = false) {
+    fun heard(verse: Int): Boolean = markedHeard || verse in heard
     fun said(verse: Int): Boolean = marked || verse in said
 }
 
 /** The same for [surah], out of all that has been listened to. */
-fun Listening.verses(surah: Int): KhatmaVerses = KhatmaVerses(heard[surah].orEmpty(), said[surah].orEmpty(), surah in marked)
+fun Listening.verses(surah: Int): KhatmaVerses = KhatmaVerses(heard[surah].orEmpty(), said[surah].orEmpty(), surah in marked, surah in markedHeard)
 
 /** The verses heard and recited of the surah on show: what its verses' numbers are dressed by. Empty where no surah is. */
 val LocalKhatmaVerses = compositionLocalOf { KhatmaVerses() }
@@ -269,8 +271,9 @@ fun MarkLegend(modifier: Modifier = Modifier) {
     val lines = listOf(
         SurahProgress(1, 0, 2) to R.string.legend_fills,
         SurahProgress(2, 0, 2) to R.string.legend_heard,
-        SurahProgress(2, 1, 2) to R.string.legend_begun,
-        SurahProgress(2, 2, 2) to R.string.legend_completed,
+        // The reciting is the inner ring's alone: shown with no petal gold, as a surah recited and not heard is.
+        SurahProgress(0, 1, 2) to R.string.legend_begun,
+        SurahProgress(0, 2, 2) to R.string.legend_completed,
     )
     Column(modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
         for ((progress, says) in lines) {
@@ -291,11 +294,13 @@ fun MarkLegend(modifier: Modifier = Modifier) {
 
 /**
  * What comes up at a long press on a surah: where the reader stands with it, marking it
- * completed by hand (for one read or recited away from the phone) or taking that mark
- * off, clearing what is kept of it (asked for twice, since it can't be put back), and what the marks mean.
+ * by hand as heard (for one listened to away from the phone) or as recited (for one read
+ * or recited away from it) or taking either mark off, clearing what is kept of it (asked
+ * for twice, since it can't be put back), and what the marks mean. The two marks are
+ * apart: a surah listened to in the car is not one recited.
  */
 @Composable
-fun SurahSheet(surah: Surah, progress: SurahProgress, onMark: (Boolean) -> Unit, onClear: () -> Unit, onDismiss: () -> Unit) {
+fun SurahSheet(surah: Surah, progress: SurahProgress, onMarkHeard: (Boolean) -> Unit, onMark: (Boolean) -> Unit, onClear: () -> Unit, onDismiss: () -> Unit) {
     val colors = MaterialTheme.colorScheme
     val ground = colors.surfaceContainerLow
     var sure by remember { mutableStateOf(false) }
@@ -309,7 +314,10 @@ fun SurahSheet(surah: Surah, progress: SurahProgress, onMark: (Boolean) -> Unit,
                     SurahMark(progress, size = 34.dp, always = true)
                     Spacer(Modifier.width(16.dp))
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        Share(stringResource(R.string.surah_heard_of, progress.heard, progress.verses), progress.heardShare)
+                        Share(
+                            if (progress.markedHeard) stringResource(R.string.surah_marked_heard) else stringResource(R.string.surah_heard_of, progress.heard, progress.verses),
+                            progress.heardShare,
+                        )
                         Share(
                             if (progress.marked) stringResource(R.string.surah_marked) else stringResource(R.string.surah_said_of, progress.said, progress.verses),
                             if (progress.marked) 1f else if (progress.verses > 0) progress.said.toFloat() / progress.verses else 0f,
@@ -317,13 +325,22 @@ fun SurahSheet(surah: Surah, progress: SurahProgress, onMark: (Boolean) -> Unit,
                     }
                 }
                 HorizontalDivider(Modifier.padding(vertical = 8.dp), color = colors.outlineVariant)
+                // One heard to its end on the phone is heard by that, and one said in full to it is
+                // completed by that: there is no mark by hand to put on or take off.
+                if (!progress.heardWhole || progress.markedHeard) {
+                    SheetRow(
+                        if (progress.markedHeard) stringResource(R.string.unmark_heard) else stringResource(R.string.mark_heard),
+                        if (progress.markedHeard) null else stringResource(R.string.mark_heard_note), "surah-mark-heard",
+                        lead = { SurahMark(SurahProgress(2, 0, 2), size = 22.dp) },
+                    ) { onMarkHeard(!progress.markedHeard) }
+                }
                 val whole = progress.completing == Completing.WHOLE
-                // One said in full to the phone is completed by that: there is no mark by hand to take off.
                 if (!whole || progress.marked) {
                     SheetRow(
                         if (progress.marked) stringResource(R.string.unmark_completed) else stringResource(R.string.mark_completed),
                         if (progress.marked) null else stringResource(R.string.mark_completed_note), "surah-mark",
-                        lead = { SurahMark(SurahProgress(2, 2, 2), size = 22.dp) },
+                        // What the mark gives and no more: the inner ring closed, the petals as they were.
+                        lead = { SurahMark(SurahProgress(0, 2, 2), size = 22.dp) },
                     ) { onMark(!progress.marked) }
                 }
                 if (progress.begun) {
@@ -411,7 +428,7 @@ fun KhatmaCard(listening: Listening, has: Set<Int>, onNew: () -> Unit, modifier:
                     else drawCircle(if (surah.number in has) dot else faint, cell * 0.07f, Offset(x, y))
                 }
             }
-            Text(stringResource(R.string.stats_verses_heard, listening.heard.values.sumOf { it.size }, allVerses), style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant)
+            Text(stringResource(R.string.stats_verses_heard, listening.versesHeard(), allVerses), style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant)
             MarkLegend(Modifier.padding(vertical = 8.dp))
             ThemeButton(stringResource(R.string.khatma_new), onNew, Modifier.fillMaxWidth().testTag("khatma-new"), filled = listening.khatmaWhole)
             // The ones before, the last first.

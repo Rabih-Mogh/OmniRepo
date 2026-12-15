@@ -231,15 +231,26 @@ internal class WordIndex(timings: Timings, sizes: List<Int>) {
         return found
     }
 
+    // Whether saying [said] begins a passage said again: he goes back to an earlier word, or says
+    // the word he has just said once more. The same word placed twice at one moment is one
+    // saying; and so is a word carried on with after it was broken off, which the timings
+    // also hold as a second saying of it, but one that begins further into the word than
+    // its first letter. Said twice, it begins again where it began.
+    private fun back(said: Int): Boolean {
+        if (said !in 1 until saidWord.size) return false
+        if (saidWord[said] < saidWord[said - 1]) return true
+        if (saidWord[said] != saidWord[said - 1] || saidAt[said] - saidAt[said - 1] < SAID_TWICE_MS) return false
+        val begins = saidTiming[said].letters.firstOrNull() ?: return false
+        val began = saidTiming[said - 1].letters.firstOrNull() ?: return false
+        return begins <= began
+    }
+
     /**
      * The words the reciter goes back over when saying [said] begins, if it begins a passage
-     * said again: from the word he goes back to, to the word he had got to.
+     * said again: from the word he goes back to, to the word he had got to. One word, where
+     * he says a word twice.
      */
-    fun goesBack(said: Int): IntRange? {
-        val to = saidWord.getOrNull(said) ?: return null
-        val from = saidWord.getOrNull(said - 1) ?: return null
-        return if (to < from) to..from else null
-    }
+    fun goesBack(said: Int): IntRange? = if (back(said)) saidWord[said]..saidWord[said - 1] else null
 
     /**
      * A passage being said again: the words gone back over, when the reciter went back to
@@ -248,7 +259,7 @@ internal class WordIndex(timings: Timings, sizes: List<Int>) {
     data class GoneBack(val block: IntRange, val atMs: Int, val untilMs: Int)
 
     // The sayings that begin a passage said again, in order.
-    private val backs = (1 until saidWord.size).filter { saidWord[it] < saidWord[it - 1] }.toIntArray()
+    private val backs = (1 until saidWord.size).filter(::back).toIntArray()
 
     /** The passage said again that the reciter most lately went back over, as of [ms]; null before the first. */
     fun goneBack(ms: Int): GoneBack? {
@@ -367,7 +378,7 @@ fun ReaderContent(
         }
     }
     // Where a word is in the saying again of its passage, -1..1 (see [wave]). For the first
-    // moment after he goes back the wave sweeps back over the passage from its end, the way
+    // moment after he goes back a crest runs back over the passage from its end, the way
     // he went: how far it has come over this word is given below zero. After that a word said
     // the second time is given one, the one being said a half, and one yet to be said nought.
     val refill = remember(index) {
@@ -1448,25 +1459,27 @@ internal fun readingTime(translation: String): Long = (3_000L + 70L * translatio
  * to the next; [ms] is where the recitation is, which is what moves them; [bottom] is the
  * block's foot. [path] is the tile's own, used afresh each time.
  *
- * [filled] says where the block is in the saying again. Below zero the wave is still
- * sweeping back over the passage, the way he went: it has come this far over the block
- * from the side reading ends at, with a crest at its head. At zero the word is yet to be
- * said the second time, and the wave runs at its full height. Above zero the word is being
- * said again (half) or has been (one): the water under it settles, lower and fainter, so
- * the wave is seen to be used up as he goes.
+ * [filled] says where the block is in the saying again. Below zero a crest is still
+ * running back over the passage, the way he went: it has come this far over the block
+ * from the side reading ends at. The water itself is under every word of the passage from
+ * the moment he goes back, the first of them included, which is the one he is saying: the
+ * crest runs over it and doesn't bring it. (Until 1.141 the water came with the crest, so
+ * the word he had gone back to, which the crest reaches last, had none while it was said.)
+ * At zero the word is yet to be said the second time, and the wave runs at its full
+ * height. Above zero the word is being said again (half) or has been (one): the water
+ * under it settles, lower and fainter, so the wave is seen to be used up as he goes.
  */
 private fun DrawScope.wave(path: Path, color: Color, strength: Float, filled: Float, left: Float, ms: Int, bottom: Float) {
     val rtl = layoutDirection == LayoutDirection.Rtl
     val back = if (rtl) 1f else -1f
     val turn = ms / STREAM_MS * 2 * PI.toFloat()
     val step = 2.dp.toPx()
-    // How far over the block the sweep has come, and where its head is. Reading ends at the left in Arabic.
+    // How far over the block the crest has come, and where it is. Reading ends at the left in Arabic.
     val sweeping = filled < 0f
     val reach = if (sweeping) -filled * size.width else size.width
-    if (reach <= 0f) return
-    val from = if (sweeping && !rtl) size.width - reach else 0f
-    val until = if (sweeping && rtl) reach else size.width
-    val head = if (rtl) until else from
+    val from = 0f
+    val until = size.width
+    val head = if (rtl) reach else size.width - reach
     val crest = 26.dp.toPx()
     // Water that has been said over lies lower and fainter.
     val settled = if (filled >= 1f) 0.35f else if (filled > 0f) 0.65f else 1f
@@ -2085,12 +2098,15 @@ private fun TitlePage(surah: Surah, minHeight: Dp, basmalaSize: TextUnit, count:
 private val UNHEARD = Color(0xFF8C8C8C).copy(alpha = 0.5f)
 
 /** How long the stream under a passage said again takes to come up and to fade, and how long one of its swells takes to pass a place, in ms. */
-private const val STREAM_IN_MS = 300f
+private const val STREAM_IN_MS = 160f
 private const val STREAM_OUT_MS = 400f
 /** How long the swells of the wave take to run their own length, in ms of recitation. */
 private const val STREAM_MS = 1_800f
 
-/** How long the wave takes to sweep back over a passage the reciter goes back to say again, in ms. */
+/** How long after a word was said the same word, coming next, is that word said twice, and not one saying of it placed twice, in ms. */
+private const val SAID_TWICE_MS = 200
+
+/** How long the wave's crest takes to run back over a passage the reciter goes back to say again, in ms. */
 private const val THREAD_BACK_MS = 400f
 
 /** How wide the bead on the play line is. */

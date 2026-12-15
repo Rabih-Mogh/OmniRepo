@@ -200,6 +200,9 @@ internal object Repeats {
         // A sound heard for the first time is the placing's own; one heard before is being said again.
         val again = ArrayList<ArrayList<Pair<Int, Int>>>()
         val once = ArrayList<Pair<Int, Int>>()
+        // And the row each sound said again had been heard at the time before.
+        val earlier = HashMap<Pair<Int, Int>, Int>()
+        val lastAt = HashMap<Int, Int>()
         var furthest = u
         var before = u
         for (each in reached) {
@@ -210,18 +213,29 @@ internal object Repeats {
             } else {
                 if (sound <= before || again.isEmpty()) again += ArrayList<Pair<Int, Int>>()
                 again.last() += each
+                earlier[each] = lastAt[sound] ?: starts[sound]
             }
+            lastAt[sound] = each.second
             before = sound
         }
         // What he said past v before going back is placed by the stretch after this one, on his
         // second time through; his first time through it is a passage of its own.
         val beyond = once.filter { it.first > v }
         if (beyond.isNotEmpty()) again.add(0, ArrayList(beyond))
-        // Is it really him going back? Every passage must be long enough, and heard clearly.
+        // Is it really him going back? Every passage must be long enough, and heard clearly. A
+        // short one, which is a short word said twice («كَلَّا», «إِنَّ», «قُلْ»), is believed
+        // only with every sound of it heard clearly both times: other speech between two
+        // words fits a few of the next word's sounds often enough, and would pass for the
+        // word's first saying if only the second, which is the word itself, were looked at.
+        fun clear(sound: Int, row: Int) = row >= 0 && rows[row * width + phones[sound].sound.ordinal + 1] > CLEAR
         for (pass in again) {
             val required = pass.filter { !phones[it.first].optional }
-            val clear = required.count { rows[it.second * width + phones[it.first].sound.ordinal + 1] > CLEAR }
-            if (required.size < ENOUGH_SOUNDS || clear < required.size * CLEAR_SHARE) return null
+            val clear = required.count { clear(it.first, it.second) }
+            if (required.size >= ENOUGH_SOUNDS) {
+                if (clear < required.size * CLEAR_SHARE) return null
+            } else if (required.size < FEWEST_SOUNDS || clear < required.size || required.any { it in earlier && !clear(it.first, earlier.getValue(it)) }) {
+                return null
+            }
         }
         for (s in u + 1 until v) starts[s] = -1
         for ((sound, row) in once) if (sound < v) starts[sound] = row
@@ -288,8 +302,16 @@ internal object Repeats {
     /** How many sounds that may be left out can be passed over together. */
     private const val SKIP = 8
 
-    /** A passage said again is believed when it has at least this many sounds, and this share of them heard clearly. */
+    /**
+     * A passage said again is believed when it has at least [ENOUGH_SOUNDS] sounds and this
+     * share of them heard clearly; one of fewer, down to [FEWEST_SOUNDS], when all of them
+     * were, both times. (Until 1.141 none under six was believed, so a short word said
+     * twice was never found. Over fifteen recordings of five reciters the lower limit
+     * found nothing that the higher hadn't, but for words put in twice by hand. A word of
+     * two sounds, «لَا», is too little to tell from the word carried on with.)
+     */
     private const val ENOUGH_SOUNDS = 6
+    private const val FEWEST_SOUNDS = 3
     private const val CLEAR_SHARE = 0.6f
 
     /** The fewest and the most rows (20 ms each) a sound takes when said, for telling how many words some rows of speech hold; and the most words looked for in them. */
