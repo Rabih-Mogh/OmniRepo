@@ -66,7 +66,6 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -154,6 +153,7 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.Placeable
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.zIndex
@@ -327,6 +327,7 @@ fun ReaderContent(
     onRepeats: (Int) -> Unit = {},
     timesSaid: Int = 0,
     stopAtEnd: Boolean = false,
+    nextFollows: Boolean = true,
     onStopAtEnd: (Boolean) -> Unit = {},
     holdHint: Boolean = false,
     onHoldHintSeen: () -> Unit = {},
@@ -788,8 +789,10 @@ fun ReaderContent(
                             surah = reading.surah, listeningAt = listeningAt,
                             verseStarts = remember(index) { (1 until reading.verses.size).mapNotNull(index::startOfVerse) },
                             // What will be played, between the two times: a tap on it, like holding the play button, opens the choosing of it.
-                            chip = if (range != null) playChip(toPlay, timesSaid, passages = inPassages(surah.number)) else null,
+                            // Nothing is said of a whole surah said once with the playlist's next recording after it.
+                            chip = if (range != null && toPlay.worthSaying(nextFollows)) playChip(toPlay, timesSaid, passages = inPassages(surah.number)) else null,
                             chipSays = if (range != null) stringResource(R.string.play_chip_says, playChip(toPlay, timesSaid, spoken = true, passages = inPassages(surah.number))) else "",
+                            canChoose = range != null,
                             chipIcon = if (repeats == 1 && toPlay.range != null) AppIcons.Range else AppIcons.Repeat,
                             changed = toPlay.range != null || repeats != 1,
                             // On the play button itself: which time through this is, of how many.
@@ -1788,7 +1791,7 @@ private fun WordTile(
             // letters; and one that is a whole sentence, as the Arabic ones can be, is given more room across.
             val arabicLetters = word.meaning.firstOrNull { it.isLetter() }?.let { it in '\u0600'..'\u06FF' } == true
             Text(
-                word.meaning, Modifier.widthIn(max = (if (word.meaning.length > 48) 196.dp else 132.dp) * textScale).padding(bottom = 4.dp), textAlign = TextAlign.Center,
+                word.meaning, Modifier.noWiderThan((if (word.meaning.length > 48) 196.dp else 132.dp) * textScale).padding(bottom = 4.dp), textAlign = TextAlign.Center,
                 style = TextStyle(
                     fontSize = (if (arabicLetters) 14.sp else 12.sp) * textScale, lineHeight = (if (arabicLetters) 22.sp else 15.sp) * textScale,
                     // From the side its own language reads from, whatever the phone's.
@@ -1798,6 +1801,20 @@ private fun WordTile(
             )
         }
     }
+}
+
+/**
+ * Keeps what it is on no wider than [most], and says so too when it is asked how tall it
+ * would be at a width, which `widthIn` doesn't: asked that, `widthIn` answers for the whole
+ * width offered. A word's block is given the height its parts say they need at the block's
+ * width ([WordBlocks]), so a meaning that had to go onto a second line inside its own
+ * narrower width was given the height of one, and the second was cut off: until 1.142
+ * «ٱلْقَيُّومُ» read "the Sustainer of all that" with "exists" gone.
+ */
+private fun Modifier.noWiderThan(most: Dp): Modifier = layout { measurable, constraints ->
+    val cap = most.roundToPx()
+    val placed = measurable.measure(constraints.copy(minWidth = minOf(constraints.minWidth, cap), maxWidth = minOf(constraints.maxWidth, cap)))
+    layout(placed.width, placed.height) { placed.place(0, 0) }
 }
 
 /**
@@ -1820,6 +1837,7 @@ private fun PlayerBar(
     verseStarts: List<Int>,
     chip: String?,
     chipSays: String,
+    canChoose: Boolean,
     chipIcon: ImageVector,
     changed: Boolean,
     count: String?,
@@ -1846,7 +1864,7 @@ private fun PlayerBar(
             IconButton(onClick = onPrevious, modifier = Modifier.size(40.dp)) {
                 Icon(AppIcons.SkipPrevious, stringResource(R.string.previous_verse), Modifier.scale(scaleX = if (rtl) -1f else 1f, scaleY = 1f), tint = band.content)
             }
-            PlayButton(playing, onPlayPause, onHold = if (chip != null) onChooseRange else null, count = count)
+            PlayButton(playing, onPlayPause, onHold = if (canChoose) onChooseRange else null, count = count)
             IconButton(onClick = onNext, modifier = Modifier.size(40.dp)) {
                 Icon(AppIcons.SkipNext, stringResource(R.string.next_verse), Modifier.scale(scaleX = if (rtl) -1f else 1f, scaleY = 1f), tint = band.content)
             }

@@ -22,6 +22,10 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.core.view.WindowCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.core.view.WindowInsetsCompat
@@ -80,10 +84,15 @@ class MainActivity : ComponentActivity() {
             // the icons there are light. At the bottom it is a bar on some screens and the
             // page on others.
             val barBelow = BandsBelow.count > 0 || opening
-            DisposableEffect(dark, barBelow) {
+            // With the phone on its side its buttons, when they show, stand at a side of the screen, on the
+            // strip there that has the bars' colour (ClearOfTheSides), whatever the screen: light there too.
+            val density = LocalDensity.current
+            val direction = LocalLayoutDirection.current
+            val atSide = WindowInsets.navigationBars.let { it.getLeft(density, direction) > 0 || it.getRight(density, direction) > 0 }
+            DisposableEffect(dark, barBelow, atSide) {
                 val onBar = SystemBarStyle.dark(Color.TRANSPARENT)
                 val onPage = if (dark) onBar else SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT)
-                enableEdgeToEdge(statusBarStyle = onBar, navigationBarStyle = if (barBelow) onBar else onPage)
+                enableEdgeToEdge(statusBarStyle = onBar, navigationBarStyle = if (barBelow || atSide) onBar else onPage)
                 onDispose {}
             }
             // On its side the phone has little height to give, so its own bars go.

@@ -98,6 +98,15 @@ fun playSays(name: String, what: ToPlay, passages: Boolean = false): String {
 }
 
 /**
+ * Whether the player's bar has anything to say of what is played. It has not where a whole
+ * surah is said once and the playlist's next recording follows it ([followed]), which is
+ * what a player does when nothing is asked of it: until 1.142 the bar said "Once" then too,
+ * of a recitation that went on into the next surah. Said once and then stopping, because
+ * it was asked to or because no recording follows, is worth the word.
+ */
+fun ToPlay.worthSaying(followed: Boolean): Boolean = range != null || times != 1 || stopAtEnd || !followed
+
+/**
  * The same in a few words, for the player's bar: which verses, when not all of them, and how
  * far the saying of them over has got ([said] times through so far). [spoken] is for a screen
  * reader, which is told "verses" where the bar has only their numbers.

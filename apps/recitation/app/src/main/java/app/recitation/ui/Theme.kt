@@ -344,14 +344,16 @@ object BandsBelow {
 
 /**
  * The same band at the bottom of a screen: where the player and other bars sit, so they
- * wear the bars' colours. [clearOfSystemBar] keeps it above the phone's own navigation bar
- * when nothing else already does.
+ * wear the bars' colours. [clearOfSystemBar] keeps what is on it above the phone's own
+ * navigation buttons when nothing else already does, and the band's colour runs on down
+ * under them, so they stand on the band. (Until 1.142 the band stopped above them: they
+ * were drawn light, for a band, and stood on the page, white on white by day.)
  */
 @Composable
 fun BottomBand(clearOfSystemBar: Boolean = true, content: @Composable () -> Unit) {
     val banner = LocalBanner.current
     if (clearOfSystemBar) BandsBelow.One()
-    Box((if (clearOfSystemBar) Modifier.windowInsetsPadding(WindowInsets.navigationBars) else Modifier).fillMaxWidth().background(banner.background)) {
+    Box(Modifier.fillMaxWidth().background(banner.background).then(if (clearOfSystemBar) Modifier.windowInsetsPadding(WindowInsets.navigationBars) else Modifier)) {
         CompositionLocalProvider(LocalContentColor provides banner.content, content = content)
     }
 }

@@ -43,6 +43,7 @@ import app.recitation.ui.ReaderContent
 import app.recitation.ui.RecitationTheme
 import app.recitation.ui.ToPlay
 import app.recitation.ui.playChip
+import app.recitation.ui.worthSaying
 import app.recitation.ui.playSays
 import com.github.takahirom.roborazzi.captureRoboImage
 import org.junit.Assert.assertEquals
@@ -208,12 +209,13 @@ class PlaySheetTest {
 
     @Composable
     private fun Reader(
-        range: IntRange = 0..6, repeats: Int = 1, said: Int = 0, playing: Boolean = false, hint: Boolean = false,
+        range: IntRange = 0..6, repeats: Int = 1, said: Int = 0, playing: Boolean = false, hint: Boolean = false, stop: Boolean = false, followed: Boolean = true,
         onRange: (IntRange) -> Unit = {}, onRepeats: (Int) -> Unit = {}, onPlayPause: () -> Unit = {}, onHintSeen: () -> Unit = {},
     ) = ReaderContent(
         reading = Reading(1, fatihah, track, timings(fatihah)), showMeanings = false, playing = playing,
         position = { 12_500 }, duration = 29_000, onBack = {}, onMeanings = {}, onPlayPause = onPlayPause, onSeek = {},
         range = range, onRange = onRange, repeats = repeats, onRepeats = onRepeats, timesSaid = said, holdHint = hint, onHoldHintSeen = onHintSeen,
+        stopAtEnd = stop, nextFollows = followed,
     )
 
     /** The mark on the play button that says which time through this is. */
@@ -233,8 +235,9 @@ class PlaySheetTest {
         var range: IntRange? = null
         var repeats = -1
         page("en-day-reader-hold-hint") { Reader(hint = true, onHintSeen = { seen++ }, onPlayPause = { started++ }, onRange = { range = it }, onRepeats = { repeats = it }) }
-        // Nothing chosen: the bar says so, and that is the way in that can be seen. Nothing is marked on the page, and nothing counted on the button.
-        compose.onNodeWithContentDescription("What to play: Once").assertIsDisplayed()
+        // Nothing chosen, and the playlist's next surah follows: the bar says nothing of it, and the hint is the way in that can be seen.
+        // Nothing is marked on the page, and nothing counted on the button.
+        compose.onNodeWithTag("play-chip").assertDoesNotExist()
         compose.onNodeWithText("Hold for verses and repeats").assertIsDisplayed()
         assertTrue(compose.onAllNodesWithTag("verse-chosen").fetchSemanticsNodes().isEmpty())
         assertTrue(compose.onAllNodes(counted, useUnmergedTree = true).fetchSemanticsNodes().isEmpty())
@@ -285,9 +288,42 @@ class PlaySheetTest {
         compose.waitForIdle()
         assertEquals(0..6, range)
         assertEquals(1, repeats)
-        compose.onNodeWithContentDescription("What to play: Once").assertIsDisplayed()
+        compose.onNodeWithTag("play-chip").assertDoesNotExist()
         compose.onNodeWithContentDescription("Back to the whole of it, once").assertDoesNotExist()
         assertTrue(compose.onAllNodesWithTag("verse-chosen").fetchSemanticsNodes().isEmpty())
+    }
+
+    @Test
+    @Config(qualifiers = "en-rUS-w411dp-h891dp-420dpi")
+    fun theBarSaysOnceOnlyWhereTheRecitationStopsAfterTheSurah() {
+        var stop by mutableStateOf(false)
+        var followed by mutableStateOf(true)
+        page("en-day-reader-goes-on") { Reader(playing = true, stop = stop, followed = followed) }
+        // The whole surah, once, and the playlist's next surah after it: "Once" would be said of a recitation that goes on.
+        compose.onNodeWithTag("play-chip").assertDoesNotExist()
+        compose.onNodeWithText("Once").assertDoesNotExist()
+        // It is to stop when the surah ends: said once, and the bar says so.
+        stop = true
+        compose.waitForIdle()
+        compose.onNodeWithContentDescription("What to play: Once").assertIsDisplayed()
+        compose.onRoot().captureRoboImage("build/screens/en-day-reader-once.png")
+        // Not asked to stop, and no recording after it in the playlist: it is said once all the same.
+        stop = false
+        followed = false
+        compose.waitForIdle()
+        compose.onNodeWithContentDescription("What to play: Once").assertIsDisplayed()
+        // With nothing in the bar, what to play is still chosen by holding the play button.
+        followed = true
+        compose.waitForIdle()
+        compose.onNodeWithTag("play-chip").assertDoesNotExist()
+        compose.onNodeWithTag("play-button").performTouchInput { longClick() }
+        compose.waitForIdle()
+        compose.onNodeWithText("What to play").assertIsDisplayed()
+        // The rule by itself: verses chosen, or more times than one, are always said.
+        assertEquals(
+            listOf(false, true, true, true, true),
+            listOf(ToPlay(null, 1, false).worthSaying(true), ToPlay(null, 1, true).worthSaying(true), ToPlay(null, 1, false).worthSaying(false), ToPlay(2..4, 1, false).worthSaying(true), ToPlay(null, 3, false).worthSaying(true)),
+        )
     }
 
     @Test
