@@ -30,7 +30,13 @@ phone's dark mode unless light or dark is chosen in its menu. Headings are bold,
 are round and buttons have round ends. The bars at the top and bottom of every screen
 are a colour of their own, teal by day and a dark teal by night, so the page stands apart
 between them; the player sits on the bottom one. The phone's own status icons are drawn
-light on the top bar. Surah names are written in the calligraphy of the Madinah mushaf's
+light on the top bar. Its three navigation buttons stand on the bottom bar where a screen
+has one: the bar's colour runs on down under them and they are drawn light (`BottomBand`
+in `ui/Theme.kt`; on a screen with no bottom bar they stand on the page, dark by day).
+Until 1.142 the bar stopped above the buttons, which were drawn light all the same, so
+by day they stood white on the white page. With the phone on its side the buttons are
+put away; when the phone shows them there all the same, they stand at the side on the
+strip that has the bars' colour and are drawn light on every screen (`MainActivity`). Surah names are written in the calligraphy of the Madinah mushaf's
 own surah headings once that has been fetched, and in the mushaf's text font until then. In the list of surahs each
 number is large and plain, the rows are tall, and a faint line with the same margin at
 either end parts them. A surah that has a recitation downloaded (at least one recording
@@ -105,7 +111,17 @@ steps.) A verse's words are laid out as blocks that share the verse's whole widt
 them, touching one another and stopping a small margin short of the screen's edges; the
 block of the word being recited, its meaning included, is filled in the app's colour,
 with no line round it; on a verse's first and last rows the fill reaches the rules above
-and below the verse. The words of the verse recited before it keep a soft glow round
+and below the verse. A meaning too long for one line goes onto a second, and the block is
+as tall as both: the meaning is kept no wider than 132 dp (196 dp when it is over 48
+characters) by `noWiderThan` in `ui/ReaderScreen.kt`, which gives that same width when
+`WordBlocks` asks how tall the block has to be. (Until 1.142 the width was kept with
+`widthIn`, which answers that question for the whole width of the block, so a meaning
+that had to go onto a second line was given the height of one and the second line was
+cut off: «ٱلْقَيُّومُ» in Ali 'Imran 3:2 read "the Sustainer of all that" with "exists"
+gone, and the same was so of an Arabic meaning on two lines. Of 1,099 words in 62 verses,
+on a screen 384 dp wide, 5 were cut so at the usual sizes and 29 with the phone's font
+size at 1.3.) The meanings themselves are shown as Quran.com gives them, a part of a
+phrase under each word, "breast" for «صَدْر» included. The words of the verse recited before it keep a soft glow round
 their letters until the verse is over, teal on the white page and amber on the black;
 they are not made paler, and the colours of the rules on them stay as they are.
 
@@ -441,9 +457,9 @@ a playlist is for and offers the same button):
      with the surah left, the phone sleeps as usual.
    - **What to play.** Hold the play button, without moving the finger, and a sheet comes
      up over the page (`ui/PlaySheet.kt`). The same sheet opens from the small label
-     between the two times in the player, which says **Once** while nothing has been
-     chosen, and from **What to play** in the surah's settings; the first time a recording
-     is open, a note over the play button says "Hold for verses and repeats", once.
+     between the two times in the player, where there is one (below), and from **What to
+     play** in the surah's settings; the first time a recording is open, a note over the
+     play button says "Hold for verses and repeats", once.
      - **Whole surah** or **Some verses**. For some verses there are two shortcuts for the
        verse the recitation is at, **Only verse 5** and **Verse 5 to the end**, and under
        them a first and a last verse, each set by its number with the verse's opening
@@ -462,6 +478,12 @@ a playlist is for and offers the same button):
        3"), the play button carries the count (2/3, or ∞), and the verses chosen have a
        faint tint and a line down their edge on the page. A tap on the label changes it;
        the ✕ beside it goes back to the whole surah, once.
+     - The label says **Once** only where the surah is said once and the recitation then
+       stops: with **Stop when the surah ends** on, or where no recording comes after
+       this one in its playlist. A whole surah said once with the playlist's next
+       recording after it has no label at all (`ToPlay.worthSaying`), since that is what
+       a player does when nothing is asked of it. (Until 1.142 the label said "Once" then
+       too, of a recitation that went on into the next surah.)
      - The player itself is told where to stop and how often to go back (`StopAt` in
        `player/PlaybackService.kt`), so it does with the screen off or the app left, too,
        and tells the screen how many times have been said. Pressing play after it has

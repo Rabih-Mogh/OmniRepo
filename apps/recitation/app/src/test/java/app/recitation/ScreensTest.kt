@@ -26,7 +26,9 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material.icons.Icons
@@ -48,6 +50,7 @@ import java.io.File
 import java.time.LocalDate
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalView
 import android.view.View
 import androidx.core.graphics.Insets
@@ -1439,6 +1442,41 @@ class ScreensTest {
     }
 
     @Test
+    @Config(qualifiers = "en-rUS-w384dp-h700dp-300dpi")
+    fun aMeaningTooLongForOneLineIsShownWholeOnTwo() {
+        // 3:2 as Quran.com gives it. Its last word stands alone on a row, in a block as wide as the
+        // page, and its meaning is wider than a meaning is let be: it goes onto a second line.
+        val verses = listOf(
+            verse("Alif, Lam, Meem.", "الٓمٓ" to "Alif Laam Meem"),
+            verse(
+                "Allah - there is no deity except Him, the Ever-Living, the Sustainer of existence.",
+                "ٱللَّهُ" to "Allah", "لَآ" to "(there is) no", "إِلَـٰهَ" to "God", "إِلَّا" to "except", "هُوَ" to "Him",
+                "ٱلْحَىُّ" to "the Ever-Living", "ٱلْقَيُّومُ" to "the Sustainer of all that exists",
+            ),
+        )
+        var scale by mutableStateOf(1f)
+        compose.setContent {
+            RecitationTheme {
+                ReaderContent(
+                    reading = Reading(3, verses), showMeanings = true, playing = false, position = { 0 }, duration = 0,
+                    onBack = {}, onMeanings = {}, onPlayPause = {}, onSeek = {}, textScale = scale,
+                )
+            }
+        }
+        // At the usual size of text and at a larger one.
+        for (size in listOf(1f, 1.3f)) {
+            scale = size
+            compose.waitForIdle()
+            if (size == 1f) compose.onRoot().captureRoboImage("build/screens/en-day-reader-long-meaning.png")
+            val meaning = compose.onNodeWithText("the Sustainer of all that exists", useUnmergedTree = true).fetchSemanticsNode()
+            val laid = ArrayList<TextLayoutResult>().also { meaning.config.getOrNull(SemanticsActions.GetTextLayoutResult)?.action?.invoke(it) }.single()
+            assertEquals(2, laid.lineCount)
+            // Both lines have room: the block is as tall as the meaning is at the width it is given.
+            assertTrue("the meaning's second line is cut off at text size $size", !laid.didOverflowHeight && laid.multiParagraph.height <= meaning.size.height + 0.5f)
+        }
+    }
+
+    @Test
     @Config(qualifiers = "en-rUS-w411dp-h891dp-420dpi")
     fun theTopBarSlidesAwayAsThePageIsScrolledOnAndIsBackWhenItIsPulledBack() {
         // A surah read by hand, with nothing reciting: forty verses, several screens of them.
@@ -2227,7 +2265,8 @@ class ScreensTest {
         show("en-day-reader-arabic-meanings") { Reader(0, verses = verses, playing = false) }
         // The words that want explaining have their meaning, found though the page spells them as the mushaf does.
         compose.onNodeWithText("كُلِّ مَنْ سِوَى اللهِ تَعَالَى.").assertIsDisplayed()
-        compose.onNodeWithText("يَوْمِ الجَزَاءِ وَالحِسَابِ.").assertIsDisplayed()
+        // (Further down the page since 1.142, a meaning on two lines above it having room for both.)
+        compose.onNodeWithText("يَوْمِ الجَزَاءِ وَالحِسَابِ.").performScrollTo().assertIsDisplayed()
         // A word every reader knows has nothing under it, and nothing in English either.
         assertEquals("", verses[1].words[0].meaning)
         compose.onNodeWithText("All praises and thanks").assertDoesNotExist()
@@ -2782,6 +2821,59 @@ class ScreensTest {
         assertTrue("the leftmost word starts at ${leftmost()}, was at $without", leftmost() >= 120f && leftmost() >= without + 119f)
         compose.onNodeWithContentDescription("Back").assertIsDisplayed()
         assertTrue(compose.onNodeWithContentDescription("Back").fetchSemanticsNode().boundsInRoot.left >= 120f)
+    }
+
+    /** The colour of one dot of a picture saved to app/build/screens. */
+    private fun dot(picture: String, x: Int, y: Int): Int = android.graphics.BitmapFactory.decodeFile("build/screens/$picture.png").getPixel(x, y)
+
+    @Test
+    @Config(qualifiers = "en-rUS-w411dp-h891dp-420dpi")
+    fun thePhonesButtonsStandOnThePlayersColourAndNotOnThePage() {
+        lateinit var screen: View
+        var band = Color.Unspecified
+        compose.setContent {
+            screen = LocalView.current
+            RecitationTheme(dark = false) {
+                band = app.recitation.ui.LocalBanner.current.background
+                Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) { ClearOfTheSides { Reader(7_500, meanings = false, playing = false) } }
+            }
+        }
+        // The phone reports its three buttons in a strip 126 px tall along the bottom.
+        val buttons = WindowInsetsCompat.Builder().setInsets(WindowInsetsCompat.Type.navigationBars(), Insets.of(0, 0, 0, 126)).build()
+        compose.runOnUiThread { ViewCompat.dispatchApplyWindowInsets(screen, buttons) }
+        compose.waitForIdle()
+        compose.onRoot().captureRoboImage("build/screens/en-day-reader-phone-buttons.png")
+        val root = compose.onRoot().fetchSemanticsNode().boundsInRoot
+        // The player keeps clear of them, and its colour runs on down under them: by day the page there would be white under white buttons.
+        assertTrue(compose.onNodeWithTag("play-button").fetchSemanticsNode().boundsInRoot.bottom <= root.bottom - 126f)
+        for (x in listOf(20, root.width.toInt() / 2, root.width.toInt() - 20)) for (y in listOf(root.height.toInt() - 120, root.height.toInt() - 4)) {
+            assertEquals("the strip under the player at $x, $y", band.toArgb(), dot("en-day-reader-phone-buttons", x, y))
+        }
+    }
+
+    @Test
+    @Config(qualifiers = "en-rUS-w891dp-h411dp-land-420dpi")
+    fun onItsSideThePhonesButtonsStandOnTheBarsColourToo() {
+        lateinit var screen: View
+        var band = Color.Unspecified
+        compose.setContent {
+            screen = LocalView.current
+            RecitationTheme(dark = false) {
+                band = app.recitation.ui.LocalBanner.current.background
+                Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) { ClearOfTheSides { Reader(7_500, meanings = false, playing = false) } }
+            }
+        }
+        // On its side the phone has its three buttons in a strip 126 px wide down the right.
+        val buttons = WindowInsetsCompat.Builder().setInsets(WindowInsetsCompat.Type.navigationBars(), Insets.of(0, 0, 126, 0)).build()
+        compose.runOnUiThread { ViewCompat.dispatchApplyWindowInsets(screen, buttons) }
+        compose.waitForIdle()
+        compose.onRoot().captureRoboImage("build/screens/en-day-reader-phone-buttons-side.png")
+        val root = compose.onRoot().fetchSemanticsNode().boundsInRoot
+        // Nothing of the page or the player lies under them, and the strip is the bars' colour from top to bottom.
+        assertTrue(compose.onNodeWithContentDescription("Reading settings").fetchSemanticsNode().boundsInRoot.right <= root.right - 126f)
+        for (y in listOf(4, root.height.toInt() / 2, root.height.toInt() - 4)) for (x in listOf(root.width.toInt() - 120, root.width.toInt() - 4)) {
+            assertEquals("the strip at the side at $x, $y", band.toArgb(), dot("en-day-reader-phone-buttons-side", x, y))
+        }
     }
 
     /** A word as the Uthmani text and the Madinah mushaf's text write it, with its meaning. */

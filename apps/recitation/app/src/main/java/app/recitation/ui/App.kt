@@ -995,6 +995,11 @@ private fun PlayingReader(
             repeats = repeats, onRepeats = { repeats = it },
             timesSaid = playback.said.takeIf { it.first == track.id }?.second ?: 0,
             stopAtEnd = stopAtEnd,
+            // Whether the playlist has a recording after this one for the recitation to go on to.
+            nextFollows = remember(playlists, track.id) {
+                val queue = playlists.firstOrNull { p -> p.tracks.any { it.id == track.id } }?.tracks.orEmpty().filter { it.canPlay }
+                queue.indexOfFirst { it.id == track.id } in 0 until queue.lastIndex
+            },
             onStopAtEnd = {
                 stopAtEnd = it
                 Settings.setStopAtEnd(context, it)
