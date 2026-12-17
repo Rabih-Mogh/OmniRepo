@@ -4,8 +4,6 @@ import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -47,6 +45,7 @@ import androidx.compose.ui.unit.dp
 import app.fajralarm.R
 import app.fajralarm.core.AlarmSettings
 import app.fajralarm.core.AlertSound
+import app.fajralarm.core.DismissMission
 import app.fajralarm.core.EndKind
 import app.fajralarm.core.PrayerNow
 import app.fajralarm.core.PrayerTime
@@ -104,6 +103,8 @@ internal fun PrayerTimesCard(
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
+                    } else {
+                        AlertMarks(shared)
                     }
                 }
                 AlertButton(
@@ -140,13 +141,21 @@ internal fun PrayerTimesCard(
                     }
                     val weight = if (isCurrent) FontWeight.SemiBold else FontWeight.Normal
                     PrayerMark(moment.prayer, color, Modifier.alpha(if (passed) 0.6f else 1f))
-                    Text(
-                        stringResource(moment.label),
-                        Modifier.weight(1f).padding(start = 10.dp, end = 8.dp).alpha(if (passed) 0.6f else 1f),
-                        style = MaterialTheme.typography.bodyLarge,
-                        fontWeight = weight,
-                        color = color,
-                    )
+                    // The name, and under it what is set on the time. The button after the times
+                    // is one icon wide whatever is set, so the times stand in one column.
+                    Column(Modifier.weight(1f).padding(start = 10.dp, end = 8.dp)) {
+                        Text(
+                            stringResource(moment.label),
+                            Modifier.alpha(if (passed) 0.6f else 1f),
+                            style = MaterialTheme.typography.bodyLarge,
+                            fontWeight = weight,
+                            color = color,
+                        )
+                        AlertMarks(
+                            settings.alerts[moment.prayer],
+                            mission = settings.dismissMission.takeIf { moment.prayer == PrayerTime.FAJR && settings.enabled },
+                        )
+                    }
                     // When it starts, and under that when its time runs out. Imsak, sunrise and midnight are single moments.
                     Column(Modifier.alpha(if (passed) 0.6f else 1f), horizontalAlignment = Alignment.End) {
                         Text(
@@ -164,25 +173,16 @@ internal fun PrayerTimesCard(
                         }
                     }
                     if (moment.prayer == PrayerTime.FAJR) {
-                        // Fajr's start is the alarm's: its icons say so while the alarm is on, the mission
-                        // that turns it off, if there is one, and the alarm clock. The menu behind
-                        // them has the two reminders.
+                        // Fajr's start is the alarm's: while the alarm is on its button is the alarm
+                        // clock, and the mission that turns it off, if there is one, is the first of
+                        // the marks under its name. The menu behind the button has the two reminders.
                         AlertButton(
                             alert = settings.alerts[moment.prayer],
                             description = stringResource(R.string.alert_reminders_for, stringResource(moment.prayer.label)),
                             settings = settings,
                             hasStart = false,
-                            bellWhenOff = !settings.enabled,
-                            trailing = {
-                                if (settings.enabled) {
-                                    settings.dismissMission.icon?.let {
-                                        Icon(
-                                            painterResource(it),
-                                            contentDescription = stringResource(settings.dismissMission.label),
-                                            tint = MaterialTheme.colorScheme.primary,
-                                            modifier = Modifier.size(20.dp),
-                                        )
-                                    }
+                            own = if (settings.enabled) {
+                                {
                                     Icon(
                                         painterResource(R.drawable.ic_alert_alarm),
                                         contentDescription = stringResource(R.string.alert_alarm),
@@ -190,6 +190,8 @@ internal fun PrayerTimesCard(
                                         modifier = Modifier.size(20.dp),
                                     )
                                 }
+                            } else {
+                                null
                             },
                         ) { set(moment.prayer, it) }
                     } else {
@@ -277,14 +279,14 @@ private fun PrayerMark(prayer: PrayerTime, color: Color, modifier: Modifier = Mo
 }
 
 /**
- * What the phone does about a time, shown as icons and set from the menu behind them. A
- * struck bell is nothing. Otherwise four corners if its arrival takes the whole screen, a
- * clock for a reminder before it starts, an hourglass for one before it ends, then a
- * bell, a shaking phone or a bell in outline for sound, vibration or silence.
+ * What the phone does about a time, set from the menu behind one icon: a struck bell for
+ * nothing, otherwise a bell, a shaking phone or a bell in outline for sound, vibration or
+ * silence. It is one icon wide whatever is set, so that the times before it stand in one
+ * column; what else is set is in the [AlertMarks] under the time's name.
  *
- * Fajr's arrival is the alarm's, so its menu has no [hasStart] and its alarm icons come
- * as [trailing]; a time that is only a moment has no [hasEnd], and what kind of [end] one
- * has is how the reminder before it is worded. With [mixed] the button
+ * Fajr's arrival is the alarm's, so its menu has no [hasStart] and its alarm clock comes
+ * as the button's [own] icon; a time that is only a moment has no [hasEnd], and what kind
+ * of [end] one has is how the reminder before it is worded. With [mixed] the button
  * stands for several times that are not set alike.
  */
 @Composable
@@ -296,8 +298,7 @@ private fun AlertButton(
     hasEnd: Boolean = true,
     end: EndKind = EndKind.TIME,
     mixed: Boolean = false,
-    bellWhenOff: Boolean = true,
-    trailing: (@Composable () -> Unit)? = null,
+    own: (@Composable () -> Unit)? = null,
     onChange: (PrayerAlert?) -> Unit,
 ) {
     var open by remember { mutableStateOf(false) }
@@ -322,28 +323,27 @@ private fun AlertButton(
     // What a choice starts from where nothing is set yet: the arrival, for a time that has one.
     val base = alert ?: PrayerAlert(atStart = hasStart)
     Box {
-        Row(
+        Box(
             Modifier
-                .height(44.dp)
-                .widthIn(min = 56.dp)
+                .size(44.dp)
                 .clip(MaterialTheme.shapes.small)
                 .clickable(role = Role.Button) { open = true }
                 .semantics {
                     contentDescription = description
                     stateDescription = state
-                }
-                .padding(horizontal = 6.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.End),
+                },
+            contentAlignment = Alignment.Center,
         ) {
-            val tint = if (alert != null) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline
-            @Composable
-            fun mark(icon: Int) = Icon(painterResource(icon), contentDescription = null, tint = tint, modifier = Modifier.size(20.dp))
-            if (alert?.atStart == true && alert.fullScreen) mark(R.drawable.ic_alert_screen)
-            if (alert?.before == true) mark(R.drawable.ic_clock)
-            if (alert?.ending == true) mark(R.drawable.ic_hourglass)
-            if (alert != null || bellWhenOff) mark(alert.soundIcon)
-            trailing?.invoke()
+            if (own != null) {
+                own()
+            } else {
+                Icon(
+                    painterResource(alert.soundIcon),
+                    contentDescription = null,
+                    tint = if (alert != null) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline,
+                    modifier = Modifier.size(20.dp),
+                )
+            }
         }
         // Left open after a choice, so that when, how and with what sound can all be set in one go.
         DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
@@ -381,6 +381,36 @@ private fun AlertButton(
                     onChange(base.copy(sound = sound).orNothing())
                 }
             }
+        }
+    }
+}
+
+/**
+ * What is set on a time besides how it is heard, as a line of small marks under its name:
+ * the [mission] that turns Fajr's alarm off, four corners where its arrival takes the whole
+ * screen, a clock for a reminder before it starts and an hourglass for one before it ends.
+ * Nothing at all where none of them is set. They are said in words by the button's state.
+ */
+@Composable
+private fun AlertMarks(alert: PrayerAlert?, mission: DismissMission? = null) {
+    val missionIcon = mission?.icon
+    val marks = listOfNotNull(
+        R.drawable.ic_alert_screen.takeIf { alert?.atStart == true && alert.fullScreen },
+        R.drawable.ic_clock.takeIf { alert?.before == true },
+        R.drawable.ic_hourglass.takeIf { alert?.ending == true },
+    )
+    if (missionIcon == null && marks.isEmpty()) return
+    Row(Modifier.padding(top = 1.dp, bottom = 3.dp), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+        if (mission != null && missionIcon != null) {
+            Icon(
+                painterResource(missionIcon),
+                contentDescription = stringResource(mission.label),
+                tint = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.size(13.dp),
+            )
+        }
+        marks.forEach {
+            Icon(painterResource(it), contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(13.dp))
         }
     }
 }
