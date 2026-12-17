@@ -20,6 +20,11 @@ class AlarmReceiver : BroadcastReceiver() {
                 AlarmScheduler.reschedule(context, afterFire = true)
             }
             ACTION_SNOOZE_FIRE -> SettingsStore(context).snoozeUntil = 0L
+            // The alarm has been off for three days: it is turned on again and queued, and nothing rings now.
+            ACTION_REARM -> {
+                AlarmScheduler.reschedule(context)
+                return
+            }
             else -> return
         }
         try {
@@ -34,6 +39,7 @@ class AlarmReceiver : BroadcastReceiver() {
     companion object {
         const val ACTION_FIRE = "app.fajralarm.action.FIRE"
         const val ACTION_SNOOZE_FIRE = "app.fajralarm.action.SNOOZE_FIRE"
+        const val ACTION_REARM = "app.fajralarm.action.REARM"
     }
 }
 

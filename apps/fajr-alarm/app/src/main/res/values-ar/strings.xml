@@ -52,6 +52,9 @@
     <string name="prayer_times_tomorrow">مواقيت الغد</string>
     <string name="prayer_times_date">مواقيت يوم %1$s</string>
     <string name="toast_set_location_first">حدّد موقعك أولاً</string>
+    <string name="toast_alarm_held">يبقى المنبّه مشغّلاً من قبل الفجر بـ %1$d ساعات إلى أن يرنّ.</string>
+    <string name="alarm_held_until_rung">لا يمكن إيقافه قبل أن يرنّ.</string>
+    <string name="alarm_back_on_at">يعود إلى العمل تلقائياً يوم %1$s الساعة %2$s.</string>
 
     <!-- Main screen: last alarm. %1$s time it rang, %2$s date, %3$s time it stopped -->
     <string name="section_last_alarm">آخر منبّه</string>

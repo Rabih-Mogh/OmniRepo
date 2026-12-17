@@ -44,6 +44,11 @@
     <string name="prayer_times_tomorrow">Prayer times for tomorrow</string>
     <string name="prayer_times_date">Prayer times for %1$s</string>
     <string name="toast_set_location_first">Set your location first</string>
+    <!-- The alarm can't be turned off shortly before Fajr. %1$d hours -->
+    <string name="toast_alarm_held">The alarm stays on from %1$d hours before Fajr until it has rung.</string>
+    <string name="alarm_held_until_rung">It can\'t be turned off until it has rung.</string>
+    <!-- An alarm that is off comes back on by itself. %1$s a day, e.g. Sunday 20 Dec, %2$s a clock time -->
+    <string name="alarm_back_on_at">Turns itself on again %1$s at %2$s.</string>
 
     <!-- Main screen: last alarm. %1$s time it rang, %2$s date, %3$s time it stopped -->
     <string name="section_last_alarm">Last alarm</string>
