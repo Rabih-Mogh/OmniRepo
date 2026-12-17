@@ -614,3 +614,67 @@ class AlarmPlannerTest {
         }
     }
 }
+
+class AlarmHoldTest {
+    private val zone = ZoneId.of("Asia/Riyadh")
+    private val on = AlarmSettings(enabled = true, latitude = 21.4225, longitude = 39.8262)
+    private val off = on.copy(enabled = false)
+
+    // 2024-01-15 is a Monday.
+    private val fajr = PrayerTimeCalculator.compute(LocalDate.of(2024, 1, 15), zone, on.calcParams()!!).fajr!!
+    private val allButMonday = DayOfWeek.values().toSet() - DayOfWeek.MONDAY
+
+    @Test
+    fun theAlarmIsHeldFromFourHoursBeforeFajrUntilItHasRung() {
+        assertNull(AlarmHold.heldFor(on, fajr.minusHours(4).minusMinutes(1)))
+        assertEquals(fajr, assertNotNull(AlarmHold.heldFor(on, fajr.minusHours(4))).triggerAt)
+        assertNotNull(AlarmHold.heldFor(on, fajr.minusSeconds(1)))
+        assertNull(AlarmHold.heldFor(on, fajr), "once it has rung it is free until the next night")
+        assertNull(AlarmHold.heldFor(on, fajr.plusHours(6)))
+
+        // An alarm that is off isn't held, nor one that isn't due that morning.
+        assertNull(AlarmHold.heldFor(off, fajr.minusHours(1)))
+        assertNull(AlarmHold.heldFor(on.copy(days = allButMonday), fajr.minusHours(1)))
+
+        // One that rings after Fajr is held through Fajr, until it has rung.
+        val late = on.copy(anchor = AlarmAnchor.SUNRISE, offsetMinutes = 10)
+        val ring = AlarmPlanner.nextAlarm(late, fajr)!!.triggerAt
+        assertTrue(ring.isAfter(fajr.plusMinutes(30)))
+        assertNull(AlarmHold.heldFor(late, fajr.minusHours(4).minusMinutes(1)))
+        assertNotNull(AlarmHold.heldFor(late, fajr.minusHours(4)))
+        assertNotNull(AlarmHold.heldFor(late, fajr.plusMinutes(30)))
+        assertNull(AlarmHold.heldFor(late, ring))
+
+        // One set to ring well before Fajr is held for the four hours before the ringing.
+        val early = on.copy(offsetMinutes = -300)
+        assertNull(AlarmHold.heldFor(early, fajr.minusHours(9).minusMinutes(1)))
+        assertNotNull(AlarmHold.heldFor(early, fajr.minusHours(9)))
+        assertNull(AlarmHold.heldFor(early, fajr.minusHours(5)))
+    }
+
+    @Test
+    fun whileItIsHeldItStaysOnAndSoDoesTheDayItRingsOn() {
+        val held = fajr.minusHours(1)
+        val free = fajr.minusHours(5)
+        // Turning it off.
+        assertEquals(off, AlarmHold.keep(on, off, free))
+        assertEquals(on, AlarmHold.keep(on, off, held))
+        // Taking away the day it is about to ring on comes to the same thing.
+        assertEquals(on.copy(days = allButMonday), AlarmHold.keep(on, on.copy(days = allButMonday), free))
+        assertEquals(on, AlarmHold.keep(on, on.copy(days = allButMonday), held))
+        assertEquals(setOf(DayOfWeek.MONDAY), AlarmHold.keep(on, on.copy(days = emptySet()), held).days)
+        // Anything else can be changed, another day included, and is kept where turning it off is not.
+        val changed = on.copy(days = DayOfWeek.values().toSet() - DayOfWeek.FRIDAY, offsetMinutes = -10, snoozeMinutes = 9)
+        assertEquals(changed, AlarmHold.keep(on, changed, held))
+        assertEquals(on.copy(vibrate = false), AlarmHold.keep(on, off.copy(vibrate = false), held))
+        // An alarm that is off can be turned on, or left off.
+        assertEquals(on, AlarmHold.keep(off, on, held))
+        assertEquals(off.copy(vibrate = false), AlarmHold.keep(off, off.copy(vibrate = false), held))
+    }
+
+    @Test
+    fun anAlarmTurnedOffComesBackAfterThreeDays() {
+        assertEquals(Duration.ofDays(3).toMillis(), AlarmHold.rearmAt(0))
+        assertEquals(1_000 + 259_200_000L, AlarmHold.rearmAt(1_000))
+    }
+}

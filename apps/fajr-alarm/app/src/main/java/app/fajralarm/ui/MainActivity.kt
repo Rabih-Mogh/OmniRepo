@@ -133,6 +133,7 @@ import app.fajralarm.R
 import app.fajralarm.alarm.AlarmScheduler
 import app.fajralarm.alarm.AlarmService
 import app.fajralarm.core.AlarmAnchor
+import app.fajralarm.core.AlarmHold
 import app.fajralarm.core.AlarmPlanner
 import app.fajralarm.core.AlarmSettings
 import app.fajralarm.core.AsrEnd
@@ -153,6 +154,7 @@ import app.fajralarm.data.StopReason
 import app.fajralarm.data.appExitSince
 import app.fajralarm.widget.PrayerTimesWidget
 import java.time.DayOfWeek
+import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
 import java.time.ZonedDateTime
@@ -201,14 +203,25 @@ private fun SettingsScreen() {
     var resumeTick by remember { mutableIntStateOf(0) }
 
     LifecycleResumeEffect(Unit) {
-        resumeTick++
         AlarmScheduler.reschedule(context)
+        // An alarm that had been off for three days was just turned on again.
+        settings = settings.copy(enabled = store.load().enabled)
+        resumeTick++
         onPauseOrDispose { }
     }
 
     fun update(new: AlarmSettings) {
-        settings = new
-        store.save(new)
+        // In the hours before Fajr the alarm stays on, and so does the day it is about to ring on.
+        val kept = AlarmHold.keep(settings, new, ZonedDateTime.now(ZoneId.systemDefault()))
+        if (kept != new) {
+            Toast.makeText(
+                context,
+                context.getString(R.string.toast_alarm_held, AlarmHold.HOURS_BEFORE_FAJR.toInt()),
+                Toast.LENGTH_LONG,
+            ).show()
+        }
+        settings = kept
+        store.save(kept)
         AlarmScheduler.reschedule(context)
     }
 
@@ -938,6 +951,12 @@ private fun SummaryCard(context: Context, settings: AlarmSettings, tick: Int, on
         planned?.times ?: params?.let { PrayerTimeCalculator.compute(LocalDate.now(zone), zone, it) }
     }
     val snoozeUntil = remember(tick) { SettingsStore(context).snoozeUntil }
+    // Why the switch won't go off, or when an alarm that is off comes back by itself.
+    val held = remember(settings, now) { AlarmHold.heldFor(settings, now) != null }
+    val backOnAt = remember(settings, tick) {
+        SettingsStore(context).alarmOffSince.takeIf { !settings.enabled && it > 0L }
+            ?.let { Instant.ofEpochMilli(AlarmHold.rearmAt(it)).atZone(zone) }
+    }
     val timeFmt = remember { android.text.format.DateFormat.getTimeFormat(context) }
     fun fmt(t: ZonedDateTime?) = t?.let { timeFmt.format(Date.from(it.toInstant())) } ?: "—"
     val dayFmt = remember {
@@ -1007,6 +1026,20 @@ private fun SummaryCard(context: Context, settings: AlarmSettings, tick: Int, on
                     color = onHero,
                 )
                 else -> Text(stringResource(R.string.summary_turn_on), style = MaterialTheme.typography.titleLarge, color = onHero)
+            }
+            if (held) {
+                Text(
+                    stringResource(R.string.alarm_held_until_rung),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = onHero.copy(alpha = 0.85f),
+                )
+            }
+            if (backOnAt != null) {
+                Text(
+                    stringResource(R.string.alarm_back_on_at, backOnAt.format(dayFmt), fmt(backOnAt)),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = onHero.copy(alpha = 0.85f),
+                )
             }
             if (times != null) {
                 Spacer(Modifier.height(12.dp))

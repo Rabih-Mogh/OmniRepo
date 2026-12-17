@@ -86,9 +86,12 @@ class SettingsStore(context: Context) {
         )
     }
 
-    fun save(s: AlarmSettings) {
+    /** Saves [s]. [now] is when: an alarm that goes off is known to have been off since then. */
+    fun save(s: AlarmSettings, now: Long = System.currentTimeMillis()) {
+        val wasOn = prefs.getBoolean(K_ENABLED, AlarmSettings().enabled)
         prefs.edit().apply {
             putBoolean(K_ENABLED, s.enabled)
+            if (s.enabled) remove(K_OFF_SINCE) else if (wasOn || !prefs.contains(K_OFF_SINCE)) putLong(K_OFF_SINCE, now)
             putString(K_ANCHOR, s.anchor.name)
             putInt(K_OFFSET, s.offsetMinutes)
             putInt(K_DAYS, maskFromDays(s.days))
@@ -151,6 +154,11 @@ class SettingsStore(context: Context) {
     var nextAlarmAt: Long
         get() = prefs.getLong(K_NEXT_AT, 0L)
         set(value) = prefs.edit().putLong(K_NEXT_AT, value).apply()
+
+    /** Epoch millis since which the alarm has been off (0 = it is on, or it isn't known yet). */
+    var alarmOffSince: Long
+        get() = prefs.getLong(K_OFF_SINCE, 0L)
+        set(value) = prefs.edit().apply { if (value == 0L) remove(K_OFF_SINCE) else putLong(K_OFF_SINCE, value) }.apply()
 
     /** Epoch millis of a pending snooze (0 = none). */
     var snoozeUntil: Long
@@ -229,6 +237,7 @@ class SettingsStore(context: Context) {
         /** The prayers with a stored minute correction besides Fajr, which has [K_ADJUST]. */
         val ADJUSTABLE = listOf(PrayerTime.DHUHR, PrayerTime.ASR, PrayerTime.MAGHRIB, PrayerTime.ISHA)
         const val K_ENABLED = "enabled"
+        const val K_OFF_SINCE = "alarm_off_since"
         const val K_ANCHOR = "anchor"
         const val K_OFFSET = "offset_minutes"
         const val K_DAYS = "days_mask"
