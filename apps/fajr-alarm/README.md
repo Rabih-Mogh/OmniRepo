@@ -143,18 +143,26 @@ The countdown runs to the chosen point. From then until the next prayer starts n
 
 Asr left to end at Maghrib, Isha at Fajr, and Isha with midnight taken as the end of its time are worded as every other prayer is. Where a chosen end falls back to the end of the time, as with Hanafi Asr above, it is worded as that too. The widget has the prayer's name alone and says what is counted under the countdown; one row high, in a word or two.
 
-**What the phone does at each time.** Beside every time is an icon that shows what the phone will do about it, and opens the choice when tapped:
+**What the phone does at each time.** After every time is a button of one icon that says how the phone lets you know, and opens the choice when tapped. It is one icon wide whatever is set, so the times stand in one column:
 
-| Icon | Meaning |
+| The button | Meaning |
 |---|---|
 | A bell struck through | Nothing |
 | A bell | A notification with the phone's notification sound |
 | A phone with lines either side | Vibration only |
 | A bell in outline | Silent: it only shows |
-| Four corners, before one of the three above | A full-screen notice as well as the notification |
-| A clock, before one of the three above | A reminder a set time before it starts |
-| An hourglass, before one of the three above | A reminder a set time before it ends |
-| An alarm clock, on Fajr | The alarm rings (while it is on); Fajr's start has no notice of its own, but its menu has the two reminders. Before it, the mission that turns the alarm off: a calculator for the sum, a drop of water for the sink |
+| An alarm clock, on Fajr | The alarm rings (while it is on); Fajr's start has no notice of its own, but its menu has the two reminders |
+
+What else is set on a time is a line of small marks under its name, and a time with none of them has no line:
+
+| Mark | Meaning |
+|---|---|
+| Four corners | A full-screen notice as well as the notification |
+| A clock | A reminder a set time before it starts |
+| An hourglass | A reminder a set time before it ends |
+| A calculator or a drop of water, on Fajr | The mission that turns the alarm off: the sum or the sink |
+
+Until 1.146 all of these stood in the button, one after another, so it grew wider with each thing set and pushed the times out of line.
 
 These icons are in the app only; the widgets don't show them. Each time has its own setting. The menu has three groups and stays open so all can be set in one go: when (**When it starts**, a set time **before it starts**, a set time **before it ends**; any of them, together or alone), how (**Notification only** or **Notification + full-screen notice**), and **Sound**, **Vibration only** or **Silent**. **Nothing** turns the time off, and so does taking the last "when" off.
 

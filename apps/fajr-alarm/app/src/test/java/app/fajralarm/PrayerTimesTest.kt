@@ -182,15 +182,20 @@ class PrayerTimesTest {
             assertEquals(emptyMap<PrayerTime, PrayerAlert>(), store.load().alerts)
             compose.onNodeWithText("Vibration only").assertDoesNotExist()
 
-            // A few set, for the picture, and a mission for the alarm: its icon goes beside the alarm clock on Fajr's row.
+            // From nothing to everything set, for the picture, and a mission for the alarm: its
+            // icon is the first of the marks under Fajr's name.
             store.save(
                 beirut.copy(
                     dismissMission = DismissMission.SINK_PHOTO,
                     alerts = mapOf(
-                        PrayerTime.DHUHR to PrayerAlert(),
-                        PrayerTime.ASR to PrayerAlert(sound = AlertSound.VIBRATE),
+                        PrayerTime.FAJR to PrayerAlert(atStart = false, before = true, ending = true),
+                        PrayerTime.SUNRISE to PrayerAlert(),
+                        PrayerTime.DUHA to PrayerAlert(before = true),
+                        PrayerTime.DHUHR to PrayerAlert(before = true, ending = true),
+                        PrayerTime.ASR to PrayerAlert(fullScreen = true, before = true, ending = true, sound = AlertSound.VIBRATE),
                         PrayerTime.MAGHRIB to PrayerAlert(fullScreen = true),
-                        PrayerTime.ISHA to PrayerAlert(fullScreen = true, sound = AlertSound.SILENT),
+                        PrayerTime.ISHA to PrayerAlert(fullScreen = true, before = true, ending = true, sound = AlertSound.SILENT),
+                        PrayerTime.LAST_THIRD to PrayerAlert(atStart = false, ending = true),
                     ),
                 ),
             )
@@ -199,6 +204,18 @@ class PrayerTimesTest {
             compose.waitForIdle()
             compose.onNodeWithContentDescription("Find a sink").assertIsDisplayed()
             compose.onNodeWithContentDescription("The alarm rings").assertIsDisplayed()
+            // The button after a time is one icon wide whatever is set, so the times stand in one
+            // column: until 1.146 it had an icon for each thing set and grew with them.
+            val buttons = listOf("Notify at Imsak", "Reminders for Fajr", "Notify at Dhuhr", "Notify at Asr", "Notify at Isha")
+                .map { compose.onNodeWithContentDescription(it).fetchSemanticsNode().boundsInRoot }
+            assertEquals("every button starts at the same place", 1, buttons.map { it.left }.distinct().size)
+            assertEquals("and is as wide as the others", 1, buttons.map { it.width }.distinct().size)
+            compose.onNodeWithContentDescription("Notify at Isha").assert(
+                SemanticsMatcher.expectValue(
+                    SemanticsProperties.StateDescription,
+                    "Notification + full-screen notice, 10 minutes before it starts, 15 minutes before it ends, Silent",
+                ),
+            )
             captureScreenRoboImage("build/screens/en-prayers.png")
         }
     }
