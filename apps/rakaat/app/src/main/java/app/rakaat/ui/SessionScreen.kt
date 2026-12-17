@@ -373,8 +373,12 @@ private fun Panel(over: String?, text: String, ground: Color, ink: Color, inner:
     }
 }
 
-/** A part of the prayer as the carousel shows it: its pictogram, its name and how it stands. */
-internal data class Stage(val sign: Sign, @StringRes val name: Int, val mark: Mark = Mark.SEEN)
+/**
+ * A part of the prayer as the carousel shows it: its pictogram, its name and how it stands.
+ *
+ * @param opens whether a new rakaa begins with it, the one before it being over
+ */
+internal data class Stage(val sign: Sign, @StringRes val name: Int, val mark: Mark = Mark.SEEN, val opens: Boolean = false)
 
 /**
  * Where the prayer is: the part the body is in, the one before it and the one that comes
@@ -391,6 +395,10 @@ internal data class Turn(val before: Stage?, val now: Stage, val after: Stage?, 
  * only shown coming after an even one, where it is due. The salam is only shown coming
  * once a prayer has had three rakaat or more and is sitting after them; after two there
  * may be more of the prayer to come, so nothing is shown as next.
+ *
+ * A standing that follows another rakaa [opens][Stage.opens] its own: the carousel parts
+ * it from what stands before it, the second sujud or the tashahhud of the rakaa that is
+ * over. The first standing, after the takbir, parts nothing.
  */
 internal fun turn(view: Live.View): Turn {
     val steps = view.steps
@@ -417,7 +425,7 @@ internal fun turn(view: Live.View): Turn {
     // the first, and after a third it may be either.
     val onward = when {
         view.count % 2 == 0 -> tashahhud
-        view.count == 1 -> qiyam
+        view.count == 1 -> qiyam.copy(opens = true)
         else -> null
     }
     // No rakaa is in progress: the last one is over and the body hasn't stood for another.
@@ -444,7 +452,7 @@ internal fun turn(view: Live.View): Turn {
         steps.sujud == 1 -> Triple(if (steps.ruku) seen(itidal, steps.rose) else seen(ruku, false), first, jalsa)
         view.posture == Posture.BOWING || (steps.ruku && !steps.rose && view.posture != Posture.STANDING) -> Triple(qiyam, ruku, itidal)
         steps.ruku -> Triple(ruku, itidal, first)
-        else -> Triple(tail(), qiyam, ruku)
+        else -> Triple(tail(), qiyam.copy(opens = last != null), ruku)
     }
     return Turn(before, now, after, key = Triple(rakaa, now.name, view.salam))
 }
@@ -459,9 +467,9 @@ private fun Steps(view: Live.View, modifier: Modifier = Modifier) {
     val turn = turn(view)
     Column(modifier, horizontalAlignment = Alignment.CenterHorizontally) {
         Carousel(
-            before = turn.before?.let { Slide(it.sign, it.mark) },
-            now = Slide(turn.now.sign, turn.now.mark),
-            after = turn.after?.let { Slide(it.sign, it.mark) },
+            before = turn.before?.let { Slide(it.sign, it.mark, it.opens) },
+            now = Slide(turn.now.sign, turn.now.mark, turn.now.opens),
+            after = turn.after?.let { Slide(it.sign, it.mark, it.opens) },
             turn = turn.key,
             modifier = Modifier.fillMaxWidth().weight(1f).clearAndSetSemantics { },
         )
