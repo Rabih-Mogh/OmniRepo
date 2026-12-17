@@ -1,34 +1,30 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Imsak, about to start: inside a ring of sixteen dots, none of it drawn yet. The icon is ic_time_imsak's, brought down to fit the ring. Made from it: change that one and make this again. White, to be tinted where it is shown. -->
+<!-- Imsak, about to start: ic_time_imsak at its full size over a wide ring of twelve dashes at half strength, none of it drawn yet. Made from that icon: change that one and make this again. White, to be tinted where it is shown; the ring's strength is its alpha, which the tint keeps. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="24dp"
     android:height="24dp"
     android:viewportWidth="24"
     android:viewportHeight="24">
-    <group
-        android:scaleX="0.771"
-        android:scaleY="0.771"
-        android:translateX="3.053"
-        android:translateY="1.772">
-        <!-- The fork, cut away for 2.2 at each side of the stroke's middle -->
-        <group>
-            <clip-path android:pathData="M1.96,0.3 L24.56,0.3 L24.56,23.49 Z M-1.44,3.11 L21.16,26.3 L-1.44,26.3 Z" />
-            <path
-                android:pathData="M7.96,4.5 V9.3 a3.6,3.6 0 0 0 7.2,0 V4.5 M11.56,4.5 V22.3"
-                android:strokeColor="#FFFFFFFF"
-                android:strokeLineCap="round"
-                android:strokeLineJoin="round"
-                android:strokeWidth="2" />
-        </group>
-        <!-- The stroke -->
+    <!-- The ring, behind the picture: all of it still to come -->
+    <path
+        android:pathData="M12.62,1.92 A10.1,10.1 0 0 1 16.51,2.96 M17.57,3.58 A10.1,10.1 0 0 1 20.42,6.43 M21.04,7.49 A10.1,10.1 0 0 1 22.08,11.38 M22.08,12.62 A10.1,10.1 0 0 1 21.04,16.51 M20.42,17.57 A10.1,10.1 0 0 1 17.57,20.42 M16.51,21.04 A10.1,10.1 0 0 1 12.62,22.08 M11.38,22.08 A10.1,10.1 0 0 1 7.49,21.04 M6.43,20.42 A10.1,10.1 0 0 1 3.58,17.57 M2.96,16.51 A10.1,10.1 0 0 1 1.92,12.62 M1.92,11.38 A10.1,10.1 0 0 1 2.96,7.49 M3.58,6.43 A10.1,10.1 0 0 1 6.43,3.58 M7.49,2.96 A10.1,10.1 0 0 1 11.38,1.92"
+        android:strokeAlpha="0.5"
+        android:strokeColor="#FFFFFFFF"
+        android:strokeWidth="3.4" />
+    <!-- The fork, cut away for 2.2 at each side of the stroke's middle -->
+    <group>
+        <clip-path android:pathData="M1.96,0.3 L24.56,0.3 L24.56,23.49 Z M-1.44,3.11 L21.16,26.3 L-1.44,26.3 Z" />
         <path
-            android:pathData="M3.96,5.5 L19.16,21.1"
+            android:pathData="M7.96,4.5 V9.3 a3.6,3.6 0 0 0 7.2,0 V4.5 M11.56,4.5 V22.3"
             android:strokeColor="#FFFFFFFF"
             android:strokeLineCap="round"
+            android:strokeLineJoin="round"
             android:strokeWidth="2" />
     </group>
-    <!-- The ring -->
+    <!-- The stroke -->
     <path
-        android:fillColor="#FFFFFFFF"
-        android:pathData="M13.3,1.21 a0.85,0.85 0 1,0 1.7,0 a0.85,0.85 0 1,0 -1.7,0 Z M17.26,2.85 a0.85,0.85 0 1,0 1.7,0 a0.85,0.85 0 1,0 -1.7,0 Z M20.3,5.89 a0.85,0.85 0 1,0 1.7,0 a0.85,0.85 0 1,0 -1.7,0 Z M21.94,9.85 a0.85,0.85 0 1,0 1.7,0 a0.85,0.85 0 1,0 -1.7,0 Z M21.94,14.15 a0.85,0.85 0 1,0 1.7,0 a0.85,0.85 0 1,0 -1.7,0 Z M20.3,18.11 a0.85,0.85 0 1,0 1.7,0 a0.85,0.85 0 1,0 -1.7,0 Z M17.26,21.15 a0.85,0.85 0 1,0 1.7,0 a0.85,0.85 0 1,0 -1.7,0 Z M13.3,22.79 a0.85,0.85 0 1,0 1.7,0 a0.85,0.85 0 1,0 -1.7,0 Z M9,22.79 a0.85,0.85 0 1,0 1.7,0 a0.85,0.85 0 1,0 -1.7,0 Z M5.04,21.15 a0.85,0.85 0 1,0 1.7,0 a0.85,0.85 0 1,0 -1.7,0 Z M2,18.11 a0.85,0.85 0 1,0 1.7,0 a0.85,0.85 0 1,0 -1.7,0 Z M0.36,14.15 a0.85,0.85 0 1,0 1.7,0 a0.85,0.85 0 1,0 -1.7,0 Z M0.36,9.85 a0.85,0.85 0 1,0 1.7,0 a0.85,0.85 0 1,0 -1.7,0 Z M2,5.89 a0.85,0.85 0 1,0 1.7,0 a0.85,0.85 0 1,0 -1.7,0 Z M5.04,2.85 a0.85,0.85 0 1,0 1.7,0 a0.85,0.85 0 1,0 -1.7,0 Z M9,1.21 a0.85,0.85 0 1,0 1.7,0 a0.85,0.85 0 1,0 -1.7,0 Z" />
+        android:pathData="M3.96,5.5 L19.16,21.1"
+        android:strokeColor="#FFFFFFFF"
+        android:strokeLineCap="round"
+        android:strokeWidth="2" />
 </vector>

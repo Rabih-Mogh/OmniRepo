@@ -45,4 +45,21 @@ object PrayerNotices {
                 ?.let { PrayerNotice(moment, NoticeKind.ENDING, it, ends, kind) },
         )
     }.sortedWith(compareBy<PrayerNotice> { it.at }.thenBy { it.kind })
+
+    /**
+     * The reminders out of [notices] that a countdown shown for [state] at [now] stands for:
+     * those given already that count down to the very moment it counts down to, the end of
+     * the current prayer or the start of the next one. With that countdown up there is one
+     * notification for them and not two. The reminder of the current prayer's end is first.
+     */
+    fun carried(state: PrayerNow, notices: List<PrayerNotice>, now: ZonedDateTime): List<PrayerNotice> {
+        val until = state.currentEnds ?: state.next.at
+        return notices.filter {
+            !it.at.isAfter(now) && now.isBefore(it.target) && it.target.isEqual(until) && when (it.kind) {
+                NoticeKind.BEFORE -> true
+                NoticeKind.ENDING -> it.moment == state.current
+                NoticeKind.START -> false
+            }
+        }.sortedBy { if (it.kind == NoticeKind.ENDING) 0 else 1 }
+    }
 }

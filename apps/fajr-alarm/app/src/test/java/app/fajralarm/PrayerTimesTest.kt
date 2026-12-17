@@ -280,14 +280,14 @@ class PrayerTimesTest {
             assertTrue(it.extras.getBoolean(Notification.EXTRA_CHRONOMETER_COUNT_DOWN))
             assertNull("never over the whole screen", it.fullScreenIntent)
             assertTrue("gone once the time has come", abs(it.timeoutAfter - 10 * 60_000) < 5_000)
-            assertEquals("the prayer's icon in a ring of dots: about to start", R.drawable.ic_prayer_asr_starting, it.smallIcon.resId)
+            assertEquals("the prayer's icon over a ring of dashes: about to start", R.drawable.ic_prayer_asr_starting, it.smallIcon.resId)
         }
         arrive(NoticeKind.ENDING, 15, PrayerAlert(fullScreen = true, ending = true)).let {
             assertEquals(FajrAlarmApp.CHANNEL_PRAYER, it.channelId)
             assertTrue(it.extras.getString(Notification.EXTRA_TITLE)!!.startsWith("Asr ends at "))
             assertEquals("In 15 minutes", it.extras.getString(Notification.EXTRA_TEXT))
             assertNull(it.fullScreenIntent)
-            assertEquals("the prayer's icon in a ring nearly drawn round: about to end", R.drawable.ic_prayer_asr_ending, it.smallIcon.resId)
+            assertEquals("the prayer's icon over a ring nearly drawn round: about to end", R.drawable.ic_prayer_asr_ending, it.smallIcon.resId)
         }
         // Every time has its icon for a reminder before it starts, and every prayer one for before it ends;
         // a moment with no end has none of those. Each is a drawing of its own that the phone can draw.
@@ -418,6 +418,101 @@ class PrayerTimesTest {
         app.getSharedPreferences("fajr_alarm", Context.MODE_PRIVATE).edit()
             .remove("lock_screen_notice").putBoolean("lock_screen_countdown", true).apply()
         assertEquals(LockScreenCountdown.ALWAYS, store.load().lockScreenCountdown)
+    }
+
+    @Test
+    fun `a reminder of the moment the lock screen notice counts down to is that notice and not a second one`() {
+        val manager = app.getSystemService(NotificationManager::class.java)
+        // An afternoon in Beirut: Asr is current and runs out as Maghrib starts.
+        val asr = at(15, 0)
+        assertEquals(PrayerTime.ASR, asr.current!!.prayer)
+        assertEquals(asr.next.at, asr.currentEnds)
+        val target = asr.currentEnds!!.toInstant().toEpochMilli()
+        fun minutesBefore(minutes: Long) = target - minutes * 60_000
+        fun start(settings: AlarmSettings) {
+            manager.cancelAll()
+            store.save(settings)
+            store.awaited = null
+        }
+        fun Notification.title() = extras.getString(Notification.EXTRA_TITLE)!!
+        fun Notification.saidOnce() = flags and Notification.FLAG_ONLY_ALERT_ONCE != 0
+        val ending = mapOf(PrayerTime.ASR to PrayerAlert(atStart = false, ending = true, sound = AlertSound.VIBRATE))
+
+        // The notice comes up a quarter of an hour before Asr ends, and the reminder of its end is due then too.
+        start(beirut.copy(lockScreenCountdown = LockScreenCountdown.ENDING, alerts = ending))
+        PrayerTicker.refresh(app, minutesBefore(20))
+        assertTrue(notifications.isEmpty())
+        assertEquals(NoticeKind.ENDING to minutesBefore(15), store.awaited!!.let { it.kind to it.at })
+        PrayerTicker.refresh(app, minutesBefore(15) + 1_000)
+        notifications.single().let {
+            assertEquals("heard the way the bell says", FajrAlarmApp.CHANNEL_PRAYER_VIBRATE, it.channelId)
+            assertFalse("and heard", it.saidOnce())
+            assertEquals("with the reminder's icon", R.drawable.ic_prayer_asr_ending, it.smallIcon.resId)
+            assertTrue("the countdown itself: ${it.title()}", it.title().startsWith("Asr until "))
+            assertTrue(it.flags and Notification.FLAG_ONGOING_EVENT != 0)
+            assertTrue(abs(it.`when` - target) < 2_000)
+        }
+        // Drawn again later it stays where it is, and isn't heard a second time.
+        PrayerTicker.refresh(app, minutesBefore(9))
+        notifications.single().let {
+            assertEquals(FajrAlarmApp.CHANNEL_PRAYER_VIBRATE, it.channelId)
+            assertTrue(it.saidOnce())
+            assertEquals(R.drawable.ic_prayer_asr_ending, it.smallIcon.resId)
+        }
+        // Asr is over: it comes down.
+        PrayerTicker.refresh(app, target + 60_000)
+        assertTrue(notifications.isEmpty())
+
+        // A notice that is up all the time has the prayer's plain icon until the reminder is due.
+        start(beirut.copy(lockScreenCountdown = LockScreenCountdown.ALWAYS, alerts = ending, alertEndingMinutes = 30))
+        PrayerTicker.refresh(app, minutesBefore(40))
+        notifications.single().let {
+            assertEquals(FajrAlarmApp.CHANNEL_NOW, it.channelId)
+            assertEquals(R.drawable.ic_prayer_asr, it.smallIcon.resId)
+        }
+        PrayerTicker.refresh(app, minutesBefore(30) + 1_000)
+        notifications.single().let {
+            assertEquals(FajrAlarmApp.CHANNEL_PRAYER_VIBRATE, it.channelId)
+            assertFalse(it.saidOnce())
+            assertEquals(R.drawable.ic_prayer_asr_ending, it.smallIcon.resId)
+        }
+
+        // A reminder due before the notice comes up is a notification of its own until it does.
+        start(beirut.copy(lockScreenCountdown = LockScreenCountdown.ENDING, alerts = ending, alertEndingMinutes = 30))
+        PrayerTicker.refresh(app, minutesBefore(40))
+        PrayerTicker.refresh(app, minutesBefore(30) + 1_000)
+        assertTrue(notifications.single().title().startsWith("Asr ends at "))
+        PrayerTicker.refresh(app, minutesBefore(15))
+        notifications.single().let {
+            assertEquals("silent: the reminder was heard already", FajrAlarmApp.CHANNEL_NOW, it.channelId)
+            assertTrue(it.saidOnce())
+            assertEquals(R.drawable.ic_prayer_asr_ending, it.smallIcon.resId)
+            assertTrue(it.title().startsWith("Asr until "))
+        }
+
+        // A reminder that Maghrib is about to start counts down to that same moment: the notice says so.
+        start(
+            beirut.copy(
+                lockScreenCountdown = LockScreenCountdown.ALWAYS,
+                alerts = mapOf(PrayerTime.MAGHRIB to PrayerAlert(atStart = false, before = true)),
+                alertBeforeMinutes = 10,
+            ),
+        )
+        PrayerTicker.refresh(app, minutesBefore(20))
+        assertEquals(R.drawable.ic_prayer_asr, notifications.single().smallIcon.resId)
+        PrayerTicker.refresh(app, minutesBefore(10) + 1_000)
+        notifications.single().let {
+            assertEquals(FajrAlarmApp.CHANNEL_PRAYER, it.channelId)
+            assertEquals(R.drawable.ic_prayer_maghrib_starting, it.smallIcon.resId)
+            assertTrue(it.title(), it.title().startsWith("Maghrib at "))
+            assertTrue(it.extras.getString(Notification.EXTRA_TEXT)!!.startsWith("Asr until "))
+        }
+
+        // With no notice on the lock screen the reminder is the one notification, as before.
+        start(beirut.copy(lockScreenCountdown = LockScreenCountdown.OFF, alerts = ending))
+        PrayerTicker.refresh(app, minutesBefore(20))
+        PrayerTicker.refresh(app, minutesBefore(15) + 1_000)
+        assertTrue(notifications.single().title().startsWith("Asr ends at "))
     }
 
     @Test

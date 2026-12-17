@@ -1,5 +1,6 @@
 package app.fajralarm.prayer
 
+import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
@@ -103,7 +104,7 @@ object PrayerNotifications {
             AlertSound.SILENT -> FajrAlarmApp.CHANNEL_PRAYER_SILENT
         }
         val n = NotificationCompat.Builder(context, channel)
-            // The time's icon inside a ring, so the status bar says which way the reminder looks:
+            // The time's icon over a ring, so the status bar says which way the reminder looks:
             // dotted before the time starts, drawn nearly round before it ends.
             .setSmallIcon(if (ending) notice.moment.prayer.endingIcon else notice.moment.prayer.startingIcon)
             .setColor(accent(context))
@@ -132,21 +133,54 @@ object PrayerNotifications {
      * Shows the current prayer and counts down the time it has left, silently and for as
      * long as it lasts; with no prayer current it counts down to the next one. The
      * countdown ticks by itself. Null takes the notification down.
+     *
+     * It stands for the reminders in [carried], which count down to the same moment, so that
+     * there is one notification and not two: it has the first one's icon, the time's own in a
+     * ring, and with [heard] it is heard as that reminder would have been, once.
      */
-    fun showCurrent(context: Context, state: PrayerNow?) {
+    fun showCurrent(
+        context: Context,
+        state: PrayerNow?,
+        carried: List<PrayerNotice> = emptyList(),
+        heard: AlertSound? = null,
+    ) {
         if (state == null) {
             NotificationManagerCompat.from(context).cancel(CURRENT_ID)
             return
         }
-        val text = CurrentPrayerText.of(context, state)
+        val reminder = carried.firstOrNull()
+        val text = CurrentPrayerText.of(context, state, reminder)
+        val up = try {
+            context.getSystemService(NotificationManager::class.java).activeNotifications.toList()
+        } catch (_: RuntimeException) {
+            emptyList()
+        }
+        // A reminder of that moment put up before this notice was has its place taken by it.
+        val targets = carried.map { it.target.toInstant().toEpochMilli() }
+        up.filter { (it.id == REMIND_BEFORE_ID || it.id == REMIND_ENDING_ID) && it.notification.`when` in targets }
+            .forEach { NotificationManagerCompat.from(context).cancel(it.id) }
+        val channel = when {
+            reminder == null -> FajrAlarmApp.CHANNEL_NOW
+            heard != null -> channelOf(heard)
+            // Said already: it stays where it was said, and isn't said again.
+            else -> up.firstOrNull { it.id == CURRENT_ID }?.notification?.channelId
+                ?.takeIf { it in AlertSound.values().map(::channelOf) } ?: FajrAlarmApp.CHANNEL_NOW
+        }
         val views = RemoteViews(context.packageName, R.layout.notification_current_prayer).apply {
             setTextViewText(R.id.current_headline, text.headline)
             setTextViewText(R.id.current_next, text.next)
             setCountdown(R.id.current_countdown, text.countsDownTo)
         }
-        val n = NotificationCompat.Builder(context, FajrAlarmApp.CHANNEL_NOW)
-            // The icon of the prayer it names: the current one, or the next while none is.
-            .setSmallIcon((state.current ?: state.next).prayer.icon)
+        val n = NotificationCompat.Builder(context, channel)
+            .setSmallIcon(
+                when {
+                    // The icon of the prayer it names: the current one, or the next while none is.
+                    reminder == null -> (state.current ?: state.next).prayer.icon
+                    // Inside a ring, so the status bar says the time is about to run out, or about to start.
+                    reminder.kind == NoticeKind.ENDING -> reminder.moment.prayer.endingIcon
+                    else -> reminder.moment.prayer.startingIcon
+                },
+            )
             .setColor(accent(context))
             // Shown where the phone doesn't draw the custom layout, so it has to make sense without a countdown.
             .setContentTitle(text.plain)
@@ -157,14 +191,20 @@ object PrayerNotifications {
             .setShowWhen(true)
             .setUsesChronometer(true)
             .setChronometerCountDown(true)
-            .setCategory(NotificationCompat.CATEGORY_STATUS)
-            .setPriority(NotificationCompat.PRIORITY_LOW)
+            .setCategory(if (reminder != null) NotificationCompat.CATEGORY_REMINDER else NotificationCompat.CATEGORY_STATUS)
+            .setPriority(if (channel == FajrAlarmApp.CHANNEL_NOW) NotificationCompat.PRIORITY_LOW else NotificationCompat.PRIORITY_HIGH)
             .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
             .setOngoing(true)
-            .setOnlyAlertOnce(true)
+            .setOnlyAlertOnce(heard == null)
             .setContentIntent(openApp(context))
             .build()
         post(context, CURRENT_ID, n)
+    }
+
+    private fun channelOf(sound: AlertSound): String = when (sound) {
+        AlertSound.SOUND -> FajrAlarmApp.CHANNEL_PRAYER
+        AlertSound.VIBRATE -> FajrAlarmApp.CHANNEL_PRAYER_VIBRATE
+        AlertSound.SILENT -> FajrAlarmApp.CHANNEL_PRAYER_SILENT
     }
 
     /** The app icon's emerald, which the phone puts behind a notification's icon. */
@@ -201,13 +241,26 @@ class CurrentPrayerText(
     val countsDownTo: ZonedDateTime,
 ) {
     companion object {
-        fun of(context: Context, state: PrayerNow): CurrentPrayerText {
+        /**
+         * With [reminder] a reminder that another time is about to start, at the very moment the
+         * current prayer runs out, the words are that reminder's: "Maghrib starts in", with the
+         * current prayer under it.
+         */
+        fun of(context: Context, state: PrayerNow, reminder: PrayerNotice? = null): CurrentPrayerText {
             val next = context.getString(
                 R.string.next_prayer, context.getString(state.next.label), state.next.at.clockTime(context),
             )
             val current = state.current
             val ends = state.currentEnds
-            return if (current != null && ends != null) {
+            return if (current != null && ends != null && reminder != null && reminder.kind == NoticeKind.BEFORE) {
+                val name = context.getString(reminder.moment.label)
+                CurrentPrayerText(
+                    headline = context.getString(R.string.now_starts_in, name),
+                    plain = context.getString(R.string.now_at, name, reminder.target.clockTime(context)),
+                    next = context.getString(state.endKind(current).plain, context.getString(current.label), ends.clockTime(context)),
+                    countsDownTo = ends,
+                )
+            } else if (current != null && ends != null) {
                 val name = context.getString(current.label)
                 val kind = state.endKind(current)
                 CurrentPrayerText(

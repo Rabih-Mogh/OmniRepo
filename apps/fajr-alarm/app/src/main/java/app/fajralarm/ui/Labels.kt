@@ -130,7 +130,7 @@ val PrayerTime.icon: Int
         PrayerTime.LAST_THIRD -> R.drawable.ic_prayer_qiyam
     }
 
-/** The same picture inside a ring of dots, none of it drawn yet: a time that is about to start. */
+/** The same picture over a wide ring of dashes at half strength, none of it drawn yet: a time that is about to start. */
 @get:DrawableRes
 val PrayerTime.startingIcon: Int
     get() = when (this) {
@@ -147,8 +147,9 @@ val PrayerTime.startingIcon: Int
     }
 
 /**
- * The same picture inside a ring drawn most of the way round: a prayer whose time is about
- * to run out. Imsak, sunrise and midnight are moments with no end and keep their own icon.
+ * The same picture over a wide ring at half strength, drawn three quarters of the way round
+ * with fainter dashes for the rest: a prayer whose time is about to run out. Imsak, sunrise
+ * and midnight are moments with no end and keep their own icon.
  */
 @get:DrawableRes
 val PrayerTime.endingIcon: Int
