@@ -325,8 +325,8 @@ class TrackerTest {
         val ended = film.now
         val tracker = film.stand().rakaa().sit().play()
         val salam = assertNotNull(tracker.salamAt)
-        // It ends at the second turn of the head, not the first.
-        assertTrue(salam in turnedFrom + 1500..turnedFrom + 2500, "salam at $salam")
+        // It ends at the turn to the right, the first of the two.
+        assertTrue(salam in turnedFrom + 500..turnedFrom + 1100, "salam at $salam")
         assertEquals(salam, tracker.to)
         assertTrue(salam < ended)
         assertEquals(2, tracker.count)
@@ -339,9 +339,28 @@ class TrackerTest {
     }
 
     @Test
-    fun `one turn of the head is not the salam, and nor is a turn between the two sujud`() {
-        val once = Film().rakaa().sit().apply { to(Mannequin.sitting.turned(-75f), 500).hold(600).to(Mannequin.sitting, 500).hold(2000) }.play()
-        assertNull(once.salamAt)
+    fun `one turn of the head to the right is the salam, from in front, from either side and from behind`() {
+        for (camera in listOf(Camera(90f), Camera(0f), Camera(180f), Camera(45f), Camera(135f), Camera(-90f))) {
+            val film = Film(camera = camera).rakaa().sit()
+            val from = film.now
+            val right = film.apply { to(Mannequin.sitting.turned(-60f), 500).hold(800).to(Mannequin.sitting, 500).hold(2000) }.play()
+            val salam = assertNotNull(right.salamAt, "turned ${camera.turn}")
+            assertTrue(salam in from + 500..from + 1300, "turned ${camera.turn}: salam at $salam")
+        }
+    }
+
+    @Test
+    fun `one turn to the left is not the salam, nor a glance to the right, nor a turn between the two sujud`() {
+        for (camera in listOf(Camera(90f), Camera(0f), Camera(180f))) {
+            val left = Film(camera = camera).rakaa().sit().apply { to(Mannequin.sitting.turned(75f), 500).hold(600).to(Mannequin.sitting, 500).hold(2000) }.play()
+            assertNull(left.salamAt, "to the left, turned ${camera.turn}")
+        }
+        // Wide enough, and over before it has been held.
+        val quick = Film(camera = Camera(90f)).rakaa().sit().apply { to(Mannequin.sitting.turned(-60f), 150).hold(100).to(Mannequin.sitting, 150).hold(2000) }.play()
+        assertNull(quick.salamAt, "quick")
+        // Held, and not wide.
+        val slight = Film(camera = Camera(90f)).rakaa().sit().apply { to(Mannequin.sitting.turned(-22f), 500).hold(1500).to(Mannequin.sitting, 500).hold(2000) }.play()
+        assertNull(slight.salamAt, "slight")
 
         val between = Film().apply {
             hold(3000).to(Mannequin.ruku(), 700).hold(2000).to(Mannequin.standing, 700).hold(1000)
@@ -599,18 +618,17 @@ class TrackerTest {
     }.play()
 
     @Test
-    fun `a wide turn one way and a slight one the other is the salam, whichever comes first`() {
-        assertNotNull(turned(-60f, 22f).salamAt)
+    fun `where the turn to the right reads slight, a wide one to the left with it is the salam, whichever comes first`() {
         assertNotNull(turned(-22f, 60f).salamAt)
         assertNotNull(turned(60f, -22f).salamAt)
     }
 
     @Test
-    fun `two slight turns are not the salam, and nor is a wide one with a glance the same way`() {
+    fun `two slight turns are not the salam, and nor is a wide one to the left with a glance the same way`() {
         assertNull(turned(-22f, 22f).salamAt, "slight both ways")
         val glance = Film(camera = Camera(90f)).rakaa().sit().apply {
-            to(Mannequin.sitting.turned(-60f), 500).hold(600).to(Mannequin.sitting, 500).hold(500)
-            to(Mannequin.sitting.turned(-22f), 500).hold(600).to(Mannequin.sitting, 500).hold(1000)
+            to(Mannequin.sitting.turned(60f), 500).hold(600).to(Mannequin.sitting, 500).hold(500)
+            to(Mannequin.sitting.turned(22f), 500).hold(600).to(Mannequin.sitting, 500).hold(1000)
         }.play()
         assertNull(glance.salamAt, "glance")
     }
