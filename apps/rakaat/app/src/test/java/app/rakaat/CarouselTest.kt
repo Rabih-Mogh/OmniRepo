@@ -99,4 +99,19 @@ class CarouselTest {
         val secondSujud = turn(view(1, Posture.PROSTRATING, whole)).key
         assertNotEquals(firstSujud, secondSujud)
     }
+
+    @Test
+    fun `a standing that follows another rakaa is parted from it, and the first one from nothing`() {
+        fun opens(view: Live.View) = turn(view).let { listOf(it.before?.opens, it.now.opens, it.after?.opens) }
+        // After the takbir: nothing to part.
+        assertEquals(listOf(false, false, false), opens(view(0, Posture.STANDING, Steps(stood = true))))
+        // In the first rakaa's second sujud the standing of the second is what comes next.
+        assertEquals(listOf(false, false, true), opens(view(1, Posture.PROSTRATING, whole)))
+        // Standing in the second, after the first one's second sujud; and in the third, after the tashahhud.
+        assertEquals(listOf(false, true, false), opens(view(1, Posture.STANDING, Steps(stood = true), finished = whole)))
+        assertEquals(listOf(false, true, false), opens(view(2, Posture.STANDING, Steps(stood = true), finished = whole, tashahhud = true)))
+        // Inside a rakaa, and from the second sujud of an even one to its tashahhud: nothing.
+        assertEquals(listOf(false, false, false), opens(view(1, Posture.BOWING, Steps(stood = true), finished = whole)))
+        assertEquals(listOf(false, false, false), opens(view(2, Posture.PROSTRATING, whole)))
+    }
 }

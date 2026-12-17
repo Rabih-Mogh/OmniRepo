@@ -204,6 +204,9 @@ internal fun PartIcon(sign: Sign, color: Color, modifier: Modifier = Modifier) {
 /** Where the floor is under a pictogram, below its ankle, in lengths of the torso. */
 private const val FLOOR = 0.17f
 
+/** How tall the line between two rakaat stands on the carousel's floor, in lengths of the middle figure's torso. */
+private const val WALL = 3.2f
+
 /**
  * A body as a pictogram, the kind a sign carries: every limb a solid bar with round ends,
  * and the head a disc standing clear of the shoulders.
@@ -236,8 +239,12 @@ private fun Figure.reach(): Pair<Float, Float> = (joints.minOf { it.x } - 0.3f) 
 /** Where a step of the rakaa stands: seen, not seen in a rakaa that is over, or still to come. */
 internal enum class Mark { SEEN, MISSED, WAITING }
 
-/** A part of the prayer on the carousel, and how it stands. */
-internal data class Slide(val sign: Sign, val mark: Mark)
+/**
+ * A part of the prayer on the carousel, and how it stands.
+ *
+ * @param opens whether a new rakaa begins with it, the one before it being over
+ */
+internal data class Slide(val sign: Sign, val mark: Mark, val opens: Boolean = false)
 
 /** The carousel as it stands at one moment. [turn] is different for every part of every rakaa. */
 private data class Trio(val before: Slide?, val now: Slide, val after: Slide?, val turn: Any)
@@ -251,6 +258,9 @@ private data class Trio(val before: Slide?, val now: Slide, val after: Slide?, v
  * the side, what was next comes to the middle, and what was before leaves. They are drawn
  * to one scale, so the row goes down and up the way the body does. Runs the other way in
  * Arabic.
+ *
+ * Where the end of one rakaa and the start of the next stand side by side, an upright
+ * line on the floor parts them, and goes along with the two as the row moves.
  *
  * Parts that have no place at that point of the prayer aren't in the row at all: the
  * takbir is only ever before the first standing, and the tashahhud and the salam are only
@@ -293,12 +303,14 @@ internal fun Carousel(before: Slide?, now: Slide, after: Slide?, turn: Any, modi
         // The places along the row: off the leading end, before, now, after, off the other end.
         val middles = floatArrayOf(-0.16f, 0.16f, 0.5f, 0.84f, 1.16f)
         val sizes = floatArrayOf(0.4f, 0.52f, 1f, 0.52f, 0.4f)
+        fun along(values: FloatArray, place: Float): Float {
+            val low = place.toInt().coerceIn(0, 3)
+            return values[low] + (values[low + 1] - values[low]) * (place - low)
+        }
         fun draw(sign: Sign, place: Float, color: Color, show: Float) {
             if (show <= 0f) return
-            val low = place.toInt().coerceIn(0, 3)
-            val part = place - low
-            val middle = (middles[low] + (middles[low + 1] - middles[low]) * part) * size.width
-            val scaled = unit * (sizes[low] + (sizes[low + 1] - sizes[low]) * part)
+            val middle = along(middles, place) * size.width
+            val scaled = unit * along(sizes, place)
             val (behind, ahead) = sign.reach()
             val ankle = middle - (behind + ahead) / 2 * scaled
             sign(
@@ -310,9 +322,33 @@ internal fun Carousel(before: Slide?, now: Slide, after: Slide?, turn: Any, modi
                 scaled, color.copy(alpha = color.alpha * show.coerceIn(0f, 1f)),
             )
         }
+        // The line between the last part of one rakaa and the first of the next: half way
+        // from the one's edge to the other's, and nearly as tall as the figure in the middle.
+        fun part(ending: Sign, place: Float, opening: Slide, show: Float) {
+            if (!opening.opens || show <= 0f) return
+            val (behind, ahead) = ending.reach()
+            val (back, front) = opening.sign.reach()
+            val right = along(middles, place) * size.width + (ahead - behind) / 2 * unit * along(sizes, place)
+            val left = along(middles, place + 1) * size.width - (front - back) / 2 * unit * along(sizes, place + 1)
+            val x = ((right + left) / 2).let { if (mirrored) size.width - it else it }
+            // Much heavier than the floor it stands on, so that it is seen from where the prayer is made.
+            val wide = line * 2.5f
+            drawLine(
+                lerp(tones.field, tones.onField, 0.72f).copy(alpha = show.coerceIn(0f, 1f)),
+                // Its round foot ends where the floor's line does.
+                Offset(x, floor + line / 2 - wide / 2), Offset(x, floor - WALL * unit),
+                strokeWidth = wide, cap = StrokeCap.Round,
+            )
+        }
         fun still(trio: Trio, show: Float) {
-            trio.before?.let { draw(it.sign, 1f, tone(it.mark), show) }
-            trio.after?.let { draw(it.sign, 3f, faint, show) }
+            trio.before?.let {
+                draw(it.sign, 1f, tone(it.mark), show)
+                part(it.sign, 1f, trio.now, show)
+            }
+            trio.after?.let {
+                draw(it.sign, 3f, faint, show)
+                part(trio.now.sign, 2f, it, show)
+            }
             draw(trio.now.sign, 2f, tone(trio.now.mark), show)
         }
 
@@ -322,13 +358,20 @@ internal fun Carousel(before: Slide?, now: Slide, after: Slide?, turn: Any, modi
             old == null || t >= 1f -> still(shown, 1f)
             // One place along: each part goes to the place of the one before it.
             old.now.sign == shown.before?.sign -> {
-                old.before?.let { draw(it.sign, 1f - t, tone(it.mark), 1f - t) }
+                old.before?.let {
+                    draw(it.sign, 1f - t, tone(it.mark), 1f - t)
+                    part(it.sign, 1f - t, old.now, 1f - t)
+                }
                 draw(old.now.sign, 2f - t, lerp(tone(old.now.mark), tone(shown.before!!.mark), t), 1f)
-                shown.after?.let { draw(it.sign, 4f - t, faint, t) }
+                shown.after?.let {
+                    draw(it.sign, 4f - t, faint, t)
+                    part(shown.now.sign, 3f - t, it, t)
+                }
                 // What comes to the middle was standing there waiting, unless something else was thought to be next.
                 val expected = old.after?.sign == shown.now.sign
                 if (!expected) old.after?.let { draw(it.sign, 3f, faint, 1f - t) }
                 draw(shown.now.sign, 3f - t, lerp(faint, tone(shown.now.mark), t), if (expected) 1f else t)
+                part(old.now.sign, 2f - t, shown.now, if (expected && old.after?.opens == true) 1f else t)
             }
             // Anything else: the one gives way to the other where it stands.
             else -> {

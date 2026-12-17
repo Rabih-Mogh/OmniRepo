@@ -38,6 +38,9 @@ and watched from every side, not on video of a person; see
   turning. Only the parts that belong where you are in the prayer
   are shown: the takbir before the first standing and not again, the tashahhud after the
   second rakaa and after the last, and the salam once you sit for the last tashahhud.
+  Where the last figure of one rakaa and the first of the next stand side by side, an
+  upright line on the floor parts them, nearly as tall as the middle figure, and goes
+  along with the two as the row moves; a tashahhud stays on the side of the rakaa it ends.
   Beside the Finish button is how long the prayer has run. Amber is kept for what needs
   your attention and used for nothing else: a panel over the count when it can't see you
   or a part was missed. A white panel says the prayer has ended and how long it took.
@@ -318,7 +321,8 @@ Tested on the JVM, with no phone:
   nothing for a moment keeping its salam, and a head that rests to one side;
 - which three figures the counting page shows at each point of two, three and four
   rakaat: the takbir only before the first standing, the tashahhud and the salam only
-  where they belong, a missed part in amber;
+  where they belong, a missed part in amber, and the line between two rakaat only before
+  a standing that follows another rakaa;
 - what a prayer is called from its time and its count, and the asking of Prayer Times
   against a stand-in for it: a named prayer in the list and looked back at, an unnamed
   one where that app isn't there or doesn't know, and a name asked for once and kept;

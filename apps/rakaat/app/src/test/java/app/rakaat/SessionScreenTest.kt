@@ -118,6 +118,53 @@ class SessionScreenTest {
 
     @Test
     @Config(qualifiers = "en-rUS-w411dp-h891dp-420dpi")
+    fun theNextRakaaIsPartedFromTheOneEnding() {
+        val whole = Steps(ruku = true, sujud = 2, sat = true, stood = true, rose = true)
+        // In the first rakaa's second sujud, with the second one's standing to come.
+        show(
+            Live.View(counting = true, count = 1, posture = Posture.PROSTRATING, seeing = true, takbir = true, steps = whole, elapsedMs = 58_000),
+            "en-counting-parted-next",
+        )
+        compose.onNodeWithText("Second sujud").assertIsDisplayed()
+    }
+
+    @Test
+    @Config(qualifiers = "en-rUS-w411dp-h891dp-420dpi")
+    fun aRakaaIsPartedFromTheOneBeforeIt() {
+        val whole = Steps(ruku = true, sujud = 2, sat = true, stood = true, rose = true)
+        show(
+            Live.View(counting = true, count = 1, posture = Posture.STANDING, seeing = true, takbir = true, steps = Steps(stood = true), finished = whole, elapsedMs = 64_000),
+            "en-counting-parted",
+        )
+        compose.onNodeWithText("Standing").assertIsDisplayed()
+    }
+
+    @Test
+    @Config(qualifiers = "en-rUS-w411dp-h891dp-420dpi")
+    fun theThirdRakaaIsPartedFromTheTashahhud() {
+        val whole = Steps(ruku = true, sujud = 2, sat = true, stood = true, rose = true)
+        show(
+            Live.View(
+                counting = true, count = 2, posture = Posture.STANDING, seeing = true, takbir = true, tashahhud = true,
+                steps = Steps(stood = true), finished = whole, elapsedMs = 171_000,
+            ),
+            "en-counting-parted-tashahhud",
+        )
+        compose.onNodeWithText("Standing").assertIsDisplayed()
+    }
+
+    @Test
+    @Config(qualifiers = "ar-w411dp-h891dp-420dpi")
+    fun partedInArabic() {
+        val whole = Steps(ruku = true, sujud = 2, sat = true, stood = true, rose = true)
+        show(
+            Live.View(counting = true, count = 1, posture = Posture.STANDING, seeing = true, takbir = true, steps = Steps(stood = true), finished = whole, elapsedMs = 64_000),
+            "ar-counting-parted",
+        )
+    }
+
+    @Test
+    @Config(qualifiers = "en-rUS-w411dp-h891dp-420dpi")
     fun theCountFillsTheScreen() {
         show(
             Live.View(
