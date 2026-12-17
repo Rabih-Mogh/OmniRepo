@@ -23,7 +23,7 @@ and watched from every side, not on video of a person; see
   rakaa is counted at its second sujud.
 - **Starts and ends by itself**: once you stand in view it says **Ready** and waits.
   Counting and the clock start when your hands go up for the opening takbir, and end at
-  the salam, the head turning to one side and then the other. The next prayer made in
+  the salam, the head turning to your right. The next prayer made in
   front of the phone starts at its own takbir and is counted on its own. When a prayer
   has ended and nobody has been in view for a minute and a half, the counting page closes
   itself; the prayers are kept either way.
@@ -69,7 +69,7 @@ and watched from every side, not on video of a person; see
   the prayer says so; the Hanafi and Hanbali schools count the first tashahhud as wajib.
   What can only be heard, the Fatiha and the words of the tashahhud, isn't in the list,
   because a camera can't tell them.
-- **Times each prayer**: from the opening takbir to the second turn of the salam. Each
+- **Times each prayer**: from the opening takbir to the salam's turn to the right. Each
   rakaa's time is shown too, with how long was stood in it. When the takbir or the salam
   wasn't seen, the prayer says what its time runs from and to instead.
 - **Checks the back in ruku from the front**, from the part of the ruku where the back
@@ -207,13 +207,16 @@ phone that can't give its lean or its lens is taken to stand at hip height.
 - A **tashahhud** is a sitting of five seconds or more after a rakaa's second sujud. The
   first is looked for after the second rakaa, once the prayer goes on to a third; the
   last after the final rakaa.
-- The **salam** is the head turning to one side and then the other, in a sitting that
-  follows a rakaa and has lasted four seconds. One of the two turns has to be by 30° or
-  more; the other may be as little as 18°, since a camera in front reads one side's turn
-  smaller than the other's as often as not. Two turns of 30° to the same side are taken
-  as well. The turns are measured from where the head has rested through the sitting,
-  not from any one picture, and a sitting read as nothing for a moment is still the same
-  sitting. One turn alone is not taken as the salam. The prayer ends at the second turn.
+- The **salam** is the head turning to your own right, in a sitting that follows a rakaa
+  and has lasted four seconds: by 30° or more and held for half a second. That one turn
+  ends the prayer, whether or not the turn to the left follows it. Where the turn to the
+  right reads smaller than that, the two turns together are still taken, one of them by
+  30° or more and the other, to the other side, as little as 18°, since a camera in front
+  reads one side's turn smaller than the other's as often as not; two turns of 30° to the
+  same side are taken as well, and the prayer then ends at the second. The turns are
+  measured from where the head has rested through the sitting, not from any one picture,
+  and a sitting read as nothing for a moment is still the same sitting. One turn to the
+  left alone is not taken as the salam.
 - Where you stand is taken in again each time you stand ready and nothing has begun, so
   stepping nearer or further before the takbir doesn't throw the measuring off.
 
@@ -271,8 +274,9 @@ models are Apache 2.0, as is LiteRT.
   looks almost like standing from there, and is listed as not seen.
 - From **high up and close in front**, a rise between the two sujud that lasts under a
   second can be lost, and the rakaa shows as having one sujud.
-- A salam made with **one turn** of the head isn't seen as the salam, so that prayer runs
-  on until Finish, or into the next one if you pray again.
+- Looking to your **right** for half a second in the first tashahhud is taken for the
+  salam, and the prayer ends there. A salam made only to the **left** isn't seen as the
+  salam, so that prayer runs on until Finish, or into the next one if you pray again.
 - It reads **one person**. It doesn't say that a rakaa is missing or extra: the name it
   gives a prayer comes from the time and the count, not the other way round.
 - **The name is the time's and the count's**, which is all a camera can tell. Two rakaat
@@ -316,9 +320,12 @@ Tested on the JVM, with no phone:
 - the takbir not being taken from one hand up at the head, from a picture or two read as
   hands up, or from a picture misread while getting into place, and still being taken
   when the hands are read up in two pictures of three;
-- the salam from a wide turn one way and a slight one the other, in either order, two
-  slight turns and a wide one with a glance the same way not being it, a sitting read as
-  nothing for a moment keeping its salam, and a head that rests to one side;
+- the salam from one turn to the right, from in front, from either side, from behind and
+  from between, one turn to the left, a turn to the right too quick or too slight not
+  being it, a slight turn to the right with a wide one to the left in either order being
+  it, two slight turns and a wide one to the left with a glance the same way not being
+  it, a sitting read as nothing for a moment keeping its salam, and a head that rests to
+  one side;
 - which three figures the counting page shows at each point of two, three and four
   rakaat: the takbir only before the first standing, the tashahhud and the salam only
   where they belong, a missed part in amber, and the line between two rakaat only before
@@ -374,7 +381,11 @@ for a sujud the camera lost, and the limits for the takbir and the salam, are re
 from reports of what went wrong on a phone and from the order of the prayer, not measured
 on one (see [Recording what the models saw](#recording-what-the-models-saw)). The asking
 of Prayer Times has run only against a stand-in on this machine, not between the two
-apps on a phone. Nor the models' guess at depth, which the app leans on from the front and the back and which the
+apps on a phone. Which side is your right is told from the model's naming of the two
+ears, which holds for a picture that isn't mirrored, as the pictures CameraX hands over
+for reading are; that the front camera of a phone gives them so has not been seen, and if
+one gave them mirrored the turn to the left would end the prayer and not the one to the
+right. Nor the models' guess at depth, which the app leans on from the front and the back and which the
 figure in the tests gets exactly right. Nor the reading of the phone's lean from its
 gravity sensor and of the lens from the camera, which the estimate of the back from the
 front depends on: in the tests both are given, exactly. How well the screen reads from

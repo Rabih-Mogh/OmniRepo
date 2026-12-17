@@ -26,8 +26,8 @@ import kotlin.math.sin
  * longer than standing up takes. Such a sujud is counted and kept as not measured.
  *
  * The takbir is the first time a hand goes up to the shoulders while standing, before
- * anything else of the prayer. The salam is the head turning twice in the sitting that
- * follows a rakaa; nothing is read after it.
+ * anything else of the prayer. The salam is the head turning to the right in the sitting
+ * that follows a rakaa; nothing is read after it.
  *
  * @param stance how the body stood when counting began
  * @param standing whether the body is standing as this begins; false straight after a salam
@@ -57,7 +57,7 @@ class Tracker(val stance: Stance, standing: Boolean = true, takbir: Long? = null
     var takbirAt: Long? = takbir
         private set
 
-    /** When the head turned the second time for the salam, which is where the prayer ends. Null until both turns have been seen. */
+    /** When the head turned to the right for the salam, which is where the prayer ends. Null until that has been seen. */
     var salamAt: Long? = null
         private set
 
@@ -456,11 +456,14 @@ class Tracker(val stance: Stance, standing: Boolean = true, takbir: Long? = null
     }
 
     /**
-     * The head turning to one side and then the other from where it rests in the sitting.
-     * One of the two turns has to be by [TURN] or more; the other, to the other side, may
-     * be as little as [TURN_BACK], since a camera in front reads one side's turn smaller
-     * than the other's as often as not. Two turns of [TURN] to the same side are taken as
-     * well.
+     * The head turning from where it rests in the sitting. One turn to the person's own
+     * right, by [TURN] or more and held for [ALONE_MS], is the salam: the first of its two
+     * is what ends a prayer.
+     *
+     * Where the turn to the right reads too small for that, the two turns together are
+     * still taken: one of them by [TURN] or more and the other, to the other side, as
+     * little as [TURN_BACK], since a camera in front reads one side's turn smaller than
+     * the other's as often as not. Two turns of [TURN] to the same side are taken as well.
      *
      * Where the head rests is the middle of where it has been seen facing through the
      * sitting, not any one picture, so one misread picture at the start doesn't leave
@@ -489,7 +492,7 @@ class Tracker(val stance: Stance, standing: Boolean = true, takbir: Long? = null
         }
 
         /**
-         * The next picture. Gives when the second turn was made, once it has been.
+         * The next picture. Gives when the salam was made, once it has been.
          *
          * @param armed whether a turn would be the salam yet; until then the pictures only
          *   say where the head rests
@@ -531,6 +534,8 @@ class Tracker(val stance: Stance, standing: Boolean = true, takbir: Long? = null
             }
             if (at - since < TURN_MS) return null
             held = true
+            // The salam to the right ends the prayer, whether or not one to the left follows.
+            if (side == RIGHT && wide && at - since >= ALONE_MS) return at
             val first = before ?: return null
             if (since - first.at > SALAM_MS) return null
             val made = if (first.side != side) first.wide || wide else first.wide && wide
@@ -556,6 +561,12 @@ class Tracker(val stance: Stance, standing: Boolean = true, takbir: Long? = null
         private companion object {
             /** How much of where the head rested is kept with each new picture of it. */
             const val KEEP = 0.97
+
+            /**
+             * The side that is the person's own right. [Body.look] grows as the head turns
+             * that way, in a picture that isn't mirrored, wherever the camera stands.
+             */
+            const val RIGHT = 1
         }
     }
 
@@ -632,7 +643,7 @@ class Tracker(val stance: Stance, standing: Boolean = true, takbir: Long? = null
         /** How long the sitting has to have lasted before a turn of the head is the salam. */
         const val SIT_MS = 4000L
 
-        /** How far the head has to turn from where it rests, in degrees, in one of the salam's two turns. */
+        /** How far the head has to turn from where it rests, in degrees: to the right for the salam, or in one of two turns. */
         const val TURN = 30f
 
         /** How far it has to turn in the other, to the other side. */
@@ -643,6 +654,9 @@ class Tracker(val stance: Stance, standing: Boolean = true, takbir: Long? = null
 
         /** How long the head has to stay turned. */
         const val TURN_MS = 200L
+
+        /** How long it has to stay turned to the right for that turn to be the salam by itself. */
+        const val ALONE_MS = 500L
 
         /** The longest from the first turn to the second. */
         const val SALAM_MS = 15_000L
