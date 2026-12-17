@@ -7,6 +7,7 @@ import android.content.Context
 import android.content.Intent
 import app.fajralarm.alarm.AlarmScheduler
 import app.fajralarm.core.AlarmSettings
+import app.fajralarm.core.AlertSound
 import app.fajralarm.core.EndKind
 import app.fajralarm.core.LockScreenCountdown
 import app.fajralarm.core.NoticeKind
@@ -59,33 +60,6 @@ object PrayerTicker {
         fun ZonedDateTime.millis() = toInstant().toEpochMilli()
         fun at(millis: Long) = Instant.ofEpochMilli(millis).atZone(zone)
 
-        // What was being waited for has come: say so, once.
-        store.awaited?.let { due ->
-            if (due.at <= nowMillis) {
-                store.awaited = null
-                if (nowMillis - due.at < ALERT_GRACE_MS) {
-                    // What kind of end a reminder is of isn't kept with what is awaited: the day's own notices know.
-                    val ends = notices.firstOrNull {
-                        it.moment.prayer == due.prayer && it.kind == due.kind && it.target.millis() == due.target
-                    }?.ends ?: EndKind.TIME
-                    give(
-                        context, settings,
-                        PrayerNotice(PrayerMoment(due.prayer, at(due.momentAt)), due.kind, at(due.at), at(due.target), ends),
-                    )
-                    // And anything else that falls due at that same minute, such as one prayer's end and the next one's start.
-                    notices
-                        .filter { it.at.millis() == due.at && !(it.moment.prayer == due.prayer && it.kind == due.kind) }
-                        .forEach { give(context, settings, it) }
-                }
-            }
-        }
-
-        // Queue what comes next before drawing anything, so a failure to draw can't stop the chain.
-        val nextNotice = notices.firstOrNull { it.at.millis() > nowMillis }
-        store.awaited = nextNotice?.let { Awaited(it.moment.prayer, it.at.millis(), it.kind, it.moment.at.millis(), it.target.millis()) }
-        // What is on show goes out of date at the next time of the day, or sooner where
-        // a prayer is counted down to an end chosen inside its time.
-        val changeAt = state?.nextChange?.toInstant()?.toEpochMilli()
         // The lock screen notice is up all the time, or only from a few minutes before the
         // countdown runs out. While it is up the phone is woken to change it; before
         // that, to put it up.
@@ -96,6 +70,34 @@ object PrayerTicker {
                 ?.minusMinutes(LockScreenCountdown.ENDING_MINUTES)?.toInstant()?.toEpochMilli()
         }
         val noticeUp = noticeFrom != null && nowMillis >= noticeFrom
+        // A reminder that counts down to the moment that notice counts down to is no notification
+        // of its own while the notice is up: the notice takes its icon and is heard in its place.
+        val carried = state?.takeIf { noticeUp }?.let { PrayerNotices.carried(it, notices, now) }.orEmpty()
+        var heard: AlertSound? = null
+
+        // What was being waited for has come: say so, once.
+        store.awaited?.let { due ->
+            if (due.at <= nowMillis) {
+                store.awaited = null
+                if (nowMillis - due.at < ALERT_GRACE_MS) {
+                    // What kind of end a reminder is of isn't kept with what is awaited: the day's own notices know.
+                    val ends = notices.firstOrNull {
+                        it.moment.prayer == due.prayer && it.kind == due.kind && it.target.millis() == due.target
+                    }?.ends ?: EndKind.TIME
+                    val first = PrayerNotice(PrayerMoment(due.prayer, at(due.momentAt)), due.kind, at(due.at), at(due.target), ends)
+                    // And anything else that falls due at that same minute, such as one prayer's end and the next one's start.
+                    val rest = notices.filter { it.at.millis() == due.at && !(it.moment.prayer == due.prayer && it.kind == due.kind) }
+                    (listOf(first) + rest).forEach { notice -> give(context, settings, notice, carried)?.let { heard = it } }
+                }
+            }
+        }
+
+        // Queue what comes next before drawing anything, so a failure to draw can't stop the chain.
+        val nextNotice = notices.firstOrNull { it.at.millis() > nowMillis }
+        store.awaited = nextNotice?.let { Awaited(it.moment.prayer, it.at.millis(), it.kind, it.moment.at.millis(), it.target.millis()) }
+        // What is on show goes out of date at the next time of the day, or sooner where
+        // a prayer is counted down to an end chosen inside its time.
+        val changeAt = state?.nextChange?.toInstant()?.toEpochMilli()
         val noticeWake = if (noticeUp) changeAt else noticeFrom
         val wakeAt = listOfNotNull(nextNotice?.at?.millis(), noticeWake).minOrNull()
         // The band in the widget has a mark at now, which is only where the day had got to
@@ -106,19 +108,32 @@ object PrayerTicker {
         queue(context, REQ_REDRAW, AlarmManager.RTC, redrawAt)
 
         PrayerWidgets.update(context, state, settings)
-        PrayerNotifications.showCurrent(context, state.takeIf { noticeUp })
+        PrayerNotifications.showCurrent(context, state.takeIf { noticeUp }, carried, heard)
     }
 
-    /** Posts [notice] the way its time's bell says, if the bell still asks for it. */
-    private fun give(context: Context, settings: AlarmSettings, notice: PrayerNotice) {
-        val alert = settings.alerts[notice.moment.prayer] ?: return
-        when (notice.kind) {
-            NoticeKind.START -> if (alert.atStart) {
-                PrayerNotifications.alert(context, notice.moment, alert.fullScreen, alert.sound, settings.alertKeepMinutes)
-            }
-            NoticeKind.BEFORE -> if (alert.before) PrayerNotifications.remind(context, notice, alert.sound)
-            NoticeKind.ENDING -> if (alert.ending) PrayerNotifications.remind(context, notice, alert.sound)
+    /**
+     * Posts [notice] the way its time's bell says, if the bell still asks for it. A reminder that is one
+     * of [carried] isn't posted: the lock screen notice stands for it, and the sound it is to be heard
+     * with is returned.
+     */
+    private fun give(context: Context, settings: AlarmSettings, notice: PrayerNotice, carried: List<PrayerNotice>): AlertSound? {
+        val alert = settings.alerts[notice.moment.prayer] ?: return null
+        val asked = when (notice.kind) {
+            NoticeKind.START -> alert.atStart
+            NoticeKind.BEFORE -> alert.before
+            NoticeKind.ENDING -> alert.ending
         }
+        if (!asked) return null
+        if (notice.kind == NoticeKind.START) {
+            PrayerNotifications.alert(context, notice.moment, alert.fullScreen, alert.sound, settings.alertKeepMinutes)
+            return null
+        }
+        val inNotice = carried.any {
+            it.kind == notice.kind && it.moment.prayer == notice.moment.prayer && it.target.isEqual(notice.target)
+        }
+        if (inNotice) return alert.sound
+        PrayerNotifications.remind(context, notice, alert.sound)
+        return null
     }
 
     /** Sets the alarm [request] for [at], or clears it when [at] is null. */

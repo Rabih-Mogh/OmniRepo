@@ -1,33 +1,29 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Dhuhr, about to end: inside a ring drawn most of the way round, the two dots at its end being what is left. The icon is ic_prayer_dhuhr's, brought down to fit the ring. Made from it: change that one and make this again. White, to be tinted where it is shown. -->
+<!-- Dhuhr, about to end: ic_prayer_dhuhr at its full size over a wide ring at half strength: drawn three quarters of the way round from the top for the time gone, the last quarter being three fainter dashes for what is left. Made from that icon: change that one and make this again. White, to be tinted where it is shown; the ring's strength is its alpha, which the tint keeps. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="24dp"
     android:height="24dp"
     android:viewportWidth="24"
     android:viewportHeight="24">
-    <group
-        android:scaleX="0.860"
-        android:scaleY="0.860"
-        android:translateX="1.683"
-        android:translateY="1.683">
-        <path
-            android:pathData="M7.9,12 a4.1,4.1 0 1,0 8.2,0 a4.1,4.1 0 1,0 -8.2,0 Z"
-            android:strokeColor="#FFFFFFFF"
-            android:strokeLineCap="round"
-            android:strokeWidth="2.0" />
-        <path
-            android:pathData="M19.2,12 L21.6,12 M17.09,6.9 L18.78,5.21 M12,4.8 L12,2.4 M6.9,6.9 L5.21,5.21 M4.8,12 L2.4,12 M6.9,17.09 L5.21,18.78 M12,19.2 L12,21.6 M17.09,17.09 L18.78,18.78"
-            android:strokeColor="#FFFFFFFF"
-            android:strokeLineCap="round"
-            android:strokeWidth="1.9" />
-    </group>
-    <!-- The ring -->
+    <!-- The ring, behind the picture: the time gone, then what is left of it -->
     <path
-        android:pathData="M14.15,1.21 A11.0,11.0 0 1 1 2.85,5.89"
+        android:pathData="M12,1.9 A10.1,10.1 0 1 1 1.9,12"
+        android:strokeAlpha="0.5"
+        android:strokeColor="#FFFFFFFF"
+        android:strokeWidth="3.4" />
+    <path
+        android:pathData="M1.98,10.77 A10.1,10.1 0 0 1 3.05,7.31 M3.69,6.26 A10.1,10.1 0 0 1 6.26,3.69 M7.31,3.05 A10.1,10.1 0 0 1 10.77,1.98"
+        android:strokeAlpha="0.31"
+        android:strokeColor="#FFFFFFFF"
+        android:strokeWidth="3.4" />
+    <path
+        android:pathData="M7.9,12 a4.1,4.1 0 1,0 8.2,0 a4.1,4.1 0 1,0 -8.2,0 Z"
         android:strokeColor="#FFFFFFFF"
         android:strokeLineCap="round"
-        android:strokeWidth="1.6" />
+        android:strokeWidth="2.0" />
     <path
-        android:fillColor="#FFFFFFFF"
-        android:pathData="M5.04,2.85 a0.85,0.85 0 1,0 1.7,0 a0.85,0.85 0 1,0 -1.7,0 Z M9,1.21 a0.85,0.85 0 1,0 1.7,0 a0.85,0.85 0 1,0 -1.7,0 Z" />
+        android:pathData="M19.2,12 L21.6,12 M17.09,6.9 L18.78,5.21 M12,4.8 L12,2.4 M6.9,6.9 L5.21,5.21 M4.8,12 L2.4,12 M6.9,17.09 L5.21,18.78 M12,19.2 L12,21.6 M17.09,17.09 L18.78,18.78"
+        android:strokeColor="#FFFFFFFF"
+        android:strokeLineCap="round"
+        android:strokeWidth="1.9" />
 </vector>
