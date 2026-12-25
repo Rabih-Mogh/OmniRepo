@@ -9,11 +9,13 @@ import java.time.temporal.ChronoField
 import java.time.temporal.ChronoUnit
 
 /**
- * One day of the year's chart: where each prayer's time starts on that day's clock, in
- * minutes after its midnight. [sunrise] is where Fajr's time is over and [sunset] the sun's
- * own setting, whatever the method does with Maghrib. [asrChosen] and [ishaChosen] are the
- * points the settings count down to inside Asr's and Isha's time, where there are any;
- * Isha's, like [isha] itself in a far northern summer, can be past 1440, in the next day.
+ * One day's times on that day's own clock, in minutes after its midnight: a row of the
+ * year's chart, and what the day's strip is laid out from. [sunrise] is where Fajr's time
+ * is over and [sunset] the sun's own setting, whatever the method does with Maghrib.
+ * [asrChosen] and [ishaChosen] are the points the settings count down to inside Asr's and
+ * Isha's time, where there are any; Isha's, like [isha] itself in a far northern summer,
+ * can be past 1440, in the next day. [midnight] and [lastThird] are of the night that
+ * follows the day, so they are usually past 1440 too. [imsak] and [duha] are the day's own.
  */
 data class YearDay(
     val date: LocalDate,
@@ -26,7 +28,15 @@ data class YearDay(
     val sunset: Float,
     val asrChosen: Float? = null,
     val ishaChosen: Float? = null,
-)
+    val imsak: Float? = null,
+    val duha: Float? = null,
+    val midnight: Float? = null,
+    val lastThird: Float? = null,
+) {
+    /** Where Duha's time is over: shortly before Dhuhr. Null where the day has no Duha, or none that lasts. */
+    val duhaEnd: Float?
+        get() = duha?.let { start -> (dhuhr - PrayerClock.DUHA_BEFORE_DHUHR_MINUTES).takeIf { it > start } }
+}
 
 /** A month of a [YearSpan]: its number from 1 and the day it starts. */
 data class YearMonth(val number: Int, val start: LocalDate)
@@ -105,6 +115,8 @@ object YearBand {
             date, fajr.minutes(), sunrise.minutes(), dhuhr.minutes(), asr.minutes(), maghrib.minutes(), isha.minutes(),
             sunset = (times.sunset ?: maghrib).minutes(),
             asrChosen = asrChosen?.minutes(), ishaChosen = ishaChosen?.minutes(),
+            imsak = times.imsak?.minutes(), duha = times.duha?.minutes(),
+            midnight = times.midnight?.minutes(), lastThird = times.lastThird?.minutes(),
         )
     }
 }

@@ -191,6 +191,7 @@ private enum class SettingsPage(@StringRes val title: Int) {
     LOCATION(R.string.section_location),
     CALCULATION(R.string.section_calculation),
     NOTIFICATIONS(R.string.page_notifications),
+    STRIP(R.string.strip_times),
     WIDGETS(R.string.page_widgets),
     ABOUT(R.string.times_about),
 }
@@ -336,6 +337,7 @@ private fun SettingsScreen() {
                             sub = SettingsPage.LOCATION
                         },
                         onOpenYear = { year = true },
+                        onStripTimesChange = { update(settings.copy(stripTimes = it)) },
                     ) { alerts ->
                         // Something was set or changed, not just taken off: it will need to be allowed to notify.
                         if (alerts.any { (time, alert) -> settings.alerts[time] != alert }) askForNotifications()
@@ -540,6 +542,11 @@ private fun SettingsScreen() {
                                         R.string.settings_reminders_summary,
                                         minutes(settings.alertBeforeMinutes), minutes(settings.alertEndingMinutes),
                                     ),
+                                ),
+                                SettingsEntry(
+                                    SettingsPage.STRIP, ImageVector.vectorResource(R.drawable.ic_strip),
+                                    PrayerTime.values().filter { it in settings.stripTimes }.map { stringResource(it.shortLabel) }
+                                        .ifEmpty { listOf(stringResource(R.string.strip_times_none)) }.joinToString(stringResource(R.string.list_separator)),
                                 ),
                                 SettingsEntry(
                                     SettingsPage.WIDGETS, ImageVector.vectorResource(R.drawable.ic_alert_banner),
@@ -748,6 +755,19 @@ private fun SettingsScreen() {
                     }
 
                     // The home-screen widgets: how they look now, then what changes that.
+                    // Which times are on the day's strip, wherever it is drawn.
+                    shownSub == SettingsPage.STRIP -> {
+                        PageTitle(stringResource(SettingsPage.STRIP.title)) { sub = null }
+                        Section(title = null) {
+                            Text(
+                                stringResource(R.string.strip_times_about),
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                            StripTimesList(settings.stripTimes) { update(settings.copy(stripTimes = it)) }
+                        }
+                    }
+
                     shownSub == SettingsPage.WIDGETS -> {
                         PageTitle(stringResource(SettingsPage.WIDGETS.title)) { sub = null }
                         WidgetPreview(settings, resumeTick)

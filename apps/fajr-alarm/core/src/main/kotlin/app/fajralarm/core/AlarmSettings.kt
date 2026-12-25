@@ -150,6 +150,8 @@ data class AlarmSettings(
     val widgetColors: WidgetColors = WidgetColors(),
     /** The times the widgets' table lists. */
     val widgetTimes: Set<PrayerTime> = PrayerTime.values().toSet(),
+    /** The times on the day's strip: on the first page, through the year and in the widgets. */
+    val stripTimes: Set<PrayerTime> = DayStrip.DEFAULT_TIMES,
 ) {
     val hasLocation: Boolean get() = latitude != null && longitude != null
 

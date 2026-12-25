@@ -17,6 +17,7 @@ import androidx.core.content.ContextCompat
 import app.fajralarm.R
 import app.fajralarm.core.AlarmPlanner
 import app.fajralarm.core.AlarmSettings
+import app.fajralarm.core.DayStrip
 import app.fajralarm.core.Moon
 import app.fajralarm.core.PrayerMoment
 import app.fajralarm.core.PrayerNow
@@ -31,6 +32,7 @@ import app.fajralarm.ui.label
 import app.fajralarm.ui.shortClockTime
 import app.fajralarm.ui.shortLabel
 import app.fajralarm.ui.shortLeft
+import app.fajralarm.ui.stripClock
 import app.fajralarm.ui.timeLeft
 import java.time.Duration
 import java.time.ZonedDateTime
@@ -310,7 +312,9 @@ object PrayerWidgets {
             // The day's band is only for a table whose rows have room to spare, and has what they can spare.
             val rows = state?.day?.moments()?.count { it.prayer in settings.widgetTimes } ?: 0
             val form = timesBand(size, rows)
-            val day = state?.asOf?.takeIf { form != null }?.let { now -> state.bandAt(now)?.let { it to now } }
+            val day = state?.asOf?.takeIf { form != null }?.let { now ->
+                settings.calcParams()?.let { DayStrip.at(now, it, settings.stripTimes) }?.let { it to now }
+            }
             setOnClickPendingIntent(R.id.widget_root, openApp(context))
             background(context, palette)
             show(R.id.widget_band_box, day != null)
@@ -336,30 +340,32 @@ object PrayerWidgets {
                 hijriDate(context, state.hijriDay, settings.hijriAdjustDays, withYear = size.width >= YEAR_WIDTH),
             )
             setTextViewText(R.id.widget_date, state.day.date.format(dayFormat()))
-            // The day as a band under the dates, as wide as the top line: the prayers in the colour of the
-            // text, and over them the one whose time is on in the highlight colour. Where the rows can
-            // spare the room each prayer's icon is over where its time starts, and the clock times are
-            // under it: each prayer's start, and what the countdown runs to.
+            // The day as a strip under the dates, as wide as the top line: midnight to midnight, the times
+            // chosen for it in the colour of the text, and over them the prayer whose time is on in the
+            // highlight colour. Where the rows can spare the room each time's icon is over where it
+            // starts, in one row: one that would touch another is left out, since the table names them all.
+            // The clock times are under it: each start, and what the countdown runs to.
             if (day != null && form != null) {
                 val (span, now) = day
                 val layers = BandMark.draw(
-                    span, now,
+                    span, span.minutes(now),
                     widthPx = px(size.width - 2 * (TIMES_SIDE + TIMES_INSET)),
                     bandPx = px(form.band),
                     rtl = context.resources.configuration.layoutDirection == View.LAYOUT_DIRECTION_RTL,
                     on = state.current != null,
                     densityDpi = context.resources.displayMetrics.densityDpi,
                     icons = form.takeIf { it.icon > 0 }?.let {
-                        BandMark.Icons(px(it.icon), px(it.gap)) { prayer -> ContextCompat.getDrawable(context, prayer.icon) }
+                        BandMark.Icons(px(it.icon), px(it.gap), rows = 1) { prayer -> ContextCompat.getDrawable(context, prayer.icon) }
                     },
                     times = form.takeIf { it.time > 0 }?.let {
                         val until = state.currentEnds.takeIf { state.current != null } ?: state.next.at
                         BandMark.Times(
                             px(it.time), (it.time - 2) * density,
-                            span.times(until).map { time ->
+                            span.times(span.minutes(until)).map { time ->
                                 BandMark.Time(
-                                    time.at.shortClockTime(context), span.share(time.at),
-                                    lit = time.starts != null && time.starts == state.current?.prayer, counted = time.counted,
+                                    stripClock(context, time.at), time.at / DayStrip.DAY,
+                                    lit = !time.mark && time.starts != null && time.starts == state.current?.prayer,
+                                    counted = time.counted, mark = time.mark,
                                 )
                             },
                         )
@@ -444,7 +450,9 @@ object PrayerWidgets {
             val over = if (strip) 3 else 5
             setViewPadding(R.id.widget_content, px(edge), px(over), px(edge), px(over))
 
-            val day = state?.asOf?.let { now -> state.bandAt(now)?.let { it to now } }
+            val day = state?.asOf?.let { now ->
+                settings.calcParams()?.let { DayStrip.at(now, it, settings.stripTimes) }?.let { it to now }
+            }
             val band = day != null && (!cell || size.height >= CURRENT_CELL_LINE_HEIGHT)
             // The line under the band: the next prayer, or in a wide widget, where that is at the other end, the two dates.
             val next = state != null && stack && !wide && !table && height >= CURRENT_NEXT_HEIGHT
@@ -512,8 +520,8 @@ object PrayerWidgets {
             )
             setTextViewText(R.id.widget_next, text.next)
 
-            // The day as a band, drawn as wide as this size's own content: the prayers in the colour
-            // of the text, and over them the one that is on in the highlight colour.
+            // The day as a strip from midnight to midnight, drawn as wide as this size's own content: the
+            // times chosen for it in the colour of the text, and over them the prayer that is on in the highlight colour.
             if (band && day != null) {
                 val (span, now) = day
                 val rtl = context.resources.configuration.layoutDirection == View.LAYOUT_DIRECTION_RTL
@@ -521,8 +529,8 @@ object PrayerWidgets {
                 val layers = if (cell) {
                     // What is counted runs from the prayer's start, or from where the wait began, to where the countdown ends.
                     val from = on?.at
-                        ?: span.segments.flatMap { listOfNotNull(it.end, it.chosenEnd) }.filter { !it.isAfter(now) }.maxOrNull()
-                        ?: span.start
+                        ?: state.spans.filter { it.moment.prayer.obligatory }.mapNotNull { it.ends }.filter { !it.isAfter(now) }.maxOrNull()
+                        ?: now
                     val whole = Duration.between(from, text.countsDownTo).toMillis().coerceAtLeast(1)
                     BandMark.progress(
                         share = Duration.between(from, now).toMillis().toFloat() / whole,
@@ -531,14 +539,18 @@ object PrayerWidgets {
                         rtl = rtl, on = on != null, densityDpi = dpi,
                     )
                 } else {
-                    // The prayers' icons are over it where the widget is wide and has no table to name them.
+                    // The times' icons are over it where the widget is wide and has no table to name them: in a
+                    // second row where two would touch, if the widget is tall enough for one.
                     val icons = if (wide && !table && height >= CURRENT_DATE_HEIGHT) {
-                        BandMark.Icons(px(CURRENT_BAND_ICON), px(CURRENT_BAND_ICON_GAP)) { ContextCompat.getDrawable(context, it.icon) }
+                        BandMark.Icons(
+                            px(CURRENT_BAND_ICON), px(CURRENT_BAND_ICON_GAP),
+                            rows = if (height >= CURRENT_DATE_HEIGHT + CURRENT_BAND_ICON + CURRENT_BAND_ICON_GAP) 2 else 1,
+                        ) { ContextCompat.getDrawable(context, it.icon) }
                     } else {
                         null
                     }
                     BandMark.draw(
-                        span, now,
+                        span, span.minutes(now),
                         widthPx = px(size.width - 2 * edge),
                         bandPx = px(if (strip) CURRENT_STRIP_BAND else CURRENT_BAND),
                         rtl = rtl, on = on != null, densityDpi = dpi, icons = icons,

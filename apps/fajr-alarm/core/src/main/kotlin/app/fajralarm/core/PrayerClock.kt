@@ -48,28 +48,6 @@ data class PrayerNow(
         spans.firstOrNull { it.moment == moment }?.kind ?: EndKind.TIME
 
     /**
-     * The day [now] is in as a band, from the last Fajr to the next one: each of the five
-     * prayers with when its time starts and when it is over, and the point chosen inside
-     * Asr's or Isha's time where the settings have one. Null where there is no Fajr on
-     * either side to go by.
-     */
-    fun bandAt(now: ZonedDateTime): DayBand? {
-        val prayers = spans.filter { it.moment.prayer.obligatory }
-        val first = prayers.indexOfLast { it.moment.prayer == PrayerTime.FAJR && !it.moment.at.isAfter(now) }
-        if (first < 0) return null
-        val last = (first + 1 until prayers.size).firstOrNull { prayers[it].moment.prayer == PrayerTime.FAJR } ?: return null
-        val segments = (first until last).mapNotNull { i ->
-            val span = prayers[i]
-            // Fajr's time is over at sunrise, which is where its span ends; any other prayer's when the next one starts.
-            val over = if (span.moment.prayer == PrayerTime.FAJR) span.ends else prayers[i + 1].moment.at
-            over?.let { end ->
-                BandSegment(span.moment.prayer, span.moment.at, end, span.ends?.takeIf { it.isBefore(end) }, span.kind)
-            }
-        }
-        return DayBand(prayers[first].moment.at, prayers[last].moment.at, segments)
-    }
-
-    /**
      * The prayer whose time [moment] is in, with where that time starts and where it is
      * over: what a prayer said then is to be called. A point chosen inside Asr's or Isha's
      * time doesn't end it here unless the choice is the end of the time itself, since a
@@ -97,80 +75,6 @@ data class PrayerNow(
 
 /** A prayer's time: from [start] up to, and not including, [end]. */
 data class PrayerWindow(val prayer: PrayerTime, val start: ZonedDateTime, val end: ZonedDateTime)
-
-/** A day from one Fajr to the next, as [PrayerNow.bandAt] lays it out. */
-data class DayBand(val start: ZonedDateTime, val end: ZonedDateTime, val segments: List<BandSegment>) {
-    /** How far along the band [moment] is, from 0 at its start to 1 at its end. */
-    fun share(moment: ZonedDateTime): Float {
-        val whole = java.time.Duration.between(start, end).toMillis().coerceAtLeast(1)
-        return (java.time.Duration.between(start, moment).toMillis().toFloat() / whole).coerceIn(0f, 1f)
-    }
-
-    /**
-     * The clock times to write under the band, in the order they come: when each prayer's
-     * time starts, and the moment the countdown runs [until], which is marked. That is one
-     * of the starts unless it is sunrise, the next Fajr, or a point chosen inside a prayer's time.
-     */
-    fun times(until: ZonedDateTime?): List<BandTime> {
-        val starts = segments.map { BandTime(it.start, it.prayer, counted = it.start == until) }
-        val other = until
-            ?.takeIf { moment -> !moment.isBefore(start) && !moment.isAfter(end) && segments.none { it.start == moment } }
-            ?.let { BandTime(it, starts = null, counted = true) }
-        return (starts + listOfNotNull(other)).sortedBy { it.at }
-    }
-}
-
-/**
- * A clock time under the band: the moment, the prayer whose time [starts] then, where one
- * does, and whether it is the moment the countdown runs to.
- */
-data class BandTime(val at: ZonedDateTime, val starts: PrayerTime?, val counted: Boolean)
-
-/** Sets words out along a band, each under its own place on it. */
-object BandLabels {
-
-    /**
-     * Where each of a row of labels starts, measured from the start of a band [width] wide,
-     * or null for one that is left out. Label i wants to start at [wanted] i and is [widths] i
-     * wide; they are given in the order they come. One that would touch the label before it
-     * is moved along until there is [gap] between them, and one at the end is moved back
-     * inside the band. A label that would have to move along more than [slack]
-     * would no longer say where its time is, so it is left out, unless it is one that is
-     * [kept]: that one stays, and labels before it that would push it further than that go instead.
-     */
-    fun place(width: Float, wanted: List<Float>, widths: List<Float>, kept: List<Boolean>, gap: Float, slack: Float): List<Float?> {
-        val at = arrayOfNulls<Float>(wanted.size)
-        val placed = ArrayDeque<Int>()
-        fun edge() = placed.lastOrNull()?.let { at[it]!! + widths[it] + gap } ?: 0f
-        for (i in wanted.indices) {
-            val most = (width - widths[i]).coerceAtLeast(0f)
-            val place = wanted[i].coerceIn(0f, most)
-            if (kept[i]) {
-                while (placed.isNotEmpty() && !kept[placed.last()] && edge() - place > slack) at[placed.removeLast()] = null
-                at[i] = maxOf(place, edge()).coerceAtMost(most)
-                placed.addLast(i)
-                continue
-            }
-            val left = maxOf(place, edge())
-            if (left > most || left - place > slack) continue
-            at[i] = left
-            placed.addLast(i)
-        }
-        return at.toList()
-    }
-}
-
-/**
- * One prayer on the band: its time runs from [start] to [end]. [chosenEnd] is the point
- * inside it that the settings count down to, where there is one, and [kind] what that point is.
- */
-data class BandSegment(
-    val prayer: PrayerTime,
-    val start: ZonedDateTime,
-    val end: ZonedDateTime,
-    val chosenEnd: ZonedDateTime?,
-    val kind: EndKind,
-)
 
 /**
  * A time of the day and, for a prayer, when its time runs out as the settings have it,

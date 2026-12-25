@@ -39,7 +39,7 @@ import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import app.fajralarm.core.AlarmSettings
-import app.fajralarm.core.DayBand
+import app.fajralarm.core.DayStrip
 import app.fajralarm.core.AlertSound
 import app.fajralarm.core.AsrEnd
 import app.fajralarm.core.EndKind
@@ -1580,7 +1580,7 @@ class PrayerTimesTest {
     }
 
     @Test
-    fun `the Current prayer widget has the day as a band, with the prayer that is on in the highlight colour`() {
+    fun `the Current prayer widget has the day as a strip from midnight to midnight, with the prayer that is on in the highlight colour`() {
         fun current(state: PrayerNow, settings: AlarmSettings, width: Int, height: Int) =
             PrayerWidgets.currentViews(app, state, settings, size(width, height)).apply(app, FrameLayout(app))
         fun View.box() = findViewById<View>(R.id.widget_band_box)
@@ -1599,11 +1599,14 @@ class PrayerTimesTest {
         // Two pictures, one over the other: the day in the colour of the text, and the prayer that is on in the highlight colour.
         val noon = at(12, 50)
         val now = noon.asOf!!
-        val day = noon.bandAt(now)!!
-        val (fajr, dhuhr, _, _, isha) = day.segments
-        fun middle(a: ZonedDateTime, b: ZonedDateTime) = a.plus(Duration.between(a, b).dividedBy(2))
-        fun Bitmap.at(moment: ZonedDateTime, of: DayBand = day) =
-            AndroidColor.alpha(getPixel((width * of.share(moment)).toInt().coerceIn(0, width - 1), height / 2))
+        // The whole day, every hour as wide as the next: what is left of last night's Isha, then the five prayers where they are on the clock.
+        val day = DayStrip.at(now, beirut.calcParams()!!, beirut.stripTimes)!!
+        val (night, fajr, dhuhr) = day.pieces
+        val isha = day.pieces.last()
+        val nowAt = day.minutes(now)
+        assertEquals(12 * 60 + 50f, nowAt, 0.01f)
+        fun Bitmap.at(minutes: Float) =
+            AndroidColor.alpha(getPixel((width * minutes / DayStrip.DAY).toInt().coerceIn(0, width - 1), height / 2))
         val drawn = current(noon, beirut, 156, 110)
         val frost = palette(WidgetTheme.FROST)
         assertEquals(frost.text.light, drawn.tint(R.id.widget_band))
@@ -1611,13 +1614,19 @@ class PrayerTimesTest {
         val plain = drawn.plain()
         val lit = drawn.lit()
         assertEquals(plain.width to plain.height, lit.width to lit.height)
-        assertEquals("what has gone by of Dhuhr is solid, in the highlight colour", 255, lit.at(middle(dhuhr.start, now)))
-        assertTrue("what is ahead of it is paler", lit.at(middle(now, dhuhr.end)) in 60..140)
-        assertEquals("and it isn't in the other picture", 0, plain.at(middle(dhuhr.start, now)))
-        assertTrue("Fajr has passed and is quiet", plain.at(middle(fajr.start, fajr.end)) in 80..119)
-        assertTrue("Isha is to come and quieter still", plain.at(middle(isha.start, isha.end)) in 30..79)
-        assertEquals("only the prayer that is on is lit", 0, lit.at(middle(fajr.start, fajr.end)) + lit.at(middle(isha.start, isha.end)))
-        val nowX = (plain.width * day.share(now)).toInt()
+        assertEquals("what has gone by of Dhuhr is solid, in the highlight colour", 255, lit.at((dhuhr.from + nowAt) / 2))
+        assertTrue("what is ahead of it is paler", lit.at((nowAt + dhuhr.to) / 2) in 60..140)
+        assertEquals("and it isn't in the other picture", 0, plain.at((dhuhr.from + nowAt) / 2))
+        assertTrue("Fajr has passed and is quiet", plain.at((fajr.from + fajr.to) / 2) in 80..119)
+        assertTrue("so has the night before it, which starts the picture", plain.at(night.to / 2) in 80..119 && plain.at(1f) in 80..119)
+        assertTrue("Isha is to come and quieter still, to the end of the picture", plain.at((isha.from + isha.to) / 2) in 30..79 && plain.at(DayStrip.DAY) in 30..79)
+        assertEquals("only the prayer that is on is lit", 0, lit.at((fajr.from + fajr.to) / 2) + lit.at((isha.from + isha.to) / 2))
+        // Nine in the morning is no prayer's: only the faint line of the whole day is there. A prayer taken off the strip leaves the same.
+        assertTrue("the morning is the day's faint line", plain.at(9 * 60f) in 1..40)
+        val without = beirut.copy(stripTimes = beirut.stripTimes - PrayerTime.FAJR)
+        assertTrue("Fajr's place is left empty", current(noon, without, 156, 110).plain().at((fajr.from + fajr.to) / 2) in 1..40)
+        assertEquals("and Dhuhr hasn't moved", 255, current(noon, without, 156, 110).lit().at((dhuhr.from + nowAt) / 2))
+        val nowX = (plain.width * nowAt / DayStrip.DAY).toInt()
         assertEquals("the mark is the height of the picture", 255, AndroidColor.alpha(plain.getPixel(nowX, 0)))
         assertEquals("with nothing beside it over the band", 0, AndroidColor.alpha(plain.getPixel(nowX + 4, 0)) + AndroidColor.alpha(lit.getPixel(nowX + 4, 0)))
         // The picture says how fine it was drawn, so the view is as high as was meant: 10dp.
@@ -1631,12 +1640,11 @@ class PrayerTimesTest {
         // Where Isha is counted down to a point inside its time, the band is hatched after that point.
         val school = beirut.copy(asrEnd = AsrEnd.SUN_YELLOWS_PREFERRED, ishaEnd = IshaEnd.FIRST_THIRD)
         val preferred = at(15, 0, school)
-        val chosenDay = preferred.bandAt(preferred.asOf!!)!!
-        val chosenIsha = chosenDay.segments.single { it.prayer == PrayerTime.ISHA }
+        val chosenIsha = DayStrip.at(preferred.asOf!!, school.calcParams()!!, school.stripTimes)!!.pieces.last { it.prayer == PrayerTime.ISHA }
         val hatched = current(preferred, school, 156, 110).plain()
-        assertTrue("solid up to the point", hatched.at(middle(chosenIsha.start, chosenIsha.chosenEnd!!), chosenDay) in 30..79)
-        val from = (hatched.width * chosenDay.share(chosenIsha.chosenEnd!!)).toInt() + 2
-        val to = (hatched.width * chosenDay.share(chosenIsha.end)).toInt() - 3
+        assertTrue("solid up to the point", hatched.at((chosenIsha.from + chosenIsha.chosen!!) / 2) in 30..79)
+        val from = (hatched.width * chosenIsha.chosen!! / DayStrip.DAY).toInt() + 2
+        val to = (hatched.width * chosenIsha.to / DayStrip.DAY).toInt() - 3
         val after = (from..to).map { AndroidColor.alpha(hatched.getPixel(it, hatched.height / 2)) }
         assertTrue("lines and gaps after it: $after", after.size > 10 && after.distinct().size > 1 && after.all { it in 1..254 })
         // Past the point Asr is counted down to, the wait is for Maghrib and Asr is no longer lit.
@@ -1652,11 +1660,18 @@ class PrayerTimesTest {
         assertTrue("four icons in the colour of the text", icons.plain().inked(over) > 30 * density)
         assertTrue("and Asr's lit", icons.lit().inked(over) in (4 * density).toInt()..(13 * density).toInt())
         assertEquals("none over a table", (10 * density).toInt(), current(asr, beirut, 330, 200).plain().height)
+        // With every time on the strip some icons would stand over others. Wide and tall enough, those go in a second
+        // row, which makes the picture higher by it; lower than that there is one row and they are left out.
+        val every = beirut.copy(stripTimes = PrayerTime.values().toSet())
+        val oneRow = icons.plain().height
+        assertEquals(oneRow + (12 * density).toInt() + ((10 * density).toInt() / 8f).toInt(), current(asr, every, 330, 160).plain().height)
+        assertEquals(oneRow, current(asr, every, 330, 130).plain().height)
+        assertEquals("the five prayers' icons need no second row", oneRow, current(asr, beirut, 330, 160).plain().height)
         assertEquals("the strip's band is lower", (8 * density).toInt(), current(asr, beirut, 156, 50).plain().height)
 
         // One cell: how much has gone by of what the countdown counts, lit while a prayer's time is on.
         val line = current(noon, beirut, 60, 60)
-        val share = Duration.between(dhuhr.start, now).toMillis().toFloat() / Duration.between(dhuhr.start, dhuhr.end).toMillis()
+        val share = (nowAt - dhuhr.from) / (dhuhr.to - dhuhr.from)
         val gone = (line.lit().width * share).toInt()
         assertEquals(255, AndroidColor.alpha(line.lit().getPixel(gone / 2, line.lit().height / 2)))
         assertEquals(0, AndroidColor.alpha(line.lit().getPixel((gone + line.lit().width) / 2, line.lit().height / 2)))

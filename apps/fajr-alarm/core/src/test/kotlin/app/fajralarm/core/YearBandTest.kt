@@ -70,6 +70,12 @@ class YearBandTest {
         assertTrue(day.sunset <= day.maghrib)
         assertNull(day.asrChosen)
         assertNull(day.ishaChosen)
+        // The optional times are on the row too; the middle and the last third of the night that follows can be past twelve.
+        assertEquals(minutes(times.imsak), day.imsak)
+        assertEquals(minutes(times.duha), day.duha)
+        assertEquals(day.dhuhr - 10f, day.duhaEnd)
+        assertEquals(minutes(times.midnight), day.midnight)
+        assertEquals(1440f + minutes(times.lastThird), day.lastThird)
 
         val year = YearBand.gregorian(2026)
         val rows = YearBand.days(year, zone, params)

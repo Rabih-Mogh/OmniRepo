@@ -13,6 +13,10 @@ import java.time.format.DateTimeFormatter
 import java.time.temporal.ChronoField
 import java.util.Locale
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsOff
+import androidx.compose.ui.test.assertIsOn
+import androidx.compose.ui.test.assertTextContains
+import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onFirst
@@ -31,6 +35,7 @@ import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import app.fajralarm.core.AlarmSettings
 import app.fajralarm.core.DismissMission
+import app.fajralarm.core.PrayerTime
 import app.fajralarm.core.IshaEnd
 import app.fajralarm.core.WidgetTheme
 import app.fajralarm.data.SettingsStore
@@ -138,7 +143,7 @@ class LanguageTest {
             compose.onNodeWithText("Shuruq").assertIsDisplayed()
             compose.onNodeWithText("Qiyam (last third)").assertIsDisplayed()
             assertTrue("the times come before the moon", top("Imsak") < top("Moon"))
-            compose.onNodeWithContentDescription("The day from Fajr to Fajr, with the time now marked on it").assertIsDisplayed()
+            compose.onNodeWithContentDescription("The day from midnight to midnight, with the time now marked on it").assertIsDisplayed()
             compose.onNodeWithText("Next alarm").assertDoesNotExist()
             compose.onNodeWithText("Use my current location").assertDoesNotExist()
             compose.onNodeWithText("Method").assertDoesNotExist()
@@ -325,8 +330,55 @@ class LanguageTest {
     fun mainScreenOnAPhoneSizedScreen() {
         // As it opens on a phone: the prayer and its countdown are on the first screen, over the bar.
         open<MainActivity>("en-main-phone") {
-            compose.onNodeWithContentDescription("The day from Fajr to Fajr, with the time now marked on it").assertIsDisplayed()
+            compose.onNodeWithContentDescription("The day from midnight to midnight, with the time now marked on it").assertIsDisplayed()
             compose.onNode(tab("Settings")).assertIsDisplayed()
+        }
+    }
+
+    @Test
+    @Config(qualifiers = "en-rUS-w360dp-h780dp-420dpi")
+    fun theTimesOnTheStripAreOneChoice() {
+        val strip = "The day from midnight to midnight, with the time now marked on it"
+        fun row(time: String) = hasText(time) and SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Checkbox)
+        // A long press on the strip opens the list of its times: the five prayers to begin with.
+        open<MainActivity>("en-strip-times") {
+            compose.onNodeWithContentDescription(strip).performTouchInput { longClick() }
+            compose.waitForIdle()
+            compose.onNodeWithText("Times on the strip").assertIsDisplayed()
+            listOf("Fajr", "Dhuhr", "Asr", "Maghrib", "Isha").forEach { compose.onNode(row(it)).assertIsOn() }
+            listOf("Imsak", "Shuruq", "Duha", "Midnight", "Qiyam (last third)").forEach { compose.onNode(row(it)).assertIsOff() }
+            compose.onNode(row("Duha")).assertTextContains("A length, in outline")
+            // Duha is put on and Asr taken off, and it is kept.
+            compose.onNode(row("Duha")).performClick()
+            compose.onNode(row("Asr")).performClick()
+            compose.waitForIdle()
+            compose.onNode(row("Duha")).assertIsOn()
+            compose.onNode(row("Asr")).assertIsOff()
+            assertEquals(
+                setOf(PrayerTime.FAJR, PrayerTime.DUHA, PrayerTime.DHUHR, PrayerTime.MAGHRIB, PrayerTime.ISHA),
+                SettingsStore(context).load().stripTimes,
+            )
+        }
+        // The same list is a page of the settings, which says what is on the strip.
+        open<MainActivity>("en-strip-settings") {
+            goTo("Settings")
+            compose.onNodeWithText("Fajr, Duha, Dhuhr, Maghrib, Isha").assertIsDisplayed()
+            compose.onNodeWithText("Times on the strip").performClick()
+            compose.waitForIdle()
+            compose.onNode(row("Duha")).assertIsOn()
+            compose.onNode(row("Asr")).assertIsOff()
+            listOf("Imsak", "Shuruq", "Asr", "Midnight", "Qiyam (last third)").forEach { compose.onNode(row(it)).performScrollTo().performClick() }
+            compose.waitForIdle()
+            assertEquals(PrayerTime.values().toSet(), SettingsStore(context).load().stripTimes)
+        }
+        // With every time on it the strip is still there on the first page, and on the year's.
+        open<MainActivity>("en-main-strip-all") {
+            compose.onNodeWithContentDescription(strip).assertIsDisplayed()
+        }
+        open<MainActivity>("en-year-strip-all") {
+            compose.onNodeWithText("Year").performClick()
+            compose.waitForIdle()
+            compose.onNodeWithContentDescription("Each prayer's time on every day of the year, on the clock from midnight to midnight").assertIsDisplayed()
         }
     }
 

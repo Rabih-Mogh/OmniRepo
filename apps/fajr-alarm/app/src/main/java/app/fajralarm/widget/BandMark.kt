@@ -10,34 +10,40 @@ import android.graphics.PorterDuffXfermode
 import android.graphics.RectF
 import android.graphics.Typeface
 import android.graphics.drawable.Drawable
-import app.fajralarm.core.BandLabels
-import app.fajralarm.core.DayBand
+import app.fajralarm.core.DayStrip
 import app.fajralarm.core.PrayerTime
-import java.time.ZonedDateTime
+import app.fajralarm.core.StripPiece
+import app.fajralarm.core.StripRows
+import app.fajralarm.core.StripShape
 import kotlin.math.max
 import kotlin.math.min
 
-/** The day as a band in the Current prayer widget, as on the app's first page. */
+/** The day as a strip in the widgets, as on the app's first page. */
 internal object BandMark {
 
     /**
-     * The band as two pictures of one size, one over the other. Both are white and are
+     * The strip as two pictures of one size, one over the other. Both are white and are
      * tinted where they are shown: [plain] in the colour of the widget's text, [lit] in its
      * highlight colour. Only the prayer whose time is on is in [lit].
      */
     class Layers(val plain: Bitmap, val lit: Bitmap)
 
-    /** The prayers' icons over the band: how big, how far over it, and the drawing of each. */
-    class Icons(val sizePx: Int, val gapPx: Int, val of: (PrayerTime) -> Drawable?)
+    /**
+     * The icons over the strip: how big, how far over it, how many [rows] of them there may
+     * be, and the drawing of each. With two rows an icon that would touch another stands
+     * over it; with one it is left out.
+     */
+    class Icons(val sizePx: Int, val gapPx: Int, val rows: Int = 2, val of: (PrayerTime) -> Drawable?)
 
     /**
-     * The clock times under the band: the room they have, how big they are written, and each
-     * with the share of the day it is at. One that is [Time.lit] is the start of the prayer
-     * whose time is on, and one that is [Time.counted] is what the countdown runs to.
+     * The clock times under the strip: the room they have, how big they are written, and
+     * each with the share of the day it is at. One that is [Time.lit] is the start of the
+     * prayer whose time is on, one that is [Time.counted] is what the countdown runs to,
+     * and one that is a [Time.mark] is a moment's and not a length's.
      */
     class Times(val heightPx: Int, val textPx: Float, val of: List<Time>)
 
-    class Time(val text: String, val share: Float, val lit: Boolean, val counted: Boolean)
+    class Time(val text: String, val share: Float, val lit: Boolean, val counted: Boolean, val mark: Boolean = false)
 
     // How solid each part is, out of 255.
     private const val GONE_BY = 255
@@ -53,25 +59,41 @@ internal object BandMark {
     private const val TIME = 170
     private const val TRACK = 48
     private const val WAITED = 150
+    private const val DAY = 24
+    private const val OUTLINE_PASSED = 150
+    private const val OUTLINE_TO_COME = 100
+    private const val INNER = 235
+    private const val INNER_PASSED = 170
+    private const val MOMENT = 220
+    private const val TICK = 80
+    private const val TICK_SIX = 150
 
     /**
-     * The day from one Fajr to the next: each of the five prayers a length of it as long
-     * as its time, [bandPx] high. With [on], the prayer whose time it is at [now] is in the
-     * highlight colour: what has gone by of it solid, what is still ahead of it paler. The
-     * prayers before it are quiet and those to come quieter still, with a mark at [now]
-     * that stands clear of the band. Where a prayer is counted down to a point inside its
-     * time the band is hatched after that point. The morning, when no prayer's time is on,
-     * is a row of dots. With [icons] each prayer's icon is over where its length starts,
-     * moved along where two would touch. With [times] the clock times are under it, each
-     * where it is on the band: one that would crowd the one before is moved along a little
-     * or left out. With [rtl] the day runs from the right.
+     * The day from midnight to midnight, every hour as wide as the next, [bandPx] high:
+     * each prayer on [strip] a length as long as its time, at its own place on the clock.
+     * With [on], the prayer whose time it is at [nowMinutes] is in the highlight colour:
+     * what has gone by of it solid, what is still ahead of it paler. The lengths before it
+     * are quiet and those to come quieter still, with a mark at now that stands clear of
+     * the strip. Where a prayer is counted down to a point inside its time the length is
+     * hatched after that point. The morning, when no prayer's time is on, is a row of dots,
+     * or Duha in outline; the last third of the night is a line inside the night; Imsak,
+     * sunrise and midnight are marks across the strip. Under it is a tick for every six
+     * hours, and one for each hour where they have room. A time taken off leaves its place
+     * empty, on the faint line that is the whole day.
+     *
+     * Nothing is moved along to make room. With [icons] each time's icon is over where it
+     * starts. One that would touch another stands in a second row over it, which makes the
+     * pictures higher, or is left out where there may be only one row: the icon of the
+     * prayer that is on has its place first, then the other lengths', then the marks'. With [times] the clock times are under the strip, each where it
+     * is: one that would touch another is left out, what the count runs to first of all.
+     * With [rtl] the day runs from the right.
      *
      * The pictures say how many dots to the inch they were drawn for, so that a view as
      * high as its picture is as high as was meant.
      */
     fun draw(
-        band: DayBand,
-        now: ZonedDateTime,
+        strip: DayStrip,
+        nowMinutes: Float,
         widthPx: Int,
         bandPx: Int,
         rtl: Boolean,
@@ -80,25 +102,51 @@ internal object BandMark {
         icons: Icons? = null,
         times: Times? = null,
     ): Layers {
-        val over = icons?.let { it.sizePx + it.gapPx } ?: 0
+        val width = max(widthPx, 1).toFloat()
+        val height = max(bandPx, 1).toFloat()
+        val thick = height * 0.5f
+        val gap = max(height / 8f, 1f)
+        val at = nowMinutes.coerceIn(0f, DayStrip.DAY)
+        fun along(minutes: Float) = width * minutes / DayStrip.DAY
+        fun x(minutes: Float) = if (rtl) width - along(minutes) else along(minutes)
+        /** Whether a length's time is on: up to the point it is counted down to, after which the wait is for the next prayer. */
+        fun isOn(piece: StripPiece) =
+            on && piece.shape == StripShape.LENGTH && at >= piece.from && at < (piece.chosen ?: piece.to)
+
+        // Where the icons go: each where its time starts, or over its mark. Two may stand edge to edge, but not over each other.
+        val marked = strip.pieces.filter { it.starts }.map { Triple(it.prayer, it.from, it) } + strip.marks.map { Triple(it.prayer, it.at, null) }
+        val places = icons?.let { set ->
+            StripRows.place(
+                width, marked.map { (_, minutes, piece) -> along(minutes) + if (piece == null) -set.sizePx / 2f else gap / 2 },
+                marked.map { set.sizePx.toFloat() },
+                marked.map { (_, _, piece) ->
+                    when {
+                        piece == null -> 2
+                        isOn(piece) -> 0
+                        else -> 1
+                    }
+                },
+                rows = set.rows, gap = 0f,
+            )
+        }
+        val rows = max((places?.maxOfOrNull { it?.row ?: -1 } ?: -1) + 1, 1)
+        val between = gap.toInt()
+        val lift = icons?.let { (rows - 1) * (it.sizePx + between) } ?: 0
+        val over = icons?.let { it.sizePx + it.gapPx + lift } ?: 0
+
         val layers = layers(widthPx, max(bandPx, 1) + over + (times?.heightPx ?: 0), densityDpi)
         val plain = Canvas(layers.plain)
         val lit = Canvas(layers.lit)
-        val width = layers.plain.width.toFloat()
-        val height = max(bandPx, 1).toFloat()
-        val thick = height * 0.5f
         val top = over + (height - thick) / 2
-        val gap = max(height / 8f, 1f)
-        val at = band.share(now)
         val paint = Paint(Paint.ANTI_ALIAS_FLAG)
-        fun x(share: Float) = if (rtl) width * (1 - share) else width * share
-        /** Fills the band between two shares of the day. */
+        val clear = Paint(Paint.ANTI_ALIAS_FLAG).apply { xfermode = PorterDuffXfermode(PorterDuff.Mode.CLEAR) }
+        /** Fills the strip between two minutes of the day. */
         fun Canvas.fill(from: Float, to: Float, alpha: Int) {
             if (to <= from) return
             paint.color = Color.argb(alpha, 255, 255, 255)
             drawRect(min(x(from), x(to)), top, max(x(from), x(to)), top + thick, paint)
         }
-        /** Slanted lines over the band between two shares of the day; a stretch too short for lines is just faint. */
+        /** Slanted lines over the strip between two minutes of the day; a stretch too short for lines is just faint. */
         fun Canvas.hatch(from: Float, to: Float, alpha: Int) {
             if (to <= from) return
             val left = min(x(from), x(to))
@@ -121,87 +169,155 @@ internal object BandMark {
             }
             restore()
         }
+        /** A piece's own shape: round at an end that is its own, with a little left off it, and square where it is cut at midnight. */
+        fun shape(piece: StripPiece): Path? {
+            val leftOwn = if (rtl) piece.ends else piece.starts
+            val rightOwn = if (rtl) piece.starts else piece.ends
+            val left = min(x(piece.from), x(piece.to)) + if (leftOwn) gap / 2 else 0f
+            val right = max(x(piece.from), x(piece.to)) - if (rightOwn) gap / 2 else 0f
+            if (right <= left) return null
+            val l = if (leftOwn) thick / 2 else 0f
+            val r = if (rightOwn) thick / 2 else 0f
+            return Path().apply {
+                addRoundRect(RectF(left, top, right, top + thick), floatArrayOf(l, l, r, r, r, r, l, l), Path.Direction.CW)
+            }
+        }
 
-        var before: Float? = null
-        var iconEdge: Float? = null
-        band.segments.forEach { segment ->
-            val start = band.share(segment.start)
-            val end = band.share(segment.end)
-            val chosen = segment.chosenEnd?.let(band::share) ?: end
-            // Its time is on up to the point it is counted down to: after that the wait is for the next prayer.
-            val isOn = on && at >= start && at < chosen
-            // The morning between sunrise and Dhuhr.
-            before?.let { last ->
-                val a = min(x(last), x(start))
-                val b = max(x(last), x(start))
-                if (b - a > thick * 3) {
-                    paint.color = Color.argb(MORNING, 255, 255, 255)
-                    var dot = a + thick * 1.2f
-                    while (dot < b - thick) {
-                        plain.drawCircle(dot, over + height / 2, thick / 4.5f, paint)
-                        dot += thick * 1.4f
-                    }
+        // The whole day, faintly, so that a time taken off leaves its place to be seen.
+        paint.color = Color.argb(DAY, 255, 255, 255)
+        plain.drawRect(0f, top, width, top + thick, paint)
+        // The morning between sunrise and Dhuhr.
+        strip.morning?.let { morning ->
+            val a = min(x(morning.from), x(morning.to))
+            val b = max(x(morning.from), x(morning.to))
+            if (b - a > thick * 3) {
+                paint.color = Color.argb(MORNING, 255, 255, 255)
+                var dot = a + thick * 1.2f
+                while (dot < b - thick) {
+                    plain.drawCircle(dot, over + height / 2, thick / 4.5f, paint)
+                    dot += thick * 1.4f
                 }
             }
-            before = end
-            icons?.let { set ->
-                val size = set.sizePx.toFloat()
-                // Where its length starts, but clear of the icon before it and inside the picture.
-                val wanted = if (rtl) x(start) - gap / 2 - size else x(start) + gap / 2
-                val clear = iconEdge?.let { edge -> if (rtl) min(wanted, edge - size - gap) else max(wanted, edge + gap) } ?: wanted
-                val left = clear.coerceIn(0f, max(width - size, 0f))
-                iconEdge = if (rtl) left else left + size
-                set.of(segment.prayer)?.mutate()?.let { icon ->
-                    icon.setBounds(left.toInt(), 0, left.toInt() + set.sizePx, set.sizePx)
+        }
+        strip.pieces.forEach { piece ->
+            val gone = piece.to <= at
+            when (piece.shape) {
+                StripShape.LENGTH -> {
+                    val shape = shape(piece) ?: return@forEach
+                    val chosen = piece.chosen ?: piece.to
+                    val isOn = isOn(piece)
+                    val canvas = if (isOn) lit else plain
+                    // Its own place is cleared of the day's faint line first, so that the two don't add up.
+                    plain.drawPath(shape, clear)
+                    canvas.save()
+                    canvas.clipPath(shape)
+                    if (isOn) {
+                        canvas.fill(piece.from, at, GONE_BY)
+                        canvas.fill(at, chosen, AHEAD)
+                        canvas.hatch(chosen, piece.to, HATCH_LINE_LIT)
+                    } else {
+                        canvas.fill(piece.from, chosen, if (chosen <= at) PASSED else TO_COME)
+                        canvas.hatch(chosen, piece.to, if (chosen <= at) HATCH_LINE else HATCH_LINE_TO_COME)
+                    }
+                    canvas.restore()
+                }
+                // Duha: a length that is only its outline.
+                StripShape.OUTLINE -> shape(piece)?.let { shape ->
+                    paint.style = Paint.Style.STROKE
+                    paint.strokeWidth = max(thick / 5f, 1f)
+                    paint.color = Color.argb(if (gone) OUTLINE_PASSED else OUTLINE_TO_COME, 255, 255, 255)
+                    plain.drawPath(shape, clear)
+                    plain.drawPath(shape, paint)
+                    paint.style = Paint.Style.FILL
+                }
+                // The last third of the night: a line inside the night, with a little cleared round it to stand clear of Isha.
+                StripShape.INNER -> {
+                    val left = min(x(piece.from), x(piece.to)) + gap / 2
+                    val right = max(x(piece.from), x(piece.to)) - gap / 2
+                    if (right <= left) return@forEach
+                    val line = max(thick * 0.3f, 1f)
+                    val room = max(thick * 0.14f, 1f)
+                    val middle = over + height / 2
+                    val channel = RectF(left - room, middle - line / 2 - room, right + room, middle + line / 2 + room)
+                    plain.drawRoundRect(channel, line / 2 + room, line / 2 + room, clear)
+                    lit.drawRoundRect(channel, line / 2 + room, line / 2 + room, clear)
+                    paint.color = Color.argb(if (gone) INNER_PASSED else INNER, 255, 255, 255)
+                    plain.drawRoundRect(RectF(left, middle - line / 2, right, middle + line / 2), line / 2, line / 2, paint)
+                }
+                StripShape.MARK -> Unit
+            }
+        }
+        // Imsak, sunrise and midnight: a thin mark across the strip, with a little cleared either side of it.
+        strip.marks.forEach { moment ->
+            val half = max(height * 0.05f, 0.5f)
+            val room = half + max(height * 0.08f, 1f)
+            val reach = (height - thick) / 4
+            val place = x(moment.at).coerceIn(half, width - half)
+            plain.drawRect(place - room, top - reach, place + room, top + thick + reach, clear)
+            lit.drawRect(place - room, top - reach, place + room, top + thick + reach, clear)
+            paint.color = Color.argb(MOMENT, 255, 255, 255)
+            plain.drawRect(place - half, top - reach, place + half, top + thick + reach, paint)
+        }
+        // The hours, in the room under the strip: a tick every six, and one for each hour where they aren't crowded.
+        val tick = max(height / 14f, 1f)
+        val room = (height - thick) / 2
+        val hourly = width / 24f >= tick * 4
+        for (hour in 0..24) {
+            val six = hour % 6 == 0
+            if (!six && !hourly) continue
+            val left = (x(hour * 60f) - tick / 2).coerceIn(0f, width - tick)
+            paint.color = Color.argb(if (six) TICK_SIX else TICK, 255, 255, 255)
+            plain.drawRect(left, top + thick + room * 0.3f, left + tick, top + thick + room * (if (six) 1f else 0.65f), paint)
+        }
+
+        // The icons, the one of the prayer that is on in the highlight colour.
+        if (icons != null && places != null) {
+            marked.forEachIndexed { i, (prayer, _, piece) ->
+                val place = places[i] ?: return@forEachIndexed
+                val left = (if (rtl) width - place.start - icons.sizePx else place.start).toInt()
+                val iconTop = (rows - 1 - place.row) * (icons.sizePx + between)
+                val isOn = piece != null && isOn(piece)
+                icons.of(prayer)?.mutate()?.let { icon ->
+                    icon.setBounds(left, iconTop, left + icons.sizePx, iconTop + icons.sizePx)
                     icon.alpha = if (isOn) 255 else ICON
                     icon.draw(if (isOn) lit else plain)
                     icon.alpha = 255
                 }
             }
-            // Each prayer's length has rounded ends, and a little left off each so that two that meet can be told apart.
-            val left = min(x(start), x(end)) + gap / 2
-            val right = max(x(start), x(end)) - gap / 2
-            if (right <= left) return@forEach
-            val shape = Path().apply { addRoundRect(RectF(left, top, right, top + thick), thick / 2, thick / 2, Path.Direction.CW) }
-            val canvas = if (isOn) lit else plain
-            canvas.save()
-            canvas.clipPath(shape)
-            if (isOn) {
-                canvas.fill(start, at, GONE_BY)
-                canvas.fill(at, chosen, AHEAD)
-                canvas.hatch(chosen, end, HATCH_LINE_LIT)
-            } else {
-                canvas.fill(start, chosen, if (chosen <= at) PASSED else TO_COME)
-                canvas.hatch(chosen, end, if (chosen <= at) HATCH_LINE else HATCH_LINE_TO_COME)
-            }
-            canvas.restore()
         }
 
-        // Now: a mark the full height of the band, with a little cleared either side of it.
+        // Now: a mark the full height of the strip, with a little cleared either side of it.
         val markHalf = max(height * 0.09f, 1f)
-        val clear = markHalf + max(height * 0.14f, 1f)
+        val clearHalf = markHalf + max(height * 0.14f, 1f)
         val nowX = x(at).coerceIn(markHalf, width - markHalf)
-        paint.xfermode = PorterDuffXfermode(PorterDuff.Mode.CLEAR)
-        plain.drawRect(nowX - clear, over.toFloat(), nowX + clear, over + height, paint)
-        lit.drawRect(nowX - clear, over.toFloat(), nowX + clear, over + height, paint)
-        paint.xfermode = null
+        plain.drawRect(nowX - clearHalf, over.toFloat(), nowX + clearHalf, over + height, clear)
+        lit.drawRect(nowX - clearHalf, over.toFloat(), nowX + clearHalf, over + height, clear)
         paint.color = Color.WHITE
         plain.drawRect(nowX - markHalf, over.toFloat(), nowX + markHalf, over + height, paint)
 
-        // The clock times, each starting under its place.
+        // The clock times, each starting under its place: what the count runs to has its place first, then the
+        // start of the prayer that is on, then the other lengths, then the marks.
         times?.let { set ->
             val text = Paint(Paint.ANTI_ALIAS_FLAG).apply {
                 textSize = set.textPx
                 typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
             }
             val widths = set.of.map { text.measureText(it.text) }
-            val lefts = BandLabels.place(
-                width, set.of.map { width * it.share }, widths, set.of.map { it.lit || it.counted },
-                gap = set.textPx * 0.45f, slack = (widths.maxOrNull() ?: 0f) * 0.6f,
+            val lefts = StripRows.place(
+                width, set.of.map { width * it.share }, widths,
+                set.of.map {
+                    when {
+                        it.counted -> 0
+                        it.lit -> 1
+                        it.mark -> 3
+                        else -> 2
+                    }
+                },
+                rows = 1, gap = set.textPx * 0.45f,
             )
             val baseline = over + height + set.heightPx - text.fontMetrics.descent
             set.of.forEachIndexed { i, time ->
-                val left = lefts[i] ?: return@forEachIndexed
+                val left = lefts[i]?.start ?: return@forEachIndexed
                 text.color = Color.argb(if (time.lit || time.counted) 255 else TIME, 255, 255, 255)
                 (if (time.lit) lit else plain).drawText(time.text, if (rtl) width - left - widths[i] else left, baseline, text)
             }

@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The day's strip: three lengths over the hours' ticks. White, to be tinted where it is shown. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M4,8h2a2,2 0 0 1 0,4h-2a2,2 0 0 1 0,-4z M11,8h2.5a2,2 0 0 1 0,4h-2.5a2,2 0 0 1 0,-4z M18.5,8h1.5a2,2 0 0 1 0,4h-1.5a2,2 0 0 1 0,-4z M2.5,14.5h1v3h-1z M7,14.5h1v1.6h-1z M11.5,14.5h1v3h-1z M16,14.5h1v1.6h-1z M20.5,14.5h1v3h-1z" />
+</vector>

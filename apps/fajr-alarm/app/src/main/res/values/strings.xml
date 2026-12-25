@@ -452,7 +452,18 @@
     <string name="left_disliked">until its disliked time</string>
     <string name="left_until_start">until it starts</string>
     <string name="set_location">Set location</string>
-    <string name="day_band">The day from Fajr to Fajr, with the time now marked on it</string>
+    <string name="day_band">The day from midnight to midnight, with the time now marked on it</string>
+    <!-- The times on the day's strip, which is on the first page, the year page and the widgets -->
+    <string name="strip_times">Times on the strip</string>
+    <string name="strip_times_about">The day from midnight to midnight, on the first page, through the year and in the widgets. Each time is where it is on the clock, and one that is taken off leaves its place empty.</string>
+    <string name="strip_times_none">None</string>
+    <string name="list_separator">", "</string>
+    <string name="strip_as_length">A length</string>
+    <string name="strip_as_length_to_sunrise">A length, to sunrise</string>
+    <string name="strip_as_length_to_fajr">A length, to Fajr</string>
+    <string name="strip_as_outline">A length, in outline</string>
+    <string name="strip_as_inner">A line inside the night</string>
+    <string name="strip_as_mark">A mark</string>
     <string name="notif_reminders">Reminders</string>
     <string name="notif_arrival">When a time arrives</string>
     <string name="notif_lock_screen">Lock screen</string>

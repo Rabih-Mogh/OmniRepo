@@ -77,6 +77,8 @@ class SettingsStore(context: Context) {
             widgetTheme = enumOr(prefs.getString(K_WIDGET_THEME, null), d.widgetTheme),
             widgetTimes = prefs.getStringSet(K_WIDGET_TIMES, null)
                 ?.mapNotNull { n -> PrayerTime.values().firstOrNull { it.name == n } }?.toSet() ?: d.widgetTimes,
+            stripTimes = prefs.getStringSet(K_STRIP_TIMES, null)
+                ?.mapNotNull { n -> PrayerTime.values().firstOrNull { it.name == n } }?.toSet() ?: d.stripTimes,
             widgetColors = WidgetColors(
                 background = prefs.getInt(K_WIDGET_BACKGROUND, d.widgetColors.background),
                 backgroundOpacity = prefs.getInt(K_WIDGET_OPACITY, d.widgetColors.backgroundOpacity),
@@ -140,6 +142,7 @@ class SettingsStore(context: Context) {
             putInt(K_ALERT_BEFORE_MIN, s.alertBeforeMinutes)
             putInt(K_ALERT_ENDING_MIN, s.alertEndingMinutes)
             putStringSet(K_WIDGET_TIMES, s.widgetTimes.map { it.name }.toSet())
+            putStringSet(K_STRIP_TIMES, s.stripTimes.map { it.name }.toSet())
             putString(K_LOCK_NOTICE, s.lockScreenCountdown.name)
             remove(K_LOCK_SCREEN)
             putString(K_WIDGET_THEME, s.widgetTheme.name)
@@ -274,6 +277,7 @@ class SettingsStore(context: Context) {
         const val K_ALERT_FULL = "alert_full_" // + the time's name
         const val K_ALERT_SOUND_OF = "alert_sound_" // + the time's name
         const val K_WIDGET_TIMES = "widget_times"
+        const val K_STRIP_TIMES = "strip_times"
         const val K_ALERT_KEEP = "alert_keep_minutes"
         const val K_ALERT_SCREEN = "alert_screen_seconds"
         const val K_ALERT_START_OF = "alert_start_" // + the time's name
