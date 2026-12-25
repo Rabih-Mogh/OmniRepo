@@ -21,6 +21,8 @@ internal object Codec {
         .put("apps", JSONArray(rules.apps))
         .put("wait", rules.waitHours)
         .put("locked", rules.locked)
+        .put("safe", rules.safeSearch)
+        .put("forever", JSONObject().also { kept -> for ((list, values) in rules.forever) kept.put(list.name, JSONArray(values)) })
 
     fun rules(json: JSONObject): Rules = Rules(
         limits = json.getJSONArray("limits").objects().map(::limit),
@@ -29,6 +31,11 @@ internal object Codec {
         apps = json.getJSONArray("apps").strings(),
         waitHours = json.getInt("wait"),
         locked = json.getBoolean("locked"),
+        // Neither is there in what an older version wrote.
+        safeSearch = json.optBoolean("safe", false),
+        forever = json.optJSONObject("forever")?.let { kept ->
+            kept.keys().asSequence().associate { Listed.valueOf(it) to kept.getJSONArray(it).strings() }.filterValues { it.isNotEmpty() }
+        }.orEmpty(),
     )
 
     private fun write(limit: Limit): JSONObject = JSONObject()
@@ -72,9 +79,11 @@ internal object Codec {
     private fun write(change: Change): JSONObject = when (change) {
         is Change.Add -> JSONObject().put("do", "add").put("list", change.list.name).put("value", change.value)
         is Change.Drop -> JSONObject().put("do", "drop").put("list", change.list.name).put("value", change.value)
+        is Change.Forever -> JSONObject().put("do", "forever").put("list", change.list.name).put("value", change.value)
         is Change.PutLimit -> JSONObject().put("do", "limit").put("limit", write(change.limit))
         is Change.DropLimit -> JSONObject().put("do", "unlimit").put("id", change.id)
         is Change.Wait -> JSONObject().put("do", "wait").put("hours", change.hours)
+        is Change.Safe -> JSONObject().put("do", "safe").put("on", change.on)
         Change.Lock -> JSONObject().put("do", "lock")
         Change.Unlock -> JSONObject().put("do", "unlock")
     }
@@ -82,9 +91,11 @@ internal object Codec {
     private fun change(json: JSONObject): Change = when (val what = json.getString("do")) {
         "add" -> Change.Add(Listed.valueOf(json.getString("list")), json.getString("value"))
         "drop" -> Change.Drop(Listed.valueOf(json.getString("list")), json.getString("value"))
+        "forever" -> Change.Forever(Listed.valueOf(json.getString("list")), json.getString("value"))
         "limit" -> Change.PutLimit(limit(json.getJSONObject("limit")))
         "unlimit" -> Change.DropLimit(json.getString("id"))
         "wait" -> Change.Wait(json.getInt("hours"))
+        "safe" -> Change.Safe(json.getBoolean("on"))
         "lock" -> Change.Lock
         "unlock" -> Change.Unlock
         else -> error("unknown change $what")

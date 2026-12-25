@@ -29,10 +29,12 @@ import app.safeguard.core.Change
 import app.safeguard.core.Listed
 import app.safeguard.core.Why
 import app.safeguard.data.Store
+import app.safeguard.guard.Dns
 import app.safeguard.guard.Watch
 import app.safeguard.ui.BlockActivity
 import app.safeguard.ui.Words
 import com.github.takahirom.roborazzi.captureScreenRoboImage
+import org.junit.After
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -62,6 +64,11 @@ class ScreensTest {
      * The three limits a new install has, something on each list, added long enough ago to
      * be past taking back at once, and a few minutes of YouTube used.
      */
+    @After
+    fun tearDown() {
+        Dns.probe = null
+    }
+
     @Before
     fun setUp() {
         Store.load(context)
@@ -326,6 +333,137 @@ class ScreensTest {
                 compose.onNodeWithText("Stop blocking “the”?").assertDoesNotExist()
                 assertTrue("the" !in Store.book.value.rules.keywords)
                 compose.onNodeWithText("casino").assertIsDisplayed()
+            }
+        }
+    }
+
+    @Test
+    @Config(qualifiers = "en-rUS-w411dp-h1000dp-420dpi")
+    fun anEntryCanBeBlockedForGood() {
+        watching()
+        open<MainActivity>("en-main-forever") {
+            page("Blocked words", "en-words-forever") {
+                compose.onNodeWithText("Show").performClick()
+                compose.waitForIdle()
+                byHand {
+                    compose.onNodeWithContentDescription("Block casino for good").performClick()
+                    pass(500)
+                    // A page says what it means, in full, before anything starts.
+                    compose.onNodeWithText("Block “casino” for good?").assertIsDisplayed()
+                    compose.onNodeWithText("For the next 72 hours nothing changes, and you can withdraw this.").assertIsDisplayed()
+                    compose.onNodeWithText("can never be taken off the list", substring = true).assertIsDisplayed()
+                    compose.onNodeWithText("stays locked and can't be unlocked", substring = true).assertIsDisplayed()
+                    compose.onNodeWithText("Start the 72 hours").assertIsNotEnabled()
+                    captureScreenRoboImage("build/screens/en-forever.png")
+                    // The entry is typed out to go on.
+                    compose.onAllNodes(hasSetTextAction()).onLast().performTextInput("casino")
+                    pass(500)
+                    compose.onNodeWithText("Start the 72 hours").assertIsEnabled().performClick()
+                    pass(500)
+                }
+                compose.waitForIdle()
+
+                // For 72 hours it only warms up: nothing is locked, and it can be withdrawn.
+                assertTrue(Store.book.value.pending.single().change == Change.Forever(Listed.KEYWORD, "casino"))
+                assertTrue(!Store.book.value.rules.locked)
+                compose.onNodeWithText("For good in 72 h 0 min").assertIsDisplayed()
+                compose.onNodeWithText("Withdraw").assertIsDisplayed()
+                compose.onNodeWithContentDescription("Remove casino").assertDoesNotExist()
+                captureScreenRoboImage("build/screens/en-words-warming.png")
+
+                // After that it is there for good, with nothing left to ask.
+                ShadowSystemClock.advanceBy(Duration.ofHours(72))
+                Store.tick(context)
+                compose.waitForIdle()
+                compose.onNodeWithText("Blocked for good").assertIsDisplayed()
+                compose.onNodeWithText("Withdraw").assertDoesNotExist()
+                compose.onNodeWithContentDescription("Remove casino").assertDoesNotExist()
+                compose.onNodeWithContentDescription("Block casino for good").assertDoesNotExist()
+            }
+            // And Safeguard has locked with it, for good.
+            assertTrue(Store.book.value.rules.locked)
+            compose.onNodeWithText("Something is blocked for good, so it stays locked").assertIsDisplayed()
+            page("Watching and locked", "en-locked-forever") {
+                compose.onNodeWithText("stays locked and can't be unlocked", substring = true).assertIsDisplayed()
+                compose.onNodeWithText("Ask to unlock").assertDoesNotExist()
+            }
+        }
+    }
+
+    @Test
+    @Config(qualifiers = "en-rUS-w411dp-h1200dp-420dpi")
+    fun safeSearchRestsOnThePhonesPrivateDns() {
+        Dns.probe = { Dns.Reading(Dns.State.OFF) }
+        open<MainActivity>("en-main-safe") {
+            compose.onNodeWithText("Safe search").assertIsDisplayed()
+            compose.onNodeWithText("Off").assertIsDisplayed()
+            page("Safe search", "en-safe-unset") {
+                // Switched on while the phone isn't set up for it, the page says how to set it.
+                compose.onNodeWithContentDescription("Keep safe search on").performClick()
+                compose.waitForIdle()
+                assertTrue(Store.book.value.rules.safeSearch)
+                compose.onNodeWithText("Not set. Nothing forces searches to be safe.").assertIsDisplayed()
+                compose.onNodeWithText("family-filter-dns.cleanbrowsing.org").assertIsDisplayed()
+                compose.onNodeWithText("Copy").assertIsDisplayed()
+                compose.onNodeWithText("Open network settings").assertIsDisplayed()
+                compose.onNodeWithText("Choose Private DNS provider hostname, paste the name, and save.").assertIsDisplayed()
+            }
+            // And the first page says so too.
+            compose.onNodeWithText("On, but the phone's Private DNS isn't set").assertIsDisplayed()
+
+            // Once the phone names the filter, the steps go.
+            Dns.probe = { Dns.Reading(Dns.State.SAFE, "family-filter-dns.cleanbrowsing.org") }
+            page("Safe search", "en-safe-set") {}
+        }
+        open<MainActivity>("en-main-safe-set") {
+            compose.onNodeWithText("On").assertIsDisplayed()
+            page("Safe search", "en-safe") {
+                compose.onNodeWithText("Safe results are forced on Google, Bing and YouTube.", substring = true).assertIsDisplayed()
+                compose.onNodeWithText("Open network settings").assertDoesNotExist()
+                // Switching it off waits, unlocked as it is, and can be withdrawn.
+                compose.onNodeWithContentDescription("Keep safe search on").performClick()
+                compose.waitForIdle()
+                assertTrue(Store.book.value.rules.safeSearch)
+                compose.onNodeWithText("Switches off in 24 h 0 min").assertIsDisplayed()
+                compose.onNodeWithText("Withdraw").performClick()
+                compose.waitForIdle()
+                assertTrue(Store.book.value.pending.isEmpty())
+            }
+        }
+    }
+
+    @Test
+    @Config(qualifiers = "ar-rLB-w411dp-h1200dp-420dpi")
+    fun safeSearchInArabic() {
+        Dns.probe = { Dns.Reading(Dns.State.OFF) }
+        Store.ask(context, Change.Safe(true))
+        open<MainActivity>("ar-main-safe") {
+            compose.onNodeWithText("مشغَّل، لكن «DNS الخاص» في الهاتف غير مضبوط").assertIsDisplayed()
+            page("البحث الآمن", "ar-safe", back = "رجوع") {
+                compose.onNodeWithText("غير مضبوط. لا شيء يفرض أن يكون البحث آمناً.").assertIsDisplayed()
+                compose.onNodeWithText("فتح إعدادات الشبكة").assertIsDisplayed()
+            }
+        }
+    }
+
+    @Test
+    @Config(qualifiers = "ar-rLB-w411dp-h1000dp-420dpi")
+    fun blockingForGoodInArabic() {
+        open<MainActivity>("ar-main-forever") {
+            page("الكلمات المحظورة", "ar-words-forever", back = "رجوع") {
+                compose.onNodeWithText("إظهار").performClick()
+                compose.waitForIdle()
+                byHand {
+                    compose.onNodeWithContentDescription("حظر casino نهائياً").performClick()
+                    pass(500)
+                    compose.onNodeWithText("حظر «casino» نهائياً؟").assertIsDisplayed()
+                    compose.onNodeWithText("بدء مهلة ٧٢ ساعة").assertIsNotEnabled()
+                    captureScreenRoboImage("build/screens/ar-forever.png")
+                    compose.onNodeWithText("إلغاء").performClick()
+                    pass(500)
+                }
+                compose.waitForIdle()
+                assertTrue(Store.book.value.pending.isEmpty())
             }
         }
     }

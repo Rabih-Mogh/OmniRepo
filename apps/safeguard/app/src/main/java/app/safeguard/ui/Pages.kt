@@ -26,9 +26,11 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -45,12 +47,15 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
@@ -59,8 +64,10 @@ import app.safeguard.R
 import app.safeguard.core.Book
 import app.safeguard.core.Change
 import app.safeguard.core.Limit
+import app.safeguard.core.SafeSearch
 import app.safeguard.data.Store
 import app.safeguard.guard.Admin
+import app.safeguard.guard.Dns
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.time.LocalDateTime
@@ -101,7 +108,7 @@ internal fun WaitingPage(book: Book, sight: Sight, onBack: () -> Unit) {
     PageFrame(stringResource(R.string.waiting_title), onBack) {
         About(stringResource(if (book.pending.isEmpty()) R.string.waiting_none else R.string.waiting_about))
         if (book.pending.isNotEmpty()) {
-            if (sight.hidden && book.pending.any { it.change is Change.Drop }) {
+            if (sight.hidden && book.pending.any { it.change is Change.Drop || it.change is Change.Forever }) {
                 TextButton(onClick = sight.onShow) {
                     Sign(Glyph.EYE, size = 18.dp)
                     Spacer(Modifier.size(8.dp))
@@ -200,9 +207,13 @@ internal fun ListPage(
     var entry by rememberSaveable { mutableStateOf("") }
     var wrong by remember { mutableStateOf(false) }
     var explained by rememberSaveable { mutableStateOf(false) }
-    // The entry being asked to come off, while its page is up. Out of sight, nothing is.
+    // The entry being asked to come off, or to stay for good, while its page is up. Out of sight, nothing is.
     var removing by remember { mutableStateOf<String?>(null) }
-    if (sight.hidden) removing = null
+    var binding by remember { mutableStateOf<String?>(null) }
+    if (sight.hidden) {
+        removing = null
+        binding = null
+    }
     val add = {
         val value = clean(entry)
         if (value == null) {
@@ -224,6 +235,20 @@ internal fun ListPage(
                 removing = null
             },
             onKeep = { removing = null },
+        )
+        return
+    }
+
+    // So has asking for one to stay for good.
+    binding?.takeIf { it in items && it !in shelf.forever && it !in shelf.warming }?.let { item ->
+        ForeverPage(
+            item = item,
+            warm = Words.warmUp(context),
+            onConfirm = {
+                shelf.bind(item)
+                binding = null
+            },
+            onCancel = { binding = null },
         )
         return
     }
@@ -299,30 +324,52 @@ internal fun ListPage(
                             if (index > 0) Hairline()
                             val left = shelf.leaving[item]
                             val fresh = item in shelf.fresh
+                            val bound = item in shelf.forever
+                            val warming = shelf.warming[item]
                             Row(
                                 Modifier.padding(start = 14.dp, end = 4.dp),
-                                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp),
+                                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp),
                             ) {
-                                if (icons != null) Avatar(item, icons[item])
+                                if (icons != null) {
+                                    Avatar(item, icons[item])
+                                    Spacer(Modifier.size(8.dp))
+                                }
                                 Column(Modifier.weight(1f).padding(vertical = 10.dp)) {
                                     Struck(item, struck = left != null)
                                     when {
+                                        bound -> Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                                            Sign(Glyph.LOCK, size = 13.dp, tint = colors.primary)
+                                            Text(stringResource(R.string.forever_done), style = MaterialTheme.typography.bodySmall, color = colors.primary)
+                                        }
+                                        warming != null -> Text(stringResource(R.string.forever_in, Words.left(context, warming)), style = figures(12.sp), color = colors.tertiary)
                                         left != null -> Text(stringResource(R.string.leaving_in, Words.left(context, left)), style = figures(12.sp), color = colors.tertiary)
                                         fresh -> Text(stringResource(R.string.fresh_note), style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
                                     }
                                 }
                                 val remove = stringResource(R.string.remove_item, item)
+                                val keepForGood = stringResource(R.string.forever_item, item)
                                 when {
+                                    // There for good, nothing is left to ask.
+                                    bound -> Spacer(Modifier.size(12.dp))
+                                    warming != null -> TextButton(onClick = { shelf.unbind(item) }) { Text(stringResource(R.string.withdraw)) }
                                     left != null -> TextButton(onClick = { shelf.keep(item) }) { Text(stringResource(R.string.keep)) }
-                                    // Just added, it comes off at once; after that, only the slow way.
-                                    fresh -> TextButton(onClick = { shelf.drop(item) }, modifier = Modifier.semantics { contentDescription = remove }) {
-                                        Text(stringResource(R.string.undo))
+                                    else -> {
+                                        IconButton(onClick = { binding = item }, modifier = Modifier.semantics { contentDescription = keepForGood }) {
+                                            Sign(Glyph.LOCK, size = 20.dp, tint = colors.onSurfaceVariant)
+                                        }
+                                        if (fresh) {
+                                            // Just added, it comes off at once; after that, only the slow way.
+                                            TextButton(onClick = { shelf.drop(item) }, modifier = Modifier.semantics { contentDescription = remove }) {
+                                                Text(stringResource(R.string.undo))
+                                            }
+                                        } else {
+                                            TextButton(
+                                                onClick = { removing = item },
+                                                modifier = Modifier.semantics { contentDescription = remove },
+                                                colors = ButtonDefaults.textButtonColors(contentColor = colors.onSurfaceVariant),
+                                            ) { Text(stringResource(R.string.take_off)) }
+                                        }
                                     }
-                                    else -> TextButton(
-                                        onClick = { removing = item },
-                                        modifier = Modifier.semantics { contentDescription = remove },
-                                        colors = ButtonDefaults.textButtonColors(contentColor = colors.onSurfaceVariant),
-                                    ) { Text(stringResource(R.string.take_off)) }
                                 }
                             }
                         }
@@ -353,6 +400,105 @@ private fun Struck(text: String, struck: Boolean) {
         },
         style = MaterialTheme.typography.bodyLarge, color = color,
     )
+}
+
+/**
+ * Safe search: the switch that keeps it on, what the phone's Private DNS is set to, and,
+ * until that names the filter, the three steps that set it. Switching it off waits like
+ * taking any other block off.
+ */
+@Composable
+internal fun SafePage(book: Book, dns: Dns.Reading, ask: (Change) -> Unit, onBack: () -> Unit) {
+    val context = LocalContext.current
+    val clipboard = LocalClipboardManager.current
+    val colors = MaterialTheme.colorScheme
+    val rules = book.rules
+    val leaving = book.pending.firstOrNull { it.change == Change.Safe(false) }
+
+    PageFrame(stringResource(R.string.safe_title), onBack) {
+        About(stringResource(R.string.safe_about))
+        Panel {
+            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Column(Modifier.weight(1f)) {
+                        Text(stringResource(R.string.safe_switch), style = MaterialTheme.typography.titleMedium)
+                        Text(
+                            stringResource(R.string.safe_switch_about, Words.period(context, rules.waitHours)),
+                            style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant,
+                        )
+                    }
+                    val name = stringResource(R.string.safe_switch)
+                    Switch(
+                        checked = rules.safeSearch, onCheckedChange = { ask(Change.Safe(it)) },
+                        modifier = Modifier.semantics { contentDescription = name },
+                    )
+                }
+                leaving?.let {
+                    WaitChip(stringResource(R.string.safe_leaving, Words.left(context, it.left))) {
+                        TextButton(onClick = { Store.cancel(context, it.change) }, colors = ButtonDefaults.textButtonColors(contentColor = Hue.OnLantern)) {
+                            Text(stringResource(R.string.withdraw))
+                        }
+                    }
+                }
+            }
+        }
+
+        Label(stringResource(R.string.safe_dns_title))
+        Panel {
+            Column {
+                val safe = dns.state == Dns.State.SAFE
+                Row(Modifier.padding(horizontal = 16.dp, vertical = 14.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    if (safe) Sign(Glyph.CHECK, size = 22.dp, tint = colors.primary) else Sign(Glyph.ALERT, size = 22.dp, tint = colors.onSurfaceVariant)
+                    Text(
+                        when (dns.state) {
+                            Dns.State.SAFE -> stringResource(R.string.safe_state_safe, dns.host.orEmpty())
+                            Dns.State.OTHER -> stringResource(R.string.safe_state_other, dns.host.orEmpty())
+                            Dns.State.OFF -> stringResource(R.string.safe_state_off)
+                            Dns.State.UNKNOWN -> stringResource(R.string.safe_state_unknown)
+                            Dns.State.MISSING -> stringResource(R.string.safe_state_missing)
+                        },
+                        style = MaterialTheme.typography.bodyMedium,
+                    )
+                }
+                // The steps are a sequence, so they are numbered.
+                if (!safe && dns.state != Dns.State.MISSING) {
+                    Hairline()
+                    Stage(1, stringResource(R.string.safe_step_copy)) {
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Text(SafeSearch.HOST, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
+                            var copied by remember { mutableStateOf(false) }
+                            TextButton(onClick = {
+                                clipboard.setText(AnnotatedString(SafeSearch.HOST))
+                                copied = true
+                            }) { Text(stringResource(if (copied) R.string.copied else R.string.copy)) }
+                        }
+                    }
+                    Hairline()
+                    Stage(2, stringResource(R.string.safe_step_open)) {
+                        Button(onClick = { context.open(Intent(Settings.ACTION_WIRELESS_SETTINGS)) }) { Text(stringResource(R.string.safe_open)) }
+                    }
+                    Hairline()
+                    Stage(3, stringResource(R.string.safe_step_paste)) {}
+                }
+            }
+        }
+        About(stringResource(R.string.safe_notes))
+    }
+}
+
+/** One numbered step of a few: what to do, and under it whatever does it. */
+@Composable
+private fun Stage(number: Int, text: String, content: @Composable () -> Unit) {
+    val colors = MaterialTheme.colorScheme
+    Row(Modifier.padding(horizontal = 16.dp, vertical = 12.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        Box(Modifier.size(24.dp).background(colors.surfaceVariant, CircleShape), contentAlignment = Alignment.Center) {
+            Text(stringResource(R.string.number, number), style = MaterialTheme.typography.labelMedium, color = colors.onSurfaceVariant)
+        }
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Text(text, style = MaterialTheme.typography.bodyMedium)
+            content()
+        }
+    }
 }
 
 /** Asked before locking: what locking means from then on. */
@@ -387,11 +533,17 @@ internal fun LockPage(book: Book, setup: Setup, ask: (Change) -> Unit, onLock: (
                     Text(stringResource(if (rules.locked) R.string.lock_on_title else R.string.lock_off_title), style = MaterialTheme.typography.titleLarge)
                 }
                 Text(
-                    if (rules.locked) stringResource(R.string.lock_on_body, period) else stringResource(R.string.lock_off_body),
+                    when {
+                        rules.bound -> stringResource(R.string.lock_bound_body, period)
+                        rules.locked -> stringResource(R.string.lock_on_body, period)
+                        else -> stringResource(R.string.lock_off_body)
+                    },
                     style = MaterialTheme.typography.bodyMedium, color = soft(),
                 )
                 val unlock = book.pending.firstOrNull { it.change == Change.Unlock }
                 when {
+                    // Something is blocked for good: there is no way out to offer.
+                    rules.bound -> {}
                     !rules.locked -> Button(onClick = onLock) {
                         Sign(Glyph.LOCK, size = 18.dp)
                         Spacer(Modifier.size(8.dp))

@@ -2,6 +2,7 @@ package app.safeguard.ui
 
 import android.content.Context
 import app.safeguard.R
+import app.safeguard.core.Book
 import app.safeguard.core.Change
 import app.safeguard.core.Hours
 import app.safeguard.core.Listed
@@ -28,6 +29,9 @@ object Words {
         } else {
             context.resources.getQuantityString(R.plurals.hours, hours, hours)
         }
+
+    /** How long blocking an entry for good warms up, in words: "72 hours". */
+    fun warmUp(context: Context): String = context.resources.getQuantityString(R.plurals.hours, Book.WARM_UP_HOURS, Book.WARM_UP_HOURS)
 
     /** What is left of a wait: "23 h 12 min". */
     fun left(context: Context, millis: Long): String {
@@ -99,10 +103,31 @@ object Words {
                     change.value,
                 )
             }
+        is Change.Forever ->
+            if (hidden) {
+                context.getString(
+                    when (change.list) {
+                        Listed.SITE -> R.string.change_forever_a_site
+                        Listed.KEYWORD -> R.string.change_forever_a_keyword
+                        Listed.APP -> R.string.change_forever_an_app
+                    },
+                )
+            } else {
+                context.getString(
+                    when (change.list) {
+                        Listed.SITE -> R.string.change_forever_site
+                        Listed.KEYWORD -> R.string.change_forever_keyword
+                        Listed.APP -> R.string.change_forever_app
+                    },
+                    change.value,
+                )
+            }
         is Change.DropLimit ->
             context.getString(R.string.change_drop_limit, rules.limits.firstOrNull { it.id == change.id }?.name ?: change.id)
         is Change.PutLimit -> context.getString(R.string.change_put_limit, change.limit.name)
         is Change.Wait -> context.getString(R.string.change_wait, period(context, change.hours))
+        // Switching it on never waits.
+        is Change.Safe -> if (change.on) "" else context.getString(R.string.change_safe_off)
         // These never wait.
         is Change.Add, Change.Lock -> ""
     }
@@ -122,6 +147,7 @@ object Words {
         is Why.Site -> context.getString(R.string.why_site, why.site)
         is Why.Keyword -> context.getString(R.string.why_keyword, why.word)
         Why.Guarded -> context.getString(R.string.why_guarded)
+        Why.SafeSearch -> context.getString(R.string.why_safe)
     }
 
     /**

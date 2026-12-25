@@ -231,4 +231,51 @@
         <item quantity="one">%1$d change waiting</item>
         <item quantity="other">%1$d changes waiting</item>
     </plurals>
+
+    <!-- Blocking an entry for good -->
+    <string name="forever_item">Block %1$s for good</string>
+    <string name="forever_page">Block for good</string>
+    <string name="forever_title">Block “%1$s” for good?</string>
+    <string name="forever_warm">For the next %1$s nothing changes, and you can withdraw this.</string>
+    <string name="forever_after">After that it can never be taken off the list. No setting, sentence or wait lifts it.</string>
+    <string name="forever_lock">From then on Safeguard stays locked and can\'t be unlocked, so it can\'t be switched off or uninstalled from the phone\'s settings.</string>
+    <string name="forever_limits">Erasing the phone, or a computer with developer tools, still gets round it.</string>
+    <string name="forever_type">Type it to go on</string>
+    <string name="forever_confirm">Start the %1$s</string>
+    <string name="forever_in">For good in %1$s</string>
+    <string name="forever_done">Blocked for good</string>
+    <string name="forever_queued">It is blocked for good in %1$s. Until then it is listed under Waiting on the first page, and you can withdraw it.</string>
+    <string name="state_bound_body">Something is blocked for good, so it stays locked</string>
+    <string name="lock_bound_body">Something is blocked for good, so Safeguard stays locked and can\'t be unlocked. Adding to the lists is immediate. Taking anything else off or loosening a limit takes %1$s from when you ask.</string>
+    <string name="change_forever_site">Block %1$s for good</string>
+    <string name="change_forever_keyword">Block the word “%1$s” for good</string>
+    <string name="change_forever_app">Block the app %1$s for good</string>
+    <string name="change_forever_a_site">Block a website for good</string>
+    <string name="change_forever_a_keyword">Block a word for good</string>
+    <string name="change_forever_an_app">Block an app for good</string>
+
+    <!-- Safe search -->
+    <string name="safe_title">Safe search</string>
+    <string name="safe_off">Off</string>
+    <string name="safe_on">On</string>
+    <string name="safe_unset">On, but the phone\'s Private DNS isn\'t set</string>
+    <string name="safe_about">Search engines give safe results to a phone that looks them up through a filter. The phone does that itself, in every browser and app, once its Private DNS setting names the filter. Safeguard checks the setting and, while locked, keeps it from being changed.</string>
+    <string name="safe_switch">Keep safe search on</string>
+    <string name="safe_switch_about">Switching it off takes %1$s</string>
+    <string name="safe_leaving">Switches off in %1$s</string>
+    <string name="safe_dns_title">The phone\'s Private DNS</string>
+    <string name="safe_state_safe">Set to %1$s. Safe results are forced on Google, Bing and YouTube.</string>
+    <string name="safe_state_other">Set to %1$s, which Safeguard doesn\'t know to force safe results.</string>
+    <string name="safe_state_off">Not set. Nothing forces searches to be safe.</string>
+    <string name="safe_state_unknown">Can\'t be told right now. Connect to the internet and come back.</string>
+    <string name="safe_state_missing">This phone has no Private DNS setting. It came with Android 9.</string>
+    <string name="safe_step_copy">Copy the filter\'s name</string>
+    <string name="copy">Copy</string>
+    <string name="copied">Copied</string>
+    <string name="safe_step_open">Open the phone\'s network settings and find Private DNS. On a Samsung phone it is under Connections, then More connection settings.</string>
+    <string name="safe_open">Open network settings</string>
+    <string name="safe_step_paste">Choose Private DNS provider hostname, paste the name, and save.</string>
+    <string name="safe_notes">The filter is CleanBrowsing\'s Family Filter. It also blocks adult websites, and it sees the names of the websites this phone looks up. On a Wi-Fi network that blocks it the phone has no internet until you change network.</string>
+    <string name="change_safe_off">Switch safe search off</string>
+    <string name="why_safe">Safe search is on and Safeguard is locked, so the phone\'s Private DNS setting is kept shut. To change it, open Safeguard and switch safe search off, which takes the waiting period.</string>
 </resources>

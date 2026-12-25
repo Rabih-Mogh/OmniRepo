@@ -247,4 +247,51 @@
         <item quantity="many">%1$d تغييراً ينتظر</item>
         <item quantity="other">%1$d تغيير ينتظر</item>
     </plurals>
+
+    <!-- Blocking an entry for good -->
+    <string name="forever_item">حظر %1$s نهائياً</string>
+    <string name="forever_page">الحظر النهائي</string>
+    <string name="forever_title">حظر «%1$s» نهائياً؟</string>
+    <string name="forever_warm">في أول %1$s لا يتغير شيء، ويمكنك سحب هذا الطلب.</string>
+    <string name="forever_after">بعد ذلك لا يمكن حذفه من القائمة أبداً. لا إعداد ولا جملة ولا انتظار يرفع الحظر.</string>
+    <string name="forever_lock">ومن حينها يبقى «الحارس» مقفلاً ولا يمكن فتح قفله، فلا يمكن إيقافه أو إلغاء تثبيته من إعدادات الهاتف.</string>
+    <string name="forever_limits">محو الهاتف، أو حاسوب فيه أدوات المطوّرين، يتجاوزان ذلك.</string>
+    <string name="forever_type">اكتبه للمتابعة</string>
+    <string name="forever_confirm">بدء مهلة %1$s</string>
+    <string name="forever_in">يصبح نهائياً بعد %1$s</string>
+    <string name="forever_done">محظور نهائياً</string>
+    <string name="forever_queued">يصبح الحظر نهائياً بعد %1$s. تجده إلى ذلك الحين تحت «قيد الانتظار» في الصفحة الأولى، ويمكنك سحبه.</string>
+    <string name="state_bound_body">فيه حظر نهائي، فيبقى مقفلاً</string>
+    <string name="lock_bound_body">فيه حظر نهائي، فيبقى «الحارس» مقفلاً ولا يمكن فتح قفله. الإضافة إلى القوائم تسري فوراً. أما حذف أي شيء آخر منها أو تخفيف حدّ فيستغرق %1$s من وقت طلبك.</string>
+    <string name="change_forever_site">حظر %1$s نهائياً</string>
+    <string name="change_forever_keyword">حظر الكلمة «%1$s» نهائياً</string>
+    <string name="change_forever_app">حظر التطبيق %1$s نهائياً</string>
+    <string name="change_forever_a_site">حظر موقع نهائياً</string>
+    <string name="change_forever_a_keyword">حظر كلمة نهائياً</string>
+    <string name="change_forever_an_app">حظر تطبيق نهائياً</string>
+
+    <!-- Safe search -->
+    <string name="safe_title">البحث الآمن</string>
+    <string name="safe_off">متوقف</string>
+    <string name="safe_on">مشغَّل</string>
+    <string name="safe_unset">مشغَّل، لكن «DNS الخاص» في الهاتف غير مضبوط</string>
+    <string name="safe_about">محركات البحث تعطي نتائج آمنة للهاتف الذي يصل إليها عبر مرشِّح. والهاتف يفعل ذلك بنفسه، في كل متصفح وتطبيق، حين يُكتب اسم المرشِّح في إعداد «DNS الخاص». «الحارس» يتحقق من هذا الإعداد، ويمنع تغييره ما دام مقفلاً.</string>
+    <string name="safe_switch">إبقاء البحث الآمن مشغَّلاً</string>
+    <string name="safe_switch_about">إيقافه يستغرق %1$s</string>
+    <string name="safe_leaving">يتوقف بعد %1$s</string>
+    <string name="safe_dns_title">«DNS الخاص» في الهاتف</string>
+    <string name="safe_state_safe">مضبوط على %1$s. النتائج الآمنة مفروضة في Google وBing وYouTube.</string>
+    <string name="safe_state_other">مضبوط على %1$s، ولا يعرف «الحارس» أنه يفرض النتائج الآمنة.</string>
+    <string name="safe_state_off">غير مضبوط. لا شيء يفرض أن يكون البحث آمناً.</string>
+    <string name="safe_state_unknown">لا يمكن معرفته الآن. اتصل بالإنترنت ثم عد.</string>
+    <string name="safe_state_missing">هذا الهاتف ليس فيه إعداد «DNS الخاص». جاء مع أندرويد 9.</string>
+    <string name="safe_step_copy">انسخ اسم المرشِّح</string>
+    <string name="copy">نسخ</string>
+    <string name="copied">تم النسخ</string>
+    <string name="safe_step_open">افتح إعدادات الشبكة في الهاتف وابحث عن «DNS الخاص». في هواتف سامسونج تجده في «الاتصالات» ثم «إعدادات اتصال إضافية».</string>
+    <string name="safe_open">فتح إعدادات الشبكة</string>
+    <string name="safe_step_paste">اختر «اسم مضيف موفِّر DNS الخاص»، والصق الاسم، ثم احفظ.</string>
+    <string name="safe_notes">المرشِّح هو «Family Filter» من CleanBrowsing. يحظر كذلك المواقع الإباحية، ويرى أسماء المواقع التي يطلبها هذا الهاتف. وفي شبكة Wi-Fi تحجبه يبقى الهاتف بلا إنترنت إلى أن تغيّر الشبكة.</string>
+    <string name="change_safe_off">إيقاف البحث الآمن</string>
+    <string name="why_safe">البحث الآمن مشغَّل و«الحارس» مقفل، فإعداد «DNS الخاص» في الهاتف مغلق. لتغييره افتح «الحارس» وأوقف البحث الآمن، وهذا يستغرق مدة الانتظار.</string>
 </resources>

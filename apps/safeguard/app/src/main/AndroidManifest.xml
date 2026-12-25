@@ -4,6 +4,8 @@
     <!-- Updating itself from the GitHub repo: fetch the new build and hand it to Android to install.
          The internet is used for nothing else. -->
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- To see whether the phone's Private DNS is set to the filter that safe search rests on. -->
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <!-- To ask for the phone's own lock before what is blocked is shown. -->
     <uses-permission android:name="android.permission.USE_BIOMETRIC" />
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />

@@ -8,10 +8,16 @@ sealed interface Change {
     data class Add(val list: Listed, val value: String) : Change
     data class Drop(val list: Listed, val value: String) : Change
 
+    /** Keeps an entry on its list for good. It always warms up for [Book.WARM_UP] first. */
+    data class Forever(val list: Listed, val value: String) : Change
+
     /** Adds the limit, or replaces the one with the same id. */
     data class PutLimit(val limit: Limit) : Change
     data class DropLimit(val id: String) : Change
     data class Wait(val hours: Int) : Change
+
+    /** Switches safe search on or off. */
+    data class Safe(val on: Boolean) : Change
     data object Lock : Change
     data object Unlock : Change
 
@@ -26,6 +32,10 @@ sealed interface Change {
             Listed.KEYWORD -> rules.copy(keywords = rules.keywords - value)
             Listed.APP -> rules.copy(apps = rules.apps - value)
         }
+        // An entry that has gone from its list in the meantime has nothing to keep. Otherwise
+        // the rules lock with it, and stay locked.
+        is Forever ->
+            if (value !in rules.listed(list)) rules else rules.copy(forever = rules.forever + (list to rules.forever(list) + value), locked = true)
         is PutLimit ->
             if (rules.limits.any { it.id == limit.id }) {
                 rules.copy(limits = rules.limits.map { if (it.id == limit.id) limit else it })
@@ -34,26 +44,32 @@ sealed interface Change {
             }
         is DropLimit -> rules.copy(limits = rules.limits.filterNot { it.id == id })
         is Wait -> rules.copy(waitHours = hours)
+        is Safe -> rules.copy(safeSearch = on)
         Lock -> rules.copy(locked = true)
         Unlock -> rules.copy(locked = false)
     }
 
     /** Whether this lets through anything [rules] holds back. */
     fun loosens(rules: Rules): Boolean = when (this) {
-        is Add, Lock -> false
+        is Add, is Forever, Lock -> false
         is Drop, is DropLimit, Unlock -> true
         is PutLimit -> rules.limits.firstOrNull { it.id == limit.id }?.let { !limit.asStrictAs(it) } ?: false
         is Wait -> hours < rules.waitHours
+        is Safe -> !on && rules.safeSearch
     }
 
     /**
      * Whether this has to wait its turn. Taking an entry off a blocked list always does:
      * that is the moment the list is there for. So does shortening the wait, or it could be
-     * cut down first. Anything else that loosens the rules waits only while they are locked.
+     * cut down first, and so does switching safe search off, which is a block like the
+     * rest. Blocking an entry for good always does too, though it loosens
+     * nothing: its wait is the time left to think again. Anything else that loosens the
+     * rules waits only while they are locked.
      */
     fun waits(rules: Rules): Boolean = when (this) {
-        is Drop -> true
+        is Drop, is Forever -> true
         is Wait -> hours < rules.waitHours
+        is Safe -> !on && rules.safeSearch
         else -> rules.locked && loosens(rules)
     }
 }
@@ -89,8 +105,14 @@ data class Book(val rules: Rules = Rules(), val pending: List<Pending> = emptyLi
 
     /** Takes up [change]: after the wait if it is one that [waits][Change.waits], at once otherwise. */
     fun ask(change: Change, now: Stamp): Book {
+        // What is blocked for good keeps the rules locked, and nothing asks otherwise.
+        if (change == Change.Unlock && rules.bound) return this
+        if (change is Change.Forever && (change.value !in rules.listed(change.list) || change.value in rules.forever(change.list))) return this
         if (change is Change.Drop) {
             if (change.value !in rules.listed(change.list)) return this
+            // An entry that is there for good doesn't come off, and one that is on its way
+            // to being so has that withdrawn first.
+            if (change.value in rules.forever(change.list) || pending.any { it.change == Change.Forever(change.list, change.value) }) return this
             // An entry that has only just been added is a slip more often than a change of
             // heart, and comes off without the wait.
             val added = Change.Add(change.list, change.value)
@@ -103,6 +125,7 @@ data class Book(val rules: Rules = Rules(), val pending: List<Pending> = emptyLi
                 is Change.PutLimit -> pending.filterNot { it.change.limitId() == change.limit.id }
                 is Change.Add -> pending.filterNot { it.change == Change.Drop(change.list, change.value) }
                 is Change.Wait -> pending.filterNot { it.change is Change.Wait }
+                is Change.Safe -> pending.filterNot { it.change is Change.Safe }
                 else -> pending
             }
             val new = change is Change.Add && change.value !in rules.listed(change.list)
@@ -110,7 +133,8 @@ data class Book(val rules: Rules = Rules(), val pending: List<Pending> = emptyLi
         }
         if (pending.any { it.change == change }) return this
         val others = pending.filterNot { change.replaces(it.change) }
-        return copy(pending = others + Pending(change, rules.waitHours * 3_600_000L, now))
+        val wait = if (change is Change.Forever) WARM_UP else rules.waitHours * 3_600_000L
+        return copy(pending = others + Pending(change, wait, now))
     }
 
     fun cancel(change: Change): Book = copy(pending = pending.filterNot { it.change == change })
@@ -125,6 +149,8 @@ data class Book(val rules: Rules = Rules(), val pending: List<Pending> = emptyLi
         val still = ArrayList<Pending>()
         for (p in pending) {
             val q = p.at(now)
+            // An unlock that was waiting when something became blocked for good is dropped.
+            if (q.change == Change.Unlock && rules.bound) continue
             if (q.left <= 0 || !q.change.waits(rules)) rules = q.change.on(rules) else still += q
         }
         return Book(rules, still, fresh.map { it.at(now) }.filter { it.left > 0 })
@@ -133,6 +159,10 @@ data class Book(val rules: Rules = Rules(), val pending: List<Pending> = emptyLi
     companion object {
         /** How long a new entry can still be taken back at once, in milliseconds. */
         const val GRACE = 5 * 60_000L
+
+        /** How long blocking an entry for good warms up, in hours and in milliseconds: until then it can be withdrawn. */
+        const val WARM_UP_HOURS = 72
+        const val WARM_UP = WARM_UP_HOURS * 3_600_000L
     }
 }
 
@@ -142,5 +172,7 @@ private fun Change.limitId(): String? = (this as? Change.PutLimit)?.limit?.id
 private fun Change.replaces(old: Change): Boolean = when (this) {
     is Change.PutLimit -> old.limitId() == limit.id
     is Change.Wait -> old is Change.Wait
+    // Keeping an entry for good withdraws its coming off, as adding it again does.
+    is Change.Forever -> old == Change.Drop(list, value)
     else -> false
 }

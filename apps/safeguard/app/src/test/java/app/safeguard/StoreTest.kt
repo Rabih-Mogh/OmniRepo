@@ -85,6 +85,27 @@ class StoreTest {
     }
 
     @Test
+    fun `an entry blocked for good is still so when the app starts again, and what an older version kept still reads`() {
+        Store.ask(app, Change.Add(Listed.KEYWORD, "casino"))
+        assertTrue(Store.ask(app, Change.Forever(Listed.KEYWORD, "casino")))
+        ShadowSystemClock.advanceBy(Duration.ofHours(71))
+        Store.tick(app)
+        assertFalse(Store.book.value.rules.bound)
+        ShadowSystemClock.advanceBy(Duration.ofHours(1))
+        Store.tick(app)
+        Store.load(app)
+        val rules = Store.book.value.rules
+        assertEquals(setOf("casino"), rules.forever(Listed.KEYWORD))
+        assertTrue(rules.locked)
+        assertFalse(Store.ask(app, Change.Drop(Listed.KEYWORD, "casino")))
+        assertFalse(Store.ask(app, Change.Unlock))
+        assertEquals(setOf("casino"), Store.book.value.rules.keywords)
+
+        val old = JSONObject(Codec.write(Rules(sites = setOf("reddit.com"))).toString()).apply { remove("forever") }
+        assertEquals(Rules(sites = setOf("reddit.com")), Codec.rules(old))
+    }
+
+    @Test
     fun `a waiting change can be withdrawn`() {
         Store.ask(app, Change.Lock)
         Store.ask(app, Change.Unlock)
@@ -115,6 +136,8 @@ class StoreTest {
             apps = setOf("TikTok"),
             waitHours = 72,
             locked = true,
+            safeSearch = true,
+            forever = mapOf(Listed.APP to setOf("TikTok"), Listed.KEYWORD to setOf("قمار")),
         )
         assertEquals(rules, Codec.rules(JSONObject(Codec.write(rules).toString())))
 
@@ -122,9 +145,11 @@ class StoreTest {
         val changes = listOf(
             Change.Add(Listed.APP, "TikTok"),
             Change.Drop(Listed.KEYWORD, "casino"),
+            Change.Forever(Listed.SITE, "reddit.com"),
             Change.PutLimit(rules.limits.last()),
             Change.DropLimit("games"),
             Change.Wait(1),
+            Change.Safe(false),
             Change.Lock,
             Change.Unlock,
         )

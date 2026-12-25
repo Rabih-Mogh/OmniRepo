@@ -42,6 +42,18 @@ resists being switched off, loosened or uninstalled.
   waiting period waits out the period in force, so it can't be cut down first. Only an
   entry added in the last five minutes comes off at once, so a slip of the finger (a word
   that turns out to close every page, say) doesn't cost a day.
+- **Blocked for good**: an app, a website or a word can be kept on its list permanently.
+  Asking for it opens a page that says what it means and has the entry typed out. Then
+  it warms up for 72 hours, in which nothing changes and it can be withdrawn. After that
+  nothing in the app takes the entry off, and Safeguard locks and can no longer be
+  unlocked, because switching it off would lift the block.
+- **Safe search**: a switch that keeps search results safe on Google, Bing and YouTube,
+  in every browser and app. The phone does the work itself once its **Private DNS**
+  setting names CleanBrowsing's Family Filter (`family-filter-dns.cleanbrowsing.org`),
+  which also blocks adult websites. An app can't make that setting, so Safeguard gives
+  the three steps that set it, says on its first page when it isn't set, and, while
+  locked, keeps the box that holds the name shut. Switching safe search off waits out
+  the waiting period like taking any other block off.
 - **Locking**: unlocked, every other change is immediate. Locked:
   - adding a block or making a limit stricter is still immediate;
   - loosening a limit, removing one or unlocking also waits out the waiting period.
@@ -110,6 +122,12 @@ button that opens the right settings page, and the others open when tapped.
   Locking closes those pages; the wait on its own doesn't.
 - **Closed hours and the daily allowance do go by the phone's clock.** Setting the time or
   the time zone by hand gets round them. This is not closed off yet.
+- **Safe search is the phone's setting, watched.** Unlocked, Private DNS can be changed
+  in the phone's settings and Safeguard only says so. A VPN app goes round the filter.
+  The filter is run by a third party, which sees the names of the websites the phone
+  looks up, and a network that blocks it leaves the phone without internet.
+- **"For good" means within the app.** Erasing the phone, safe mode or a computer with
+  adb still gets round it, and so would a later version of the app that dropped the block.
 - **Not tamper-proof.** A locked Safeguard closes its own pages in the settings, and that
   works by reading those pages, so a phone whose settings are laid out unusually may leave
   one open. Starting the phone in **safe mode** switches every installed app's
@@ -212,6 +230,7 @@ at the bottom of the first page.
 | `FOREGROUND_SERVICE`, `FOREGROUND_SERVICE_DATA_SYNC` | Keep an update downloading when the screen turns off |
 | `WAKE_LOCK` | Keep the phone awake while an update downloads |
 | `POST_NOTIFICATIONS` | An update's download progress (Android 13+) |
+| `ACCESS_NETWORK_STATE` | See whether the phone's Private DNS is set to the filter that safe search rests on |
 
 The app also asks Android which apps have an icon on the home screen (to choose the ones
 to limit) and which apps open web links (to know the browsers).

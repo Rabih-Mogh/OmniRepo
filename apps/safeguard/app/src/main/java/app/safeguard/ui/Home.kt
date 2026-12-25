@@ -49,6 +49,7 @@ import app.safeguard.core.Listed
 import app.safeguard.core.Page
 import app.safeguard.data.Store
 import app.safeguard.guard.Admin
+import app.safeguard.guard.Dns
 import app.safeguard.guard.Watch
 import kotlinx.coroutines.delay
 import java.time.LocalDate
@@ -58,7 +59,7 @@ import java.time.LocalDateTime
  * The pages of the app. The first says how things stand; each kind of rule has its own;
  * Setup is two steps in when it is opened from Locking.
  */
-internal enum class Screen { HOME, WAITING, LIMITS, APPS, SITES, WORDS, LOCK, SETUP }
+internal enum class Screen { HOME, WAITING, LIMITS, APPS, SITES, WORDS, SAFE, LOCK, SETUP }
 
 /** What the phone has switched on for the app. */
 internal data class Setup(val watching: Boolean, val admin: Boolean, val installs: Boolean) {
@@ -78,8 +79,11 @@ fun Home() {
     // Looked at again each time the screen comes back.
     fun switchedOn() = Setup(Watch.on(context), Admin.active(context), context.packageManager.canRequestPackageInstalls())
     var setup by remember { mutableStateOf(switchedOn()) }
+    // So is the phone's Private DNS setting, which is changed outside the app.
+    var dns by remember { mutableStateOf(Dns.read(context)) }
     LifecycleResumeEffect(Unit) {
         setup = switchedOn()
+        dns = Dns.read(context)
         Store.tick(context)
         onPauseOrDispose {}
     }
@@ -102,7 +106,12 @@ fun Home() {
 
     val ask: (Change) -> Unit = { change ->
         if (Store.ask(context, change)) {
-            Toast.makeText(context, context.getString(R.string.queued, Words.period(context, rules.waitHours)), Toast.LENGTH_LONG).show()
+            val said = if (change is Change.Forever) {
+                context.getString(R.string.forever_queued, Words.warmUp(context))
+            } else {
+                context.getString(R.string.queued, Words.period(context, rules.waitHours))
+            }
+            Toast.makeText(context, said, Toast.LENGTH_LONG).show()
         }
         // Locking is felt as well as seen.
         if (change == Change.Lock) haptic.performHapticFeedback(HapticFeedbackType.LongPress)
@@ -162,6 +171,10 @@ fun Home() {
         add = { ask(Change.Add(list, it)) },
         drop = { ask(Change.Drop(list, it)) },
         keep = { Store.cancel(context, Change.Drop(list, it)) },
+        forever = rules.forever(list),
+        warming = book.pending.mapNotNull { p -> (p.change as? Change.Forever)?.takeIf { it.list == list }?.let { it.value to p.left } }.toMap(),
+        bind = { ask(Change.Forever(list, it)) },
+        unbind = { Store.cancel(context, Change.Forever(list, it)) },
     )
     val today = used.millis.takeIf { used.day == LocalDate.now().toString() }.orEmpty()
 
@@ -175,7 +188,8 @@ fun Home() {
         label = "page",
     ) { screen ->
         when (screen) {
-            Screen.HOME -> Overview(book, setup, today, open, onLimit = { editing = it }, onLock = { locking = true })
+            Screen.HOME -> Overview(book, setup, dns, today, open, onLimit = { editing = it }, onLock = { locking = true })
+            Screen.SAFE -> SafePage(book, dns, ask, back)
             Screen.WAITING -> WaitingPage(book, sight, back)
             Screen.LIMITS -> LimitsPage(limits = rules.limits, today = today, onOpen = { editing = it }, onBack = back)
             Screen.APPS -> AppsPage(shelf(Listed.APP), sight, back)
@@ -213,7 +227,9 @@ private val Screen.depth: Int
  * One of the blocked lists as its page shows it: its entries; the ones waiting to come off
  * ([leaving]), with the milliseconds each still has to wait; the ones only just added
  * ([fresh]), which come off at once; how long taking one off takes ([wait]), in words; and
- * the ways to add one, to ask for one to come off, and to keep one that is leaving.
+ * the ways to add one, to ask for one to come off, and to keep one that is leaving. Then
+ * the ones that are there for good ([forever]); the ones warming up to be ([warming]),
+ * with the milliseconds each has left; and the ways to ask for that and to withdraw it.
  */
 internal class Shelf(
     val items: Set<String>,
@@ -223,6 +239,10 @@ internal class Shelf(
     val add: (String) -> Unit,
     val drop: (String) -> Unit,
     val keep: (String) -> Unit,
+    val forever: Set<String> = emptySet(),
+    val warming: Map<String, Long> = emptyMap(),
+    val bind: (String) -> Unit = {},
+    val unbind: (String) -> Unit = {},
 )
 
 /** Whether what is blocked is out of sight, and the ways to bring it into sight and put it away again. */
@@ -234,7 +254,15 @@ internal class Sight(val hidden: Boolean, val onShow: () -> Unit, val onHide: ()
  * then how much is on each blocked list, counted and never named.
  */
 @Composable
-private fun Overview(book: Book, setup: Setup, today: Map<String, Long>, open: (Screen) -> Unit, onLimit: (Limit) -> Unit, onLock: () -> Unit) {
+private fun Overview(
+    book: Book,
+    setup: Setup,
+    dns: Dns.Reading,
+    today: Map<String, Long>,
+    open: (Screen) -> Unit,
+    onLimit: (Limit) -> Unit,
+    onLock: () -> Unit,
+) {
     val rules = book.rules
     val colors = MaterialTheme.colorScheme
     val comma = stringResource(R.string.comma)
@@ -320,6 +348,31 @@ private fun Overview(book: Book, setup: Setup, today: Map<String, Long>, open: (
             Tile(Glyph.WORDS, rules.keywords.size, stringResource(R.string.tile_words), stringResource(R.string.keywords_title), Modifier.weight(1f)) { open(Screen.WORDS) }
         }
 
+        // Safe search rests on a setting of the phone's; when that isn't as it should be, the row says so.
+        val unset = rules.safeSearch && (dns.state == Dns.State.OFF || dns.state == Dns.State.OTHER)
+        Panel(onClick = { open(Screen.SAFE) }) {
+            Row(
+                Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
+                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                Sign(if (unset) Glyph.ALERT else Glyph.SEARCH, size = 22.dp, tint = colors.onSurfaceVariant)
+                Column(Modifier.weight(1f)) {
+                    Text(stringResource(R.string.safe_title), style = MaterialTheme.typography.titleMedium)
+                    Text(
+                        stringResource(
+                            when {
+                                unset -> R.string.safe_unset
+                                rules.safeSearch -> R.string.safe_on
+                                else -> R.string.safe_off
+                            },
+                        ),
+                        style = MaterialTheme.typography.bodyMedium, color = soft(),
+                    )
+                }
+                Sign(Glyph.FORWARD, size = 20.dp, tint = colors.onSurfaceVariant)
+            }
+        }
+
         VersionFooter()
     }
 }
@@ -363,7 +416,8 @@ private fun StateBand(book: Book, setup: Setup, open: (Screen) -> Unit, onLock: 
                     Text(
                         when (tone) {
                             Tone.WARN -> stringResource(R.string.state_off_body)
-                            Tone.GOOD -> stringResource(R.string.state_locked_body, Words.period(context, rules.waitHours))
+                            Tone.GOOD ->
+                                if (rules.bound) stringResource(R.string.state_bound_body) else stringResource(R.string.state_locked_body, Words.period(context, rules.waitHours))
                             else -> stringResource(R.string.state_open_body)
                         },
                         style = MaterialTheme.typography.bodyMedium, color = soft(),

@@ -27,6 +27,9 @@ sealed interface Why {
     data class Site(val site: String) : Why
     data class Keyword(val word: String) : Why
     data object Guarded : Why
+
+    /** The phone's Private DNS setting, which safe search rests on, is kept shut. */
+    data object SafeSearch : Why
 }
 
 sealed interface Verdict {
@@ -52,6 +55,12 @@ object Judge {
     fun look(rules: Rules, front: Front, now: LocalDateTime, own: List<String>, usedSeconds: (String) -> Long): Verdict {
         if (rules.locked && front.settings && front.seen.any { s -> own.any { Page.mentions(s.text, it) } }) {
             return Verdict.Closed(Why.Guarded, page = true)
+        }
+
+        // Safe search rests on the phone's Private DNS setting, so a locked app keeps the box
+        // that holds its hostname shut too. A page that only shows the hostname is left alone.
+        if (rules.locked && rules.safeSearch && front.settings && front.seen.any { it.editable && SafeSearch.safe(it.text) }) {
+            return Verdict.Closed(Why.SafeSearch, page = true)
         }
 
         named(rules, front.app, front.label)?.let { return Verdict.Closed(Why.Never(it), page = false) }

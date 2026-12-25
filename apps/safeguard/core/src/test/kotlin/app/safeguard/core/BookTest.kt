@@ -208,4 +208,92 @@ class BookTest {
         assertEquals(Change.PutLimit(youtube.copy(minutesPerDay = 90)), asked.pending.single().change)
         assertEquals(24 * hour, asked.pending.single().left)
     }
+
+    @Test
+    fun `blocking an entry for good warms up for 72 hours, locked or not, and can be withdrawn until then`() {
+        val forever = Change.Forever(Listed.KEYWORD, "casino")
+        val asked = Book(Rules(keywords = setOf("casino"), waitHours = 1)).ask(forever, start)
+        assertEquals(72 * hour, asked.pending.single().left)
+        assertFalse(asked.rules.bound)
+        // Until the 72 hours are up nothing has changed.
+        val almost = asked.at(later(71.9))
+        assertFalse(almost.rules.bound)
+        assertFalse(almost.rules.locked)
+        assertTrue(almost.cancel(forever).at(later(100.0)).rules.forever.isEmpty())
+
+        val done = asked.at(later(72.0))
+        assertEquals(setOf("casino"), done.rules.forever(Listed.KEYWORD))
+        assertTrue(done.pending.isEmpty())
+        // Asking twice doesn't start the 72 hours again.
+        assertEquals(62 * hour, asked.at(later(10.0)).ask(forever, later(10.0)).pending.single().left)
+    }
+
+    @Test
+    fun `an entry blocked for good never comes off, and the rules lock with it and stay locked`() {
+        val bound = Book(Rules(apps = setOf("TikTok"), keywords = setOf("casino")))
+            .ask(Change.Forever(Listed.APP, "TikTok"), start)
+            .at(later(72.0))
+        assertTrue(bound.rules.locked)
+        assertTrue(bound.rules.bound)
+
+        val tried = bound.ask(Change.Drop(Listed.APP, "TikTok"), later(73.0)).ask(Change.Unlock, later(73.0))
+        assertTrue(tried.pending.isEmpty())
+        val muchLater = tried.at(later(10_000.0))
+        assertEquals(setOf("TikTok"), muchLater.rules.apps)
+        assertTrue(muchLater.rules.locked)
+        // What isn't blocked for good still comes off, after the usual wait.
+        val other = bound.ask(Change.Drop(Listed.KEYWORD, "casino"), later(73.0))
+        assertTrue(other.at(later(73.0 + 24)).rules.keywords.isEmpty())
+        // Adding it again changes nothing, and asking again is nothing to wait for.
+        assertEquals(bound, bound.ask(Change.Forever(Listed.APP, "TikTok"), later(80.0)))
+    }
+
+    @Test
+    fun `while an entry warms up it can't be taken off, and a removal already waiting is withdrawn`() {
+        val leaving = Book(Rules(sites = setOf("reddit.com"))).ask(Change.Drop(Listed.SITE, "reddit.com"), start)
+        val asked = leaving.ask(Change.Forever(Listed.SITE, "reddit.com"), later(1.0))
+        assertEquals(Change.Forever(Listed.SITE, "reddit.com"), asked.pending.single().change)
+        assertEquals(asked, asked.ask(Change.Drop(Listed.SITE, "reddit.com"), later(2.0)))
+        assertEquals(setOf("reddit.com"), asked.at(later(200.0)).rules.forever(Listed.SITE))
+        // Just added, it would otherwise come off at once.
+        val fresh = Book().ask(Change.Add(Listed.KEYWORD, "the"), start).ask(Change.Forever(Listed.KEYWORD, "the"), start)
+        assertEquals(setOf("the"), fresh.ask(Change.Drop(Listed.KEYWORD, "the"), start).rules.keywords)
+        // Withdrawn, it comes off as before.
+        assertTrue(fresh.cancel(Change.Forever(Listed.KEYWORD, "the")).ask(Change.Drop(Listed.KEYWORD, "the"), start).rules.keywords.isEmpty())
+    }
+
+    @Test
+    fun `an unlock that was waiting is dropped once something is blocked for good, and an entry that isn't listed has nothing to keep`() {
+        val asked = locked.copy(rules = locked.rules.copy(waitHours = 168))
+            .ask(Change.Unlock, start)
+            .ask(Change.Forever(Listed.SITE, "reddit.com"), start)
+        val done = asked.at(later(200.0))
+        assertTrue(done.rules.locked)
+        assertTrue(done.pending.isEmpty())
+        assertTrue(done.rules.bound)
+
+        assertEquals(locked, locked.ask(Change.Forever(Listed.SITE, "example.com"), start))
+        // Setting the clock forward gains nothing while the phone stays on.
+        val forward = start.copy(wall = start.wall + 100 * hour)
+        assertFalse(locked.ask(Change.Forever(Listed.SITE, "reddit.com"), start).at(forward).rules.bound)
+    }
+
+    @Test
+    fun `safe search goes on at once, and off only after the waiting period, locked or not`() {
+        val on = Book().ask(Change.Safe(true), start)
+        assertTrue(on.rules.safeSearch)
+        assertTrue(on.pending.isEmpty())
+
+        val asked = on.ask(Change.Safe(false), start)
+        assertTrue(asked.rules.safeSearch)
+        assertEquals(24 * hour, asked.pending.single().left)
+        assertTrue(asked.at(later(23.9)).rules.safeSearch)
+        assertFalse(asked.at(later(24.0)).rules.safeSearch)
+        // Switching it on again withdraws the switching off.
+        val kept = asked.ask(Change.Safe(true), later(1.0))
+        assertTrue(kept.pending.isEmpty())
+        assertTrue(kept.at(later(100.0)).rules.safeSearch)
+        // Off already, there is nothing to wait for.
+        assertTrue(Book().ask(Change.Safe(false), start).pending.isEmpty())
+    }
 }

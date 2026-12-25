@@ -68,13 +68,42 @@ data class Rules(
     val waitHours: Int = 24,
     /** Locked, the rules can only be made stricter at once, and the app guards itself. */
     val locked: Boolean = false,
+    /**
+     * The entries of the blocked lists that are there for good. Nothing takes one off,
+     * and while there is one the rules stay locked, or switching the app off would lift it.
+     */
+    val forever: Map<Listed, Set<String>> = emptyMap(),
+    /**
+     * Whether searches are to be kept safe. The phone does that itself, through its Private
+     * DNS setting (see [SafeSearch]); the app checks the setting and, while [locked], guards it.
+     */
+    val safeSearch: Boolean = false,
 ) {
+    /** The entries of one of the blocked lists that are there for good. */
+    fun forever(list: Listed): Set<String> = forever[list].orEmpty()
+
+    /** Whether anything is blocked for good, which keeps the rules locked. */
+    val bound: Boolean get() = forever.values.any { it.isNotEmpty() }
+
     /** The entries of one of the blocked lists. */
     fun listed(list: Listed): Set<String> = when (list) {
         Listed.SITE -> sites
         Listed.KEYWORD -> keywords
         Listed.APP -> apps
     }
+}
+
+/**
+ * Safe search. A search engine gives safe results to a phone that looks it up through a
+ * filtering name server, which the phone is pointed at by its Private DNS setting. An
+ * app can't make that setting, but it can see it and keep it from being changed.
+ */
+object SafeSearch {
+    /** The filter the phone is to be pointed at: CleanBrowsing's Family Filter, which forces safe results on Google, Bing and YouTube. */
+    const val HOST = "family-filter-dns.cleanbrowsing.org"
+
+    /** Whether [host] is that filter. */
+    fun safe(host: String?): Boolean = host?.trim()?.trimEnd('.')?.equals(HOST, ignoreCase = true) == true
 }
 
 /** What a new install starts with. */

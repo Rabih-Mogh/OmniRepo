@@ -3,6 +3,8 @@ package app.safeguard.core
 import java.time.LocalDateTime
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertTrue
 
 class JudgeTest {
     private val own = listOf("Safeguard", "الحارس")
@@ -126,5 +128,29 @@ class JudgeTest {
         // The rest of the settings stay open.
         val wifi = Front("com.android.settings", "Settings", settings = true, seen = listOf(Seen("Wi-Fi")))
         assertEquals(Verdict.Free, look(wifi, rules = rules.copy(locked = true)))
+    }
+
+    @Test
+    fun `locked with safe search on, the box that holds the Private DNS hostname is kept shut`() {
+        val safe = Rules(safeSearch = true, locked = true)
+        fun settings(vararg seen: Seen) = Front("com.android.settings", "Settings", settings = true, seen = seen.toList())
+        val box = settings(Seen("Private DNS"), Seen(SafeSearch.HOST, editable = true))
+        assertEquals(Verdict.Closed(Why.SafeSearch, page = true), look(box, rules = safe))
+        // A page that only shows the hostname, as the list of network settings does, is left alone.
+        assertEquals(Verdict.Free, look(settings(Seen("Private DNS"), Seen(SafeSearch.HOST)), rules = safe))
+        // So is the box while it holds nothing to protect, and everything while unlocked or with safe search off.
+        assertEquals(Verdict.Free, look(settings(Seen("Private DNS"), Seen("dns.example.org", editable = true)), rules = safe))
+        assertEquals(Verdict.Free, look(box, rules = safe.copy(locked = false)))
+        assertEquals(Verdict.Free, look(box, rules = safe.copy(safeSearch = false)))
+        // The same text in a browser is a web page, not the setting.
+        assertEquals(Verdict.Free, look(Front("com.android.chrome", "Chrome", browser = true, seen = box.seen), rules = safe))
+    }
+
+    @Test
+    fun `the filter is known by its name, however it is written`() {
+        assertTrue(SafeSearch.safe("family-filter-dns.cleanbrowsing.org"))
+        assertTrue(SafeSearch.safe(" Family-Filter-DNS.CleanBrowsing.org. "))
+        assertFalse(SafeSearch.safe("dns.google"))
+        assertFalse(SafeSearch.safe(null))
     }
 }

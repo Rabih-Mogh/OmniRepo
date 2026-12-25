@@ -112,6 +112,60 @@ internal fun RemovalPage(item: String, wait: String, onConfirm: () -> Unit, onKe
 }
 
 /**
+ * The page that stands before an entry is blocked for good. It says what that means in
+ * full, because there is no going back on it: [warm] in which it can still be withdrawn,
+ * then no way to take the entry off, and a Safeguard that stays locked. The entry is
+ * typed out to go on.
+ */
+@Composable
+internal fun ForeverPage(item: String, warm: String, onConfirm: () -> Unit, onCancel: () -> Unit) {
+    var typed by remember { mutableStateOf("") }
+    BackHandler(onBack = onCancel)
+    val colors = MaterialTheme.colorScheme
+    val done = matched(typed, item)
+
+    PageFrame(stringResource(R.string.forever_page), onCancel) {
+        Panel(tone = Tone.GOOD) {
+            Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Sign(Glyph.LOCK, size = 26.dp)
+                Text(stringResource(R.string.forever_title, item), style = MaterialTheme.typography.titleLarge)
+            }
+        }
+        Panel {
+            Column {
+                val said = listOf(
+                    Glyph.HOURGLASS to stringResource(R.string.forever_warm, warm),
+                    Glyph.CLOSED to stringResource(R.string.forever_after),
+                    Glyph.LOCK to stringResource(R.string.forever_lock),
+                    Glyph.ALERT to stringResource(R.string.forever_limits),
+                )
+                said.forEachIndexed { index, (glyph, text) ->
+                    if (index > 0) Hairline()
+                    Row(Modifier.padding(horizontal = 16.dp, vertical = 12.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Sign(glyph, size = 20.dp, tint = colors.onSurfaceVariant)
+                        Text(text, style = MaterialTheme.typography.bodyMedium)
+                    }
+                }
+            }
+        }
+
+        Text(
+            stringResource(R.string.forever_type),
+            Modifier.padding(start = 4.dp, top = 6.dp),
+            style = MaterialTheme.typography.titleSmall, color = colors.onSurfaceVariant,
+        )
+        TypeOver(item, typed, done) { typed = it }
+
+        Button(onClick = onConfirm, enabled = sameWords(typed, item), modifier = Modifier.fillMaxWidth()) {
+            Sign(Glyph.LOCK, size = 18.dp)
+            Spacer(Modifier.size(8.dp))
+            Text(stringResource(R.string.forever_confirm, warm))
+        }
+        OutlinedButton(onClick = onCancel, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.cancel)) }
+    }
+}
+
+/**
  * The sentence, to be typed over. It stands grey in its box and darkens letter by letter
  * as what is typed matches it ([done] letters so far), so there is one box and nothing to
  * copy from another. What is typed is itself unseen while it matches, the sentence
