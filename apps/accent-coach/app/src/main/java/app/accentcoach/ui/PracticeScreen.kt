@@ -88,6 +88,8 @@ import app.accentcoach.Page
 import app.accentcoach.PracticeViewModel
 import app.accentcoach.Stage
 import app.accentcoach.core.Assessment
+import app.accentcoach.core.Clarity
+import app.accentcoach.core.Slip
 import app.accentcoach.core.Flow
 import app.accentcoach.core.Pace
 import app.accentcoach.core.PhonemeResult
@@ -115,8 +117,7 @@ fun PracticeScreen(vm: PracticeViewModel) {
         if (ok) vm.startRecording() else askMic.launch(Manifest.permission.RECORD_AUDIO)
     }
 
-    val focused = vm.lesson != null || vm.word != null || vm.stage != Stage.Idle
-    var streakOpen by rememberSaveable { mutableStateOf(false) }
+    val focused = vm.lesson != null || vm.word != null || vm.talk != null || vm.stage != Stage.Idle
     val scroll = rememberScrollState()
     // A lesson opened from far down the list, or a drill's next word, starts at its top.
     LaunchedEffect(vm.page, vm.lesson, vm.drill?.at, vm.listening?.at, vm.word?.text, vm.build?.at) { scroll.scrollTo(0) }
@@ -124,18 +125,19 @@ fun PracticeScreen(vm: PracticeViewModel) {
     BackHandler(enabled = focused || vm.guided) { vm.leave() }
 
     Column(Modifier.fillMaxSize().safeDrawingPadding()) {
-        if (!focused) TopBar(vm, onStreak = { streakOpen = !streakOpen })
+        if (!focused) TopBar(vm, onStreak = { vm.show(Page.PROGRESS) })
         Column(
             Modifier.weight(1f).verticalScroll(scroll).padding(horizontal = 20.dp, vertical = 8.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
             UpdateDialog()
-            if (!focused && streakOpen) StreakCard(vm.streak)
             when (vm.page) {
                 Page.TODAY -> Today(vm)
                 Page.SENTENCES -> Sentences(vm)
                 Page.SOUNDS -> Sounds(vm)
                 Page.WORDS -> Words(vm)
+                Page.PROGRESS -> Progress(vm)
+                Page.TALK -> Talk(vm)
             }
             vm.error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
             if (!focused) VersionFooter()
@@ -156,9 +158,10 @@ private fun TopBar(vm: PracticeViewModel, onStreak: () -> Unit) {
         Text(
             when (vm.page) {
                 Page.TODAY -> "Accent Coach"
-                Page.SENTENCES -> "Read"
+                Page.SENTENCES, Page.WORDS -> "Read"
                 Page.SOUNDS -> "Sounds"
-                Page.WORDS -> "My words"
+                Page.PROGRESS -> "Progress"
+                Page.TALK -> "Talk"
             },
             style = MaterialTheme.typography.headlineSmall,
             color = MaterialTheme.colorScheme.primary,
@@ -168,7 +171,7 @@ private fun TopBar(vm: PracticeViewModel, onStreak: () -> Unit) {
     }
 }
 
-/** The streak in little: today's recordings as a ring, and the days in a row. Tapping it shows the week. */
+/** The streak in little: today's recordings as a ring, and the days in a row. Tapping it goes to Progress. */
 @Composable
 private fun StreakChip(streak: Streak, onClick: () -> Unit) {
     val track = MaterialTheme.colorScheme.surfaceContainerHighest
@@ -199,21 +202,22 @@ private fun StreakChip(streak: Streak, onClick: () -> Unit) {
     }
 }
 
-/** The four parts of the app, the one in view marked with the highlighter. */
+/** The parts of the app, the one in view marked with the highlighter. */
 @Composable
 private fun BottomNav(vm: PracticeViewModel) {
     HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
     Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 6.dp)) {
         NavItem(vm, Page.TODAY, "Today", CoachIcons.Today)
-        NavItem(vm, Page.SENTENCES, "Read", CoachIcons.Read)
+        NavItem(vm, Page.TALK, "Talk", CoachIcons.Talk)
+        // Reading aloud is the sentences and the learner's own words, a switch at the top of the page between them.
+        NavItem(vm, Page.SENTENCES, "Read", CoachIcons.Read, selected = vm.page == Page.SENTENCES || vm.page == Page.WORDS)
         NavItem(vm, Page.SOUNDS, "Sounds", CoachIcons.Sounds)
-        NavItem(vm, Page.WORDS, "My words", CoachIcons.Words)
+        NavItem(vm, Page.PROGRESS, "Progress", CoachIcons.Progress)
     }
 }
 
 @Composable
-private fun RowScope.NavItem(vm: PracticeViewModel, page: Page, label: String, icon: ImageVector) {
-    val selected = vm.page == page
+private fun RowScope.NavItem(vm: PracticeViewModel, page: Page, label: String, icon: ImageVector, selected: Boolean = vm.page == page) {
     Column(
         Modifier.weight(1f).clip(RoundedCornerShape(16.dp)).clickable(role = Role.Tab) { vm.show(page) }.padding(vertical = 6.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -243,8 +247,10 @@ private fun BottomArea(vm: PracticeViewModel, record: () -> Unit) {
     val word = vm.word
     val build = vm.build
     val toToday = { vm.show(Page.TODAY) }
+    val talk = vm.talk
     when {
-        vm.page == Page.TODAY -> Unit
+        vm.page == Page.TALK -> if (talk != null) TalkBottom(vm, talk, record)
+        vm.page == Page.TODAY || vm.page == Page.PROGRESS -> Unit
         vm.page == Page.SOUNDS && lesson == null -> Unit
         vm.page == Page.WORDS && word == null -> Unit
         listening != null -> ListenBottom(vm, listening)
@@ -252,7 +258,7 @@ private fun BottomArea(vm: PracticeViewModel, record: () -> Unit) {
         drill != null && drill.finished -> DrillEndBottom(vm)
         drill != null -> SayBottom(
             vm, record, prompt = "Tap and say it aloud",
-            next = if (drill.at == drill.lesson.items.lastIndex) "Finish" else "Next", onNext = vm::nextItem,
+            next = if (drill.at == drill.items.lastIndex) "Finish" else "Next", onNext = vm::nextItem,
         )
         build != null -> SayBottom(
             vm, record, prompt = "Tap and say it aloud",
@@ -320,6 +326,7 @@ private fun SayBottom(
 @Composable
 private fun Sentences(vm: PracticeViewModel) {
     if (vm.stage == Stage.Idle) {
+        ReadSwitch(vm)
         Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             FilterChip(selected = vm.focus == null, onClick = { vm.chooseFocus(null) }, label = { Text("All") })
             vm.focuses.forEach { f ->
@@ -342,6 +349,12 @@ private fun Sentences(vm: PracticeViewModel) {
         Stage.Analysing -> HeardBox(vm.live, null)
         is Stage.Done -> ResultBody(vm, s.assessment, s.detail)
     }
+}
+
+/** Reading aloud is of two kinds, the app's sentences and the learner's own words: the way from one to the other. */
+@Composable
+internal fun ReadSwitch(vm: PracticeViewModel) {
+    Segmented(listOf(Page.SENTENCES to "Sentences", Page.WORDS to "My words"), vm.page, vm::show)
 }
 
 /** The sentence to read, as a dictionary sets a headword: large, with its sounds under it. */
@@ -385,12 +398,12 @@ internal fun ListenButtons(onListen: () -> Unit, onSlowly: () -> Unit, listen: S
 }
 
 @Composable
-internal fun Analysing() {
+internal fun Analysing(doing: String = "Comparing your sounds…") {
     BottomBar {
         Row(Modifier.fillMaxWidth().height(80.dp), horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
             CircularProgressIndicator(Modifier.size(24.dp), strokeWidth = 3.dp)
             Spacer(Modifier.width(12.dp))
-            Text("Comparing your sounds…")
+            Text(doing)
         }
     }
 }
@@ -453,21 +466,35 @@ internal fun HeardBox(heard: List<String>, hint: String?) {
 @Composable
 internal fun ResultBody(vm: PracticeViewModel, a: Assessment, detail: Detail = Detail()) {
     val context = LocalContext.current
+    // How clear it was comes first; how native it sounded is said only when the accent is being worked on.
+    val accent = vm.settings.accent
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-        Text("${a.score}%", style = MaterialTheme.typography.displayMedium, color = scoreColor(a.score))
-        Text(
-            when {
-                a.heard.isEmpty() -> "I didn't hear anything. Try again a little closer to the phone."
-                a.score >= 90 -> "native-like"
-                a.score >= 70 -> "close, a few sounds to work on"
-                else -> "keep practising the marked sounds"
-            },
-            style = MaterialTheme.typography.bodyLarge,
-        )
+        Text("${a.clarity}%", style = MaterialTheme.typography.displayMedium, color = scoreColor(a.clarity))
+        Column {
+            Text(
+                when {
+                    a.heard.isEmpty() -> "I didn't hear anything. Try again a little closer to the phone."
+                    a.clarity >= 95 -> "clear: every sound was there"
+                    a.clarity >= 80 -> "mostly clear"
+                    else -> "some of it was hard to follow"
+                },
+                style = MaterialTheme.typography.bodyLarge,
+            )
+            if (accent && a.heard.isNotEmpty()) {
+                Text("${a.score}% native", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
     }
-    Marked(a.words)
-    Legend()
-    if (a.words.any { w -> w.phonemes.any { it.unsure } }) {
+    // How it flowed comes before the sounds: a sentence said through without a stop is the first aim.
+    detail.flow?.let { FlowCard(it) }
+    Marked(a.words, accent)
+    Legend(accent)
+    Choice(
+        "Accent notes",
+        "Also mark sounds that were understood but aren't the native ones.",
+        accent, vm.settings::accent,
+    )
+    if (accent && a.words.any { w -> w.phonemes.any { it.unsure } }) {
         Text(
             "A sound with a ? was hard to tell from the native one, so it counts as slightly off.",
             style = MaterialTheme.typography.bodySmall,
@@ -480,9 +507,10 @@ internal fun ResultBody(vm: PracticeViewModel, a: Assessment, detail: Detail = D
         color = MaterialTheme.colorScheme.onSurfaceVariant,
     )
 
-    if (a.tips.isNotEmpty()) {
+    val tips = a.tips.filter { it.clarity || accent }
+    if (tips.isNotEmpty()) {
         Heading("What to work on")
-        a.tips.forEachIndexed { i, tip ->
+        tips.forEachIndexed { i, tip ->
             val body: @Composable ColumnScope.() -> Unit = {
                 Text(tip.sound, fontFamily = Gentium, fontSize = 22.sp, fontWeight = FontWeight.Bold, color = palette.wrong)
                 Text(tip.advice, style = MaterialTheme.typography.bodyMedium)
@@ -495,7 +523,6 @@ internal fun ResultBody(vm: PracticeViewModel, a: Assessment, detail: Detail = D
     }
 
     StressCard(detail.stress)
-    detail.flow?.let { FlowCard(it) }
 
     if (a.heard.isNotEmpty()) {
         Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
@@ -531,15 +558,15 @@ internal fun Outlined(content: @Composable ColumnScope.() -> Unit) {
 /** What was said, a word at a time, each landing just after the one before it. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-internal fun Marked(words: List<WordResult>) {
+internal fun Marked(words: List<WordResult>, accent: Boolean = true) {
     FlowRow(horizontalArrangement = Arrangement.spacedBy(18.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-        words.forEachIndexed { i, word -> WordColumn(word, i) }
+        words.forEachIndexed { i, word -> WordColumn(word, i, accent) }
     }
 }
 
 /** A word, what you said with each slip marked, and its native sounds beneath. */
 @Composable
-internal fun WordColumn(w: WordResult, index: Int = 0) {
+internal fun WordColumn(w: WordResult, index: Int = 0, accent: Boolean = true) {
     val landed = remember(w) { Animatable(0f) }
     LaunchedEffect(w) {
         delay(index * 70L)
@@ -547,7 +574,7 @@ internal fun WordColumn(w: WordResult, index: Int = 0) {
     }
     Column(Modifier.graphicsLayer { alpha = landed.value; translationY = (1f - landed.value) * 10.dp.toPx() }) {
         Text(w.word.text.trim('.', ',', '?', '!'), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        Row { w.phonemes.forEach { Sound(it) } }
+        Row { w.phonemes.forEach { Sound(it, accent) } }
         Text(Stress.marked(w.word), fontFamily = Gentium, fontSize = 15.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
@@ -555,17 +582,19 @@ internal fun WordColumn(w: WordResult, index: Int = 0) {
 /**
  * One sound of what was said. A native one is plain; a slip is marked by shape as well
  * as colour: dotted under one slightly off, a line under another sound, struck through
- * where it was left out.
+ * where it was left out. Without [accent], a sound that was understood all the same is
+ * left plain too: only what made the word unclear is marked.
  */
 @Composable
-private fun Sound(p: PhonemeResult) {
-    val colour = verdictColor(p.verdict)
+private fun Sound(p: PhonemeResult, accent: Boolean = true) {
+    val plain = !accent && Clarity.slip(p) != Slip.CLARITY
+    val colour = if (plain) palette.native else verdictColor(p.verdict)
     val text = when (p.verdict) {
         Verdict.MISSING -> p.expected ?: ""
-        else -> (p.heard ?: "") + if (p.unsure) "?" else ""
+        else -> (p.heard ?: "") + if (p.unsure && accent) "?" else ""
     }
-    val dotted = p.verdict == Verdict.CLOSE || p.verdict == Verdict.EXTRA
-    val lined = p.verdict == Verdict.WRONG
+    val dotted = !plain && (p.verdict == Verdict.CLOSE || p.verdict == Verdict.EXTRA)
+    val lined = !plain && p.verdict == Verdict.WRONG
     Text(
         text,
         fontFamily = Gentium,
@@ -587,12 +616,12 @@ private fun Sound(p: PhonemeResult) {
 /** What each mark means, drawn as it is drawn on what was said. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun Legend() {
+private fun Legend(accent: Boolean) {
     FlowRow(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-        listOf(
-            PhonemeResult("θ", "θ", Verdict.OK) to "native",
-            PhonemeResult("θ", "s", Verdict.CLOSE) to "slightly off",
-            PhonemeResult("θ", "t", Verdict.WRONG) to "another sound",
+        listOfNotNull(
+            PhonemeResult("θ", "θ", Verdict.OK) to if (accent) "native" else "clear",
+            (PhonemeResult("eɪ", "e", Verdict.CLOSE) to "slightly off").takeIf { accent },
+            PhonemeResult("v", "w", Verdict.WRONG) to "another sound",
             PhonemeResult("t", null, Verdict.MISSING) to "left out",
         ).forEach { (sample, label) ->
             Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.clearAndSetSemantics { contentDescription = label }) {

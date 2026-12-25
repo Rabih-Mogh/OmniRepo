@@ -5,6 +5,7 @@ import app.accentcoach.speech.Wav
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
+import org.junit.Assert.assertArrayEquals
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import kotlin.math.PI
@@ -64,5 +65,14 @@ class WavTest {
         assertNull(Wav.read("not a wav file at all, just text".toByteArray()))
         val eightBit = wav(shortArrayOf(1, 2), SAMPLE_RATE).also { it[34] = 8 }
         assertNull(Wav.read(eightBit))
+    }
+
+    @Test
+    fun aRecordingIsWrittenAsAFileThatReadsBackTheSame() {
+        val samples = FloatArray(1_600) { kotlin.math.sin(it / 8f) * 0.5f }
+        val bytes = Wav.write(samples)
+        assertEquals(44 + samples.size * 2, bytes.size)
+        assertEquals("RIFF", String(bytes, 0, 4, Charsets.US_ASCII))
+        assertArrayEquals(samples, Wav.read(bytes), 0.001f)
     }
 }

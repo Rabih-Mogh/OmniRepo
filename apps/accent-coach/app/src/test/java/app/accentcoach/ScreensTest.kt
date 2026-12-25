@@ -5,6 +5,7 @@ import android.os.Looper
 import androidx.compose.runtime.MutableState
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.isToggleable
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
@@ -26,8 +27,11 @@ import app.accentcoach.core.Pause
 import app.accentcoach.core.Phonemes
 import app.accentcoach.core.Said
 import app.accentcoach.core.StressNote
+import app.accentcoach.core.TalkTurn
+import app.accentcoach.core.Talks
 import com.github.takahirom.roborazzi.captureScreenRoboImage
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.After
 import org.junit.Before
@@ -69,6 +73,8 @@ class ScreensTest {
             """{"days":{"${today.minusDays(3)}":5,"${today.minusDays(2)}":7,"${today.minusDays(1)}":5,"$today":2},"drills":{"th":8,"r":4},""" +
                 """"sounds":{"θ":["O","W:s","W:s","W:s","O","W:s","M","W:s","O","W:s"],"ɹ":["O","O","O","O","O","W:r"],"ɪ":["O","O","C:i","O","O","C:i","O"]}}""",
         )
+        // Most of these screens are of the app coaching the accent too; the ones about clear speech alone turn it off.
+        coachAccent(true)
         words.writeText(
             """[{"text":"undisablable","heard":true,"words":[{"text":"undisablable","phonemes":["ʌ","n","d","ɪ","s","eɪ","b","l","ə","b","ə","l"]}]},""" +
                 """{"text":"squirrel","heard":false,"best":62,"words":[{"text":"squirrel","phonemes":["s","k","w","ɜː","l"]}]}]""",
@@ -83,6 +89,10 @@ class ScreensTest {
     @After
     fun tearDown() {
         ViewModelProvider.AndroidViewModelFactory::class.java.getDeclaredField("_instance").apply { isAccessible = true }.set(null, null)
+    }
+
+    private fun coachAccent(on: Boolean) {
+        context.getSharedPreferences("settings", Context.MODE_PRIVATE).edit().putBoolean("accent", on).commit()
     }
 
     @Test
@@ -103,8 +113,8 @@ class ScreensTest {
             compose.onNodeWithText("The sound that has been coming out worst: native 3 times in the last 10, and you often say /s/.").assertIsDisplayed()
             compose.onNodeWithText("Tell it apart by ear").assertIsDisplayed()
             compose.onNodeWithText("Say it: the drill").assertIsDisplayed()
-            // The word of the learner's own that has never been tried.
-            compose.onNodeWithText("Your word: undisablable").assertIsDisplayed()
+            // Every session ends on talking without a script.
+            compose.onNodeWithText("Talk without a script").assertIsDisplayed()
             assertEquals(2, vm.session!!.steps.count { it.startsWith("s:") })
             compose.onNodeWithText("Start the session").assertIsDisplayed()
 
@@ -141,6 +151,147 @@ class ScreensTest {
             vm.ready()
             compose.onNodeWithText("Today's session").assertIsDisplayed()
             compose.onNodeWithText("TH as in think").assertIsDisplayed()
+        }
+    }
+
+    @Test
+    fun theSessionCanBeMadeShortForADayWithNoTime() {
+        open("today-short") { vm ->
+            vm.ready()
+            compose.onNodeWithText("0 of 5 done").assertIsDisplayed()
+            compose.onNodeWithText("2 min").performClick()
+            // A short drill and one sentence, on the same sound.
+            compose.onNodeWithText("0 of 2 done").assertIsDisplayed()
+            compose.onNodeWithText("5 to say").assertIsDisplayed()
+            compose.onNodeWithText("TH as in think").assertIsDisplayed()
+            assertTrue("the length is kept", progress.readText().contains("\"minutes\":2"))
+
+            compose.onNodeWithText("Say it: the drill").performClick()
+            compose.onNodeWithText("1 of 5").assertIsDisplayed()
+            compose.onNodeWithContentDescription("Back").performClick()
+            compose.onNodeWithContentDescription("Back").performClick()
+            compose.onNodeWithText("12 min").performClick()
+            // The long one ends on a passage to read.
+            compose.onNodeWithText("0 of 7 done").assertIsDisplayed()
+            compose.onNodeWithText("Your word: undisablable").assertIsDisplayed()
+        }
+    }
+
+    @Test
+    @Config(qualifiers = "en-rUS-w411dp-h1500dp-420dpi")
+    fun aResultLeadsWithHowClearItWasAndLeavesTheAccentAlone() {
+        coachAccent(false)
+        open("clarity-result-accent") { vm ->
+            vm.ready()
+            compose.onNodeWithText("Read").performClick()
+            // An "s" for the first TH, which is understood all the same, and the last sound of the sentence left out.
+            val native = Phonemes.normalize(vm.sentence.words.flatMap { it.phonemes })
+            val heard = native.dropLast(1).mapIndexed { i, p -> HeardPhoneme(if (i == 1) "s" else p, i * 80) }
+            vm.put("stage", Stage.Done(Assessor.assessTimed(vm.sentence, heard), Detail(heard)))
+            compose.waitForIdle()
+            compose.onNodeWithText("94%").assertIsDisplayed()
+            compose.onNodeWithText("mostly clear").assertIsDisplayed()
+            compose.onNodeWithText("/m/ dropped").performScrollTo().assertIsDisplayed()
+            // Nothing is said of the TH, nor of how native it sounded.
+            compose.onAllNodesWithText("/θ/").assertCountEquals(0)
+            compose.onAllNodesWithText("% native", substring = true).assertCountEquals(0)
+            captureScreenRoboImage("build/screens/clarity-result.png")
+
+            // With accent notes on, the same result says both.
+            compose.onNode(isToggleable()).performScrollTo().performClick()
+            compose.onNodeWithText("88% native").assertIsDisplayed()
+            compose.onNodeWithText("/θ/").performScrollTo().assertIsDisplayed()
+            assertTrue(vm.settings.accent)
+        }
+    }
+
+    @Test
+    @Config(qualifiers = "en-rUS-w411dp-h1500dp-420dpi")
+    fun progressShowsTheWeeksAndHowTheAppCoaches() {
+        val today = LocalDate.now()
+        progress.writeText(
+            """{"days":{"${today.minusDays(3)}":5,"${today.minusDays(2)}":7,"${today.minusDays(1)}":5,"$today":2},"drills":{"th":8},""" +
+                """"scores":{"${today.minusDays(8)}":[2,150,120],"$today":[1,90,70]}}""",
+        )
+        shadowOf(context as android.app.Application).grantPermissions(android.Manifest.permission.POST_NOTIFICATIONS)
+        open("progress") { vm ->
+            vm.ready()
+            compose.onNodeWithText("Progress").performClick()
+            compose.onNodeWithText("3 days in a row").assertIsDisplayed()
+            compose.onNodeWithContentDescription("Clarity by week, oldest first: nothing, nothing, nothing, nothing, nothing, nothing, 75%, 90%").assertIsDisplayed()
+
+            compose.onNodeWithText("2 min").performScrollTo().performClick()
+            assertEquals(2, vm.session!!.minutes)
+            assertEquals(2, vm.session!!.steps.size)
+
+            // A reminder is asked of Android for the time picked, and taken away again with Off.
+            val alarms = shadowOf(context.getSystemService(android.app.AlarmManager::class.java))
+            compose.onNodeWithText("19:00").performScrollTo().performClick()
+            assertEquals(19 * 60, vm.settings.reminder)
+            assertEquals(1, alarms.scheduledAlarms.size)
+            compose.onNodeWithText("Off").performClick()
+            assertTrue(alarms.scheduledAlarms.isEmpty())
+            compose.onNodeWithText("19:00").performClick()
+        }
+    }
+
+    @Test
+    fun talkAsksAndKeepsAskingWithNoPartnerBehindIt() {
+        open("talk-turn") { vm ->
+            vm.ready()
+            compose.onNodeWithText("Talk").performClick()
+            compose.onNodeWithText("Talking by yourself").assertIsDisplayed()
+            compose.onNodeWithText("Pick a setting").assertIsDisplayed()
+            captureScreenRoboImage("build/screens/talk.png")
+
+            compose.onNodeWithText("Your day").performClick()
+            compose.onNodeWithText("How has your day been so far?").assertIsDisplayed()
+            compose.onNodeWithText("Tap and answer in your own words").assertIsDisplayed()
+            // The conversation takes the whole screen.
+            compose.onAllNodesWithText("Read").assertCountEquals(0)
+
+            // After an answer of twelve syllables in three seconds, the next question is a general one.
+            val run = vm.talk!!
+            assertTrue(run.solo)
+            vm.put("talk", run.copy(turns = listOf(TalkTurn("", Talks.FOLLOW_UPS[0], flow = Flow(12, 3_000, emptyList())))))
+            compose.waitForIdle()
+            compose.onNodeWithText("Why is that?").assertIsDisplayed()
+            compose.onNodeWithText("4.0 syllables a second, with no stops.").assertIsDisplayed()
+
+            compose.onNodeWithText("Finish and see how it went").performClick()
+            compose.onNodeWithText("3 seconds").assertIsDisplayed()
+            compose.onNodeWithText("For next time").assertIsDisplayed()
+            compose.onNodeWithText("Talk again").assertIsDisplayed()
+        }
+    }
+
+    @Test
+    @Config(qualifiers = "en-rUS-w411dp-h1400dp-420dpi")
+    fun afterAConversationWithAPartnerItSaysWhatToWorkOn() {
+        context.getSharedPreferences("settings", Context.MODE_PRIVATE).edit().putString("gemini", "a-key").commit()
+        open("talk-debrief") { vm ->
+            vm.ready()
+            compose.onNodeWithText("Talk").performClick()
+            compose.onNodeWithText("Talking with a partner").assertIsDisplayed()
+            compose.onNodeWithText("Explaining your work").performClick()
+            assertFalse(vm.talk!!.solo)
+            val turns = listOf(
+                TalkTurn("Um, I work, um, in a bank.", "What do you do there?", listOf("um", "um", "uh"), flow = Flow(70, 20_000, listOf(Pause(900, 500, null))), slurred = listOf("thoroughly")),
+                TalkTurn("I, like, check the accounts thoroughly.", "Is it busy?", listOf("like", "um"), "I check the accounts carefully.", flow = Flow(80, 20_000, emptyList()), slurred = listOf("thoroughly")),
+            )
+            vm.put("talk", vm.talk!!.copy(turns = turns, finished = true))
+            compose.waitForIdle()
+            compose.onNodeWithText("40 seconds").assertIsDisplayed()
+            compose.onNodeWithText("of speaking, over 2 answers.").assertIsDisplayed()
+            compose.onNodeWithText("fillers: um ×3, uh ×1, like ×1.").assertIsDisplayed()
+            compose.onNodeWithText("Fillers: 5 of them, mostly \"um\".", substring = true).assertIsDisplayed()
+            compose.onNodeWithText("I check the accounts carefully.").performScrollTo().assertIsDisplayed()
+
+            // A word that was hard to make out goes into My words with a tap.
+            compose.onNodeWithText("thoroughly").performScrollTo().assertIsDisplayed()
+            compose.onNodeWithText("Add to My words").performClick()
+            until { vm.words.size == 3 }
+            compose.onNodeWithText("In My words").assertIsDisplayed()
         }
     }
 
@@ -222,6 +373,7 @@ class ScreensTest {
     fun aLongWordIsBuiltUpFromItsEnd() {
         open("build-up-next") { vm ->
             vm.ready()
+            compose.onNodeWithText("Read").performClick()
             compose.onNodeWithText("My words").performClick()
             compose.onNodeWithText("undisablable").performClick()
             compose.onNodeWithText("Build it up from the end").performClick()
@@ -254,14 +406,18 @@ class ScreensTest {
         open("sentences") { vm ->
             vm.ready()
             compose.onNodeWithText("Read").performClick()
-            compose.onNodeWithContentDescription("Streak: 3 days in a row, 2 of 5 recordings today").performClick()
-            compose.onNodeWithText("3 days in a row").assertIsDisplayed()
-            compose.onNodeWithText("3 more today to keep it going.").assertIsDisplayed()
-            compose.onNodeWithContentDescription("2 of 5 recordings today").assertIsDisplayed()
             // The page's name at the top, and its place in the bar at the bottom.
             compose.onAllNodesWithText("Read").assertCountEquals(2)
             compose.onNodeWithText("I think there are three of them.").performScrollTo().assertIsDisplayed()
             compose.onNodeWithText("Tap and read the sentence aloud").assertIsDisplayed()
+            captureScreenRoboImage("build/screens/read.png")
+
+            // The streak is a chip on every page; tapping it goes to Progress, where the week is.
+            compose.onNodeWithContentDescription("Streak: 3 days in a row, 2 of 5 recordings today").performClick()
+            compose.onNodeWithText("3 days in a row").assertIsDisplayed()
+            compose.onNodeWithText("3 more today to keep it going.").assertIsDisplayed()
+            compose.onNodeWithContentDescription("2 of 5 recordings today").assertIsDisplayed()
+            compose.onNodeWithText("3 of 6 days this week. One day off a week doesn't end the run.").assertIsDisplayed()
         }
     }
 
@@ -298,6 +454,7 @@ class ScreensTest {
             compose.onNodeWithText("right or light").performScrollTo().assertIsDisplayed()
             // The bar at the bottom gives way to the lesson's own way back.
             compose.onAllNodesWithText("Read").assertCountEquals(0)
+            compose.onNodeWithText("Hands-free drill").performScrollTo().assertIsDisplayed()
             compose.onNodeWithText("Best so far: 4 of 9.").performScrollTo().assertIsDisplayed()
             captureScreenRoboImage("build/screens/lesson.png")
 
@@ -394,6 +551,7 @@ class ScreensTest {
     fun aWordIsAddedWithItsSoundsFromTheDictionary() {
         open("words") { vm ->
             vm.ready()
+            compose.onNodeWithText("Read").performClick()
             compose.onNodeWithText("My words").performClick()
             compose.onNodeWithText("2 words").assertIsDisplayed()
             compose.onNodeWithText("/skwɜːl/").assertIsDisplayed()
@@ -424,6 +582,7 @@ class ScreensTest {
     fun aWordNotInTheDictionaryNeedsTheSpeechModelToWorkItOut() {
         open("words-not-added") { vm ->
             vm.ready()
+            compose.onNodeWithText("Read").performClick()
             compose.onNodeWithText("My words").performClick()
             compose.onNodeWithText("A word or short phrase").performTextInput("unfoobarable")
             compose.onNodeWithText("Add").performClick()
@@ -438,6 +597,7 @@ class ScreensTest {
     fun aWordOfOnesOwnIsPractisedLikeASentence() {
         open("words-after-practice") { vm ->
             vm.ready()
+            compose.onNodeWithText("Read").performClick()
             compose.onNodeWithText("My words").performClick()
             compose.onNodeWithText("undisablable").performClick()
             compose.onNodeWithText("My word").assertIsDisplayed()

@@ -75,6 +75,12 @@ fun StreakCard(streak: Streak) {
                 Text(title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
                 Text(note, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Week(streak)
+                Text(
+                    "${streak.weekDone} of ${Streak.WEEK} days this week. " +
+                        (streak.dayOff?.let { "The week's day off was ${it.dayOfWeek.getDisplayName(TextStyle.FULL, Locale.US)}." } ?: "One day off a week doesn't end the run."),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
             }
         }
     }

@@ -34,15 +34,22 @@ object Fluency {
 
     /** Null when too little was heard to tell. */
     fun of(assessment: Assessment, loud: Loudness): Flow? {
-        val syllables = assessment.heard.count(Syllables::isNucleus)
+        // When each word's last sound was heard, to say which word a silence came after.
+        val ends = assessment.words.mapNotNull { w -> w.phonemes.mapNotNull { it.timeMs }.maxOrNull()?.let { it to w.word.text } }
+        return measure(assessment.heard.count(Syllables::isNucleus), ends, loud)
+    }
+
+    /** As [of], for speech with no script to hold it against: every stop of its own counts as a pause. */
+    fun free(heard: List<HeardPhoneme>, loud: Loudness): Flow? =
+        measure(Phonemes.normalize(heard.map { it.symbol }).count(Syllables::isNucleus), emptyList(), loud)
+
+    private fun measure(syllables: Int, ends: List<Pair<Int, String>>, loud: Loudness): Flow? {
         if (syllables < FEWEST) return null
         val floor = loud.peak - QUIET_DB
         val first = loud.db.indexOfFirst { it > floor }
         val last = loud.db.indexOfLast { it > floor }
         if (first < 0 || last <= first) return null
 
-        // When each word's last sound was heard, to say which word a silence came after.
-        val ends = assessment.words.mapNotNull { w -> w.phonemes.mapNotNull { it.timeMs }.maxOrNull()?.let { it to w.word.text } }
         val pauses = mutableListOf<Pause>()
         var silent = 0
         var quietFrom = -1

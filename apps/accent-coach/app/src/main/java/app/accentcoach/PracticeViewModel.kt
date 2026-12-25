@@ -1,22 +1,33 @@
 package app.accentcoach
 
+import android.Manifest
 import android.app.Application
+import android.content.pm.PackageManager
 import android.speech.tts.TextToSpeech
 import android.speech.tts.UtteranceProgressListener
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.core.content.ContextCompat
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.work.WorkInfo
 import androidx.work.WorkManager
 import app.accentcoach.core.Assessment
 import app.accentcoach.core.Assessor
+import app.accentcoach.core.Clarity
+import app.accentcoach.core.Inflect
+import app.accentcoach.core.Scene
+import app.accentcoach.core.Slip
+import app.accentcoach.core.TalkTurn
+import app.accentcoach.core.Talks
 import app.accentcoach.core.BuildUp
 import app.accentcoach.core.DrillItem
 import app.accentcoach.core.DrillResult
+import app.accentcoach.core.DayScore
 import app.accentcoach.core.Drills
+import app.accentcoach.core.EndPointer
 import app.accentcoach.core.Flow
 import app.accentcoach.core.Fluency
 import app.accentcoach.core.HeardPhoneme
@@ -33,16 +44,20 @@ import app.accentcoach.core.Report
 import app.accentcoach.core.Said
 import app.accentcoach.core.Sentence
 import app.accentcoach.core.Session
+import app.accentcoach.core.Sessions
 import app.accentcoach.core.SoundReport
 import app.accentcoach.core.Streak
 import app.accentcoach.core.Stress
 import app.accentcoach.core.StressNote
 import app.accentcoach.core.Word
 import app.accentcoach.data.Dictionary
+import app.accentcoach.data.Gemini
 import app.accentcoach.data.Progress
 import app.accentcoach.data.References
 import app.accentcoach.data.SentenceBank
+import app.accentcoach.data.Settings
 import app.accentcoach.data.Wordbook
+import app.accentcoach.remind.Reminder
 import app.accentcoach.speech.ModelDownloadWorker
 import app.accentcoach.speech.ModelStore
 import app.accentcoach.speech.PhonemeRecognizer
@@ -60,6 +75,8 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import java.io.File
+import java.io.IOException
+import java.time.LocalDate
 import java.util.Locale
 import java.util.concurrent.ConcurrentHashMap
 
@@ -86,7 +103,18 @@ sealed interface Stage {
 data class Detail(val raw: List<HeardPhoneme> = emptyList(), val stress: List<StressNote> = emptyList(), val flow: Flow? = null)
 
 /** The parts of the app: the day's session, reading sentences, the lessons on sounds, and the learner's own words. */
-enum class Page { TODAY, SENTENCES, SOUNDS, WORDS }
+enum class Page { TODAY, SENTENCES, SOUNDS, WORDS, PROGRESS, TALK }
+
+/**
+ * A conversation under way: its setting and its turns so far. [solo] is one with no
+ * partner behind it: the questions are general ones and only the flow is measured.
+ * [error] is why the partner couldn't answer the last recording.
+ */
+data class TalkRun(val scene: Scene, val solo: Boolean, val turns: List<TalkTurn> = emptyList(), val finished: Boolean = false, val error: String? = null) {
+    /** What the partner said last, which is what is to be answered. */
+    val line: String get() = turns.lastOrNull()?.reply ?: scene.opener
+    val spoken: Int get() = turns.count { it.spoke }
+}
 
 /**
  * One of the learner's words being built up from its end: [steps] are where each piece
@@ -111,10 +139,19 @@ data class BuildRun(
  * A lesson's drill under way: which of its items is [at] hand, and how each one went the
  * last time it was said. It is finished once [at] is past the last item.
  */
-data class DrillRun(val lesson: Lesson, val at: Int = 0, val results: Map<Int, DrillResult> = emptyMap()) {
-    val item: DrillItem? get() = lesson.items.getOrNull(at)
+data class DrillRun(
+    val lesson: Lesson,
+    val at: Int = 0,
+    val results: Map<Int, DrillResult> = emptyMap(),
+    /** What the drill asks for: all of the lesson's items, or the first few of them in a short session. */
+    val items: List<DrillItem> = lesson.items,
+) {
+    val item: DrillItem? get() = items.getOrNull(at)
     val result: DrillResult? get() = results[at]
-    val finished: Boolean get() = at >= lesson.items.size
+    val finished: Boolean get() = at >= items.size
+
+    /** Whether this is the lesson's whole drill, whose result counts towards learning it. */
+    val whole: Boolean get() = items.size == lesson.items.size
     val native: Int get() = results.values.count { it.said == Said.NATIVE }
 }
 
@@ -126,8 +163,10 @@ class PracticeViewModel(app: Application) : AndroidViewModel(app) {
     val focuses: List<String> = sentences.map { it.focus }.distinct()
     val lessons: List<Lesson> = SentenceBank.lessons(app)
     private val progress = Progress(File(app.filesDir, "progress.json"))
+    val settings = Settings(app)
     private val wordbook = Wordbook(File(app.filesDir, "words.json"))
-    private val references = References(Dictionary { app.assets.open("dictionary.txt") }, ::hearFromVoice)
+    private val dictionary = Dictionary { app.assets.open("dictionary.txt") }
+    private val references = References(dictionary, ::hearFromVoice)
 
     var model by mutableStateOf<ModelState>(if (store.isReady) ModelState.Loading else ModelState.Missing)
         private set
@@ -143,6 +182,11 @@ class PracticeViewModel(app: Application) : AndroidViewModel(app) {
     /** The open lesson's listening round, once it has been started. */
     var listening by mutableStateOf<ListenRun?>(null)
         private set
+    /** The conversation on the Talk page, once one has been started. */
+    var talk by mutableStateOf<TalkRun?>(null)
+        private set
+    /** The partner's models that answer with the key in use, the one that answered last first. */
+    private var talkModels: List<String>? = null
     /** The open word being built up from its end, once that has been started. */
     var build by mutableStateOf<BuildRun?>(null)
         private set
@@ -180,6 +224,9 @@ class PracticeViewModel(app: Application) : AndroidViewModel(app) {
     /** Words the voice is saying into a file, by utterance, each waiting to hear how it went. */
     private val voicing = ConcurrentHashMap<String, CompletableDeferred<Boolean>>()
     private var voiced = 0
+    /** The utterance that is saying a hands-free drill's item, after which listening starts. */
+    @Volatile private var prompting: String? = null
+    private var prompts = 0
 
     val visible: List<Sentence> get() = focus?.let { f -> sentences.filter { it.focus == f } } ?: sentences
     val sentence: Sentence get() = visible[index.coerceIn(0, visible.lastIndex)]
@@ -194,7 +241,10 @@ class PracticeViewModel(app: Application) : AndroidViewModel(app) {
     val sessionLesson: Lesson? get() = session?.let { s -> lessons.firstOrNull { it.id == s.lesson } }
 
     /** How each sound has been coming out, the ones going worst first. */
-    val sounds: List<SoundReport> get() = practice.report()
+    val sounds: List<SoundReport> get() = practice.report(settings.accent)
+
+    /** The average clarity of each of the last eight weeks, oldest first. */
+    val weekly: List<DayScore?> get() = progress.weekly
 
     /** The lesson to go to for [sound], if there is one. */
     fun lessonFor(sound: String): Lesson? = lessons.firstOrNull { it.single && it.teaches(sound) } ?: lessons.firstOrNull { it.teaches(sound) }
@@ -214,6 +264,8 @@ class PracticeViewModel(app: Application) : AndroidViewModel(app) {
 
     init {
         plan()
+        // An update or a restart clears the reminder, so it is set again each time the app opens.
+        Reminder.schedule(app, settings.reminder)
         if (store.isReady) loadModel() else watchDownload()
         tts = TextToSpeech(app) { status ->
             ttsReady = status == TextToSpeech.SUCCESS
@@ -223,6 +275,7 @@ class PracticeViewModel(app: Application) : AndroidViewModel(app) {
             override fun onStart(utteranceId: String?) = Unit
             override fun onDone(utteranceId: String?) {
                 voicing.remove(utteranceId)?.complete(true)
+                prompted(utteranceId)
             }
             @Deprecated("Deprecated in Java")
             override fun onError(utteranceId: String?) {
@@ -303,6 +356,7 @@ class PracticeViewModel(app: Application) : AndroidViewModel(app) {
         drill = null
         listening = null
         build = null
+        talk = null
         opened = null
         addError = null
         if (p == Page.TODAY) plan()
@@ -311,7 +365,20 @@ class PracticeViewModel(app: Application) : AndroidViewModel(app) {
 
     /** Plans the day's session if today hasn't got one yet. The passages are too long to be a step of it. */
     private fun plan() {
-        progress.session(lessons, sentences.filter { it.focus != PASSAGES }, wordbook.words)
+        val (passages, plain) = sentences.partition { it.focus == PASSAGES }
+        progress.session(lessons, plain, wordbook.words, settings.minutes, settings.accent, passages)
+    }
+
+    /** Makes the day's session [minutes] long. What was done of it stays done. */
+    fun size(minutes: Int) {
+        settings.minutes(minutes)
+        plan()
+    }
+
+    /** Sets the daily reminder for [minuteOfDay] minutes after midnight, or takes it away for [Settings.OFF]. */
+    fun remindAt(minuteOfDay: Int) {
+        settings.reminder(minuteOfDay)
+        Reminder.schedule(getApplication(), minuteOfDay)
     }
 
     /** Goes to [step] of the day's session; the way back from it leads to the session again. */
@@ -327,12 +394,17 @@ class PracticeViewModel(app: Application) : AndroidViewModel(app) {
             step == Session.DRILL -> {
                 show(Page.SOUNDS)
                 lesson = l
-                startDrill()
+                startDrill(short = s.shortDrill)
             }
             step == Session.WORD -> {
                 val mine = words.firstOrNull { it.text == s.word } ?: return
                 show(Page.WORDS)
                 open(mine)
+            }
+            step == Session.TALK -> {
+                show(Page.TALK)
+                // A different setting each day.
+                startTalk(Talks.SCENES[(LocalDate.now().toEpochDay() % Talks.SCENES.size).toInt()])
             }
             else -> {
                 val at = sentences.indexOfFirst { Session.sentence(it.id) == step }
@@ -343,6 +415,112 @@ class PracticeViewModel(app: Application) : AndroidViewModel(app) {
             }
         }
         guided = true
+    }
+
+    /**
+     * Starts a conversation in [scene]: the partner's first line is said, and then the app
+     * listens. With a Gemini key the partner answers what is said; without one the
+     * questions are general ones.
+     */
+    fun startTalk(scene: Scene) {
+        talk = TalkRun(scene, solo = settings.geminiKey.isBlank())
+        reset()
+        sayThenListen(scene.opener)
+    }
+
+    /** Ends the conversation and shows what it showed. With enough said, it is the day's talk. */
+    fun finishTalk() {
+        val run = talk ?: return
+        if (run.spoken >= Talks.ENOUGH) progress.did(Session.TALK)
+        talk = run.copy(finished = true)
+        reset()
+    }
+
+    /** Says the partner's line again. */
+    fun sayLine() {
+        listen(slow = false, text = talk?.line ?: return)
+    }
+
+    /** Says [text] as the partner and, where the microphone is already allowed, listens once it has been said. */
+    private fun sayThenListen(text: String) {
+        val t = tts?.takeIf { ttsReady } ?: return
+        val id = "prompt-${prompts++}"
+        prompting = id.takeIf { micAllowed() }
+        t.setSpeechRate(0.95f)
+        t.speak(text, TextToSpeech.QUEUE_FLUSH, null, id)
+    }
+
+    /** One turn of a conversation: what was just recorded is measured here and, with a partner, answered by it. */
+    private suspend fun talkTurn(run: TalkRun, rec: PhonemeRecognizer, audio: FloatArray) {
+        try {
+            val spoken = trimSilence(audio)
+            val heard = withContext(Dispatchers.Default) { rec.recognizeLong(spoken) }
+            live = heard.map { it.symbol }
+            val flow = withContext(Dispatchers.Default) { Fluency.free(heard, Loudness.of(spoken, SAMPLE_RATE)) }
+            val turn = when {
+                heard.isEmpty() -> TalkTurn("", "I didn't hear anything. Could you say that again?", spoke = false)
+                run.solo -> TalkTurn("", Talks.FOLLOW_UPS[run.spoken % Talks.FOLLOW_UPS.size], flow = flow)
+                else -> {
+                    val answer = withContext(Dispatchers.IO) { ask(run, Wav.write(spoken)) }
+                    val slurred = withContext(Dispatchers.IO) { slurred(answer.said, heard) }
+                    TalkTurn(answer.said, answer.reply, answer.fillers, answer.better, answer.unclear, flow, slurred, spoke = answer.said.isNotBlank())
+                }
+            }
+            talk = run.copy(turns = run.turns + turn, error = null)
+            if (turn.spoke) progress.recorded()
+            stage = Stage.Idle
+            sayThenListen(turn.reply)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            talk = run.copy(
+                error = when {
+                    e is Gemini.Refused && e.why == Gemini.Why.KEY -> "Google didn't accept the key. Check it on the Progress page."
+                    e is Gemini.Refused && e.why == Gemini.Why.QUOTA -> "The key's free allowance is used up for now. Try again later."
+                    e is Gemini.Refused -> "The partner couldn't answer: ${e.said}"
+                    else -> "No answer from Google. Check the connection and say it again."
+                },
+            )
+            stage = Stage.Idle
+        }
+    }
+
+    /** Asks the partner what it made of [wav], trying the key's models in turn until one answers. */
+    private fun ask(run: TalkRun, wav: ByteArray): Gemini.Heard {
+        val key = settings.geminiKey
+        val models = talkModels ?: Gemini.models(key).also { talkModels = it }
+        val before = listOf(Gemini.Line(true, run.scene.opener)) +
+            run.turns.filter { it.spoke }.flatMap { listOf(Gemini.Line(false, it.said), Gemini.Line(true, it.reply)) }
+        var last: Gemini.Refused? = null
+        for (model in models) {
+            try {
+                return Gemini.turn(key, model, Talks.system(run.scene), before, wav).also { talkModels = listOf(model) + (models - model) }
+            } catch (e: Gemini.Refused) {
+                // A key that isn't accepted is the same for every model; anything else may be this model's alone.
+                if (e.why == Gemini.Why.KEY) throw e
+                last = e
+            }
+        }
+        throw last ?: IOException("no model answered")
+    }
+
+    /**
+     * The words of what was [said] whose sounds weren't all there in what the phone
+     * itself [heard]: each word's native sounds, from the dictionary, are held against
+     * the recording. Nothing is said when too few of the words are known to line them up.
+     */
+    private fun slurred(said: String, heard: List<HeardPhoneme>): List<String> {
+        val words = Talks.words(said)
+        if (words.isEmpty()) return emptyList()
+        val stems = words.associateWith(Inflect::stems)
+        val known = dictionary.lookup(words.toSet() + stems.values.flatten().map { it.first })
+        val found = words.mapNotNull { w ->
+            known[w]?.copy(text = w) ?: stems.getValue(w).firstNotNullOfOrNull { (stem, ending) -> known[stem]?.let { Word(w, Inflect.add(it.phonemes, ending)) } }
+        }
+        if (found.size * 10 < words.size * 7) return emptyList()
+        return Assessor.assessTimed(Sentence("talk", "Talk", said, found), heard).words
+            .filter { w -> w.phonemes.count { Clarity.slip(it) == Slip.CLARITY } >= 2 }
+            .map { it.word.text }.distinct()
     }
 
     /** Opens the lesson of the day's session to read. */
@@ -515,11 +693,45 @@ class PracticeViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     /** Starts the open lesson's drill, from its first item. */
-    fun startDrill() {
-        drill = DrillRun(lesson ?: return)
+    fun startDrill(short: Boolean = false) {
+        val l = lesson ?: return
+        drill = DrillRun(l, items = if (short) l.items.take(Sessions.SHORT_DRILL) else l.items)
         listening = null
         reset()
+        prompt()
     }
+
+    /**
+     * In a hands-free drill: says the item at hand, then listens for it by itself. Not
+     * without the microphone already allowed, since only the screen can ask for it.
+     */
+    private fun prompt() {
+        val run = drill ?: return
+        val item = run.item ?: return
+        if (!settings.handsFree || recognizer == null || !micAllowed()) return
+        val t = tts
+        if (t == null || !ttsReady) {
+            startRecording()
+            return
+        }
+        val id = "prompt-${prompts++}"
+        prompting = id
+        t.setSpeechRate(0.95f)
+        t.speak(Drills.sentence(run.lesson, item).text, TextToSpeech.QUEUE_FLUSH, null, id)
+    }
+
+    /** The voice has finished saying [utterance]: if it is the drill's item at hand, listening starts. */
+    private fun prompted(utterance: String?) {
+        if (utterance == null || utterance != prompting) return
+        viewModelScope.launch {
+            // Long enough for the speaker to fall quiet, so that the voice isn't heard as the learner's.
+            delay(150)
+            if (prompting == utterance && stage == Stage.Idle && (drill?.item != null || talk?.finished == false)) startRecording()
+        }
+    }
+
+    private fun micAllowed() =
+        ContextCompat.checkSelfPermission(getApplication(), Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
 
     /** Opens [l] on the Sounds page, from anywhere. */
     fun openLesson(l: Lesson) {
@@ -532,14 +744,19 @@ class PracticeViewModel(app: Application) : AndroidViewModel(app) {
         val run = drill ?: return
         if (run.finished) return
         val next = run.copy(at = run.at + 1)
-        if (next.finished) progress.drilled(run.lesson.id, run.native)
+        // Only the whole drill says whether the lesson is learned; a short one is a step of the day's session all the same.
+        if (next.finished) {
+            if (run.whole) progress.drilled(run.lesson.id, run.native) else if (session?.lesson == run.lesson.id) progress.did(Session.DRILL)
+        }
         drill = next
         reset()
+        prompt()
     }
 
     /** Steps back from a drill to its lesson, or from a lesson or a word to its list; false when there is nowhere to step back to. */
     fun back(): Boolean {
         when {
+            talk != null && !guided -> talk = null
             build != null -> build = null
             listening != null -> listening = null
             drill != null -> drill = null
@@ -564,6 +781,7 @@ class PracticeViewModel(app: Application) : AndroidViewModel(app) {
         live = emptyList()
         lastRecording = FloatArray(0)
         error = null
+        prompting = null
     }
 
     /** Says [text], by default what is to be said next, with the phone's American English voice. */
@@ -573,6 +791,7 @@ class PracticeViewModel(app: Application) : AndroidViewModel(app) {
             error = "No American English voice is installed. Add one in Settings → Text-to-speech."
             return
         }
+        prompting = null
         t.setSpeechRate(if (slow) 0.6f else 0.95f)
         t.speak(text, TextToSpeech.QUEUE_FLUSH, null, "listen")
     }
@@ -585,8 +804,8 @@ class PracticeViewModel(app: Application) : AndroidViewModel(app) {
         live = emptyList()
         try {
             // A passage takes far longer to read than a sentence.
-            val seconds = if (build == null && drill == null && word == null && sentence.focus == PASSAGES) PASSAGE_SECONDS else SECONDS
-            recorder.start(seconds, onLimit = { viewModelScope.launch { stopRecording() } })
+            val passage = build == null && drill == null && word == null && sentence.focus == PASSAGES
+            recorder.start(if (passage || talk != null) PASSAGE_SECONDS else SECONDS, onLimit = { viewModelScope.launch { stopRecording() } })
         } catch (e: Exception) {
             error = e.message
             return
@@ -598,8 +817,20 @@ class PracticeViewModel(app: Application) : AndroidViewModel(app) {
         // recording only the last stretch is heard again, to keep up with the voice.
         liveJob = viewModelScope.launch {
             launch {
+                // The recording stops by itself once the voice has fallen quiet: soon after a word, later
+                // after a sentence, where a breath in the middle is not the end. A passage is stopped by hand.
+                val end = when {
+                    // In talk a stop to think is part of it, so it waits longer before taking the turn as over.
+                    talk != null -> EndPointer(TALK_QUIET_MS)
+                    build == null && drill == null && word == null -> if (sentence.focus == PASSAGES) null else EndPointer(SENTENCE_QUIET_MS)
+                    else -> EndPointer(WORD_QUIET_MS)
+                }
                 while (isActive && recorder.isRecording) {
                     level = recorder.level
+                    if (end?.heard(level) == true) {
+                        stopRecording()
+                        break
+                    }
                     delay(50)
                 }
             }
@@ -623,6 +854,11 @@ class PracticeViewModel(app: Application) : AndroidViewModel(app) {
         lastRecording = audio
         val rec = recognizer ?: return
         stage = Stage.Analysing
+        val conversation = talk
+        if (conversation != null && !conversation.finished) {
+            analysis = viewModelScope.launch { talkTurn(conversation, rec, audio) }
+            return
+        }
         val target = saying
         val run = drill
         val item = run?.item
@@ -650,8 +886,12 @@ class PracticeViewModel(app: Application) : AndroidViewModel(app) {
                     if (it.heard.isNotEmpty()) wordbook.scored(mine.text, it.score)
                     // Sounds worked out from the phone's voice aren't sure enough to keep a record by.
                     if (!mine.heard) sounds = it.words.flatMap { w -> w.phonemes }
+                    if (!mine.heard && it.heard.isNotEmpty()) progress.scored(it.clarity, it.score)
                 }
-                else -> Assessor.assessTimed(target, heard).also { sounds = it.words.flatMap { w -> w.phonemes } }
+                else -> Assessor.assessTimed(target, heard).also {
+                    sounds = it.words.flatMap { w -> w.phonemes }
+                    if (it.heard.isNotEmpty()) progress.scored(it.clarity, it.score)
+                }
             }
             val loud = withContext(Dispatchers.Default) { Loudness.of(spoken, SAMPLE_RATE) }
             // Stress is only weighed against a reference that carries it: not a piece of a word, nor one heard from the phone's voice.
@@ -665,6 +905,11 @@ class PracticeViewModel(app: Application) : AndroidViewModel(app) {
                     mine != null -> if (mine.text == session?.word) progress.did(Session.WORD)
                     else -> progress.did(Session.sentence(target.id))
                 }
+            }
+            // Hands-free, a word that came out native needs no looking at: on to the next.
+            if (settings.handsFree && run != null && drill?.result?.said == Said.NATIVE && micAllowed()) {
+                delay(ADVANCE_MS)
+                nextItem()
             }
         }
     }
@@ -685,7 +930,10 @@ class PracticeViewModel(app: Application) : AndroidViewModel(app) {
 
     fun playMine() = Playback.play(lastRecording)
 
-    fun tryAgain() = reset()
+    fun tryAgain() {
+        reset()
+        prompt()
+    }
 
     override fun onCleared() {
         if (recorder.isRecording) recorder.stop()
@@ -703,6 +951,14 @@ class PracticeViewModel(app: Application) : AndroidViewModel(app) {
         /** How long a recording may run, and how long one of a passage may. */
         const val SECONDS = 12
         const val PASSAGE_SECONDS = 45
+
+        /** How long the voice has to have been quiet for a word, and for a sentence, to be over. */
+        const val WORD_QUIET_MS = 900
+        const val SENTENCE_QUIET_MS = 1_600
+        const val TALK_QUIET_MS = 2_200
+
+        /** How long a native result stays up in a hands-free drill before the next word. */
+        const val ADVANCE_MS = 900L
 
         /** How much of a long recording is heard again while it is still being made: its last eight seconds. */
         const val LIVE_SAMPLES = 8 * SAMPLE_RATE

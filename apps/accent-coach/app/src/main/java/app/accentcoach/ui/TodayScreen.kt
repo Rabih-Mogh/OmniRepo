@@ -45,7 +45,9 @@ import app.accentcoach.PracticeViewModel
 import app.accentcoach.core.Lesson
 import app.accentcoach.core.Listening
 import app.accentcoach.core.Session
+import app.accentcoach.core.Sessions
 import app.accentcoach.core.SoundReport
+import app.accentcoach.core.Talks
 
 /** The Today page: the day's sound and its session, and how each sound has been coming out. */
 @Composable
@@ -75,6 +77,10 @@ private fun SessionBlock(vm: PracticeViewModel, session: Session, lesson: Lesson
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
+        }
+        // As long as there is time for today: the short one is enough to make the day count.
+        Box(Modifier.padding(vertical = 8.dp)) {
+            Segmented(Sessions.SIZES.map { it to "$it min" }, session.minutes, vm::size)
         }
         // The step to do next is the first one not yet done.
         val next = session.steps.firstOrNull { it !in session.done }
@@ -145,17 +151,21 @@ private fun why(vm: PracticeViewModel, session: Session, lesson: Lesson): String
     Session.Why.WEAK -> {
         val report = vm.sounds.firstOrNull { lesson.teaches(it.sound) }
         if (report == null) "A sound that has been giving you trouble."
-        else "The sound that has been coming out worst: native ${report.native} times in the last ${report.tries}" + slip(report).let { if (it.isEmpty()) "." else ", and $it." }
+        else "The sound that has been coming out worst: ${measure(vm)} ${report.good} times in the last ${report.tries}" + slip(report).let { if (it.isEmpty()) "." else ", and $it." }
     }
     Session.Why.NEXT -> "The next lesson you haven't learned yet."
     Session.Why.AGAIN -> "Every lesson is learned, so this one comes round again."
 }
 
+/** What a sound is counted by: how often it was native where the accent is worked on, how often it was clear otherwise. */
+private fun measure(vm: PracticeViewModel) = if (vm.settings.accent) "native" else "clear"
+
 /** A step's name and what it asks for. */
 private fun step(vm: PracticeViewModel, session: Session, lesson: Lesson, step: String): Pair<String, String> = when (step) {
     Session.LISTEN -> "Tell it apart by ear" to "${Listening.QUESTIONS} words"
-    Session.DRILL -> "Say it: the drill" to "${lesson.items.size} to say"
+    Session.DRILL -> "Say it: the drill" to "${if (session.shortDrill) Sessions.SHORT_DRILL else lesson.items.size} to say"
     Session.WORD -> "Your word: ${session.word}" to ""
+    Session.TALK -> "Talk without a script" to "${Talks.ENOUGH} answers"
     else -> (vm.sentences.firstOrNull { Session.sentence(it.id) == step }?.text ?: "A sentence") to ""
 }
 
@@ -177,7 +187,7 @@ private fun YourSounds(vm: PracticeViewModel) {
     }
     if (reports.isEmpty()) {
         Text(
-            "Once a sound has come up five times in what you record, it is listed here with how often it came out native and what you say instead. The session above is picked from the ones going worst.",
+            "Once a sound has come up five times in what you record, it is listed here with how often it came out well and what you say instead. The session above is picked from the ones going worst.",
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
@@ -198,7 +208,7 @@ private fun YourSounds(vm: PracticeViewModel) {
                 .heightIn(min = 44.dp)
                 .then(if (lesson != null) Modifier.clickable(onClick = open) else Modifier)
                 .clearAndSetSemantics {
-                    contentDescription = "${lesson?.title ?: report.sound}: native ${report.native} of the last ${report.tries}" +
+                    contentDescription = "${lesson?.title ?: report.sound}: ${measure(vm)} ${report.good} of the last ${report.tries}" +
                         slip(report).let { if (it.isEmpty() || !report.weak) "" else ", $it" }
                     if (lesson != null) {
                         role = Role.Button
@@ -212,7 +222,7 @@ private fun YourSounds(vm: PracticeViewModel) {
             Box(Modifier.weight(1f).height(8.dp).clip(RoundedCornerShape(4.dp)).background(MaterialTheme.colorScheme.surfaceContainerHighest)) {
                 Box(Modifier.fillMaxWidth(report.share.coerceIn(0.02f, 1f)).height(8.dp).clip(RoundedCornerShape(4.dp)).background(colour))
             }
-            Text("${report.native} of ${report.tries}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.width(56.dp))
+            Text("${report.good} of ${report.tries}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.width(56.dp))
         }
     }
     }

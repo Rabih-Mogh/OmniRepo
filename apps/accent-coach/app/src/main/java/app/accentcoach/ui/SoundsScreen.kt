@@ -279,6 +279,12 @@ private fun LessonPage(vm: PracticeViewModel, lesson: Lesson) {
         }
     }
 
+    Choice(
+        "Hands-free drill",
+        "Each word is said, then the app listens by itself and moves on when it came out right.",
+        vm.settings.handsFree, vm.settings::handsFree,
+    )
+
     val notes = listOfNotNull(
         vm.practice.listens[lesson.id]?.let { "Best by ear: $it of ${Listening.QUESTIONS}." },
         vm.practice.drills[lesson.id]?.let { if (vm.practice.learned(lesson)) "Learned. Best: $it of ${lesson.items.size}." else "Best so far: $it of ${lesson.items.size}." },
@@ -319,7 +325,7 @@ internal fun LessonBottom(vm: PracticeViewModel, lesson: Lesson) {
 @Composable
 private fun DrillStep(vm: PracticeViewModel, run: DrillRun) {
     val item = run.item ?: return
-    val count = run.lesson.items.size
+    val count = run.items.size
     BackRow(run.lesson.title, onBack = { vm.back() }, trailing = "${run.at + 1} of $count")
     LinearProgressIndicator(progress = { run.at / count.toFloat() }, modifier = Modifier.fillMaxWidth())
 
@@ -405,17 +411,21 @@ private fun StepResult(run: DrillRun, result: DrillResult) {
 /** The end of a drill: how many of its items were native, and whether that makes the lesson learned. */
 @Composable
 private fun DrillEnd(vm: PracticeViewModel, run: DrillRun) {
-    val count = run.lesson.items.size
+    val count = run.items.size
     val learned = Drills.learned(run.native, count)
     BackRow(run.lesson.title, onBack = { vm.back() })
     Text("${run.native} of $count native", style = MaterialTheme.typography.displaySmall, color = if (learned) MaterialTheme.colorScheme.primary else palette.close)
     Text(
-        if (learned) "That is three in four or better, so this lesson is learned."
-        else "Three in four makes the lesson learned. Read how the sound is made once more and have another go.",
+        when {
+            // A short drill is practice for the day; only the whole one says whether the lesson is learned.
+            !run.whole -> "A short drill for today. The lesson's whole drill, from its page, is the one that counts towards learning it."
+            learned -> "That is three in four or better, so this lesson is learned."
+            else -> "Three in four makes the lesson learned. Read how the sound is made once more and have another go."
+        },
         style = MaterialTheme.typography.bodyLarge,
     )
     Outlined {
-        run.lesson.items.forEachIndexed { i, item ->
+        run.items.forEachIndexed { i, item ->
             val said = run.results[i]?.said ?: Said.UNHEARD
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Dot(saidColor(said))

@@ -40,7 +40,8 @@ data class WordResult(val word: Word, val phonemes: List<PhonemeResult>) {
     val slightlyOff: Boolean get() = !needsWork && phonemes.any { it.verdict == Verdict.CLOSE || it.verdict == Verdict.EXTRA }
 }
 
-data class Tip(val sound: String, val advice: String, val words: List<String>)
+/** [clarity] is false for a tip about a sound that was understood all the same: one about accent only. */
+data class Tip(val sound: String, val advice: String, val words: List<String>, val clarity: Boolean = true)
 
 data class Assessment(
     val words: List<WordResult>,
@@ -49,7 +50,10 @@ data class Assessment(
     val tips: List<Tip>,
     /** Everything the recogniser heard, in order. */
     val heard: List<String>,
-)
+) {
+    /** 0..100: how clear it was, whatever the accent. */
+    val clarity: Int get() = Clarity.score(words)
+}
 
 /**
  * Compares the phonemes heard against a sentence's native ones: lines the two up
@@ -207,12 +211,15 @@ object Assessor {
 
     private fun tips(words: List<WordResult>): List<Tip> {
         val byAdvice = linkedMapOf<Pair<String, String>, MutableSet<String>>()
+        val unclear = mutableSetOf<Pair<String, String>>()
         for (w in words) for (p in w.phonemes) {
             if (p.verdict == Verdict.OK || p.verdict == Verdict.EXTRA) continue
             val advice = adviceFor(p) ?: continue
             byAdvice.getOrPut(advice) { linkedSetOf() } += w.word.text
+            if (Clarity.slip(p) == Slip.CLARITY) unclear += advice
         }
-        return byAdvice.map { (k, v) -> Tip(k.first, k.second, v.toList()) }
+        // What made it unclear comes before what only made it sound foreign.
+        return byAdvice.map { (k, v) -> Tip(k.first, k.second, v.toList(), k in unclear) }.sortedByDescending { it.clarity }
     }
 
     private fun adviceFor(p: PhonemeResult): Pair<String, String>? {

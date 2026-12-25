@@ -5,6 +5,7 @@ import app.accentcoach.core.Lesson
 import app.accentcoach.core.PhonemeResult
 import app.accentcoach.core.Sentence
 import app.accentcoach.core.Session
+import app.accentcoach.core.Sessions
 import app.accentcoach.core.SoundReport
 import app.accentcoach.core.Streak
 import app.accentcoach.core.Verdict
@@ -51,7 +52,10 @@ class ProgressTest {
         repeat(Streak.GOAL) { progress.recorded() }
         assertEquals(2, progress.streak.days)
 
+        // One missed day is the week's day off; a second in a row ends the run.
         today = today.plusDays(2)
+        assertEquals(2, progress.streak.days)
+        today = today.plusDays(1)
         assertEquals(0, progress.streak.days)
         assertEquals(2, progress.streak.best)
     }
@@ -64,7 +68,7 @@ class ProgressTest {
         val first = progress()
         first.recorded(List(4) { PhonemeResult("θ", "s", Verdict.WRONG) } + PhonemeResult("θ", null, Verdict.MISSING) + PhonemeResult("θ", "θ", Verdict.OK))
         val planned = first.session(listOf(th), listOf(sentence), emptyList())!!
-        assertEquals(listOf(Session.LISTEN, Session.DRILL, "s:s1"), planned.steps)
+        assertEquals(listOf(Session.LISTEN, Session.DRILL, "s:s1", Session.TALK), planned.steps)
         assertEquals(Session.Why.WEAK, planned.why)
         first.listened("th", 7)
         first.did("s:s1")
@@ -81,6 +85,27 @@ class ProgressTest {
         // The next day has a session of its own.
         today = today.plusDays(1)
         assertTrue(reopened.session(listOf(th), listOf(sentence), emptyList())!!.done.isEmpty())
+    }
+
+    @Test
+    fun howClearEachDayWasIsKeptAndTheSessionCanChangeLength() {
+        val think = Word("think", listOf("θ", "ɪ", "ŋ", "k"))
+        val th = Lesson("th", "TH as in think", "θ", "", "", listOf(think), listOf(think to Word("sink", listOf("s", "ɪ", "ŋ", "k"))))
+        val sentence = Sentence("s1", "TH", "I think.", listOf(Word("I", listOf("aɪ")), think))
+        val first = progress()
+        first.scored(clarity = 80, native = 60)
+        first.scored(clarity = 100, native = 70)
+        first.session(listOf(th), listOf(sentence), emptyList())
+        first.did(Session.DRILL)
+
+        val reopened = progress()
+        assertEquals(90, reopened.weekly.last()?.averageClarity)
+        assertEquals(65, reopened.weekly.last()?.averageNative)
+        // Made short, today's session keeps its lesson and its ticked drill, and drops the listening round.
+        val short = reopened.session(listOf(th), listOf(sentence), emptyList(), minutes = Sessions.SHORT)!!
+        assertEquals(listOf(Session.DRILL, Session.TALK), short.steps)
+        assertEquals(setOf(Session.DRILL), short.done)
+        assertEquals(Sessions.SHORT, progress().practice.session?.minutes)
     }
 
     @Test

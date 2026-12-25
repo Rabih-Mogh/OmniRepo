@@ -57,7 +57,7 @@ class SessionTest {
         assertEquals("r", session.lesson)
         assertEquals(Session.Why.WEAK, session.why)
         // No pairs to tell apart by ear, and one sentence with an R.
-        assertEquals(listOf(Session.DRILL, "s:s2"), session.steps)
+        assertEquals(listOf(Session.DRILL, "s:s2", Session.TALK), session.steps)
     }
 
     @Test
@@ -67,8 +67,10 @@ class SessionTest {
         assertEquals(Session.Why.NEXT, session.why)
         assertEquals(listOf(Session.LISTEN, Session.DRILL), session.steps.take(2))
         // Both sentences with a TH, in an order that changes from day to day; the one without isn't asked for.
-        assertEquals(setOf("s:s1", "s:s3"), session.steps.drop(2).toSet())
-        assertEquals(session.steps.drop(2).reversed(), Sessions.plan(today.plusDays(1), lessons, sentences, Practice(), emptyList())?.steps?.drop(2))
+        assertEquals(setOf("s:s1", "s:s3"), session.steps.drop(2).dropLast(1).toSet())
+        assertEquals(session.steps.drop(2).dropLast(1).reversed(), Sessions.plan(today.plusDays(1), lessons, sentences, Practice(), emptyList())?.steps?.drop(2)?.dropLast(1))
+        // Every session ends on talking without a script.
+        assertEquals(Session.TALK, session.steps.last())
         assertNull(session.word)
     }
 
@@ -86,8 +88,10 @@ class SessionTest {
     @Test
     fun theSessionEndsOnTheLearnersWordThatHasGoneWorst() {
         val words = listOf(MyWord("squirrel", emptyList(), false, 62), MyWord("rural", emptyList(), false, 40), MyWord("thorough", emptyList(), false))
-        val session = assertNotNull(Sessions.plan(today, lessons, sentences, Practice(), words))
-        assertEquals(Session.WORD, session.steps.last())
+        val session = assertNotNull(Sessions.plan(today, lessons, sentences, Practice(), words, minutes = Sessions.LONG))
+        assertTrue(Session.WORD in session.steps)
+        // The usual session has no word of its own in it.
+        assertNull(Sessions.plan(today, lessons, sentences, Practice(), words)?.word)
         // One never tried comes before any that has been.
         assertEquals("thorough", session.word)
     }

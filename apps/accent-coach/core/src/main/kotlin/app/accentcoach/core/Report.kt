@@ -11,7 +11,7 @@ object Report {
         appendLine("Accent Coach $version result ($kind)")
         appendLine("Said: " + assessment.words.joinToString(" ") { it.word.text })
         appendLine("Native: " + assessment.words.joinToString(" ") { "/" + Stress.marked(it.word) + "/" })
-        appendLine("Score: ${assessment.score}")
+        appendLine("Clarity: ${assessment.clarity}, native: ${assessment.score}")
         appendLine("Heard: " + raw.joinToString(" ") { h ->
             "${h.symbol}@${h.timeMs}(${pct(h.sure)}" + (h.other?.let { "|$it ${pct(h.otherSure)}" } ?: "") + ")"
         })

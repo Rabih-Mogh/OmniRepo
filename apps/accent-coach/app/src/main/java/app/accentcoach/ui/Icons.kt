@@ -33,6 +33,12 @@ object CoachIcons {
     /** Building a long word up from its end: each line longer than the one before. */
     val BuildUp = icon("Build up", "M20 18h-4M20 12h-9M20 6H4")
 
+    /** Talking without a script: two people's speech, one answering the other. */
+    val Talk = icon("Talk", "M4 4h9a2 2 0 0 1 2 2v4a2 2 0 0 1-2 2H9l-3 2.5V12H4a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2z", "M18 10h2a2 2 0 0 1 2 2v4a2 2 0 0 1-2 2v2.5L15 18h-3a2 2 0 0 1-2-2")
+
+    /** How it has been going: bars of different heights. */
+    val Progress = icon("Progress", "M5 20v-7M12 20V5M19 20v-11")
+
     val Share = icon("Share", "M12 15V4M8 8l4-4 4 4M5 13v5a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-5")
 
     val Close = icon("Close", "M6 6l12 12M18 6L6 18")

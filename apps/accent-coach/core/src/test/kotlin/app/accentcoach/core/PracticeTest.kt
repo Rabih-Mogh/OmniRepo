@@ -47,17 +47,51 @@ class PracticeTest {
     }
 
     @Test
-    fun aMissedDayEndsTheRunButNotTheBest() {
+    fun oneDayOffDoesNotEndTheRun() {
+        // The day before yesterday fell one recording short.
         val streak = practice(ago(5) to 5, ago(4) to 5, ago(3) to 5, ago(2) to 4, ago(1) to 6).streak(today)
-        assertEquals(1, streak.days)
+        assertEquals(4, streak.days)
+        assertEquals(4, streak.best)
+        assertEquals(ago(2), streak.dayOff)
+        assertEquals(4, streak.weekDone)
+    }
+
+    @Test
+    fun yesterdayCanBeTheDayOff() {
+        val streak = practice(ago(3) to 5, ago(2) to 5).streak(today)
+        assertEquals(2, streak.days)
+        assertEquals(ago(1), streak.dayOff)
+    }
+
+    @Test
+    fun aSecondDayOffInTheSameWeekEndsTheRun() {
+        val streak = practice(ago(6) to 5, ago(5) to 5, ago(3) to 5, ago(1) to 5).streak(today)
+        // Yesterday, the day off before it, and the day before that: the run stops at the second gap.
+        assertEquals(2, streak.days)
         assertEquals(3, streak.best)
     }
 
     @Test
-    fun aRunThatEndedBeforeYesterdayIsOver() {
-        val streak = practice(ago(3) to 5, ago(2) to 5).streak(today)
+    fun aDayOffInEachOfTwoWeeksKeepsTheRunGoing() {
+        val days = (1L..16L).filter { it != 4L && it != 12L }.map { ago(it) to 5 }.toTypedArray()
+        assertEquals(14, practice(*days).streak(today).days)
+    }
+
+    @Test
+    fun twoMissedDaysInARowEndTheRun() {
+        val streak = practice(ago(4) to 5, ago(3) to 5).streak(today)
         assertEquals(0, streak.days)
         assertEquals(2, streak.best)
+        assertEquals(null, streak.dayOff)
+    }
+
+    @Test
+    fun theWeeksAverageIsOfWhatWasScoredInIt() {
+        val practice = Practice().scored(ago(8), 60, 40).scored(ago(1), 80, 50).scored(today, 90, 70)
+        val weeks = practice.weekly(today, weeks = 3)
+        assertEquals(listOf(null, 60, 85), weeks.map { it?.averageClarity })
+        assertEquals(60, weeks.last()?.averageNative)
+        assertEquals(2, weeks.last()?.count)
     }
 
     @Test

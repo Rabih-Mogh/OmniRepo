@@ -67,6 +67,7 @@ private fun WordList(vm: PracticeViewModel) {
     var typed by rememberSaveable { mutableStateOf("") }
     val add = { vm.addWord(typed) { typed = "" } }
 
+    ReadSwitch(vm)
     Text(
         "Add the words you find hard to say. Each gets its native sounds, and you practise it like a sentence.",
         style = MaterialTheme.typography.bodyMedium,

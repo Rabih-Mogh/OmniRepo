@@ -3,8 +3,19 @@ package app.accentcoach.speech
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 
-/** Reads the WAV files the phone's voice writes, into what the recogniser takes. */
+/** Reads the WAV files the phone's voice writes, into what the recogniser takes, and writes a recording as one. */
 object Wav {
+
+    /** [samples] (mono, -1..1, [rate] a second) as a 16-bit PCM WAV file. */
+    fun write(samples: FloatArray, rate: Int = SAMPLE_RATE): ByteArray {
+        val data = samples.size * 2
+        val out = ByteBuffer.allocate(44 + data).order(ByteOrder.LITTLE_ENDIAN)
+        out.put("RIFF".toByteArray(Charsets.US_ASCII)).putInt(36 + data).put("WAVE".toByteArray(Charsets.US_ASCII))
+        out.put("fmt ".toByteArray(Charsets.US_ASCII)).putInt(16).putShort(1).putShort(1).putInt(rate).putInt(rate * 2).putShort(2).putShort(16)
+        out.put("data".toByteArray(Charsets.US_ASCII)).putInt(data)
+        for (s in samples) out.putShort((s.coerceIn(-1f, 1f) * 32767).toInt().toShort())
+        return out.array()
+    }
 
     /**
      * The sound in a 16-bit PCM WAV file as mono samples in -1..1 at [SAMPLE_RATE],

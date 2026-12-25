@@ -35,9 +35,53 @@ from their end, and keeps a streak of the days you practised.
 4. **Stress and flow.** Under the sounds the result says where the stress fell in the
    longer words, and how the sentence flowed: see below.
 
+### Talk: speaking without a script
+
+Reading aloud is not talking. The **Talk** page asks you something, you answer in
+your own words, and it asks again; the phone's voice says each question and the app
+listens when it has finished. A turn ends when you have been quiet for a couple of
+seconds or tap the button. There are six settings (anything, your day, explaining your
+work, a job interview, speaking up in a meeting, telling a story), and each day's
+session ends on one, two answers being enough to tick it.
+
+- **By yourself** (no key). The first question is the setting's and the ones after it
+  are general ("Why is that?", "Can you give me an example?"). What is measured is how
+  it flowed: syllables a second and the stops in the middle of what you were saying.
+  Nothing leaves the phone.
+- **With a partner** (a Gemini key of your own, pasted on the Progress page; it is
+  free). Each thing you say is sent to one of Google's Gemini models with what was said
+  before it. It answers what you actually said, and sends back your words as it heard
+  them, every filler you used, a more natural way of putting it where there was one,
+  and the words it couldn't make out. The phone also holds its own hearing of the same
+  recording against the dictionary's sounds for those words, and notes the ones with
+  two or more sounds missing or changed.
+- **Afterwards** you see how long you spoke, your pace, your stops, your fillers one
+  by one, **one** thing to work on next time, the words that were hard to make out
+  (each goes into My words with a tap), and up to two phrasings as a fluent speaker
+  would say them.
+
+A result for a sentence now leads with its flow as well: the pace and the stops come
+before the sounds.
+
+### Clear speech first, accent second
+
+A result leads with **how clear** it was: the share of the sounds that were there and
+were not turned into another sound that changes the word. A sound left out, a vowel
+added after a consonant, or a V said as a W costs clarity. A sound that was understood
+all the same does not: a flat "e" for the "ay" glide, a rolled R, a "t" or an "s" for
+TH. Those are a matter of accent.
+
+**Accent notes** are off to begin with. Off, only what made the speech unclear is
+marked and given a tip, and the day's sound is the one that has been least clear. On
+(the switch is under any result and on the Progress page), the sounds that weren't
+native are marked too, the result also says how native it was, and the day's sound is
+the least native one. The lessons' drills judge their sound against the native one
+either way: that is what a lesson is for.
+
 ### Today: a session on the sound going worst
 
-The app opens on **Today**, the first of the four pages in the bar at the bottom.
+The app opens on **Today**, the first of the five pages in the bar at the bottom
+(Today, Talk, Read, Sounds, Progress).
 
 - **Your sounds.** Every sound that was due in what you recorded is noted with how it
   came out: in sentences and your own words every sound, in a drill the ones it judges.
@@ -47,10 +91,14 @@ The app opens on **Today**, the first of the four pages in the bar at the bottom
 - **The session** is on one sound: the one going worst (native in fewer than four tries
   in five); with none, the next lesson not yet learned; with all learned, the next one
   round. Yesterday's lesson isn't taken again while there is another. Its steps are the
-  lesson's listening round, its drill, two sentences full of the sound, and the word of
-  your own that has gone worst. **Start the session** goes to the first step not yet
+  lesson's listening round, its drill, two sentences full of the sound, and talking
+  without a script (see Talk). **Start the session** goes to the first step not yet
   done, and tapping a step goes to that one. A step is ticked once done, from the
   session or from anywhere else in the app. The plan is made once a day.
+- **As long as there is time for.** The session comes in three lengths, picked on the
+  spot: **2 min** is the first five words of the drill and the talk, which is
+  enough to make the day count; **7 min** is the session above; **12 min** adds the
+  word of your own that has gone worst and a passage to read. Changing the length keeps the day's sound and what is already done.
 
 ### Stress and flow
 
@@ -118,7 +166,7 @@ before it is tried. The lessons are in three groups:
 
 ### My words
 
-The **My words** page is for the words you can't get right. Type a word or a short phrase
+**My words**, the second half of the **Read** page, is for the words you can't get right. Type a word or a short phrase
 (up to six words; letters, apostrophes and hyphens) and tap **Add**. It joins your list
 with its native sounds, and you practise it like a sentence: **Listen**, say it, and see
 each sound coloured, with a score and tips. The list keeps your best score for each word.
@@ -149,9 +197,14 @@ the phone (`files/words.json`), like the streak.
 ### Streak
 
 A day counts once five recordings have been scored on it: sentences, drill words and
-your own words alike. A recording in which nothing was heard doesn't count. A chip at
-the top of each page shows the days in a row and today's recordings as a ring. Tapping it
-opens a card with:
+your own words alike. A recording in which nothing was heard doesn't count.
+
+**One day off a week doesn't end the run.** A missed day between two that counted is
+passed over, unless another was passed over within the week after it; two missed days
+in a row end the run. Six days of seven is a full week.
+
+A chip at the top of each page shows the days in a row and today's recordings as a
+ring. Tapping it goes to **Progress**, which has a card with:
 
 - how many days in a row have counted, up to today, or up to yesterday while today's five
   aren't done yet;
@@ -162,6 +215,25 @@ opens a card with:
 The days, the drills' and listening rounds' results, how each sound has come out and the
 day's session are kept in a small file on the phone (`files/progress.json`). They aren't
 backed up, and uninstalling the app clears them.
+
+### Progress, the reminder and hands-free drills
+
+**Progress**, the last page in the bar, has the streak card, a bar for each of the last
+eight weeks as tall as that week's sentences and words were clear on average, and how
+the app coaches: the session's length, accent notes, hands-free drills, the Gemini key
+for Talk and the reminder.
+
+- **Daily reminder.** At the time picked (8:00, 13:00, 19:00 or 21:00), a notification
+  on a day that isn't done yet, saying how many recordings are left. On a day that is
+  done it says nothing. It is set again when the phone restarts or the app updates.
+- **A recording stops by itself** once the voice has fallen quiet: after nine tenths of
+  a second for a word, after a second and a half for a sentence, where a breath in the
+  middle isn't the end. A passage is stopped by hand. The stop button still works.
+- **Hands-free drills** (on to begin with; the switch is also on each lesson's page).
+  The app says the word, listens, and stops by itself. A word that came out native
+  shows for a moment and the next one follows; anything else stays on screen with
+  **Try again** and **Next**. Nine words take about a minute. It needs the microphone
+  to have been allowed already, so the first recording is always started by hand.
 
 ### Look
 
@@ -196,7 +268,8 @@ backed up, and uninstalling the app clears them.
   or Android stops it, it starts again once there's a network and resumes from where it
   stopped. It is pinned to one revision and checked against its SHA-256.
 - **Offline:** after that everything runs on the phone with ONNX Runtime. Audio never
-  leaves the device.
+  leaves the device, with one exception that is yours to make: what you say on the Talk
+  page once you have put in a Gemini key goes to Google.
 - **Shared:** [Recitation](../recitation/) uses the same model. If Accent Coach has it,
   Recitation copies it from here instead of downloading it again. Only apps signed with the
   same key as Accent Coach can read it. This needs Accent Coach 1.29 or later.
@@ -219,6 +292,22 @@ Comparison happens in `core/`:
 
 ## Limits
 
+- **The partner has not been tried with a real key.** The requests to Google are
+  written from its documentation and tested against a stand-in server only. Whether
+  each of the free models takes a recording is not known: one that refuses is passed
+  over for the next. A reply takes a few seconds; it is turn by turn, not a live call.
+- **What the partner reports is its own judgement:** the fillers, the better phrasing
+  and the unclear words are as good as the model is. The phone's own check of the words
+  needs seven in ten of them to be in the dictionary, plurals and past tenses included,
+  and says nothing otherwise.
+- **A conversation isn't kept:** what it showed is on screen until you leave it.
+- **What counts as understood is a short list:** the two THs and the R, taken from
+  studies of what gets in the way between non-native speakers of English. Everything
+  else that isn't native counts as unclear when it is another sound, which is strict.
+- **Stopping on silence goes by loudness alone:** in a noisy room it may stop late or
+  not at all, and the stop button is still there. Neither it nor the hands-free drill
+  has been tried on a phone; the drill may hear the end of the phone's own voice.
+- **The reminder is not to the minute:** Android may show it some minutes late.
 - **Recogniser mistakes:** the recogniser sometimes mishears, especially with
   background noise or very quiet speech. A single odd sound isn't always your accent.
   Look for sounds that keep coming up red.
@@ -257,6 +346,7 @@ accent-coach/
 │            each sound, the day's session, streak (unit-tested)
 ├── app/     Android app (Jetpack Compose)
 │   ├── speech/  Recording, playback, model download and sharing, ONNX recogniser
+│   ├── remind/  The daily reminder
 │   ├── data/    Sentence, lesson and symbol loading from assets/; the dictionary;
 │   │            the progress and words files
 │   └── ui/      Setup, today, read, sounds, my words and streak; the theme and icons
@@ -324,8 +414,9 @@ at the bottom of the main screen.
 
 | Permission | Why |
 |---|---|
-| `RECORD_AUDIO` | Hearing you read the sentence. Audio stays on the phone. |
-| `INTERNET` | Downloading the speech model once, and the app's own updates. |
+| `RECORD_AUDIO` | Hearing you speak. Audio stays on the phone, except what you say on the Talk page with a Gemini key. |
+| `INTERNET` | Downloading the speech model once, the app's own updates, and the Talk page's partner when you have given it a key. |
 | `REQUEST_INSTALL_PACKAGES`, `UPDATE_PACKAGES_WITHOUT_USER_ACTION` | Installing those updates. |
-| `POST_NOTIFICATIONS` | Showing the progress of the model's download and of an update's. Both run without it too. |
+| `POST_NOTIFICATIONS` | Showing the progress of the model's download and of an update's, which both run without it too, and the daily reminder, which needs it. |
+| `RECEIVE_BOOT_COMPLETED` | Setting the daily reminder again after the phone restarts. |
 | `FOREGROUND_SERVICE`, `FOREGROUND_SERVICE_DATA_SYNC`, `WAKE_LOCK` | Keeping those downloads going in the background and with the screen off. |
