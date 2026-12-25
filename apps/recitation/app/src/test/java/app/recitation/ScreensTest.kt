@@ -21,6 +21,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
+import app.recitation.ui.phrases
 import app.recitation.ui.verses
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.platform.LocalDensity
@@ -176,7 +177,8 @@ import app.recitation.ui.StatsTab
 import app.recitation.ui.stageOf
 import app.recitation.ui.Choosing
 import app.recitation.ui.ChoiceRows
-import app.recitation.ui.ExegesisContent
+import app.recitation.ui.ExplanationContent
+import app.recitation.ui.Explaining
 import app.recitation.ui.LocalChoosing
 import app.recitation.ui.LocalExplain
 import app.recitation.ui.PackState
@@ -1476,6 +1478,159 @@ class ScreensTest {
         }
     }
 
+    /** The end of 18:14 and of 18:82 as Quran.com gives them: a phrase's meaning under each of its two words. */
+    private val phrased = listOf(
+        verse(
+            "Never will we invoke besides Him any deity.",
+            "لَن" to "Never", "نَّدْعُوَا۟" to "we will invoke", "مِن" to "besides Him", "دُونِهِۦٓ" to "besides Him", "إِلَـٰهًا" to "any god",
+        ),
+        verse(
+            "It belonged to two orphan boys in the city.",
+            "فَكَانَ" to "it was", "لِغُلَـٰمَيْنِ" to "for two orphan boys", "يَتِيمَيْنِ" to "for two orphan boys", "فِى" to "in", "ٱلْمَدِينَةِ" to "the town",
+        ),
+    )
+
+    /** Where a thing is laid out, whether or not all of it is on the screen. */
+    private fun box(node: androidx.compose.ui.semantics.SemanticsNode) =
+        androidx.compose.ui.geometry.Rect(node.positionInRoot, androidx.compose.ui.geometry.Size(node.size.width.toFloat(), node.size.height.toFloat()))
+
+    private fun boxOf(text: String) = box(compose.onNodeWithText(text, useUnmergedTree = true).fetchSemanticsNode())
+
+    @Test
+    @Config(qualifiers = "en-rUS-w411dp-h891dp-420dpi")
+    fun inABlockOfTwoOnlyTheWordBeingRecitedIsLit() {
+        // A second to a word: the third word of the first verse is the first of the two, the fourth the second.
+        var ms by mutableStateOf(2_500)
+        compose.setContent {
+            RecitationTheme {
+                ReaderContent(
+                    reading = Reading(1, phrased, track, timings(phrased)), showMeanings = true, playing = false,
+                    position = { ms }, duration = 74_000, onBack = {}, onMeanings = {}, onPlayPause = {}, onSeek = {},
+                )
+            }
+        }
+        for ((at, name) in listOf(2_500 to "first", 3_500 to "second")) {
+            ms = at
+            compose.waitForIdle()
+            val picture = "en-day-reader-phrase-$name-lit"
+            compose.onRoot().captureRoboImage("build/screens/$picture.png")
+            val block = compose.onAllNodesWithTag("phrase", useUnmergedTree = true).fetchSemanticsNodes().map { box(it) }.first()
+            val one = boxOf("مِن")
+            val other = boxOf("دُونِهِۦٓ")
+            // Just inside the block's top and just inside its foot, beside the meaning: over each word and under it.
+            val over = block.top.toInt() + 3
+            val foot = block.bottom.toInt() - 3
+            val page = dot(picture, 4, over)
+            val (lit, unlit) = if (name == "first") one to other else other to one
+            // The word being recited is filled and its neighbour isn't; the row of the meaning, which is of
+            // both, is filled from one end of the block to the other, in the very same colour.
+            val filled = dot(picture, lit.center.x.toInt(), over)
+            assertTrue("the word being recited isn't lit ($name)", filled != page)
+            assertEquals("the word beside it is lit too ($name)", page, dot(picture, unlit.center.x.toInt(), over))
+            assertEquals("the meaning's row isn't lit at its right end ($name)", filled, dot(picture, block.right.toInt() - 4, foot))
+            assertEquals("the meaning's row isn't lit at its left end ($name)", filled, dot(picture, block.left.toInt() + 4, foot))
+        }
+    }
+
+    @Test
+    @Config(qualifiers = "en-rUS-w320dp-h780dp-420dpi")
+    fun twoWordsTooWideToStandSideBySideGoOneUnderTheOtherInTheirBlock() {
+        // Made up for the test: the Quran's own pairs fit side by side even here, at the largest size on a narrow phone.
+        val long = listOf(verse("", "فَكَانَ" to "it was", "وَٱلْمُسْتَضْعَفِينَ" to "and those held to be weak", "وَٱلْمُسْتَغْفِرِينَ" to "and those held to be weak", "فِى" to "in"))
+        compose.setContent {
+            RecitationTheme {
+                ReaderContent(
+                    reading = Reading(18, long), showMeanings = true, playing = false, position = { 0 }, duration = 0,
+                    onBack = {}, onMeanings = {}, onPlayPause = {}, onSeek = {}, textScale = 2f,
+                )
+            }
+        }
+        compose.onNodeWithText("and those held to be weak", useUnmergedTree = true).performScrollTo()
+        compose.waitForIdle()
+        compose.onRoot().captureRoboImage("build/screens/en-day-reader-phrase-meaning-stacked.png")
+        val one = boxOf("وَٱلْمُسْتَضْعَفِينَ")
+        val other = boxOf("وَٱلْمُسْتَغْفِرِينَ")
+        val under = boxOf("and those held to be weak")
+        // The second under the first, the meaning once under the second, and nothing else of the verse beside them.
+        assertTrue(other.top >= one.bottom - 1f)
+        assertTrue(under.top >= other.bottom - 1f)
+        compose.onAllNodesWithText("and those held to be weak", useUnmergedTree = true).assertCountEquals(1)
+        val block = compose.onAllNodesWithTag("phrase", useUnmergedTree = true).fetchSemanticsNodes().map { box(it) }.single { it.contains(under.center) }
+        assertTrue(boxOf("فَكَانَ").bottom <= block.top + 1f && boxOf("فِى").top >= block.bottom - 1f)
+    }
+
+    @Test
+    @Config(qualifiers = "en-rUS-w411dp-h891dp-420dpi")
+    fun aMeaningGivenToTwoWordsRunningStandsOnceUnderThemBoth() {
+        val verses = phrased
+        var meanings by mutableStateOf(true)
+        var scale by mutableStateOf(1f)
+        compose.setContent {
+            RecitationTheme {
+                ReaderContent(
+                    reading = Reading(18, verses), showMeanings = meanings, playing = false, position = { 0 }, duration = 0,
+                    onBack = {}, onMeanings = {}, onPlayPause = {}, onSeek = {}, textScale = scale,
+                )
+            }
+        }
+        fun at(text: String) = boxOf(text)
+        // At the usual size of text, and at the largest, where the two long words of the second can't stand side by side.
+        for (size in listOf(1f, 2f)) {
+            scale = size
+            compose.waitForIdle()
+            if (size > 1f) compose.onNodeWithText("for two orphan boys", useUnmergedTree = true).performScrollTo()
+            compose.waitForIdle()
+            compose.onRoot().captureRoboImage("build/screens/en-day-reader-phrase-meaning${if (size == 1f) "" else "-large"}.png")
+            for ((first, second, meaning) in listOf(Triple("مِن", "دُونِهِۦٓ", "besides Him"), Triple("لِغُلَـٰمَيْنِ", "يَتِيمَيْنِ", "for two orphan boys"))) {
+                // Written once, not under each.
+                compose.onAllNodesWithText(meaning, useUnmergedTree = true).assertCountEquals(1)
+                val said = compose.onNodeWithText(meaning, useUnmergedTree = true).fetchSemanticsNode()
+                val under = box(said)
+                val one = at(first)
+                val other = at(second)
+                // Under both words, and across the middle of the two together.
+                assertTrue("$meaning is not under its words at size $size", under.top >= maxOf(one.bottom, other.bottom) - 1f)
+                val block = compose.onAllNodesWithTag("phrase", useUnmergedTree = true).fetchSemanticsNodes().map { box(it) }.single { it.contains(under.center) }
+                assertEquals(block.center.x, under.center.x, 1f)
+                assertTrue(block.left <= minOf(one.left, other.left) && block.right >= maxOf(one.right, other.right) && block.bottom >= under.bottom)
+                // The words in their order, from the right; the second beside the first where there is room, else under it.
+                if (other.top < one.bottom) assertTrue(other.right <= one.left + 1f) else assertTrue("the words of $meaning were parted with room to spare", size > 1f)
+                // All of it is there to read.
+                val laid = ArrayList<TextLayoutResult>().also { said.config.getOrNull(SemanticsActions.GetTextLayoutResult)?.action?.invoke(it) }.single()
+                // (Its width is the block's to give: the layout handed back here is made afresh at the widest it was allowed.)
+                assertTrue("$meaning is cut off at size $size", !laid.didOverflowHeight && laid.multiParagraph.height <= said.size.height + 0.5f && under.left >= block.left && under.right <= block.right)
+            }
+            // The two short words stand side by side at any size.
+            assertTrue(at("دُونِهِۦٓ").top < at("مِن").bottom)
+        }
+        // A tap on the meaning is a tap on the word above it: the verse's translation opens.
+        scale = 1f
+        compose.waitForIdle()
+        compose.onNodeWithText("besides Him", useUnmergedTree = true).performClick()
+        compose.waitForIdle()
+        compose.onNodeWithText("Never will we invoke besides Him any deity.").assertExists()
+        // With the meanings off the words are blocks of their own again.
+        meanings = false
+        compose.waitForIdle()
+        compose.onAllNodesWithTag("phrase", useUnmergedTree = true).assertCountEquals(0)
+        compose.onAllNodesWithText("besides Him", useUnmergedTree = true).assertCountEquals(0)
+    }
+
+    @Test
+    fun onlyNeighboursWithOneMeaningThatSaysSomethingShareABlock() {
+        fun blocks(vararg meanings: String, shown: Boolean = true) = phrases(meanings.map { Word("كلمة", it) }, shown).map { it.first..it.last }
+        assertEquals(listOf(0..0, 1..1, 2..3, 4..4), blocks("Never", "we will invoke", "besides Him", "besides Him", "any god"))
+        // The same meaning further on in the verse, with a word between, is its own.
+        assertEquals(listOf(0..0, 1..1, 2..2), blocks("and", "they", "and"))
+        // A phrase of three, and two phrases running.
+        assertEquals(listOf(0..2, 3..4), blocks("O Children of Adam", "O Children of Adam", "O Children of Adam", "besides", "besides"))
+        // The Arabic meanings' "see the word before", a word with no meaning, and meanings that differ by a letter: none joins.
+        assertEquals(listOf(0..0, 1..1, 2..2, 3..3, 4..4, 5..5, 6..6), blocks("معنى", "…", "…", "", "", "besides Him", "besides him"))
+        // With the meanings hidden nothing joins, and a verse with no words has no blocks.
+        assertEquals(listOf(0..0, 1..1), blocks("besides Him", "besides Him", shown = false))
+        assertEquals(emptyList<IntRange>(), blocks())
+    }
+
     @Test
     @Config(qualifiers = "en-rUS-w411dp-h891dp-420dpi")
     fun theTopBarSlidesAwayAsThePageIsScrolledOnAndIsBackWhenItIsPulledBack() {
@@ -2289,29 +2444,150 @@ class ScreensTest {
         assertEquals(1, compose.onAllNodesWithContentDescription("ليس على الهاتف: يُنزَّل بنقرة").fetchSemanticsNodes().size)
     }
 
+    private val saadi = Pack(Kind.EXEGESIS, "91", "تفسير السعدي", "arabic", "السعدي", rtl = true)
+    private val muyassar = Pack(Kind.EXEGESIS, "16", "التفسير الميسر", "arabic", "مجمع الملك فهد", rtl = true)
+
+    /** Ibn Kathir on the first three verses of Al-Fatihah, cut short: a long one with headings and a footnote mark, a short one, and one explained with the verse before it. */
+    private val kathirSays = listOf(
+        "<h2>The meaning of Al-Fatihah and its various names</h2><p>This Surah is called Al-Fatihah, that is, the Opener of the Book, the Surah with which prayers are begun<sup foot_note=1>1</sup>.</p>" +
+            "<p>It is also called Umm Al-Kitab, the Mother of the Book, according to the majority of the scholars.</p>" +
+            List(12) { "<p>Paragraph ${it + 1} of the explanation, which runs on for a good while so that there is more of it than a few lines can show under the verse.</p>" }.joinToString("") +
+            "<h2>The virtues of Al-Fatihah</h2><p>The last paragraph of them all.</p>",
+        "<p>All praise and thanks are due to Allah alone.</p>",
+        "",
+    )
+    private val saadiSays = listOf("<p>أي: أبتدئ بكل اسم لله تعالى.</p>", "<p>الحمد هو الثناء على الله بصفات الكمال.</p>", "<p>اسمان دالان على أنه تعالى ذو الرحمة الواسعة العظيمة.</p>")
+
+    @Composable
+    private fun Explanations(
+        explainers: List<Pack> = listOf(ibnKathir, saadi, muyassar), verses: List<Verse> = fatihah.take(3), start: Int = 1,
+        state: (Pack) -> Explaining = { if (it == ibnKathir) Explaining.Here(kathirSays) else if (it == saadi) Explaining.Here(saadiSays) else Explaining.Fetching },
+        onAdd: () -> Unit = {}, onRetry: (Pack) -> Unit = {}, onOpen: (Int) -> Unit = {}, onPlay: ((Int) -> Unit)? = null, onBack: () -> Unit = {},
+    ) = ExplanationContent(SURAHS[0], verses, start, explainers, state, onBack = onBack, onAdd = onAdd, onRetry = onRetry, onOpen = onOpen, onPlay = onPlay)
+
     @Test
     @Config(qualifiers = "en-rUS-w411dp-h891dp-420dpi")
-    fun aVersesExegesisIsReadInPassagesUnderItsName() {
-        var choosing = false
-        val text = "<h2>The virtue of Ayat al-Kursi</h2><p>This is Ayat al-Kursi, and tremendous virtues have been associated with it<sup foot_note=1>1</sup>.</p><p>Imam Ahmad recorded that Ubayy bin Ka'b said the Prophet asked him about the greatest ayah in the Book of Allah.</p>"
-        show("en-day-exegesis") {
-            ExegesisContent(ibnKathir, 255, Explained(ibnKathir, 255, text), failed = false, onChoose = { choosing = true }, modifier = Modifier.padding(16.dp))
-        }
-        compose.onNodeWithText("The virtue of Ayat al-Kursi").assertIsDisplayed()
-        compose.onNodeWithText("This is Ayat al-Kursi, and tremendous virtues have been associated with it.").assertIsDisplayed()
-        // Which exegesis it is stands over it, and a tap there changes it.
-        compose.onNodeWithText("Ibn Kathir (Abridged)").performClick()
-        assertTrue(choosing)
+    fun thePageOfExplanationsHasEveryExplainerUnderEachVerse() {
+        var added = 0
+        var opened = 0
+        var back = 0
+        show("en-day-explanation") { Explanations(onAdd = { added++ }, onOpen = { opened = it }, onBack = { back++ }) }
+        compose.onNodeWithText("Explanation").assertIsDisplayed()
+        compose.onNodeWithText("Al-Fatihah, verse 1 of 3").assertIsDisplayed()
+        // The verse, then each explainer by name in the order chosen, with the start of what it says.
+        compose.onNodeWithText("In the name of Allah, the Entirely Merciful, the Especially Merciful.").assertIsDisplayed()
+        val names = compose.onAllNodesWithTag("explanation-name", useUnmergedTree = true).fetchSemanticsNodes().map { it.boundsInRoot.top }
+        assertTrue(names.size >= 3 && names[0] < names[1] && names[1] < names[2])
+        compose.onAllNodesWithText("Ibn Kathir (Abridged)").onFirst().assertIsDisplayed()
+        compose.onAllNodesWithText("تفسير السعدي").onFirst().assertIsDisplayed()
+        compose.onNodeWithText("The meaning of Al-Fatihah and its various names", substring = true).assertIsDisplayed()
+        compose.onNodeWithText("أي: أبتدئ بكل اسم لله تعالى.").assertIsDisplayed()
+        // One that is on its way says so, and the others are there to read meanwhile.
+        compose.onAllNodesWithText("Fetching this surah's exegesis…").onFirst().assertExists()
+        // A short one has no more to open; the long one has, and its last paragraph isn't on the page until it is opened.
+        compose.onNodeWithText("The last paragraph of them all.").assertDoesNotExist()
+        compose.onAllNodesWithTag("explanation-all").assertCountEquals(1)
+        compose.onNodeWithTag("explanation-all").performClick()
+        compose.waitForIdle()
+        compose.onNodeWithText("This Surah is called Al-Fatihah, that is, the Opener of the Book, the Surah with which prayers are begun.").assertIsDisplayed()
+        compose.onNodeWithTag("explanations").performScrollToNode(hasText("The last paragraph of them all."))
+        compose.onRoot().captureRoboImage("build/screens/en-day-explanation-open.png")
+        // Deep in it, with its name gone off the top, the bar says whose words these are.
+        compose.onNodeWithTag("explanation-title", useUnmergedTree = true).assertTextEquals("Ibn Kathir (Abridged)")
+        compose.onNodeWithText("The last paragraph of them all.").assertIsDisplayed()
+        // Closed at its foot, the page is back where the explanation began.
+        compose.onNodeWithTag("explanation-less").performClick()
+        compose.waitForIdle()
+        compose.onNodeWithText("The last paragraph of them all.").assertDoesNotExist()
+        compose.onNodeWithTag("explanation-all").assertIsDisplayed()
+        compose.onNodeWithTag("explanation-title", useUnmergedTree = true).assertTextEquals("Explanation")
+        // A verse explained with the one before it says so.
+        compose.onNodeWithTag("explanations").performScrollToNode(hasText("Explained together with verse 2"))
+        compose.onNodeWithText("Explained together with verse 2").assertIsDisplayed()
+        // The ways out: to the verse in the surah, to the list of explainers, and back. No reciting where nothing recites.
+        compose.onNodeWithContentDescription("Open verse 3 in the surah").performClick()
+        assertEquals(3, opened)
+        compose.onAllNodesWithContentDescription("Recite from verse 3").assertCountEquals(0)
+        compose.onAllNodesWithContentDescription("Add an explainer").onFirst().performClick()
+        assertEquals(1, added)
+        compose.onNodeWithContentDescription("Back").performClick()
+        assertEquals(1, back)
     }
 
     @Test
     @Config(qualifiers = "en-rUS-w411dp-h891dp-420dpi")
-    fun withNoExegesisChosenTheVerseOffersTheChoosingOfOne() {
-        var choosing = false
-        show("en-day-exegesis-none") { ExegesisContent(null, 2, null, failed = false, onChoose = { choosing = true }, modifier = Modifier.padding(16.dp)) }
+    fun thePageOfExplanationsOpensAtTheVerseAskedForAndGoesToTheOthers() {
+        // Forty verses, each with one short explanation.
+        val many = List(40) { fatihah[it % fatihah.size] }
+        val says = List(40) { "<p>What is said of verse ${it + 1}.</p>" }
+        var recited = 0
+        show("en-day-explanation-at") { Explanations(listOf(ibnKathir), many, start = 20, state = { Explaining.Here(says) }, onPlay = { recited = it }) }
+        compose.onNodeWithText("Al-Fatihah, verse 20 of 40").assertIsDisplayed()
+        compose.onNodeWithText("What is said of verse 20.").assertIsDisplayed()
+        // Where the surah's recitation is in the player, a verse is recited from here.
+        compose.onNodeWithContentDescription("Recite from verse 20").performClick()
+        assertEquals(20, recited)
+        // The verses before it are a scroll away, and the bar says where the page is.
+        compose.onNodeWithTag("explanations").performTouchInput { swipeDown(startY = top + 300f, endY = bottom - 100f) }
+        compose.waitForIdle()
+        assertTrue((1..19).any { compose.onAllNodesWithText("What is said of verse $it.").fetchSemanticsNodes().isNotEmpty() })
+        compose.onAllNodesWithText("Al-Fatihah, verse 20 of 40").assertCountEquals(0)
+        // Or the bar is tapped and a verse chosen by its number.
+        compose.onNodeWithTag("explanation-at", useUnmergedTree = true).performClick()
+        compose.waitForIdle()
+        compose.onNodeWithText("Go to a verse").assertIsDisplayed()
+    }
+
+    @Test
+    @Config(qualifiers = "en-rUS-w411dp-h891dp-420dpi")
+    fun withNoExplainerChosenThePageOffersTheAddingOfOneAndOneThatFailedIsAskedForAgain() {
+        var added = 0
+        var explainers by mutableStateOf(emptyList<Pack>())
+        var retried: Pack? = null
+        show("en-day-explanation-none") { Explanations(explainers, state = { Explaining.Failed }, onAdd = { added++ }, onRetry = { retried = it }) }
         compose.onNodeWithText("No exegesis has been chosen yet.", substring = true).assertIsDisplayed()
-        compose.onNodeWithText("Choose an exegesis").performClick()
-        assertTrue(choosing)
+        // The verses are there all the same.
+        compose.onNodeWithText("In the name of Allah, the Entirely Merciful, the Especially Merciful.").assertIsDisplayed()
+        compose.onNodeWithText("Add an explainer").performClick()
+        assertEquals(1, added)
+        // One that couldn't be fetched says so under its name, and a tap asks again.
+        explainers = listOf(saadi)
+        compose.waitForIdle()
+        compose.onAllNodesWithText("No exegesis has been chosen yet.", substring = true).assertCountEquals(0)
+        compose.onAllNodesWithTag("explanation-failed").onFirst().performClick()
+        assertEquals(saadi, retried)
+    }
+
+    @Test
+    @Config(qualifiers = "ar-rSA-w411dp-h891dp-420dpi")
+    fun thePageOfExplanationsInArabic() {
+        show("ar-day-explanation") { Explanations(listOf(saadi, ibnKathir)) }
+        compose.onNodeWithText("التفسير").assertIsDisplayed()
+        compose.onNodeWithText("أضف تفسيراً").assertIsDisplayed()
+        // The English explainer reads from the left under the Arabic one, which reads from the right.
+        val arabic = compose.onNodeWithText("أي: أبتدئ بكل اسم لله تعالى.").fetchSemanticsNode()
+        val english = compose.onAllNodesWithTag("explanation-start", useUnmergedTree = true).fetchSemanticsNodes()[1]
+        assertEquals(androidx.compose.ui.unit.LayoutDirection.Rtl, arabic.layoutInfo.layoutDirection)
+        assertEquals(androidx.compose.ui.unit.LayoutDirection.Ltr, english.layoutInfo.layoutDirection)
+    }
+
+    @Test
+    @Config(qualifiers = "en-rUS-w411dp-h891dp-420dpi")
+    fun severalExegesesCanBeChosenAtOnce() {
+        var picked: Pack? = null
+        show("en-day-exegeses-chosen") {
+            PickerContent(
+                Kind.EXEGESIS, listOf(ibnKathir, saadi, muyassar), listed = true, chosen = ibnKathir,
+                stateOf = { if (it == muyassar) PackState.ToFetch else PackState.OnPhone(2_000_000) }, onPick = { picked = it }, onNone = {}, onDelete = {},
+                modifier = Modifier.padding(16.dp), chosenToo = listOf(ibnKathir, saadi),
+            )
+        }
+        compose.onNodeWithText("Choose as many as you like", substring = true).assertIsDisplayed()
+        // Both chosen ones are ticked, and neither can be taken off the phone while it is in use.
+        compose.onAllNodesWithContentDescription("Chosen").assertCountEquals(2)
+        compose.onAllNodesWithContentDescription("off the phone", substring = true).assertCountEquals(0)
+        compose.onNodeWithText("التفسير الميسر").performClick()
+        assertEquals(muyassar, picked)
     }
 
     @Test

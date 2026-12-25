@@ -63,6 +63,21 @@ object Settings {
         if (pack.kind == Kind.SCRIPT) setScript(context, Script.of(pack.id)) else store(context).edit().putString("pack_${pack.kind.key}", pack.json().toString()).apply()
     }
 
+    /**
+     * The exegeses the reader has chosen, in the order they stand under a verse. Several
+     * can be: until 1.143 there was one, which is the first of them and is still kept as
+     * the exegesis [pack] gives.
+     */
+    fun explainers(context: Context): List<Pack> =
+        store(context).getString("explainers", null)?.let { kept ->
+            runCatching { org.json.JSONArray(kept).let { all -> List(all.length()) { all.getJSONObject(it) }.mapNotNull(Pack::of) } }.getOrNull()
+        } ?: listOfNotNull(pack(context, Kind.EXEGESIS))
+
+    fun setExplainers(context: Context, packs: List<Pack>) {
+        store(context).edit().putString("explainers", org.json.JSONArray().also { out -> for (pack in packs) out.put(pack.json()) }.toString()).apply()
+        packs.firstOrNull()?.let { setPack(context, it) } ?: clearPack(context, Kind.EXEGESIS)
+    }
+
     /** Back to what [kind] is until something is chosen. */
     fun clearPack(context: Context, kind: Kind) {
         if (kind == Kind.SCRIPT) setScript(context, Script.MADINAH) else store(context).edit().remove("pack_${kind.key}").apply()

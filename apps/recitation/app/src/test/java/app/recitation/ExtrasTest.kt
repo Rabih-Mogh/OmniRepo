@@ -7,6 +7,8 @@ import app.recitation.data.Extras
 import app.recitation.data.Kind
 import app.recitation.data.Pack
 import app.recitation.data.Script
+import app.recitation.data.Settings
+import app.recitation.data.explainedFrom
 import app.recitation.data.Verse
 import app.recitation.data.Word
 import app.recitation.ui.passages
@@ -156,6 +158,35 @@ class ExtrasTest {
         assertEquals(listOf(true to "The river", false to "Al-Kawthar is a river.", false to "Second paragraph."), passages(second.text).map { it.heading to it.text })
         assertEquals(3, extras.explained(ibnKathir, 108, 3)!!.from)
         assertEquals(listOf("The one cut off."), passages(extras.explained(ibnKathir, 108, 3)!!.text).map { it.text })
+    }
+
+    @Test
+    fun severalExegesesAreKeptInTheirOrderAndTheOneChosenBeforeIsTheFirst() {
+        val saadi = Pack(Kind.EXEGESIS, "91", "تفسير السعدي", "arabic", "السعدي", rtl = true)
+        // None until one is chosen.
+        assertEquals(emptyList<Pack>(), Settings.explainers(context))
+        // The one exegesis an earlier version kept is the list, until the list is kept.
+        Settings.setPack(context, ibnKathir)
+        assertEquals(listOf(ibnKathir), Settings.explainers(context))
+        Settings.setExplainers(context, listOf(saadi, ibnKathir))
+        assertEquals(listOf(saadi, ibnKathir), Settings.explainers(context))
+        // The first of them is the exegesis the menus name.
+        assertEquals(saadi, Settings.pack(context, Kind.EXEGESIS))
+        // With all of them taken off there is none, and the one from before doesn't come back.
+        Settings.setExplainers(context, emptyList())
+        assertEquals(emptyList<Pack>(), Settings.explainers(context))
+        assertNull(Settings.pack(context, Kind.EXEGESIS))
+    }
+
+    @Test
+    fun aVerseWithNoTextOfItsOwnIsExplainedFromTheNearestBeforeItThatHas() {
+        // Verses 2 to 4 explained together, under 2.
+        val texts = listOf("one", "two to four", "", "", "five")
+        assertEquals(listOf(1, 2, 2, 2, 5), (1..5).map { explainedFrom(texts, it) })
+        // A first verse with nothing stands for itself, and a number past the end is the last verse's.
+        assertEquals(1, explainedFrom(listOf("", "x"), 1))
+        assertEquals(5, explainedFrom(texts, 9))
+        assertEquals(1, explainedFrom(emptyList(), 3))
     }
 
     @Test

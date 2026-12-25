@@ -157,6 +157,10 @@ class AppModel(app: Application) : AndroidViewModel(app) {
     var chosen by mutableStateOf(Kind.entries.associateWith { Settings.pack(app, it) })
         private set
 
+    /** The exegeses chosen, in the order they stand under a verse: any number of them. The first is the one [chosen] has. */
+    var explainers by mutableStateOf(Settings.explainers(app))
+        private set
+
     var screen by mutableStateOf<Screen>(Screen.Home)
         private set
 
@@ -236,7 +240,7 @@ class AppModel(app: Application) : AndroidViewModel(app) {
         }
         // What was chosen and isn't all on the phone (a download cut short, or a choice made
         // by an earlier version, which fetched every script with every surah) is asked for.
-        for (pack in chosen.values.filterNotNull()) extras.want(pack)
+        for (pack in (chosen.values.filterNotNull() + explainers).distinctBy { it.key }) extras.want(pack)
         // The IndoPak font is read in only if that script is in use or on its way.
         if (Settings.script(app) == Script.INDOPAK || extras.count(Pack.INDOPAK) > 0) viewModelScope.launch { IndoPakFont.load(app) }
         // A surah of something chosen has just arrived: the page being read is shown with it.
@@ -621,6 +625,16 @@ class AppModel(app: Application) : AndroidViewModel(app) {
      */
     fun pick(pack: Pack) {
         val app = getApplication<Application>()
+        // Of exegeses there can be several: one that is chosen is taken off the page, another is added after the rest.
+        if (pack.kind == Kind.EXEGESIS) {
+            val has = explainers.any { it.key == pack.key }
+            explainWith(if (has) explainers.filter { it.key != pack.key } else explainers + pack)
+            if (!has && !extras.complete(pack)) {
+                extras.want(pack)
+                PrepareWorker.start(app)
+            }
+            return
+        }
         Settings.setPack(app, pack)
         chosen = chosen + (pack.kind to pack)
         if (!extras.complete(pack)) {
@@ -633,6 +647,7 @@ class AppModel(app: Application) : AndroidViewModel(app) {
     /** Does without anything of [kind] beyond what comes with the app: no exegesis, or the script, meanings or translation it starts with. */
     fun unpick(kind: Kind) {
         val app = getApplication<Application>()
+        if (kind == Kind.EXEGESIS) return explainWith(emptyList())
         Settings.clearPack(app, kind)
         chosen = chosen + (kind to Settings.pack(app, kind))
         redress()
@@ -642,8 +657,18 @@ class AppModel(app: Application) : AndroidViewModel(app) {
     fun forget(pack: Pack) {
         viewModelScope.launch(Dispatchers.IO) {
             extras.delete(pack)
-            withContext(Dispatchers.Main) { if (chosen[pack.kind]?.key == pack.key) unpick(pack.kind) }
+            withContext(Dispatchers.Main) {
+                if (pack.kind == Kind.EXEGESIS) explainWith(explainers.filter { it.key != pack.key })
+                else if (chosen[pack.kind]?.key == pack.key) unpick(pack.kind)
+            }
         }
+    }
+
+    private fun explainWith(packs: List<Pack>) {
+        if (packs.map { it.key } == explainers.map { it.key }) return
+        Settings.setExplainers(getApplication(), packs)
+        explainers = packs
+        chosen = chosen + (Kind.EXEGESIS to packs.firstOrNull())
     }
 
     /** What there is to choose of [kind]: Quran.com's list, or, when that can't be had, what is on the phone and what is chosen. The second is whether the list was had. */
@@ -654,14 +679,13 @@ class AppModel(app: Application) : AndroidViewModel(app) {
     }
 
     /**
-     * The chosen exegesis of [verse]: from the phone, or fetched this minute if its surah
-     * isn't there yet, since the reader is waiting for it. Null if it couldn't be fetched.
+     * [pack]'s exegesis of [surah], a verse each: from the phone, or fetched this minute
+     * if it isn't there yet, since the reader is waiting for it. Null if it couldn't be.
      */
-    suspend fun explain(verse: VerseRef): Explained? = withContext(Dispatchers.IO) {
-        val pack = chosen[Kind.EXEGESIS] ?: return@withContext null
-        extras.explained(pack, verse.surah, verse.verse) ?: runCatching {
-            extras.fetch(pack, verse.surah)
-            extras.explained(pack, verse.surah, verse.verse)
+    suspend fun explanations(pack: Pack, surah: Int): List<String>? = withContext(Dispatchers.IO) {
+        extras.texts(pack, surah) ?: runCatching {
+            extras.fetch(pack, surah)
+            extras.texts(pack, surah)
         }.getOrNull()
     }
 

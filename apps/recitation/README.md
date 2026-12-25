@@ -121,7 +121,23 @@ cut off: «ٱلْقَيُّومُ» in Ali 'Imran 3:2 read "the Sustainer of all
 gone, and the same was so of an Arabic meaning on two lines. Of 1,099 words in 62 verses,
 on a screen 384 dp wide, 5 were cut so at the usual sizes and 29 with the phone's font
 size at 1.3.) The meanings themselves are shown as Quran.com gives them, a part of a
-phrase under each word, "breast" for «صَدْر» included. The words of the verse recited before it keep a soft glow round
+phrase under each word, "breast" for «صَدْر» included. Where it gives a phrase's meaning
+whole to each of two neighbouring words, the two stand in one block with the meaning
+once, centred under them both: «مِن دُونِهِۦٓ» over one "besides Him" in Al-Kahf 18:14,
+«يَـٰبَنِىٓ ءَادَمَ» over one "O Children of Adam" in Ya-Sin 36:60. `phrases` in
+`ui/ReaderScreen.kt` finds them (neighbours whose meanings are the same to the letter and
+have a letter in them, so the Arabic meanings' "…" joins nothing) and `PhraseBlock` lays
+them out as one of the verse's blocks, so the pair is never parted onto two of the verse's
+rows; each word is still its own block inside it, to light, to hold and to mark, and a tap
+on the meaning is a tap on the word above it. While either word is recited the meaning's
+row is filled from one end of the block to the other and the meaning is in the app's
+colour, and above it only the word being recited is filled, so the light moves from the
+one word to the other over a meaning that stays lit and is never cut in two by the fill;
+the colour of something to go over stays on its word and stops above the meaning. Two words too wide to stand side by side, as
+long ones are at the largest sizes of text, go one under the other in the block with the
+meaning under the second. (Until 1.150 the meaning was written under each, which read as
+two words that each mean the whole. Of 12,278 words in surahs 1, 2, 3, 18, 36, 67 and 112
+it was so 38 times, always of two words and all of them in Al-Kahf and Ya-Sin.) The words of the verse recited before it keep a soft glow round
 their letters until the verse is over, teal on the white page and amber on the black;
 they are not made paler, and the colours of the rules on them stay as they are.
 
@@ -1596,12 +1612,32 @@ A row for each says what is chosen now; a tap opens the list.
   first in line) the page shows what it has, and changes by itself when it comes: the
   meanings and the translation that come with the surah's words, and for a script the
   Madinah mushaf's, so no word is ever shown in a font that isn't for its spelling.
-- **A verse's exegesis** opens from the open-book button beside the verse's number (the star that marks a verse on one page, writing on the other):
-  the chosen exegesis of that verse, in headings and paragraphs, read from the side its
-  language is written from. A verse explained together with the ones before it shows
-  theirs, and says so. Its name stands over it, and a tap there chooses another. If the
-  surah isn't on the phone yet it is fetched there and then. With none chosen, the
-  button offers the list.
+- **A verse's explanation** opens from the graduation-cap button beside the verse's number (a cap with its tassel hanging at the side: the verse as one who taught it explains it; until 1.150 an open book with the star that marks a verse on one page and writing on the other).
+  It opens **the page of explanations** (`ui/ExplanationPage.kt`), a page of its own over
+  the surah, at that verse: every verse of the surah in order, each on a card with its
+  number, its Arabic and its translation, and under each card what every chosen explainer
+  says of it, one under the other, each under its name. Scrolling goes to the verses
+  before and after; the place in the bar (surah and verse) opens the verse list to jump
+  to one. Back returns to the surah where it was left.
+  - **Several explainers can be chosen at once.** The plus in the bar, and the chip the
+    page shows while none is chosen, open the list of exegeses, where a tap adds one or
+    takes it off, and "None" takes them all off. One just added is fetched for this
+    surah there and then, and the whole of it is queued to come in the background like
+    any other choice. Their order is the order they were chosen in, and the first is the
+    one the menus name ("Ibn Kathir and 2 more").
+  - **A long explanation is folded** to its first five lines with "Read all" under it,
+    which opens it in place in headings and paragraphs, read from the side its language
+    is written from; "Show less" at its end folds it again. While the reader is deep
+    inside one, the bar's title is that explainer's name.
+  - **A verse explained together with an earlier one** doesn't repeat the text: it says
+    "Explained together with verse N", and a tap goes there.
+  - **What couldn't be fetched** says so, and a tap asks for it again.
+  - On a verse's card, the book goes to that verse in the surah (and, as everywhere in
+    the reader, moves the recitation there when it is timed), and, when this surah's
+    recitation is in the player, a play button recites from that verse. With a
+    recitation loaded, the player's bar stays at the foot of the page.
+  - Until 1.150 this was a sheet over the page with the one chosen exegesis of the one
+    verse, and another verse's meant closing it and tapping that verse's button.
 - Choosing a language for the words' meanings also turns the meanings on.
 - Searching the Quran still goes by the everyday spelling and the Saheeh International
   translation, whatever is chosen for the page.

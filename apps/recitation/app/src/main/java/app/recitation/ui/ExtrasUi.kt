@@ -32,6 +32,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -67,14 +68,17 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.util.Locale
 
-/** What the reader has chosen of each kind, and the way to choose another ([open]): for the menus that show it. */
-class Choosing(val chosen: Map<Kind, Pack?>, val open: (Kind) -> Unit)
+/** What the reader has chosen of each kind, how many exegeses that is ([explainers], of which the map has the first), and the way to choose another ([open]): for the menus that show it. */
+class Choosing(val chosen: Map<Kind, Pack?>, val explainers: Int = 0, val open: (Kind) -> Unit)
 
 /** Null where nothing can be chosen (a preview, a test of another thing). */
 val LocalChoosing = staticCompositionLocalOf<Choosing?> { null }
 
 /** Opens the exegesis of a verse of the surah being read, by its number; null where there is none to open. */
 val LocalExplain = staticCompositionLocalOf<((verse: Int) -> Unit)?> { null }
+
+/** A verse of the surah being read that its page is asked to go to, counted from 0: the page takes it (puts null back) as it goes. Null where nothing asks. */
+val LocalVerseAsked = staticCompositionLocalOf<MutableState<Int?>?> { null }
 
 /** Saving a verse of the open surah for later, or taking it off: its number (from 1), and whether it is to be saved. Null where verses aren't kept (the adhkar). */
 val LocalSaveLater = staticCompositionLocalOf<((verse: Int, on: Boolean) -> Unit)?> { null }
@@ -134,8 +138,13 @@ fun ChoiceRows() {
                 Spacer(Modifier.width(12.dp))
                 Column(Modifier.weight(1f)) {
                     Text(kind.title(), style = MaterialTheme.typography.bodyLarge)
+                    val name = choosing.chosen[kind]?.shownName()
                     Text(
-                        choosing.chosen[kind]?.shownName() ?: stringResource(R.string.choose_none),
+                        when {
+                            name == null -> stringResource(R.string.choose_none)
+                            kind == Kind.EXEGESIS && choosing.explainers > 1 -> stringResource(R.string.choose_and_more, name, choosing.explainers - 1)
+                            else -> name
+                        },
                         style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary, maxLines = 1,
                     )
                 }
@@ -165,7 +174,10 @@ fun PickerContent(
     onNone: (() -> Unit)?,
     onDelete: (Pack) -> Unit,
     modifier: Modifier = Modifier,
+    // Of a kind several can be chosen of (the exegeses): the others chosen besides [chosen]. A tap on a chosen one takes it off.
+    chosenToo: List<Pack> = emptyList(),
 ) {
+    val picked = remember(chosen, chosenToo) { (listOfNotNull(chosen) + chosenToo).map { it.key }.toSet() }
     val colors = MaterialTheme.colorScheme
     var query by remember { mutableStateOf("") }
     val mine = LocalConfiguration.current.locales[0].getDisplayLanguage(Locale.ENGLISH).lowercase()
@@ -182,6 +194,7 @@ fun PickerContent(
                 placeholder = { Text(stringResource(R.string.choose_search)) }, leadingIcon = { Icon(AppIcons.Search, null) },
             )
         }
+        if (kind == Kind.EXEGESIS) Text(stringResource(R.string.exegesis_several), Modifier.padding(bottom = 8.dp), style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
         if (!listed) Text(stringResource(R.string.choose_no_list), Modifier.padding(bottom = 8.dp), style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
         if (packs == null) {
             Box(Modifier.fillMaxWidth().padding(24.dp), contentAlignment = Alignment.Center) { WorkIcon(Picture(AppIcons.Hourglass), stringResource(R.string.choose_listing), size = 44.dp) }
@@ -189,7 +202,7 @@ fun PickerContent(
         }
         LazyColumn(Modifier.weight(1f, fill = false)) {
             if (onNone != null && query.isBlank()) {
-                item { PackRow(stringResource(R.string.choose_none), null, chosen == null, null, { onNone() }, null) }
+                item { PackRow(stringResource(R.string.choose_none), null, picked.isEmpty(), null, { onNone() }, null) }
             }
             var language = ""
             for (pack in shown) {
@@ -203,9 +216,9 @@ fun PickerContent(
                 item(key = pack.key) {
                     val state = stateOf(pack)
                     PackRow(
-                        pack.shownName(), pack.author.takeIf { it.isNotBlank() && it != pack.name }, chosen?.key == pack.key, state, { onPick(pack) },
-                        // Not the one in use, and not what the app comes with: that can be taken off the phone.
-                        if (state is PackState.OnPhone && chosen?.key != pack.key) ({ onDelete(pack) }) else null,
+                        pack.shownName(), pack.author.takeIf { it.isNotBlank() && it != pack.name }, pack.key in picked, state, { onPick(pack) },
+                        // Not one in use, and not what the app comes with: that can be taken off the phone.
+                        if (state is PackState.OnPhone && pack.key !in picked) ({ onDelete(pack) }) else null,
                     )
                 }
             }
@@ -284,6 +297,7 @@ fun PackPicker(kind: Kind, model: AppModel, script: Script, onScript: (Script) -
                 },
                 onNone = if (kind == Kind.EXEGESIS) ({ model.unpick(kind) }) else null,
                 onDelete = { pack -> model.forget(pack); forgotten++ },
+                chosenToo = if (kind == Kind.EXEGESIS) model.explainers else emptyList(),
             )
         },
         confirmButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.close)) } },
@@ -313,73 +327,6 @@ fun passages(markup: String): List<Passage> {
     }
     put(clean.length)
     return out
-}
-
-/**
- * The exegesis of a verse. [explained] is null while it is being fetched; [failed] when
- * it couldn't be. With none chosen ([pack] null) it says so and offers the list.
- */
-@Composable
-fun ExegesisContent(pack: Pack?, verse: Int, explained: Explained?, failed: Boolean, onChoose: () -> Unit, modifier: Modifier = Modifier) {
-    val colors = MaterialTheme.colorScheme
-    Column(modifier, verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        // Which exegesis this is: a tap changes it.
-        Row(
-            Modifier.clip(RoundedCornerShape(50)).background(colors.primary.copy(alpha = 0.1f)).clickable(role = Role.Button, onClickLabel = stringResource(R.string.choose_exegesis), onClick = onChoose)
-                .padding(horizontal = 12.dp, vertical = 6.dp).testTag("exegesis-which"),
-            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp),
-        ) {
-            Icon(AppIcons.Exegesis, null, Modifier.size(16.dp), tint = colors.primary)
-            Text(pack?.name ?: stringResource(R.string.exegesis_choose), style = MaterialTheme.typography.labelLarge, color = colors.primary, maxLines = 1)
-        }
-        when {
-            pack == null -> Text(stringResource(R.string.exegesis_none), style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant)
-            failed -> Text(stringResource(R.string.exegesis_failed), style = MaterialTheme.typography.bodyMedium, color = colors.error)
-            explained == null -> Box(Modifier.fillMaxWidth().padding(24.dp), contentAlignment = Alignment.Center) {
-                WorkIcon(Picture(AppIcons.Exegesis, AppIcons.Download), stringResource(R.string.exegesis_fetching), size = 48.dp)
-            }
-            else -> {
-                val text = remember(explained.text) { passages(explained.text) }
-                if (explained.from != verse) Text(stringResource(R.string.exegesis_with, explained.from), style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
-                if (text.isEmpty()) Text(stringResource(R.string.exegesis_empty), style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant)
-                // It reads the way its own language does, whatever the phone's.
-                CompositionLocalProvider(LocalLayoutDirection provides if (pack.rtl) LayoutDirection.Rtl else LayoutDirection.Ltr) {
-                    Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).testTag("exegesis-text"), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        for (passage in text) {
-                            Text(
-                                passage.text, Modifier.fillMaxWidth().then(if (passage.heading) Modifier.semantics { heading() } else Modifier),
-                                style = if (passage.heading) MaterialTheme.typography.titleMedium else MaterialTheme.typography.bodyLarge,
-                                color = if (passage.heading) colors.primary else colors.onSurface,
-                            )
-                        }
-                        Spacer(Modifier.height(8.dp))
-                    }
-                }
-            }
-        }
-    }
-}
-
-/** The exegesis of [verse], as a dialog over the surah: fetched if its surah isn't on the phone yet. */
-@Composable
-fun ExegesisDialog(verse: VerseRef, model: AppModel, onChoose: () -> Unit, onDismiss: () -> Unit) {
-    val pack = model.chosen[Kind.EXEGESIS]
-    var explained by remember { mutableStateOf<Explained?>(null) }
-    var failed by remember { mutableStateOf(false) }
-    LaunchedEffect(verse, pack?.key) {
-        explained = null
-        failed = false
-        if (pack != null) {
-            explained = model.explain(verse)
-            failed = explained == null
-        }
-    }
-    SheetDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(stringResource(R.string.exegesis_of, surahName(surahOf(verse.surah) ?: SURAHS[0]), verse.verse), style = MaterialTheme.typography.titleLarge) },
-        text = { ExegesisContent(pack, verse.verse, explained, failed, onChoose) },
-        confirmButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.close)) } },
-    )
 }
 
 /** With more than this many to choose from, the list can be searched. */

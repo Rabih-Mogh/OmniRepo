@@ -97,6 +97,17 @@ data class Pack(val kind: Kind, val id: String, val name: String, val language: 
     }
 }
 
+/**
+ * The verse whose text explains [verse] in a surah's exegesis ([texts], a verse each, from
+ * the first): [verse] itself, or, where it has none of its own because it is explained
+ * together with the ones before it, the nearest earlier verse that has. Counted from 1.
+ */
+fun explainedFrom(texts: List<String>, verse: Int): Int {
+    var from = verse.coerceIn(1, maxOf(1, texts.size))
+    while (from > 1 && texts.getOrNull(from - 1).isNullOrBlank()) from--
+    return from
+}
+
 /** What is being fetched right now, and how much of it is on the phone, 0..1. */
 class Fetching(val pack: Pack, val fraction: Float)
 
@@ -191,8 +202,7 @@ class Extras(private val context: Context) {
     /** The exegesis of [verse] of [surah] in [pack], if that surah is on the phone: the verse's own, or that of the passage it is explained with. */
     fun explained(pack: Pack, surah: Int, verse: Int): Explained? {
         val all = texts(pack, surah) ?: return null
-        var from = verse.coerceIn(1, maxOf(1, all.size))
-        while (from > 1 && all.getOrNull(from - 1).isNullOrBlank()) from--
+        val from = explainedFrom(all, verse)
         return Explained(pack, from, all.getOrNull(from - 1).orEmpty())
     }
 

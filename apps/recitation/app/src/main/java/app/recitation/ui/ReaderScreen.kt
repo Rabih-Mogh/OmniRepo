@@ -152,7 +152,13 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.layout.IntrinsicMeasurable
+import androidx.compose.ui.layout.IntrinsicMeasureScope
 import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.layout.Measurable
+import androidx.compose.ui.layout.MeasurePolicy
+import androidx.compose.ui.layout.MeasureResult
+import androidx.compose.ui.layout.MeasureScope
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.Placeable
 import androidx.compose.ui.unit.Constraints
@@ -665,6 +671,14 @@ fun ReaderContent(
     fun goToVerse(verse: Int) {
         if (index?.startOfVerse(verse) != null) seekToVerse(verse) else follow = false
         jumps.launch { list.scrollToItem(verse + above) }
+    }
+    // Asked for from the page of explanations, which is over this one: the verse it was left at.
+    val asked = LocalVerseAsked.current
+    LaunchedEffect(asked?.value) {
+        asked?.value?.let { verse ->
+            asked.value = null
+            if (verse in reading.verses.indices) goToVerse(verse)
+        }
     }
     // Or the verse is said to the phone, which finds it: in this surah the page goes to it, in another that surah opens at it.
     var saying by remember { mutableStateOf(false) }
@@ -1298,11 +1312,12 @@ private fun VerseBlock(
             // last laid out: those blocks' fill reaches on to the rule above and the rule below.
             var firstRowEnds by remember { mutableIntStateOf(Int.MAX_VALUE) }
             var lastRowStarts by remember { mutableIntStateOf(0) }
-            // The verse being played where none of its words is placed yet: all of it is lit, softly.
-            WordBlocks(Modifier.fillMaxWidth().padding(horizontal = EDGE_MARGIN).then(if (playingUnheard) Modifier.testTag("verse-lit") else Modifier), onRows = { firstEnds, lastStarts -> firstRowEnds = firstEnds; lastRowStarts = lastStarts }) {
-                verse.words.forEachIndexed { w, word ->
-                    // While the reader recites this verse to the phone, the word lit is the one they have reached.
-                    val at = if (listening) reached else current
+            // The blocks of the verse: a word each, but neighbours given one and the same meaning stand in one block over it.
+            val blocks = remember(verse, showMeanings) { phrases(verse.words, showMeanings) }
+            // While the reader recites this verse to the phone, the word lit is the one they have reached.
+            val at = if (listening) reached else current
+            val tile: @Composable (Int, PhraseRows?, Int) -> Unit = { w, phrase, place ->
+                    val word = verse.words[w]
                     val result = byWord[w]?.takeIf { !listening }
                     WordTile(
                         word = word,
@@ -1324,13 +1339,20 @@ private fun VerseBlock(
                         // The word's last sound runs until the next word begins.
                         endMs = if (w == current && now != null) nowEnds else timings.getOrNull(w + 1)?.startMs ?: Int.MAX_VALUE,
                         showMeaning = showMeanings,
+                        // In a block with its neighbour, the meaning under them both is the block's to write.
+                        shared = phrase != null,
+                        within = { phrase?.left ?: 0f },
+                        // The meaning is of both words: its row is lit under them both while either is recited.
+                        meaningLit = phrase != null && at in phrase.words,
+                        meaningFrom = { phrase?.under(place) ?: Float.NaN },
                         textScale = textScale,
                         hand = hand,
                         rules = rules.getOrNull(w).orEmpty(),
                         // Up to this verse's rule, and down to the next verse's, each short of it by a
                         // hair. Not down over what stands under the verse: its translation, or what to go over in it.
-                        reachUp = { if (w <= firstRowEnds) RULE_TO_WORDS - RULE_MARGIN else 0.dp },
-                        reachDown = { if (w >= lastRowStarts && !under) WORDS_TO_NEXT_RULE - RULE_MARGIN else 0.dp },
+                        // In a block whose words had to go onto two rows, only the upper reaches up and the lower down.
+                        reachUp = { if (w <= firstRowEnds && (phrase == null || phrase.row[place] == 0)) RULE_TO_WORDS - RULE_MARGIN else 0.dp },
+                        reachDown = { if (w >= lastRowStarts && !under && (phrase == null || phrase.row[place] == phrase.last)) WORDS_TO_NEXT_RULE - RULE_MARGIN else 0.dp },
                         onPlaced = { onPlaced(w, it) },
                         wash = { wash(w) },
                         refill = { refill(w) },
@@ -1340,6 +1362,21 @@ private fun VerseBlock(
                         // Held, it is recited from; where it can't be (no recording, or not heard yet), the verse's pins and collections open, as for the rest of the verse.
                         onLongClick = { if (!onHoldWord(w)) onMark() },
                     )
+            }
+            // The verse being played where none of its words is placed yet: all of it is lit, softly.
+            WordBlocks(
+                Modifier.fillMaxWidth().padding(horizontal = EDGE_MARGIN).then(if (playingUnheard) Modifier.testTag("verse-lit") else Modifier),
+                onRows = { firstEnds, lastStarts -> firstRowEnds = blocks.getOrNull(firstEnds)?.last ?: Int.MAX_VALUE; lastRowStarts = blocks.getOrNull(lastStarts)?.first ?: 0 },
+            ) {
+                for (block in blocks) {
+                    if (block.first == block.last) {
+                        tile(block.first, null, 0)
+                    } else {
+                        // The meaning is in the colour of the word being recited while either word is.
+                        PhraseBlock(verse.words[block.first].meaning, block, lit = at in block, textScale = textScale) { rows ->
+                            for ((place, w) in block.withIndex()) tile(w, rows, place)
+                        }
+                    }
                 }
             }
         }
@@ -1416,6 +1453,151 @@ private fun WordBlocks(modifier: Modifier = Modifier, onRows: (firstRowEnds: Int
                 }
                 y += heights[r]
             }
+        }
+    }
+}
+
+/**
+ * The verse's words as they stand in blocks, each block the words it holds: a word by
+ * itself, except that neighbours given one and the same meaning stand together, where
+ * meanings are shown. Quran.com's word-by-word gives the meaning of a phrase to each of its
+ * words: «مِن دُونِهِۦٓ» is "besides Him" under «مِن» and "besides Him" again under «دُونِهِۦٓ»,
+ * «يَـٰبَنِىٓ ءَادَمَ» is "O Children of Adam" twice. Written twice, it reads as two words that
+ * each mean the whole; until 1.143 it was. A meaning with no letter in it (the "…" that
+ * stands for "see the word before") joins nothing.
+ */
+internal fun phrases(words: List<Word>, meanings: Boolean): List<IntRange> {
+    val blocks = ArrayList<IntRange>()
+    var from = 0
+    for (i in 1..words.size) {
+        val joins = meanings && i < words.size && words[i].meaning == words[from].meaning && words[i].meaning.any { it.isLetter() }
+        if (!joins) {
+            blocks += from until i
+            from = i
+        }
+    }
+    return blocks
+}
+
+/**
+ * Where the words of a [PhraseBlock] were last laid out, for what they draw: the row each
+ * is on and the last row there is (one row, unless the words are too wide to stand side by
+ * side), and how far along the verse's row the block starts.
+ */
+private class PhraseRows(val words: IntRange) {
+    val row = IntArray(words.count())
+    var last = 0
+    var left = 0f
+
+    /** How far down the words of the last row the meaning's row starts: they are as tall as their letters and the meaning under them. */
+    var meaningFrom = 0f
+
+    /** Where the meaning's row starts in the word at [place], or NaN where it has none of it: a word that isn't on the last row. */
+    fun under(place: Int) = if (row[place] == last) meaningFrom else Float.NaN
+}
+
+/**
+ * One block for neighbouring words that are given one meaning: the words side by side,
+ * each still its own block to light, hold and mark, and the meaning once, centred under
+ * them all. [of] are the verse's words it holds and [words] their blocks, in order. The block is one of the verse's
+ * ([WordBlocks]), so its words are never parted onto two of the verse's rows; where they
+ * are too wide to stand side by side at all, at a large size of text, they go one under
+ * the other inside the block, with the meaning under the last.
+ */
+@Composable
+private fun PhraseBlock(meaning: String, of: IntRange, lit: Boolean, textScale: Float, words: @Composable (PhraseRows) -> Unit) {
+    val rows = remember(of) { PhraseRows(of) }
+    val gap = 3.dp * textScale
+    Layout(
+        content = {
+            words(rows)
+            Meaning(meaning, lit, textScale, Modifier.padding(horizontal = 8.dp * textScale).testTag("phrase-meaning"))
+        },
+        modifier = Modifier.onPlaced { rows.left = it.positionInParent().x }.testTag("phrase"),
+        measurePolicy = remember(rows, gap) { PhrasePolicy(rows, gap) },
+    )
+}
+
+/** Lays a [PhraseBlock] out: its last child is the meaning, the others the words. */
+private class PhrasePolicy(private val rows: PhraseRows, private val gap: Dp) : MeasurePolicy {
+    /** The words as rows, as many to a row as fit at their own widths: one row, all but always. */
+    private fun rowsOf(natural: List<Int>, width: Int): List<IntRange> {
+        val out = ArrayList<IntRange>()
+        var first = 0
+        var used = 0
+        for (i in natural.indices) {
+            if (i > first && used + natural[i] > width) {
+                out += first until i
+                first = i
+                used = 0
+            }
+            used += natural[i]
+        }
+        if (natural.isNotEmpty()) out += first until natural.size
+        return out
+    }
+
+    /** Each word's width in its row: its own, and an equal share of what the row has over. */
+    private fun widthsOf(natural: List<Int>, laid: List<IntRange>, width: Int): IntArray {
+        val widths = IntArray(natural.size)
+        for (row in laid) {
+            val spare = (width - row.sumOf { natural[it] }).coerceAtLeast(0)
+            val share = spare / row.count()
+            var odd = spare - share * row.count()
+            for (i in row) widths[i] = minOf(natural[i], width) + share + if (odd-- > 0) 1 else 0
+        }
+        return widths
+    }
+
+    private fun wide(measurables: List<IntrinsicMeasurable>) =
+        maxOf(measurables.dropLast(1).sumOf { it.maxIntrinsicWidth(Constraints.Infinity) }, measurables.last().maxIntrinsicWidth(Constraints.Infinity))
+
+    private fun tall(measurables: List<IntrinsicMeasurable>, width: Int): Int {
+        val words = measurables.dropLast(1)
+        val natural = words.map { it.maxIntrinsicWidth(Constraints.Infinity) }
+        val laid = rowsOf(natural, width)
+        val widths = widthsOf(natural, laid, width)
+        // The meaning starts where a word's own would: right under its letters, in the room the word leaves at its foot.
+        return laid.sumOf { row -> row.maxOf { words[it].maxIntrinsicHeight(widths[it]) } } + measurables.last().maxIntrinsicHeight(width)
+    }
+
+    override fun IntrinsicMeasureScope.maxIntrinsicWidth(measurables: List<IntrinsicMeasurable>, height: Int) = wide(measurables)
+    override fun IntrinsicMeasureScope.minIntrinsicWidth(measurables: List<IntrinsicMeasurable>, height: Int) = wide(measurables)
+    override fun IntrinsicMeasureScope.maxIntrinsicHeight(measurables: List<IntrinsicMeasurable>, width: Int) = tall(measurables, width)
+    override fun IntrinsicMeasureScope.minIntrinsicHeight(measurables: List<IntrinsicMeasurable>, width: Int) = tall(measurables, width)
+
+    override fun MeasureScope.measure(measurables: List<Measurable>, constraints: Constraints): MeasureResult {
+        val words = measurables.dropLast(1)
+        val natural = words.map { it.maxIntrinsicWidth(Constraints.Infinity) }
+        val width = if (constraints.hasBoundedWidth) constraints.maxWidth else wide(measurables)
+        val laid = rowsOf(natural, width)
+        val widths = widthsOf(natural, laid, width)
+        val heights = IntArray(laid.size) { r -> laid[r].maxOf { words[it].maxIntrinsicHeight(widths[it]) } }
+        val said = measurables.last().measure(Constraints(maxWidth = width))
+        val height = (heights.sum() + said.height).coerceIn(constraints.minHeight, maxOf(constraints.minHeight, constraints.maxHeight))
+        // The words of the last row are as tall as their row and the meaning under it, and whatever the
+        // verse's row gives the block over that: lit, a word's fill takes in the meaning, as a word's own does.
+        val under = height - heights.sum()
+        val placeables = arrayOfNulls<Placeable>(words.size)
+        for ((r, row) in laid.withIndex()) {
+            for (i in row) {
+                rows.row[i] = r
+                placeables[i] = words[i].measure(Constraints.fixed(widths[i], heights[r] + if (r == laid.lastIndex) under else 0))
+            }
+        }
+        rows.last = laid.lastIndex
+        rows.meaningFrom = (heights.last() - gap.roundToPx()).toFloat()
+        return layout(width, height) {
+            var y = 0
+            for ((r, row) in laid.withIndex()) {
+                var x = 0
+                for (i in row) {
+                    placeables[i]?.placeRelative(x, y)
+                    x += widths[i]
+                }
+                y += heights[r]
+            }
+            said.placeRelative((width - said.width) / 2, y - gap.roundToPx())
         }
     }
 }
@@ -1555,6 +1737,14 @@ private fun WordTile(
     hand: Hand,
     rules: List<Mark>,
     mark: Color?,
+    /** It stands in a [PhraseBlock], which writes the one meaning under it and its neighbours. */
+    shared: Boolean = false,
+    /** How far along the verse's row the block it stands in starts, where that isn't the verse's own row. */
+    within: () -> Float = { 0f },
+    /** In a [PhraseBlock]: it or a neighbour it shares the meaning with is the word being recited. */
+    meaningLit: Boolean = false,
+    /** In a [PhraseBlock]: how far down it the shared meaning's row starts, or NaN where none of that row is under it. */
+    meaningFrom: () -> Float = { Float.NaN },
     whole: Boolean,
     picked: Boolean,
     pointed: List<Mark>,
@@ -1579,6 +1769,9 @@ private fun WordTile(
     // Nothing switches on or off: the block's fill and the light fade from one word to the
     // next, and a word keeps a glow round it once it has been recited.
     val lit by animateFloatAsState(if (isCurrent) 1f else 0f, tween(if (isCurrent) 220 else 420), label = "lit")
+    // A meaning written once under it and its neighbour is lit while either is recited: the light
+    // moves from one word to the other over it, and the meaning isn't cut in two by it.
+    val under by animateFloatAsState(if (meaningLit) 1f else 0f, tween(if (meaningLit) 220 else 420), label = "under")
     // Its verse is being recited but its words aren't placed yet: every block of the verse is lit, more softly than a word is.
     val soft by animateFloatAsState(if (whole) 1f else 0f, tween(Motion.SLOW), label = "soft")
     val glowing by animateFloatAsState(if (state == WordState.RECITED) 1f else 0f, tween(Motion.SLOW), label = "glowing")
@@ -1591,10 +1784,18 @@ private fun WordTile(
             // On the verse's first and last rows the fill carries on past the block, to the
             // rules above and below the verse, so the block stands the full height between them.
             .then(
-                if (lit > 0f) {
+                if (lit > 0f || under > 0f) {
                     Modifier.drawBehind {
                         val up = reachUp().toPx()
-                        drawRect(colors.primary.copy(alpha = 0.2f * lit), Offset(0f, -up), Size(size.width, size.height + up + reachDown().toPx()))
+                        val down = reachDown().toPx()
+                        val split = meaningFrom()
+                        if (split.isNaN()) {
+                            drawRect(colors.primary.copy(alpha = 0.2f * lit), Offset(0f, -up), Size(size.width, size.height + up + down))
+                        } else {
+                            // Its own part down to the shared meaning, and its part of the meaning's row.
+                            if (lit > 0f) drawRect(colors.primary.copy(alpha = 0.2f * lit), Offset(0f, -up), Size(size.width, split + up))
+                            if (under > 0f) drawRect(colors.primary.copy(alpha = 0.2f * under), Offset(0f, split), Size(size.width, size.height - split + down))
+                        }
                     }
                 } else {
                     Modifier
@@ -1616,7 +1817,9 @@ private fun WordTile(
                 if (mark != null) {
                     Modifier.drawBehind {
                         val up = reachUp().toPx()
-                        drawRect(mark.copy(alpha = if (picked) 0.26f else 0.13f), Offset(0f, -up), Size(size.width, size.height + up + reachDown().toPx()))
+                        // Over a meaning it shares with its neighbour the colour stops: what is to go over is in this word.
+                        val split = meaningFrom()
+                        drawRect(mark.copy(alpha = if (picked) 0.26f else 0.13f), Offset(0f, -up), Size(size.width, if (split.isNaN()) size.height + up + reachDown().toPx() else split + up))
                     }.testTag(if (picked) "marked-word-picked" else "marked-word")
                 } else {
                     Modifier
@@ -1635,7 +1838,7 @@ private fun WordTile(
                     val up = reachUp().toPx()
                     val tall = size.height + up + reachDown().toPx()
                     drawRect(colors.primary.copy(alpha = 0.07f * strength), Offset(0f, -up), Size(size.width, tall))
-                    wave(water, colors.primary, strength, refill(), left, position(), tall - up)
+                    wave(water, colors.primary, strength, refill(), left + within(), position(), tall - up)
                 }
             }
             .combinedClickable(
@@ -1779,28 +1982,27 @@ private fun WordTile(
         )
         if (pausing.isNotEmpty()) PauseSign(pausing, hand.size * textScale * PAUSE_SIGN_SCALE, hand.line * textScale, colors.primary)
         }
-        if (showMeaning) {
-            val meaningInk by animateColorAsState(
-                when (state) {
-                    WordState.RESTING, WordState.RECITED -> colors.onSurfaceVariant
-                    WordState.CURRENT -> colors.primary
-                },
-                tween(Motion.SLOW), label = "meaning",
-            )
-            // In Arabic letters (Arabic, Urdu, Persian) a meaning is set a little larger, for the signs on its
-            // letters; and one that is a whole sentence, as the Arabic ones can be, is given more room across.
-            val arabicLetters = word.meaning.firstOrNull { it.isLetter() }?.let { it in '\u0600'..'\u06FF' } == true
-            Text(
-                word.meaning, Modifier.noWiderThan((if (word.meaning.length > 48) 196.dp else 132.dp) * textScale).padding(bottom = 4.dp), textAlign = TextAlign.Center,
-                style = TextStyle(
-                    fontSize = (if (arabicLetters) 14.sp else 12.sp) * textScale, lineHeight = (if (arabicLetters) 22.sp else 15.sp) * textScale,
-                    // From the side its own language reads from, whatever the phone's.
-                    textDirection = TextDirection.Content,
-                ),
-                color = meaningInk,
-            )
-        }
+        if (showMeaning && !shared) Meaning(word.meaning, state == WordState.CURRENT, textScale)
     }
+}
+
+/** A word's meaning, under it: in the colour of the word being recited while [lit], and grey otherwise. */
+@Composable
+private fun Meaning(meaning: String, lit: Boolean, textScale: Float, modifier: Modifier = Modifier) {
+    val colors = MaterialTheme.colorScheme
+    val ink by animateColorAsState(if (lit) colors.primary else colors.onSurfaceVariant, tween(Motion.SLOW), label = "meaning")
+    // In Arabic letters (Arabic, Urdu, Persian) a meaning is set a little larger, for the signs on its
+    // letters; and one that is a whole sentence, as the Arabic ones can be, is given more room across.
+    val arabicLetters = meaning.firstOrNull { it.isLetter() }?.let { it in '\u0600'..'\u06FF' } == true
+    Text(
+        meaning, modifier.noWiderThan((if (meaning.length > 48) 196.dp else 132.dp) * textScale).padding(bottom = 4.dp), textAlign = TextAlign.Center,
+        style = TextStyle(
+            fontSize = (if (arabicLetters) 14.sp else 12.sp) * textScale, lineHeight = (if (arabicLetters) 22.sp else 15.sp) * textScale,
+            // From the side its own language reads from, whatever the phone's.
+            textDirection = TextDirection.Content,
+        ),
+        color = ink,
+    )
 }
 
 /**

@@ -47,12 +47,17 @@ object AppIcons {
     /** A letter of one script beside a letter of another: a translation. */
     val Translate = icon("Translate", "M12.87,15.07l-2.54,-2.51 0.03,-0.03c1.74,-1.94 2.98,-4.17 3.71,-6.53L17,6L17,4h-7L10,2L8,2v2L1,4v1.99h11.17C11.5,7.92 10.44,9.75 9,11.35 8.07,10.32 7.3,9.19 6.69,8h-2c0.73,1.63 1.73,3.17 2.98,4.56l-5.09,5.02L4,19l5,-5 3.11,3.11 0.76,-2.04zM18.5,10h-2L12,22h2l1.12,-3h4.75L21,22h2l-4.5,-12zM15.88,17l1.62,-4.33L19.12,17h-3.24z")
 
-    /** An open book with the star that marks a verse on one page and writing on the other: an exegesis. */
+    /**
+     * A graduation cap with its tassel hanging at the side: a verse's explanation, by one who
+     * taught it. (Until 1.143 an open book with the star that marks a verse on one page and
+     * writing on the other.)
+     */
     val Exegesis = lines(
         "Exegesis",
-        "M12,6.8C10,5.3 7,4.9 3.2,5.4V18.4C7,17.9 10,18.3 12,19.8C14,18.3 17,17.9 20.8,18.4V5.4C17,4.9 14,5.3 12,6.8ZM12,6.8V19.8" to 1.7f,
-        "M6,9.2H9.2M6,12H9.2M6,14.8H9.2" to 1.3f,
-        "M19.15,11.60L18.34,12.41L18.34,13.54L17.21,13.54L16.40,14.35L15.59,13.54L14.46,13.54L14.46,12.41L13.65,11.60L14.46,10.79L14.46,9.66L15.59,9.66L16.40,8.85L17.21,9.66L18.34,9.66L18.34,10.79Z" to 1.15f,
+        "M12,4.2L2.6,9L12,13.8L21.4,9Z" to 1.7f,
+        "M6.6,11.1V15.4C6.6,17 9,18.4 12,18.4C15,18.4 17.4,17 17.4,15.4V11.1" to 1.7f,
+        "M12,9L19.6,10.6V14.8" to 1.5f,
+        "M18.5,15H20.7L21.2,18.4H18L18.5,15Z" to null,
     )
 
     val Delete = icon("Delete", "M6,19c0,1.1 0.9,2 2,2h8c1.1,0 2,-0.9 2,-2V7H6v12zM19,4h-3.5l-1,-1h-5l-1,1H5v2h14V4z")

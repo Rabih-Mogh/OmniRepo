@@ -111,23 +111,27 @@ fun App(model: AppModel, choices: Choices) {
     // lists that open over whatever is showing; so does a verse's exegesis.
     var picking by remember { mutableStateOf<Kind?>(null) }
     var explaining by remember { mutableStateOf<VerseRef?>(null) }
-    val choosing = remember(model.chosen, choices.script) { Choosing(model.chosen + (Kind.SCRIPT to Pack.of(choices.script))) { picking = it } }
+    val choosing = remember(model.chosen, model.explainers, choices.script) { Choosing(model.chosen + (Kind.SCRIPT to Pack.of(choices.script)), model.explainers.size) { picking = it } }
     val explain: (Int) -> Unit = { verse -> model.reading?.let { explaining = VerseRef(it.surah, verse) } }
+    // A verse the surah's page is asked to go to, from the page of explanations.
+    val asked = remember { mutableStateOf<Int?>(null) }
     val teaching = remember(model.teaching) { Teaching(model.teaching, model::teachIn) }
     CompositionLocalProvider(
-        LocalSurahNames provides surahNames, LocalTajweedRules provides { rules = true }, LocalChoosing provides choosing, LocalExplain provides explain, LocalTeaching provides teaching,
+        LocalSurahNames provides surahNames, LocalTajweedRules provides { rules = true }, LocalChoosing provides choosing, LocalExplain provides explain, LocalTeaching provides teaching, LocalVerseAsked provides asked,
     ) {
-        Screens(model, choices)
+        Screens(
+            model, choices, explaining, onExplained = { explaining = null }, onExplainers = { picking = Kind.EXEGESIS },
+            onVerse = { verse -> explaining = null; asked.value = verse - 1 },
+        )
         AnimatedVisibility(rules, enter = fadeIn() + slideInVertically { it / 12 }, exit = fadeOut() + slideOutVertically { it / 12 }) {
             TajweedRulesPage(onBack = { rules = false })
         }
-        explaining?.let { verse -> ExegesisDialog(verse, model, onChoose = { picking = Kind.EXEGESIS }, onDismiss = { explaining = null }) }
         picking?.let { kind -> PackPicker(kind, model, choices.script, choices::write, onMeanings = { choices.show(true) }, onDismiss = { picking = null }) }
     }
 }
 
 @Composable
-private fun Screens(model: AppModel, choices: Choices) {
+private fun Screens(model: AppModel, choices: Choices, explaining: VerseRef?, onExplained: () -> Unit, onExplainers: () -> Unit, onVerse: (Int) -> Unit) {
     val context = LocalContext.current
     val playlists by model.library.playlists.collectAsStateWithLifecycle()
     val progress by PrepareWorker.progress.collectAsStateWithLifecycle()
@@ -193,12 +197,7 @@ private fun Screens(model: AppModel, choices: Choices) {
                 }
             }
             // When each verse starts, exactly or roughly, for the verse being recited and the buttons that go from verse to verse.
-            val starts by produceState<List<Int?>>(emptyList(), reciting.id, reciting.surah, reciting.ready) {
-                value = withContext(Dispatchers.IO) {
-                    runCatching { Timings.decode(model.library.timings(reciting.id, reciting.surah).readText()) }.getOrNull()
-                        ?.let { timings -> List(surahOf(reciting.surah)?.verses ?: 0) { timings.startOfVerse(it) } }.orEmpty()
-                }
-            }
+            val starts = verseStarts(model, reciting)
             val verse = starts.indexOfLast { it != null && it <= at }
             fun goTo(ms: Int) {
                 player.seekTo(ms.toLong())
@@ -216,7 +215,8 @@ private fun Screens(model: AppModel, choices: Choices) {
                     goTo(if (at - start > 2_000 || verse == 0) start else starts.take(verse).lastOrNull { it != null } ?: 0)
                 }),
                 onNext = starts.drop(verse + 1).firstOrNull { it != null }?.let { next -> { goTo(next) } },
-                onOpen = { model.openSurah(reciting.surah, prefer = reciting) },
+                // From the page of explanations too, which is over the surah: it closes.
+                onOpen = { onExplained(); model.openSurah(reciting.surah, prefer = reciting) },
                 onStop = { player.stop(); player.clearMediaItems() },
             )
         }
@@ -436,6 +436,33 @@ private fun Screens(model: AppModel, choices: Choices) {
     }
     }
 
+    // The explanations of the surah being read open as a page over it, which stays as it was underneath:
+    // back from them is back at the verse the surah was left at.
+    val explained = explaining?.takeIf { it.surah == model.reading?.surah }
+    AnimatedVisibility(explained != null, enter = fadeIn() + slideInVertically { it / 12 }, exit = fadeOut() + slideOutVertically { it / 12 }) {
+        // Kept while it leaves, so it doesn't empty first.
+        var last by remember { mutableStateOf(explained) }
+        if (explained != null) last = explained
+        val verse = last
+        val reading = model.reading
+        if (verse != null && reading != null) {
+            val player = playback.controller
+            val reciting = playback.trackId?.let { id -> tracks.firstOrNull { it.id == id } }.takeIf { player != null }
+            // Recited from a verse only where this surah's recitation is the one in the player and says when the verse starts.
+            val starts = reciting?.takeIf { it.surah == verse.surah }?.let { verseStarts(model, it) }.orEmpty()
+            ExplanationPage(
+                verse, reading.verses, model, onChoose = onExplainers, onBack = onExplained, onOpen = onVerse,
+                onPlay = if (player == null || starts.none { it != null }) null else ({ number ->
+                    starts.getOrNull(number - 1)?.let { start ->
+                        player.seekTo(start.toLong())
+                        if (!player.reciting) player.recite()
+                    }
+                }),
+                bottom = if (reciting != null) nowPlaying else null,
+            )
+        }
+    }
+
     model.link?.let { link ->
         AddPlaylistDialog(
             link = link, busy = model.adding, error = model.addError,
@@ -444,6 +471,18 @@ private fun Screens(model: AppModel, choices: Choices) {
             onDismiss = { if (!model.adding) model.dropLink() },
         )
     }
+}
+
+/** When each verse of [reciting]'s surah starts in it, exactly or roughly; null for a verse it doesn't say, and none until the timings are read. */
+@Composable
+private fun verseStarts(model: AppModel, reciting: Track): List<Int?> {
+    val starts by produceState<List<Int?>>(emptyList(), reciting.id, reciting.surah, reciting.ready) {
+        value = withContext(Dispatchers.IO) {
+            runCatching { Timings.decode(model.library.timings(reciting.id, reciting.surah).readText()) }.getOrNull()
+                ?.let { timings -> List(surahOf(reciting.surah)?.verses ?: 0) { timings.startOfVerse(it) } }.orEmpty()
+        }
+    }
+    return starts
 }
 
 /** A surah open to read: with its recitation playing along when one is ready, and on its own when not. */
