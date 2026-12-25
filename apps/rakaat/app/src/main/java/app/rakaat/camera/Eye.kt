@@ -30,9 +30,11 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.rakaat.core.Joint
 import app.rakaat.core.Point
 import app.rakaat.core.Pose
+import app.rakaat.data.Store
 import app.rakaat.pose.Landmark
 import app.rakaat.pose.Model
 import app.rakaat.pose.Picture
@@ -64,7 +66,12 @@ fun Eye(front: Boolean, modifier: Modifier = Modifier, onPose: (at: Long, pose: 
         }
     }
 
-    DisposableEffect(front, owner) {
+    // Reading carefully, the larger models are what reads, once they are on the phone.
+    val careful by Store.careful.collectAsStateWithLifecycle()
+    val full by Model.careful.collectAsStateWithLifecycle()
+    val larger = careful && full == Model.State.Ready
+
+    DisposableEffect(front, owner, larger) {
         val worker = Executors.newSingleThreadExecutor()
         // How the phone is leant and how wide its camera sees, which is what lets a bow
         // toward the camera be measured from wherever the phone stands.
@@ -72,7 +79,8 @@ fun Eye(front: Boolean, modifier: Modifier = Modifier, onPose: (at: Long, pose: 
         var lens: Lens? = null
         var facesUser = front
         // Made on the worker's thread with the first picture, since loading the models takes a moment.
-        val models = Model.files(context)
+        var large = if (larger) Model.carefulFiles(context) else null
+        var models = large ?: Model.files(context)
         var reader: Reader? = null
         var unreadable = false
         var failures = 0
@@ -99,13 +107,21 @@ fun Eye(front: Boolean, modifier: Modifier = Modifier, onPose: (at: Long, pose: 
                 if (bytes.size != pixels.remaining()) bytes = ByteArray(pixels.remaining())
                 pixels.get(bytes)
                 val upright = Picture(bytes, picture.width, picture.height, plane.rowStride, turn)
-                if (reader == null && models != null && !unreadable) {
+                val using = models
+                if (reader == null && using != null && !unreadable) {
                     try {
-                        reader = Reader(models.detector, models.landmarks)
+                        reader = Reader(using.detector, using.landmarks)
                     } catch (e: Exception) {
-                        // The models on the phone can't be loaded: they are fetched afresh, once.
-                        unreadable = true
-                        Model.discard(context)
+                        if (large != null) {
+                            // The larger models can't be loaded: the usual ones read on from the next picture.
+                            large = null
+                            models = Model.files(context)
+                            Model.discardCareful(context)
+                        } else {
+                            // The models on the phone can't be loaded: they are fetched afresh, once.
+                            unreadable = true
+                            Model.discard(context)
+                        }
                     } catch (e: LinkageError) {
                         // A phone the model runner wasn't built for. Nobody is ever found.
                         unreadable = true

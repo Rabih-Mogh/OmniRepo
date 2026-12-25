@@ -1,42 +1,63 @@
 package app.rakaat.camera
 
 import android.content.Context
-import app.rakaat.core.Joint
-import app.rakaat.core.Point
 import app.rakaat.core.Pose
+import app.rakaat.core.Tape
+import app.rakaat.core.Taught
+import app.rakaat.data.Store
 import java.io.BufferedOutputStream
 import java.io.DataOutputStream
 import java.io.File
 import java.io.FileOutputStream
 
 /**
- * A record of what the camera's pictures were read as, for finding out afterwards why a
- * part of a prayer was missed: for each picture its time and the joints made of it, as
- * numbers. No picture is in it.
+ * A recording of what the camera's pictures were read as, for finding out afterwards why
+ * a part of a prayer was missed: for each picture its time and the joints made of it, as
+ * numbers (see Tape). No picture is in it.
  *
- * It is off, and nothing in the app turns it on. It is turned on from a computer the
- * phone is plugged into, by opening the app with `--ez trace true`, and stays on until
- * the app is closed. Each count is then written to a file of its own in the app's folder
- * on the phone's shared storage, where the computer can fetch it.
+ * It is off until "Record the next prayer" is switched on, and that switches itself off
+ * again once a recording has been kept. One is kept when it ran for [KEEP_MS] or more, in
+ * the app's folder on the phone's shared storage, from where it can be shared or fetched
+ * by a computer; the newest [KEPT] stay. A computer the phone is plugged into can also
+ * turn it on until the app is closed, by opening the app with `--ez trace true`.
  */
 object Trace {
+    /** A recording kept: where it is, when it began, and how long it ran, or null where that isn't known. */
+    class Recording(val file: File, val startedAt: Long, val ms: Long?)
+
     @Volatile
     var wanted = false
 
     private var out: DataOutputStream? = null
+    private var file: File? = null
+    private var firstAt = -1L
+    private var lastAt = 0L
 
-    /** A count begins: a new file, when a record is wanted. */
+    private fun folder(context: Context): File =
+        context.getExternalFilesDir("traces") ?: File(context.filesDir, "traces").apply { mkdirs() }
+
+    /**
+     * The camera opens: a new recording, when one is wanted.
+     *
+     * @param careful whether the count reads carefully
+     * @param taught the positions as they were shown before, when they were
+     */
     @Synchronized
-    fun begin(context: Context) {
-        end()
-        if (!wanted) return
-        out = try {
-            val dir = context.getExternalFilesDir("traces") ?: return
-            DataOutputStream(BufferedOutputStream(FileOutputStream(File(dir, "trace-${System.currentTimeMillis()}.rkt")))).apply {
-                writeInt(MAGIC)
-            }
+    fun begin(context: Context, careful: Boolean = false, taught: Taught? = null) {
+        end(context)
+        if (!wanted && !Store.record.value) return
+        try {
+            val file = File(folder(context), "$PREFIX${System.currentTimeMillis()}$OPEN")
+            val out = DataOutputStream(BufferedOutputStream(FileOutputStream(file)))
+            Tape.begin(out)
+            if (careful) Tape.mark(out, 0, Tape.Mark.CAREFUL)
+            if (taught != null) Tape.mark(out, 0, Tape.Mark.TAUGHT, taught)
+            this.file = file
+            this.out = out
+            firstAt = -1
         } catch (_: Exception) {
-            null
+            out = null
+            file = null
         }
     }
 
@@ -45,37 +66,71 @@ object Trace {
     fun write(at: Long, pose: Pose?) {
         val out = out ?: return
         try {
-            out.writeLong(at)
-            out.writeBoolean(pose != null)
-            if (pose == null) return
-            out.writeFloat(pose.width)
-            out.writeFloat(pose.height)
-            out.writeFloat(pose.lift ?: Float.NaN)
-            out.writeFloat(pose.focal ?: Float.NaN)
-            point(out, pose.nose)
-            for (side in listOf(pose.left, pose.right)) Joint.entries.forEach { point(out, side[it] ?: Point(0f, 0f, 0f)) }
+            Tape.write(out, at, pose)
+            if (firstAt < 0) firstAt = at
+            lastAt = at
         } catch (_: Exception) {
-            end()
+            drop()
         }
     }
 
+    /** Something asked of the count, so that it is asked again when the recording is played back. */
     @Synchronized
-    fun end() {
+    fun mark(mark: Tape.Mark) {
+        val out = out ?: return
+        try {
+            Tape.mark(out, if (firstAt < 0) 0 else lastAt, mark)
+        } catch (_: Exception) {
+            drop()
+        }
+    }
+
+    /** The camera closes. The recording is kept when it ran long enough to hold a prayer. */
+    @Synchronized
+    fun end(context: Context) {
+        val file = file
+        val ms = if (firstAt < 0) 0 else lastAt - firstAt
+        drop()
+        if (file == null) return
+        if (ms < KEEP_MS && !wanted) {
+            file.delete()
+            return
+        }
+        file.renameTo(File(file.parentFile, file.name.removeSuffix(OPEN) + "-${ms / 1000}s$CLOSED"))
+        // It was the next prayer that was asked for, not every one after it.
+        Store.recordNext(context, false)
+        recordings(context).drop(KEPT).forEach { it.file.delete() }
+    }
+
+    /** The recordings kept, newest first. */
+    fun recordings(context: Context): List<Recording> =
+        folder(context).listFiles().orEmpty().mapNotNull { file ->
+            val name = file.name
+            if (!name.startsWith(PREFIX)) return@mapNotNull null
+            // "rakaat-<when it began>-<seconds>s.rkt", or without the seconds when the app was closed on it.
+            val parts = name.removePrefix(PREFIX).removeSuffix(CLOSED).removeSuffix(OPEN).split("-")
+            val startedAt = parts.firstOrNull()?.toLongOrNull() ?: return@mapNotNull null
+            Recording(file, startedAt, parts.getOrNull(1)?.removeSuffix("s")?.toLongOrNull()?.times(1000))
+        }.filter { it.file != file }.sortedByDescending { it.startedAt }
+
+    private fun drop() {
         try {
             out?.close()
         } catch (_: Exception) {
-            // Nothing to be done about a record that can't be closed.
+            // Nothing to be done about a recording that can't be closed.
         }
         out = null
+        file = null
+        firstAt = -1
     }
 
-    private fun point(out: DataOutputStream, point: Point) {
-        out.writeFloat(point.x)
-        out.writeFloat(point.y)
-        out.writeFloat(point.sure)
-        out.writeFloat(point.z)
-    }
+    private const val PREFIX = "rakaat-"
+    private const val OPEN = ".part"
+    private const val CLOSED = ".rkt"
 
-    /** "RKT1", which a file of this kind begins with. */
-    const val MAGIC = 0x524B5431
+    /** The shortest recording worth keeping. */
+    const val KEEP_MS = 30_000L
+
+    /** How many are kept. */
+    const val KEPT = 5
 }

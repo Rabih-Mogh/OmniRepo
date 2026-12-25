@@ -29,7 +29,8 @@ import kotlin.coroutines.coroutineContext
  * The two models that find a body's joints in a picture. They aren't part of the app's
  * own file: the app downloads them once, 6 MB, from where Google publishes them, checks
  * that the file is byte for byte the one it was written for, and keeps them on the
- * phone. After that nothing more is fetched, and the camera's pictures never leave the
+ * phone. After that nothing more is fetched, unless careful reading is asked for, which
+ * fetches a larger pair once in the same way; and the camera's pictures never leave the
  * phone either way.
  *
  * A download that stops halfway carries on from the bytes already on the phone.
@@ -39,6 +40,15 @@ object Model {
     internal var url = "https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task"
     internal var sha256 = "59929e1d1ee95287735ddd833b19cf4ac46d29bc7afddbbf6753c459690d574a"
     internal var size = 5_777_746L
+
+    /**
+     * The same landmarker, "full": half as large again, slower, and surer of where a
+     * joint is. It is fetched only when careful reading is asked for, 9 MB, and kept
+     * beside the other, which goes on being used until this one is whole.
+     */
+    internal var fullUrl = "https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_full/float16/1/pose_landmarker_full.task"
+    internal var fullSha256 = "5134a3aad27a58b93da0088d431f366da362b44e3ccfbe3462b3827a839011b1"
+    internal var fullSize = 9_398_198L
 
     // The file is a zip of the two models.
     private const val DETECTOR = "pose_detector.tflite"
@@ -71,37 +81,56 @@ object Model {
     private val _state = MutableStateFlow<State>(State.Missing)
     val state: StateFlow<State> = _state.asStateFlow()
 
+    /** The same for the larger models. */
+    private val _careful = MutableStateFlow<State>(State.Missing)
+    val careful: StateFlow<State> = _careful.asStateFlow()
+
     // Outlives the screen, so leaving the app doesn't stop the download.
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val working = Mutex()
 
     private fun folder(context: Context) = File(context.filesDir, "reader")
+    private fun fullFolder(context: Context) = File(context.filesDir, "reader-full")
 
-    /** The models, when they are on the phone. */
-    fun files(context: Context): Files? {
-        val dir = folder(context.applicationContext)
+    private fun kept(dir: File): Files? {
         val files = Files(File(dir, DETECTOR), File(dir, LANDMARKS))
         return files.takeIf { it.detector.length() > 0 && it.landmarks.length() > 0 }
     }
 
+    /** The models, when they are on the phone. */
+    fun files(context: Context): Files? = kept(folder(context.applicationContext))
+
+    /** The larger models, when they are on the phone. */
+    fun carefulFiles(context: Context): Files? = kept(fullFolder(context.applicationContext))
+
     /** Says whether the models are on the phone, and starts fetching them if they aren't. */
     fun prepare(context: Context) {
-        val app = context.applicationContext
-        if (files(app) != null) {
-            _state.value = State.Ready
+        val dir = folder(context.applicationContext)
+        prepare(_state, dir) { fetch(dir, it) }
+    }
+
+    /** The same for the larger models, which are asked for only when reading carefully. */
+    fun prepareCareful(context: Context) {
+        val dir = fullFolder(context.applicationContext)
+        prepare(_careful, dir) { fetch(dir, fullUrl, fullSha256, fullSize, it) }
+    }
+
+    private fun prepare(state: MutableStateFlow<State>, dir: File, fetch: suspend ((Float) -> Unit) -> Unit) {
+        if (kept(dir) != null) {
+            state.value = State.Ready
             return
         }
-        if (_state.value is State.Downloading) return
-        _state.value = State.Downloading(0f)
+        if (state.value is State.Downloading) return
+        state.value = State.Downloading(0f)
         scope.launch {
             // One download at a time, however often it is asked for.
             working.withLock {
-                if (files(app) != null) {
-                    _state.value = State.Ready
+                if (kept(dir) != null) {
+                    state.value = State.Ready
                     return@withLock
                 }
-                _state.value = try {
-                    fetch(folder(app)) { _state.value = State.Downloading(it) }
+                state.value = try {
+                    fetch { state.value = State.Downloading(it) }
                     State.Ready
                 } catch (e: CancellationException) {
                     throw e
@@ -136,6 +165,12 @@ object Model {
         _state.value = State.Missing
     }
 
+    /** The larger models can't be loaded: they are thrown away, and the usual ones read on. */
+    fun discardCareful(context: Context) {
+        fullFolder(context.applicationContext).listFiles()?.forEach { it.delete() }
+        _careful.value = State.Failed(Why.Unusable)
+    }
+
     internal class HttpError(val code: Int) : IOException("HTTP $code")
 
     /** The downloaded file isn't the one this build was written for. */
@@ -148,7 +183,10 @@ object Model {
     private fun said(e: Throwable) = listOfNotNull(e.javaClass.simpleName, e.message).joinToString(": ").take(140)
 
     /** Downloads the file into [dir], checks it and unpacks the two models beside it. */
-    internal suspend fun fetch(dir: File, onProgress: (Float) -> Unit = {}) {
+    internal suspend fun fetch(dir: File, onProgress: (Float) -> Unit = {}) = fetch(dir, url, sha256, size, onProgress)
+
+    /** The same for the file at [url], which has to be [size] bytes long and hash to [sha256]. */
+    internal suspend fun fetch(dir: File, url: String, sha256: String, size: Long, onProgress: (Float) -> Unit = {}) {
         dir.mkdirs()
         val part = File(dir, "$sha256.part")
         if (part.length() > size) part.delete()

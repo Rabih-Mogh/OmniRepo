@@ -20,6 +20,8 @@ enum class Posture { STANDING, BOWING, PROSTRATING, SITTING, MOVING }
  * @param toward whether the body faces the camera rather than away from it; null when that can't be told
  * @param level the row of the picture at the camera's own height; null when the phone can't tell
  * @param focal how far the camera's lens is from its picture, in pixels; 0 when not known
+ * @param span how far apart the two shoulders were across the picture; 0 when they weren't both read
+ * @param taught the four positions as the person showed them from where the phone stands, when they have
  */
 data class Stance(
     val ground: Float,
@@ -30,6 +32,8 @@ data class Stance(
     val toward: Boolean? = null,
     val level: Float? = null,
     val focal: Float = 0f,
+    val span: Float = 0f,
+    val taught: Taught? = null,
 ) {
 
     /** How much of the front or back the camera sees: 0 from the side, 1 straight on. */
@@ -57,7 +61,7 @@ data class Stance(
             val hip = body.foot.y - body.pelvis.y
             val shoulder = body.foot.y - body.chest.y
             if (hip <= 0f || shoulder <= hip) return null
-            return Stance(body.foot.y, hip, shoulder, shoulder - hip, spread, toward, level, focal)
+            return Stance(body.foot.y, hip, shoulder, shoulder - hip, spread, toward, level, focal, body.span)
         }
     }
 }
@@ -67,6 +71,42 @@ data class Stance(
  * 0 level with them, less than 0 below them. It reads the same from any side.
  */
 fun Body.rise(stance: Stance): Float = (pelvis.y - chest.y) / stance.torso
+
+/**
+ * How far the shoulders have come down the picture from where they were standing, as a
+ * share of how high they stood: 0 standing, about a third in a ruku seen from waist height.
+ * It is measured from the shoulders and the floor alone, the two things read best.
+ */
+fun Body.drop(stance: Stance): Float = 1f - (stance.ground - chest.y) / stance.shoulder
+
+/**
+ * How much wider the shoulders look than they did standing, which is how much nearer the
+ * camera they have come: 1 as they stood, about 1.3 in a ruku made facing the camera.
+ * Null where the body isn't seen from the front or the back, or the shoulders aren't both read.
+ */
+fun Body.wider(stance: Stance): Float? {
+    return if (span <= 0f || stance.span <= 0f || stance.side) null else span / stance.span
+}
+
+/**
+ * How much of what a bow does to the picture the picture shows, 1 being enough to call it
+ * one: the shoulders come down it, or come nearer and so wider, and from a low camera in
+ * front a little of each. The two are added, so shoulders that look wider because the
+ * person stepped nearer, which lifts them up the picture as well, count for nothing.
+ * Shoulders that look narrower, as they do bowing away from the camera, take nothing off.
+ */
+fun Body.bow(stance: Stance): Float {
+    val wider = wider(stance) ?: return drop(stance) / Limits.BOW_DROP
+    return drop(stance) / Limits.BOW_DROP + maxOf(wider - 1f, 0f) / (Limits.BOW_WIDER - 1f)
+}
+
+/**
+ * Whether the picture itself shows a bow. The model's own guess at how near each joint
+ * is, which [Body.bend] counts in, is the least sure thing it gives: on a phone it can
+ * put the shoulders in front of the hips on a body standing straight. So that guess is
+ * believed only where the picture shows a bow as well.
+ */
+fun Body.bowed(stance: Stance): Boolean = bow(stance) >= 1f
 
 /**
  * How far the back is from upright, in degrees, as [Body.lean] is, but also counting how
@@ -129,26 +169,35 @@ private const val STEP = 0.5f
  * the hips are, against how high they were standing, and where the shoulders are against
  * the hips.
  *
- * - standing: hips up, shoulders straight above them
- * - bowing (ruku): hips up, the back leaning 40° or more, or the shoulders come down toward the hips,
- *   or, where the phone knows where level is, the back within 50° of level
+ * - standing: hips up, shoulders straight above them in the picture
+ * - bowing (ruku): hips up, the shoulders come down the picture or nearer the camera
+ *   ([Body.bowed]), and with that the back leaning 40° or more, or the shoulders come
+ *   down toward the hips, or, where the phone knows where level is, the back within 50° of level
  * - prostrating (sujud): hips down and the shoulders at or below them
  * - sitting: hips down near the floor, shoulders above them
+ *
+ * Where the positions have been shown from where the phone stands ([Stance.taught]), the
+ * picture is set against those instead.
  */
 fun Body.posture(stance: Stance): Posture {
+    // Where the person has shown the positions from here, that is what is gone by.
+    stance.taught?.let { return it.read(shape(stance)) }
     val hipUp = (stance.ground - pelvis.y) / stance.hip
     val rise = rise(stance)
     val bend = bend(stance)
     // The ear, or the nose where the ear isn't read: either says where the head is.
     val head = if (ear.sure >= SURE) ear else nose.takeIf { it.sure >= SURE }
     val headUp = head?.let { (stance.ground - it.y) / stance.shoulder }
+    // What the picture shows of a bow. Without it, a back the model guesses to be leaning
+    // toward the camera is a body standing straight.
+    val bowed = bowed(stance)
     return when {
-        hipUp >= 0.8f && bend < 25f && rise > 0.75f -> Posture.STANDING
-        hipUp >= 0.78f && (bend >= 40f || rise <= 0.6f) -> Posture.BOWING
+        hipUp >= 0.8f && rise > 0.75f && (if (bowed) bend < 25f else lean < 25f) -> Posture.STANDING
+        hipUp >= 0.78f && bowed && (bend >= 40f || rise <= 0.6f) -> Posture.BOWING
         // From low down in front, a bow brings the shoulders nearer faster than it brings
         // them down, and they stay as high in the picture as they were standing. Where
         // the phone knows where level is, the bow is worked out from that instead.
-        hipUp >= 0.78f && stance.level != null && bend >= 25f && tilt(stance) <= 50f -> Posture.BOWING
+        hipUp >= 0.78f && bowed && stance.level != null && bend >= 25f && tilt(stance) <= 50f -> Posture.BOWING
         hipUp < 0.75f && rise <= 0.1f -> Posture.PROSTRATING
         // The back is read badly folded over, so the head on the floor counts as well.
         hipUp < 0.75f && rise <= 0.5f && headUp != null && headUp < 0.22f -> Posture.PROSTRATING

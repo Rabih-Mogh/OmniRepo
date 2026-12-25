@@ -221,9 +221,15 @@ object Mannequin {
 
 /**
  * A prayer acted out by the mannequin, twenty pictures a second: seen flat from the side
- * facing [facing], or by [camera] when there is one.
+ * facing [facing], or by [camera] when there is one. Every picture but the one the stance
+ * is taken from goes through [misread] first.
  */
-class Film(private val facing: Int = 1, private val shake: Float = 0f, private val camera: Camera? = null) {
+class Film(
+    private val facing: Int = 1,
+    private val shake: Float = 0f,
+    private val camera: Camera? = null,
+    private val misread: (Pose) -> Pose = { it },
+) {
     private val random = Random(7)
     private var at = 0L
     private var key = Mannequin.standing
@@ -272,6 +278,22 @@ class Film(private val facing: Int = 1, private val shake: Float = 0f, private v
 
     fun stand() = to(Mannequin.standing, 1500)
 
+    /** The four positions shown once, each held: standing, a bow, a sujud and a sitting. */
+    fun lesson(ruku: Key = Mannequin.ruku()) = apply {
+        hold(2500)
+        to(ruku, 700).hold(2500)
+        to(Mannequin.standing, 700).hold(500)
+        to(Mannequin.sujud, 1200).hold(2500)
+        to(Mannequin.sitting, 700).hold(2500)
+    }
+
+    /** What a lesson makes of this film. */
+    fun learn(): Lesson {
+        val lesson = Lesson(stance())
+        frames.forEach { (at, pose) -> lesson.see(at, pose?.upright()?.body()) }
+        return lesson
+    }
+
     /** Sitting for a few seconds. */
     fun sit() = to(Mannequin.sitting, 700).hold(4000)
 
@@ -295,7 +317,7 @@ class Film(private val facing: Int = 1, private val shake: Float = 0f, private v
         camera?.let { Mannequin.seen(key, it, shake, random) } ?: Mannequin.pose(key, facing, shake = shake, random = random)
 
     private fun shot(key: Key) {
-        frames += at to picture(key)
+        frames += at to misread(picture(key))
         at += STEP
     }
 
@@ -305,9 +327,9 @@ class Film(private val facing: Int = 1, private val shake: Float = 0f, private v
         return Stance.of(pose.body()!!, pose.spread() ?: 0f, pose.toward(), pose.level, pose.focal ?: (Session.LENS * Mannequin.HEIGHT))!!
     }
 
-    /** Shows the film to a tracker that began from the mannequin standing. */
-    fun play(finish: Boolean = true): Tracker {
-        val tracker = Tracker(stance())
+    /** Shows the film to a tracker that began from the mannequin standing, with the positions as [taught] when they were. */
+    fun play(finish: Boolean = true, taught: Taught? = null, careful: Boolean = false): Tracker {
+        val tracker = Tracker(stance().copy(taught = taught), careful = careful)
         frames.forEach { (at, pose) -> tracker.feed(at, pose?.upright()?.body()) }
         if (finish) tracker.finish()
         return tracker
@@ -316,4 +338,18 @@ class Film(private val facing: Int = 1, private val shake: Float = 0f, private v
     private companion object {
         const val STEP = 50L
     }
+}
+
+/**
+ * The same picture with the model's guess at depth gone wrong the way it does on a phone:
+ * the shoulders put as far in front of the hips as they are above them, a back at 45°,
+ * with nothing in the picture itself having moved.
+ */
+fun Pose.guessedLeaning(): Pose {
+    fun side(side: Map<Joint, Point>): Map<Joint, Point> {
+        val hip = side.getValue(Joint.HIP)
+        val shoulder = side.getValue(Joint.SHOULDER)
+        return side + (Joint.SHOULDER to shoulder.copy(z = hip.z - (hip.y - shoulder.y)))
+    }
+    return Pose(width, height, nose, side(left), side(right), lift, focal)
 }

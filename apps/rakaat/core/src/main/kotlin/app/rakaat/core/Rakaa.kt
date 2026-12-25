@@ -187,6 +187,12 @@ data class Note(val check: Check, val verdict: Verdict, val value: Float? = null
 
 /** Where a good position ends and a note begins. Generous, because a phone camera is not a ruler. */
 object Limits {
+    /** How far down the picture the shoulders have to have come, as a share of how high they stood, for a bow to be one. */
+    const val BOW_DROP = 0.08f
+
+    /** Or how much wider they have to look than they did standing, having come nearer the camera. */
+    const val BOW_WIDER = 1.12f
+
     /** Degrees the line from hips to shoulders may be off level in ruku. */
     const val BACK = 20f
 

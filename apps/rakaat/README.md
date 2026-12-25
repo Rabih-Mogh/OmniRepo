@@ -21,12 +21,17 @@ and watched from every side, not on video of a person; see
 - **Made to stand in front of you**: two or three steps away, about waist high, screen
   toward you. It also counts from your side, from behind or from anywhere between. A
   rakaa is counted at its second sujud.
+- **Opens on the camera**: once it may use the camera, the app opens straight on it, with
+  nothing to press before a prayer. With nobody in view the page shows where to stand the
+  phone; the prayers counted before are behind **Earlier prayers** at the top, and from
+  that list **Start counting**, or Back, is the camera again. Until it may use the camera
+  it opens on a page that says what it is for, and **Start counting** there asks for it.
 - **Starts and ends by itself**: once you stand in view it says **Ready** and waits.
   Counting and the clock start when your hands go up for the opening takbir, and end at
   the salam, the head turning to your right. The next prayer made in
   front of the phone starts at its own takbir and is counted on its own. When a prayer
-  has ended and nobody has been in view for a minute and a half, the counting page closes
-  itself; the prayers are kept either way.
+  has ended and nobody has been in view for a minute and a half, the counting ends by
+  itself and that prayer is shown to be looked back at; the prayers are kept either way.
 - **A screen read like a sign**: while you pray it is one blue field holding the count in
   white, as large as the screen allows. Under it, on one floor line, are three figures:
   the part of the prayer you are in, large and in the middle with its name under it, the
@@ -41,13 +46,18 @@ and watched from every side, not on video of a person; see
   Where the last figure of one rakaa and the first of the next stand side by side, an
   upright line on the floor parts them, nearly as tall as the middle figure, and goes
   along with the two as the row moves; a tashahhud stays on the side of the rakaa it ends.
-  Beside the Finish button is how long the prayer has run. Amber is kept for what needs
-  your attention and used for nothing else: a panel over the count when it can't see you
-  or a part was missed. A white panel says the prayer has ended and how long it took.
-- **Tells you what was missed**: when a rakaa ends short of a part, the panel says which
+  Along the top, in the corner, is **the camera's own picture**, small, with your body
+  drawn over it as it is read, so you can see what the camera sees of you; it is the same
+  view the page before filled, moved, and is shown as a mirror with the front camera.
+  Beside it is how long the prayer has run, and the Finish button. Amber is kept for what
+  needs your attention and used for nothing else: that strip beside the picture turns
+  amber and says so when it can't see you or a part was missed, and white when the prayer
+  has ended, with how long it took; the clock then goes on beside the button. The strip
+  is always there, so the count under it doesn't move when something is said.
+- **Tells you what was missed**: when a rakaa ends short of a part, the strip says which
   rakaa and what: "No ruku", "One sujud only", "No sitting between", and, in a prayer
   that goes on to a third rakaa, "No first tashahhud"; a part passed over is amber where
-  it is the figure before the one you are in. The panel stays until the next rakaa is
+  it is the figure before the one you are in. The strip stays so until the next rakaa is
   under way, and the prayer says the same when it is looked back at.
 - **A sujud the camera lost is still counted**: folded down and facing the phone, a body
   is the hardest thing for it to read. Where the order of the prayer leaves nothing else
@@ -102,12 +112,37 @@ and watched from every side, not on video of a person; see
   sujud. The panel turns white when you stand well, a line runs along its top for two
   seconds while where you stand is taken in, and then it says **Ready**: counting starts
   when you raise your hands for the takbir.
-- **Earlier prayers** are listed on the first page, the last sixty of them, with the
+- **Slow to call a ruku**: standing is told from bowing by the picture itself, the
+  shoulders coming down it and, from the front, growing wider as they come nearer. The
+  model's guess at how far each joint is from the camera is no longer enough on its own,
+  so a standing body whose depth is guessed wrong stays a standing body. A bow the
+  picture shows plainly is taken up at once; a faint one has to last 0.8 seconds, and a
+  second and a half when it comes within four seconds of standing up, where the Fatiha
+  has hardly begun. It answers a little later for it.
+- **Says what it is reading**: while a new position is seen and not yet believed, the
+  bottom of the camera's small picture says so with a question mark, "Bowing?", over a
+  line that fills as it becomes sure. When the line is full the figures below step on.
+- **Reading**, a page behind the button of that name under **Start counting** on the list
+  of earlier prayers, has three things for when the count goes wrong:
+  - **Careful reading**: every position has to last 0.7 seconds, and a larger model of
+    9 MB is downloaded once and used in place of the small one. Slower, and off unless
+    you turn it on.
+  - **Teach it this spot**: stand, bow, prostrate and sit once in front of the phone,
+    each held for a second and a half and answered with a tone. From then on the
+    positions are told by how near the body is to the four it was shown from that very
+    place, with no guess at depth at all. It lasts until the phone is moved or the app
+    is closed. **Skip** leaves it.
+  - **Record the next prayer**: keeps the joints the models found in each picture of the
+    next counting, as numbers and with no picture, in a file that **Share** sends, so
+    the reading can be played back on a computer and the rules corrected against a real
+    prayer. See [Recording what the models saw](#recording-what-the-models-saw).
+- **Earlier prayers** are listed on their own page, the last sixty of them, with the
   prayer's name where it is known, how many rakaat, when, how long, and how many things
   to note. A prayer can be deleted.
 - **Private**: each picture from the camera is read on the phone and dropped. No photo or
   video is kept and none leaves the phone. What is kept of a ruku is the place of eight
-  joints, enough to draw the figure.
+  joints, enough to draw the figure. A recording, made only when you ask for one, holds
+  joints as numbers and leaves the phone only when you share it.
 - **A small app**: the two models that find the body in a picture aren't inside the app's
   file. The app downloads them once, 6 MB, the first time it is opened, and keeps them on
   the phone; after that it needs no connection. The app's own file is 9 MB, where it was
@@ -119,8 +154,9 @@ and watched from every side, not on video of a person; see
 
 1. Stand the phone up **in front of you**, two or three steps away and about waist high,
    leaning back a little with its **screen toward you**. A shelf, a chair or a low table
-   does. The first page has a drawing of it.
-2. Tap **Start counting** and step into view. The whole of you has to be in the picture,
+   does. The page the app opens on has a drawing of it.
+2. Open the app and step into view; the first time, tap **Start counting** and allow the
+   camera. The whole of you has to be in the picture,
    head to feet, with room for sujud. If it says **Leave room for sujud**, move the phone
    further back.
 3. When the panel turns white, hold still until it says **Ready**, then begin: the count
@@ -129,8 +165,9 @@ and watched from every side, not on video of a person; see
 4. At the salam the prayer is kept, and stays on the screen with how long it took. Stand
    up and pray again and the next prayer starts at its own takbir, counted from nothing.
 5. Tap **Finish** when you are done, or just walk away: a minute and a half after a
-   prayer has ended with nobody in view, the page closes itself. One prayer opens to be
-   looked back at; several are in the list on the first page.
+   prayer has ended with nobody in view, the counting ends by itself. One prayer opens to
+   be looked back at, and Back from it is the camera again; several are in the list
+   behind **Earlier prayers**.
 
 The very first time, the page says **One download first** and shows how far it has got;
 the camera opens by itself when it is whole. It normally finishes in the background
@@ -152,7 +189,7 @@ standing, and where the shoulders are against the hips.
 | Position | Hips | Shoulders |
 |---|---|---|
 | Standing | up | straight above the hips |
-| Ruku | up | the back leaning 40° or more, or the shoulders come down toward the hips |
+| Ruku | up | come down the picture or grown wider in it, and with that the back leaning 40° or more, or the shoulders come down toward the hips |
 | Sujud | down | at or below the hips |
 | Sitting | down near the floor | above the hips |
 
@@ -160,8 +197,30 @@ From the side a bow shows as the shoulders moving across the picture. From the f
 the back they hardly move across it; they come toward the camera or go away, and that is
 where the guess at depth is used.
 
+**The guess at depth isn't believed alone.** It is the least sure thing the models give,
+and a standing body whose shoulders are guessed nearer than its hips reads as a back
+leaning 40°. So a bow has first to show in the picture, measured against where the
+shoulders were when you stood ready: they have come down it by 8% of the body's height,
+or grown 12% wider as they came toward the lens, or some of each. Stepping nearer makes
+the shoulders wider and takes them up the picture, not down, and is not a bow. Until
+the picture shows one, the back's lean is taken from the picture only and the body is
+standing; once it does, the depth says how far the back has gone.
+
 A position is taken up once it has been seen for 0.4 seconds without a break, so one
-misread picture changes nothing.
+misread picture changes nothing. A ruku waits longer unless the picture shows it two and
+a half times over: 0.8 seconds, and 1.5 seconds within four seconds of standing up. With
+**Careful reading** on, every position waits 0.7 seconds, and two pictures of the hands
+up for the takbir may be 0.45 seconds apart where they may otherwise be 0.2, since the
+larger model reads fewer pictures a second.
+
+**Shown the positions.** After **Teach it this spot**, none of the above is used. The
+four positions you held are kept as where the hips and the shoulders stood in the
+picture, how wide the shoulders were and where the head was, each against the standing.
+A picture is then placed along one of two movements, from standing to bowing or from
+sitting to prostrating, whichever it lies nearer, and is the position at the end it is
+nearer to; a bow under about a third as deep as the one shown is still standing, and a
+picture far from both movements is no position. What was shown is dropped when the
+phone's lean changes by more than 4°, and with the app's process.
 
 **The back's angle from the front.** A bow toward the camera brings the shoulders down
 the picture and nearer to the lens at once, and how far they come down for a given angle
@@ -221,8 +280,9 @@ phone that can't give its lean or its lens is taken to stand at hip height.
   stepping nearer or further before the takbir doesn't throw the measuring off.
 
 The rules are in `core/` and have no Android in them: `Body.kt` levels the picture,
-`Posture.kt` tells the positions apart and estimates the back, `Tracker.kt` follows one
-prayer and keeps its course, `Rakaa.kt` turns what was measured into notes and says
+`Posture.kt` tells the positions apart and estimates the back, `Taught.kt` is the four
+positions shown and the telling by them, `Tracker.kt` follows one prayer and keeps its
+course, `Tape.kt` is a recording and its playing back, `Rakaa.kt` turns what was measured into notes and says
 which part is a rukn and which a sunnah, and `Session.kt` is the wait for you to stand
 ready, the start at the takbir and the passing from one prayer to the next.
 
@@ -254,6 +314,12 @@ alone was 38 MB of the app's file. Now:
 - Nothing about you is sent to fetch them: it is a plain download of a public file. The
   camera's pictures are read on the phone as before.
 
+**Careful reading** uses the same two networks in the "full" size: one file of 9 MB
+from the same place (`…/pose_landmarker_full/float16/1/`), downloaded when the switch is
+first turned on, checked against its own SHA-256 and kept beside the small ones. Until it
+is whole, or if the phone can't load it, the small ones go on being used. It has not been
+run on a phone: how much slower it reads there is not known.
+
 The arithmetic was written against a reference in Python that was checked against
 MediaPipe itself: on its test photographs the reference's joints agree with MediaPipe's
 to a hundredth of a pixel. The Kotlin is tested against that reference's numbers. The
@@ -274,6 +340,14 @@ models are Apache 2.0, as is LiteRT.
   looks almost like standing from there, and is listed as not seen.
 - From **high up and close in front**, a rise between the two sujud that lasts under a
   second can be lost, and the rakaa shows as having one sujud.
+- **It answers later than it sees.** A faint ruku is believed after 0.8 seconds, after
+  a second and a half when it follows standing up by under four seconds, and every
+  position after 0.7 seconds with Careful reading on. A ruku shorter than that is not
+  seen.
+- **What it was shown lasts only where it was shown.** Teach it this spot holds until the
+  phone is moved or the app is closed, and has to be done again after either. While it
+  is in use, a bow under about a third as deep as the one shown is read as standing, and
+  the back's angle is still the estimate described above.
 - Looking to your **right** for half a second in the first tashahhud is taken for the
   salam, and the prayer ends there. A salam made only to the **left** isn't seen as the
   salam, so that prayer runs on until Finish, or into the next one if you pray again.
@@ -297,7 +371,8 @@ models are Apache 2.0, as is LiteRT.
   isn't timed. Hands raised only to the chest may not be seen as the takbir.
 - The **rukn and sunnah tags follow one school** (Shafi'i). Other schools sort some
   parts differently, the first tashahhud above all.
-- The first time, it needs a **connection** for the 6 MB download.
+- The first time, it needs a **connection** for the 6 MB download, and again for the
+  9 MB one when Careful reading is first turned on.
 - It doesn't see the feet, fingers or forehead closely enough to say anything about them.
 - Praying sitting down isn't counted.
 - Loose clothing hides the joints; the reading is worse in dim light.
@@ -344,6 +419,20 @@ Tested on the JVM, with no phone:
   can't tell how it leans, good only from waist height;
 - a leant camera's picture turned into a level one, and four rakaat counted through a
   leant camera from every side;
+- standing with the guess at depth wrong, the shoulders guessed nearer than the hips as
+  far as a 40° lean: read as standing from the front and the back, four rakaat counted
+  with it wrong throughout and each standing kept whole, and a minute of it never taken
+  for a ruku; a ruku the picture shows plainly taken up at once and a faint one only
+  once it has lasted;
+- the four positions shown: each step taken only when held, a step not held asking
+  again, the same four rakaat counted by them from every side, with no guess at depth
+  and with it wrong, with the reading shaking, a ruku 20° deeper and shallower than the
+  one shown, a long standing, skipping, the phone moved, and Careful reading's slower
+  taking up;
+- a recording: written and read back the same, one cut off mid-picture read as far as
+  it goes, played back coming out as the counting it was made from did, and any
+  recording kept in `core/src/test/resources/recordings` against the counts written
+  beside it (none is kept yet);
 - the course of a prayer: how long was stood, bowed, sat and prostrated, rakaa by rakaa;
 - the takbir and the salam from all of those places, hands raised later in the prayer,
   one turn of the head, a turn between the two sujud, and two prayers one after the
@@ -366,8 +455,16 @@ Tested on the JVM, with no phone:
   stopped, one that isn't the right file thrown away, one that can't be unpacked kept
   and not fetched again; and, when asked for with `RAKAAT_REAL_DOWNLOAD=1`, Google's
   own file fetched and unpacked by the app's code on this machine;
+- the larger models fetched into their own folder against a server on this machine, and
+  thrown away when they can't be loaded;
 - the screens in English and Arabic, light and dark, upright and on its side, with a
-  picture of each saved to `app/build/screens`;
+  picture of each saved to `app/build/screens`: among them the question under the
+  camera's picture, the four steps of showing the positions, and the Reading page;
+- a recording kept when the counting ran half a minute and dropped when it didn't, the
+  newest five kept, and the switch going off once one is;
+- the app opening on the camera once it may use it and on the page that says what it is
+  for until then, the list a press away and the camera a press or Back from it, and a
+  prayer opened from the list going back to the list;
 - storage, and the updater.
 
 On a phone (a Galaxy A05 with Android 15, version 1.137): the models were downloaded,
@@ -389,26 +486,65 @@ right. Nor the models' guess at depth, which the app leans on from the front and
 figure in the tests gets exactly right. Nor the reading of the phone's lean from its
 gravity sensor and of the lens from the camera, which the estimate of the back from the
 front depends on: in the tests both are given, exactly. How well the screen reads from
-two or three steps away has only been judged from pictures. The figure is an idealised
+two or three steps away has only been judged from pictures. The app opening on the camera, and
+the camera's view going into the corner as the count begins, have been tried with a stand-in
+for the camera on this machine and not seen on a phone. The figure is an idealised
 body; a real one will
 be read less cleanly, sujud most of all, and a head seen from behind hardly at all, so
 the salam may not be seen from there. Expect the limits in `core/.../Posture.kt`,
 `Tracker.kt` and `Rakaa.kt` (`Limits`) to need adjusting after the first real prayers.
 
+**Standing read as ruku** was reported from a phone, and what is described above under
+[How it counts](#how-it-counts) is the answer to it reasoned from the code: no recording
+of that prayer exists, so that the guess at depth was the cause is a diagnosis and not a
+measurement, and whether the report is cured has not been seen. The same goes for all of
+the Reading page on a phone: the question under the camera's picture, the showing of the
+positions to a real body and its tone, the larger models loading and how fast they read,
+the recording being written, and the share sheet. The first recording of a real prayer is
+what will settle it.
+
 ## Recording what the models saw
 
-To find out why a part was missed, the app can keep what the models made of each picture
-during a counting: the time and the places of the joints, and nothing else. No picture is
-kept. It is off unless the app is started for it from a computer:
+To find out why a part was missed or misread, the app can keep what the models made of
+each picture during a counting: the time and the places of the joints, with what was
+tapped (Teach it this spot, Skip) and whether Careful reading was on. No picture is kept.
+
+1. Open **Earlier prayers**, then **Reading**, and turn on **Record the next prayer**.
+2. Pray in front of the phone as usual and tap **Finish**.
+3. Back on the Reading page, **Last recording** says when it was made; **Share** sends
+   the file by whatever the phone offers.
+
+A counting of half a minute or more is kept, as `rakaat-<start>-<seconds>s.rkt`, and the
+switch goes off again, so one prayer is recorded and not every one after it. The newest
+five are kept, in the app's own folder on the phone, and are deleted with the app. A
+picture read is about half a kilobyte, so a prayer of ten minutes is a few megabytes.
+
+On a computer, the recording is played through the same rules the phone used:
+
+```bash
+cd apps/rakaat
+./gradlew :core:replay -Pfile=/path/to/rakaat-….rkt
+```
+
+It prints the prayer second by second: where you stood ready, each position taken up,
+the takbir, each rakaa as it was counted and the salam, then how many pictures a second
+were read and what the count came out as. Several files go in one `-Pfile=`, with commas
+between.
+
+To keep a recording as a test, put it in `core/src/test/resources/recordings/` with a
+text file of the same name beside it whose first line holds the rakaat of each prayer in
+it, with commas between (`fajr.rkt` and `fajr.txt` holding `2`; `2, 4` for two prayers). `./gradlew :core:test` then plays every
+recording there and fails when one comes out otherwise. None is there yet.
+
+A computer the phone is plugged into can also turn recording on until the app is closed,
+whatever its length, and fetch the files:
 
 ```bash
 adb shell am start -n app.rakaat/.MainActivity --ez trace true
 adb pull /sdcard/Android/data/app.rakaat/files/traces/
 ```
 
-Each counting then writes one `trace-<time>.rkt` file there until the app is closed. The
-format is in `app/src/main/java/app/rakaat/camera/Trace.kt`. The files stay on the phone
-and are deleted with the app.
+The format is in `core/src/main/kotlin/app/rakaat/core/Tape.kt`.
 
 ## Build & install
 
@@ -417,6 +553,7 @@ Requirements: Android Studio (Ladybug or newer) or the Android SDK with platform
 ```bash
 cd apps/rakaat
 ./gradlew :core:test              # positions, counting and notes on the jointed figure (no Android SDK needed)
+./gradlew :core:replay -Pfile=…   # play a recording from the phone through the same rules
 ./gradlew :app:testDebugUnitTest  # the arithmetic round the models, their download, storage, the updater, and the screens in English and Arabic (pictures in app/build/screens)
 ./gradlew :app:assembleDebug      # → app/build/outputs/apk/debug/app-debug.apk
 adb install app/build/outputs/apk/debug/app-debug.apk
@@ -478,11 +615,15 @@ at the bottom of the first page. The pop-up never comes up over a prayer being c
 | Permission | Why |
 |---|---|
 | `CAMERA` | Watching the positions of the prayer. Pictures are read on the phone and dropped |
-| `INTERNET` | To download the two models once, and to check for and download the app's own updates |
+| `INTERNET` | To download the two models once, the larger two if Careful reading is turned on, and to check for and download the app's own updates |
 | `REQUEST_INSTALL_PACKAGES`, `UPDATE_PACKAGES_WITHOUT_USER_ACTION` | Installing those updates |
 | `FOREGROUND_SERVICE`, `FOREGROUND_SERVICE_DATA_SYNC` | Keep an update downloading when the screen turns off |
 | `WAKE_LOCK` | Keep the phone awake while an update downloads |
 | `POST_NOTIFICATIONS` | An update's download progress (Android 13+) |
+
+The manifest also declares a file provider (`app.rakaat.files`), which is what lets
+**Share** hand one recording to the app you choose and nothing else; it gives no other
+app a way in.
 
 The manifest also names the Prayer Times app (`app.fajralarm`) under `<queries>`, which
 is what lets Rakaat ask it whose prayer time a moment was in. That is not a permission

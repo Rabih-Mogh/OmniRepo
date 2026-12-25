@@ -168,6 +168,42 @@
     <string name="sit_good">جلست</string>
     <string name="sit_missing">عدت إلى السجود قبل أن تطمئن جالساً</string>
 
+    <!-- What is being read, under the camera's picture, before it is believed -->
+    <string name="reading_standing">قيام؟</string>
+    <string name="reading_bowing">ركوع؟</string>
+    <string name="reading_prostrating">سجود؟</string>
+    <string name="reading_sitting">جلوس؟</string>
+
+    <!-- How it reads -->
+    <string name="reading">القراءة</string>
+    <string name="careful_title">قراءة متأنّية</string>
+    <string name="careful_body">تُقرأ كل صورة بنموذج أكبر، ويُنتظر أطول قبل تصديق أي تغيّر. أبطأ، وأوثق.</string>
+    <string name="careful_fetching">يُجلب النموذج الأكبر، 9 ميغابايت: %1$s%%</string>
+    <string name="careful_failed">تعذّر جلب النموذج الأكبر. تُقرأ الصور بالنموذج المعتاد إلى أن يُجلب.</string>
+    <string name="teach_title">علِّمه هذا الموضع</string>
+    <string name="teach_body">قِف واركع واسجد واجلس مرة واحدة، ليعرف كيف يبدو كلٌّ منها من حيث يقف الهاتف. يبقى ذلك إلى أن يُحرَّك الهاتف أو يُغلق التطبيق.</string>
+    <string name="teach_start">ابدأ</string>
+    <string name="teach_again">أعِد</string>
+    <string name="teach_in_use">تمّ. يُعمل به إلى أن يُحرَّك الهاتف.</string>
+    <string name="record_title">سجِّل الصلاة القادمة</string>
+    <string name="record_body">تُحفظ مواضع مفاصلك كما قُرئت، أرقاماً، ليُصحَّح بها العدّ. لا تُحفظ أي صورة.</string>
+    <string name="recording_title">آخر تسجيل</string>
+    <string name="recording_none">لا يوجد بعد.</string>
+    <string name="share">مشاركة</string>
+
+    <!-- Showing the four positions once -->
+    <string name="skip">تخطَّ</string>
+    <string name="teach_stand">قِف واثبت</string>
+    <string name="teach_stand_more">ليعرف كيف تقف من حيث يقف الهاتف.</string>
+    <string name="teach_bow">اركع واثبت</string>
+    <string name="teach_bow_more">ليعرف كيف يبدو ركوعك من حيث يقف الهاتف.</string>
+    <string name="teach_prostrate">اسجد واثبت</string>
+    <string name="teach_prostrate_more">ليعرف كيف يبدو سجودك.</string>
+    <string name="teach_sit">اجلس واثبت</string>
+    <string name="teach_sit_more">ليعرف كيف يبدو جلوسك.</string>
+    <string name="teach_stuck">لا يميّزه عن الذي قبله. ضع الهاتف إلى الجانب قليلاً وابدأ من جديد، أو تخطَّ.</string>
+    <string name="taught_in_use">يقرأ بالأوضاع التي أريتَه إياها.</string>
+
     <!-- App updates -->
     <string name="close">إغلاق</string>
     <string name="update_title">تحديث التطبيق</string>

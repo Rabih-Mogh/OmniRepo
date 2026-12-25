@@ -51,6 +51,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -62,6 +63,7 @@ import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.rakaat.R
@@ -69,6 +71,7 @@ import app.rakaat.camera.Eye
 import app.rakaat.camera.Live
 import app.rakaat.core.Hint
 import app.rakaat.core.Joint
+import app.rakaat.core.Lesson
 import app.rakaat.core.Point
 import app.rakaat.core.Pose
 import app.rakaat.core.Posture
@@ -78,9 +81,15 @@ import app.rakaat.data.Store
 import app.rakaat.pose.Model
 import kotlin.math.max
 
-/** Counting a prayer: first getting into the camera's view, then the count. */
+/**
+ * The camera, which is what the app opens on: first getting into its view, then the count.
+ *
+ * @param camera the camera's view, given whether it is the front one
+ * @param onFinish the prayer being counted is to be ended
+ * @param onPrayers the prayers counted before are asked for
+ */
 @Composable
-internal fun SessionScreen(onFinish: () -> Unit) {
+internal fun SessionScreen(camera: @Composable (front: Boolean) -> Unit, onFinish: () -> Unit, onPrayers: () -> Unit) {
     val context = LocalContext.current
     val view by Live.view.collectAsStateWithLifecycle()
     val front by Store.front.collectAsStateWithLifecycle()
@@ -98,7 +107,9 @@ internal fun SessionScreen(onFinish: () -> Unit) {
         activity?.enableEdgeToEdge(light, light)
         onDispose { activity?.enableEdgeToEdge(statusBarStyle = light) }
     }
-    BackHandler(onBack = onFinish)
+    // Back ends a prayer that is being counted, or leaves off showing the positions; with
+    // neither, it leaves the app as from any first page.
+    BackHandler(enabled = view.counting || view.teaching) { if (view.teaching) Live.skip() else onFinish() }
     // A prayer is kept as soon as its salam ends it, not only at Finish.
     LaunchedEffect(view.ended) {
         Live.ended().forEach { Store.add(context, it) }
@@ -108,16 +119,24 @@ internal fun SessionScreen(onFinish: () -> Unit) {
     val model by Model.state.collectAsStateWithLifecycle()
     LaunchedEffect(model == Model.State.Missing) { Model.prepare(context) }
     if (model != Model.State.Ready) {
-        ModelContent(model, onRetry = { Model.prepare(context) }, onCancel = onFinish)
+        ModelContent(model, onRetry = { Model.prepare(context) }, onCancel = onPrayers)
         return
+    }
+
+    // Each position taken while the four are shown is marked with a note, since whoever
+    // is holding it can't look at the screen.
+    LaunchedEffect(view.shown) {
+        if (view.shown > 0) Chime.play()
     }
 
     SessionContent(
         view = view,
         mirrored = front,
-        camera = { Eye(front, Modifier.fillMaxSize(), Live::see) },
+        camera = { camera(front) },
         onFlip = { Store.useFront(context, !front) },
         onFinish = onFinish,
+        onPrayers = onPrayers,
+        onSkip = Live::skip,
     )
 }
 
@@ -196,6 +215,7 @@ internal fun ModelContent(state: Model.State, onRetry: () -> Unit, onCancel: () 
 /**
  * @param mirrored whether the camera's view is shown as a mirror, as the front camera's is
  * @param camera the camera's view, which fills the screen behind everything else
+ * @param onSkip showing the four positions is to be left off
  */
 @Composable
 internal fun SessionContent(
@@ -204,6 +224,8 @@ internal fun SessionContent(
     camera: @Composable () -> Unit,
     onFlip: () -> Unit,
     onFinish: () -> Unit,
+    onPrayers: () -> Unit,
+    onSkip: () -> Unit = {},
 ) {
     val tones = LocalTones.current
     // A prayer has ended and nobody has been in view for a while: there is nothing left to count.
@@ -211,23 +233,64 @@ internal fun SessionContent(
         if (view.left) onFinish()
     }
     Box(Modifier.fillMaxSize().background(Color.Black)) {
-        camera()
-        if (view.counting) {
-            Counting(view, onFinish)
-        } else {
+        if (view.counting) Counting(view, onFinish)
+        // The camera's view with the body drawn over it: the whole screen while getting
+        // into view, and a small picture in the top corner while counting, so that whoever
+        // prays can see what the camera sees of them. It is the same view moved, not
+        // another one, so the camera isn't opened again as the count begins.
+        Box(
+            if (view.counting) {
+                Modifier
+                    .align(Alignment.TopEnd)
+                    .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal))
+                    .padding(TILE_EDGE)
+                    .size(TILE_WIDE, TILE_TALL)
+                    .clip(MaterialTheme.shapes.medium)
+            } else {
+                Modifier.fillMaxSize()
+            },
+        ) {
+            camera()
             BodyOverlay(view.pose, mirrored, tones.onField)
-
+            // What the pictures are showing that isn't believed yet, as a question, with
+            // the line over it running out as it is: a position is checked before the
+            // count moves on, and this is where that can be seen.
+            val reading = view.reading
+            if (view.counting && reading != null) {
+                Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth().background(tones.field.copy(alpha = 0.88f))) {
+                    Box(Modifier.fillMaxWidth().height(4.dp).background(tones.onField.copy(alpha = 0.22f))) {
+                        Box(Modifier.fillMaxWidth(view.sure.coerceIn(0f, 1f)).height(4.dp).background(tones.onField))
+                    }
+                    Text(
+                        stringResource(Words.reading(reading)),
+                        style = MaterialTheme.typography.labelLarge,
+                        color = tones.onField,
+                        maxLines = 1,
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp),
+                    )
+                }
+            }
+        }
+        if (!view.counting) {
             Row(
                 Modifier.fillMaxWidth().safeDrawingPadding().padding(12.dp),
                 horizontalArrangement = Arrangement.SpaceBetween,
             ) {
                 val over = tones.field.copy(alpha = 0.82f)
+                // While the positions are being shown, the way out is to leave that off.
                 TextButton(
-                    onClick = onFinish,
+                    onClick = if (view.teaching) onSkip else onPrayers,
                     modifier = Modifier.height(48.dp),
                     shape = MaterialTheme.shapes.medium,
                     colors = ButtonDefaults.textButtonColors(containerColor = over, contentColor = tones.onField),
-                ) { Text(stringResource(R.string.cancel), style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(horizontal = 8.dp)) }
+                ) {
+                    Text(
+                        stringResource(if (view.teaching) R.string.skip else R.string.earlier),
+                        style = MaterialTheme.typography.labelLarge,
+                        modifier = Modifier.padding(horizontal = 8.dp),
+                    )
+                }
                 IconButton(
                     onClick = onFlip,
                     modifier = Modifier.size(48.dp).background(over, MaterialTheme.shapes.medium),
@@ -243,7 +306,10 @@ internal fun SessionContent(
             val (title, more) = Words.hint(view.hint, poised = view.poised)
             val ground = if (good) tones.onField else tones.field
             val ink = if (good) tones.field else tones.onField
-            Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth().background(ground)) {
+            val step = view.step
+            if (view.teaching && step != null) {
+                Showing(step, view.held, view.stuck, Modifier.align(Alignment.BottomCenter))
+            } else Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth().background(ground)) {
                 Box(Modifier.fillMaxWidth().height(10.dp).background(ink.copy(alpha = 0.16f))) {
                     Box(Modifier.fillMaxWidth(if (good) view.ready.coerceIn(0f, 1f) else 0f).height(10.dp).background(ink))
                 }
@@ -252,9 +318,27 @@ internal fun SessionContent(
                     verticalAlignment = Alignment.Bottom,
                 ) {
                     Column(Modifier.weight(1f)) {
+                        // With nobody in view, which is how the app opens: where to put the phone.
+                        if (view.hint == Hint.NOBODY) {
+                            Placement(
+                                steps = stringResource(R.string.place_steps),
+                                description = stringResource(R.string.placement_drawing),
+                                modifier = Modifier.fillMaxWidth().height(132.dp),
+                            )
+                            Spacer(Modifier.height(14.dp))
+                        }
                         Text(stringResource(title), style = MaterialTheme.typography.displayMedium, color = ink)
                         Spacer(Modifier.height(4.dp))
                         Text(stringResource(more), style = MaterialTheme.typography.titleLarge, color = ink.copy(alpha = 0.8f))
+                        // Said once all is ready, where the positions were shown from here.
+                        if (view.taught && view.poised && good) {
+                            Spacer(Modifier.height(6.dp))
+                            Text(stringResource(R.string.taught_in_use), style = MaterialTheme.typography.bodyMedium, color = ink.copy(alpha = 0.8f))
+                        }
+                        if (view.hint == Hint.NOBODY) {
+                            Spacer(Modifier.height(10.dp))
+                            Text(stringResource(R.string.home_private), style = MaterialTheme.typography.bodySmall, color = ink.copy(alpha = 0.7f))
+                        }
                     }
                     // What is waited for, as the figure that will light first on the next page.
                     if (view.poised && good) {
@@ -263,6 +347,55 @@ internal fun SessionContent(
                     }
                 }
             }
+        }
+    }
+}
+
+/**
+ * One of the four positions being waited for while they are shown: a line in four parts
+ * along the top, one for each, the one waited for filling as it is held; what to do, in
+ * type that reads from where the body stands; and the position as its pictogram.
+ */
+@Composable
+private fun Showing(step: Lesson.Step, held: Float, stuck: Boolean, modifier: Modifier = Modifier) {
+    val tones = LocalTones.current
+    val ink = tones.field
+    val (title, more) = Words.teach(step)
+    Column(modifier.fillMaxWidth().background(tones.onField)) {
+        Row(Modifier.fillMaxWidth().height(10.dp).clearAndSetSemantics { }, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            Lesson.Step.entries.forEach { part ->
+                val filled = when {
+                    part.ordinal < step.ordinal -> 1f
+                    part == step -> held.coerceIn(0f, 1f)
+                    else -> 0f
+                }
+                Box(Modifier.weight(1f).fillMaxHeight().background(ink.copy(alpha = 0.16f))) {
+                    Box(Modifier.fillMaxWidth(filled).fillMaxHeight().background(ink))
+                }
+            }
+        }
+        Row(
+            Modifier.navigationBarsPadding().padding(start = 20.dp, end = 20.dp, top = 16.dp, bottom = 22.dp),
+            verticalAlignment = Alignment.Bottom,
+        ) {
+            Column(Modifier.weight(1f)) {
+                Text(stringResource(title), style = MaterialTheme.typography.displayMedium, color = ink)
+                Spacer(Modifier.height(4.dp))
+                // Waited for too long, what is in the way is said in place of what it is for.
+                Text(
+                    stringResource(if (stuck) R.string.teach_stuck else more),
+                    style = MaterialTheme.typography.titleLarge,
+                    color = ink.copy(alpha = 0.8f),
+                )
+            }
+            Spacer(Modifier.width(16.dp))
+            val sign = when (step) {
+                Lesson.Step.STAND -> Sign.QIYAM
+                Lesson.Step.BOW -> Sign.RUKU
+                Lesson.Step.PROSTRATE -> Sign.SUJUD
+                Lesson.Step.SIT -> Sign.JALSA
+            }
+            PartIcon(sign, ink, Modifier.size(width = 72.dp, height = 96.dp).clearAndSetSemantics { })
         }
     }
 }
@@ -304,35 +437,52 @@ private fun Counting(view: Live.View, onFinish: () -> Unit) {
                 .clearAndSetSemantics { contentDescription = spoken },
         )
     }
-    // One panel at most: the prayer just ended, the body out of sight, or what the last rakaa was short of.
-    val panel: (@Composable (Modifier) -> Unit)? = when {
-        ended != null -> {
-            { Panel(stringResource(R.string.ended_title), Words.length(context, ended), tones.onField, tones.field, it) }
-        }
-        unseen -> {
-            { Panel(null, stringResource(R.string.not_seeing), tones.signal, tones.onSignal, it) }
-        }
-        view.short.isNotEmpty() -> {
-            { Panel(stringResource(R.string.rakaa_number, view.shortRakaa), Words.miss(context, view.short), tones.signal, tones.onSignal, it) }
-        }
+    // One thing said at most: the prayer just ended, the body out of sight, or what the last rakaa was short of.
+    val said: Said? = when {
+        ended != null -> Said(stringResource(R.string.ended_title), Words.length(context, ended), tones.onField, tones.field)
+        unseen -> Said(null, stringResource(R.string.not_seeing), tones.signal, tones.onSignal)
+        view.short.isNotEmpty() -> Said(stringResource(R.string.rakaa_number, view.shortRakaa), Words.miss(context, view.short), tones.signal, tones.onSignal)
         else -> null
     }
-    // How long the prayer has taken so far, and the way out.
-    val foot: @Composable (Modifier) -> Unit = { modifier ->
-        Row(modifier, verticalAlignment = Alignment.CenterVertically) {
-            Text(
-                view.elapsedMs?.let { Words.clock(context, it) }.orEmpty(),
-                style = MaterialTheme.typography.headlineLarge,
-                color = tones.onField,
-                modifier = Modifier.weight(1f),
-            )
-            OutlinedButton(
-                onClick = onFinish,
-                modifier = Modifier.height(52.dp).widthIn(min = 148.dp),
-                shape = MaterialTheme.shapes.medium,
-                border = BorderStroke(2.dp, tones.onField),
-                colors = ButtonDefaults.outlinedButtonColors(contentColor = tones.onField),
-            ) { Text(stringResource(R.string.finish), style = MaterialTheme.typography.labelLarge) }
+    // Along the top, beside the camera's picture and as tall as it: how long the prayer has
+    // taken so far, or what has to be said in its place, and the way out. It is always
+    // there, so the number under it doesn't move when something is said.
+    val band: @Composable (Modifier) -> Unit = { inner ->
+        val ink = said?.ink ?: tones.onField
+        Box(Modifier.fillMaxWidth().background(said?.ground ?: Color.Transparent).then(inner)) {
+            Column(
+                Modifier
+                    .padding(top = TILE_EDGE, bottom = TILE_EDGE)
+                    .padding(start = 20.dp, end = TILE_EDGE + TILE_WIDE + 14.dp)
+                    .height(TILE_TALL),
+            ) {
+                if (said != null) {
+                    if (said.over != null) Text(said.over, style = MaterialTheme.typography.titleMedium, color = ink)
+                    Text(said.text, style = MaterialTheme.typography.headlineLarge, color = ink)
+                } else {
+                    Text(
+                        view.elapsedMs?.let { Words.clock(context, it) }.orEmpty(),
+                        style = MaterialTheme.typography.displayMedium,
+                        color = ink,
+                    )
+                }
+                Spacer(Modifier.weight(1f))
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    OutlinedButton(
+                        onClick = onFinish,
+                        modifier = Modifier.height(48.dp).widthIn(min = 132.dp),
+                        shape = MaterialTheme.shapes.medium,
+                        border = BorderStroke(2.dp, ink),
+                        colors = ButtonDefaults.outlinedButtonColors(contentColor = ink),
+                    ) { Text(stringResource(R.string.finish), style = MaterialTheme.typography.labelLarge) }
+                    // The clock gives up its place to what is said and goes on beside the button.
+                    val clock = view.elapsedMs
+                    if (said != null && clock != null) {
+                        Spacer(Modifier.width(14.dp))
+                        Text(Words.clock(context, clock), style = MaterialTheme.typography.headlineMedium, color = ink)
+                    }
+                }
+            }
         }
     }
 
@@ -344,34 +494,28 @@ private fun Counting(view: Live.View, onFinish: () -> Unit) {
             Row(Modifier.fillMaxSize()) {
                 number(Modifier.weight(1f).fillMaxHeight().statusBarsPadding().navigationBarsPadding().padding(20.dp))
                 Column(Modifier.weight(0.85f).fillMaxHeight()) {
-                    if (panel != null) panel(Modifier.statusBarsPadding()) else Spacer(Modifier.statusBarsPadding())
-                    Steps(view, Modifier.fillMaxWidth().weight(1f).padding(horizontal = 16.dp).padding(top = 12.dp))
-                    foot(Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 20.dp, vertical = 16.dp))
+                    band(Modifier.statusBarsPadding())
+                    Steps(view, Modifier.fillMaxWidth().weight(1f).navigationBarsPadding().padding(horizontal = 16.dp).padding(top = 4.dp, bottom = 12.dp))
                 }
             }
         } else {
             Column(Modifier.fillMaxSize()) {
-                if (panel != null) panel(Modifier.statusBarsPadding()) else Spacer(Modifier.statusBarsPadding())
-                number(Modifier.weight(1f).fillMaxWidth().padding(horizontal = 24.dp, vertical = 20.dp))
+                band(Modifier.statusBarsPadding())
+                number(Modifier.weight(1f).fillMaxWidth().padding(horizontal = 24.dp, vertical = 14.dp))
                 Steps(view, Modifier.fillMaxWidth().height(232.dp).padding(horizontal = 16.dp))
-                foot(Modifier.fillMaxWidth().navigationBarsPadding().padding(start = 20.dp, end = 20.dp, top = 18.dp, bottom = 18.dp))
+                Spacer(Modifier.navigationBarsPadding().height(20.dp))
             }
         }
     }
 }
 
-/**
- * Something that has to be seen from across the room: a panel of flat colour from edge to
- * edge, its words set large from the leading edge. [inner] keeps the words clear of the
- * clock and the battery while the colour runs up behind them.
- */
-@Composable
-private fun Panel(over: String?, text: String, ground: Color, ink: Color, inner: Modifier) {
-    Column(Modifier.fillMaxWidth().background(ground).then(inner).padding(start = 20.dp, end = 20.dp, top = 10.dp, bottom = 14.dp)) {
-        if (over != null) Text(over, style = MaterialTheme.typography.titleLarge, color = ink)
-        Text(text, style = MaterialTheme.typography.displayMedium, color = ink)
-    }
-}
+/** Something said beside the camera's picture: a line over it, the words, and the colours it is said in. */
+private class Said(val over: String?, val text: String, val ground: Color, val ink: Color)
+
+/** The camera's picture while counting, and how far it stands from the screen's edges. */
+private val TILE_WIDE = 120.dp
+private val TILE_TALL = 160.dp
+private val TILE_EDGE = 12.dp
 
 /**
  * A part of the prayer as the carousel shows it: its pictogram, its name and how it stands.
@@ -491,12 +635,14 @@ private fun BodyOverlay(pose: Pose?, mirrored: Boolean, color: Color) {
             val x = left + point.x * scale
             return Offset(if (mirrored) size.width - x else x, top + point.y * scale)
         }
+        // As heavy as the picture is large, so the body reads in the small one too.
+        val heavy = max(size.minDimension / 58f, 3.dp.toPx())
         fun limb(vararg joints: Point?) {
             for (i in 0 until joints.size - 1) {
                 val a = joints[i] ?: continue
                 val b = joints[i + 1] ?: continue
                 if (a.sure < 0.5f || b.sure < 0.5f) continue
-                drawLine(color, place(a), place(b), strokeWidth = 7.dp.toPx(), cap = StrokeCap.Round)
+                drawLine(color, place(a), place(b), strokeWidth = heavy, cap = StrokeCap.Round)
             }
         }
         for (side in listOf(pose.left, pose.right)) {
@@ -510,11 +656,11 @@ private fun BodyOverlay(pose: Pose?, mirrored: Boolean, color: Color) {
         if (body != null && body.ear.sure >= 0.5f) {
             val ears = listOfNotNull(pose.left[Joint.EAR], pose.right[Joint.EAR]).filter { it.sure >= 0.5f }
             val middle = Offset(ears.map { place(it).x }.average().toFloat(), ears.map { place(it).y }.average().toFloat())
-            drawCircle(color, radius = 0.26f * body.torso * scale, center = middle, style = Stroke(7.dp.toPx()))
+            drawCircle(color, radius = 0.26f * body.torso * scale, center = middle, style = Stroke(heavy))
         }
         for (side in listOf(pose.left, pose.right)) {
             listOfNotNull(side[Joint.SHOULDER], side[Joint.HIP], side[Joint.KNEE], side[Joint.ANKLE]).filter { it.sure >= 0.5f }.forEach {
-                drawCircle(color, radius = 8.dp.toPx(), center = place(it))
+                drawCircle(color, radius = heavy * 1.15f, center = place(it))
             }
         }
     }

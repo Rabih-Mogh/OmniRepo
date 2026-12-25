@@ -1,5 +1,6 @@
 package app.rakaat.ui
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
@@ -24,6 +25,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -37,10 +39,11 @@ import app.rakaat.data.Prayer
 
 /**
  * The first page. Its top is a sign: what the app does, where the phone goes, drawn, and
- * the button that starts it. Under it are the prayers counted before, as a table.
+ * the button that starts it, and the way to how it reads. Under it are the prayers
+ * counted before, as a table.
  */
 @Composable
-internal fun HomeScreen(prayers: List<Prayer>, onStart: () -> Unit, onOpen: (Prayer) -> Unit) {
+internal fun HomeScreen(prayers: List<Prayer>, intro: Boolean, onStart: () -> Unit, onOpen: (Prayer) -> Unit, onReading: () -> Unit = {}) {
     val context = LocalContext.current
     val tones = LocalTones.current
     val quiet = MaterialTheme.colorScheme.onSurfaceVariant
@@ -50,25 +53,43 @@ internal fun HomeScreen(prayers: List<Prayer>, onStart: () -> Unit, onOpen: (Pra
         Box(Modifier.fillMaxWidth().background(tones.field).statusBarsPadding().then(sides), contentAlignment = Alignment.TopCenter) {
             Column(Modifier.widthIn(max = 560.dp).padding(start = 20.dp, end = 20.dp, top = 20.dp, bottom = 24.dp)) {
                 Text(stringResource(R.string.app_name), style = MaterialTheme.typography.displayMedium, color = tones.onField)
-                Spacer(Modifier.height(6.dp))
-                Text(stringResource(R.string.home_about), style = MaterialTheme.typography.bodyLarge, color = tones.onFieldQuiet)
-                Spacer(Modifier.height(28.dp))
-                Placement(
-                    steps = stringResource(R.string.place_steps),
-                    description = stringResource(R.string.placement_drawing),
-                    modifier = Modifier.fillMaxWidth().height(176.dp),
-                )
-                Spacer(Modifier.height(20.dp))
-                Text(stringResource(R.string.home_place), style = MaterialTheme.typography.bodyLarge, color = tones.onField)
-                Spacer(Modifier.height(24.dp))
+                // What it is for and where the phone goes are said here only until the app
+                // may use the camera: from then on it opens on the camera, which says them.
+                if (intro) {
+                    Spacer(Modifier.height(6.dp))
+                    Text(stringResource(R.string.home_about), style = MaterialTheme.typography.bodyLarge, color = tones.onFieldQuiet)
+                    Spacer(Modifier.height(28.dp))
+                    Placement(
+                        steps = stringResource(R.string.place_steps),
+                        description = stringResource(R.string.placement_drawing),
+                        modifier = Modifier.fillMaxWidth().height(176.dp),
+                    )
+                    Spacer(Modifier.height(20.dp))
+                    Text(stringResource(R.string.home_place), style = MaterialTheme.typography.bodyLarge, color = tones.onField)
+                    Spacer(Modifier.height(24.dp))
+                } else {
+                    Spacer(Modifier.height(16.dp))
+                }
                 Button(
                     onClick = onStart,
                     modifier = Modifier.fillMaxWidth().height(60.dp),
                     shape = MaterialTheme.shapes.medium,
                     colors = ButtonDefaults.buttonColors(containerColor = tones.onField, contentColor = tones.field),
                 ) { Text(stringResource(R.string.start), style = MaterialTheme.typography.titleLarge.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold)) }
-                Spacer(Modifier.height(12.dp))
-                Text(stringResource(R.string.home_private), style = MaterialTheme.typography.bodySmall, color = tones.onFieldQuiet)
+                if (intro) {
+                    Spacer(Modifier.height(12.dp))
+                    Text(stringResource(R.string.home_private), style = MaterialTheme.typography.bodySmall, color = tones.onFieldQuiet)
+                } else {
+                    // How it reads the camera, and what to do when it reads wrongly.
+                    Spacer(Modifier.height(10.dp))
+                    OutlinedButton(
+                        onClick = onReading,
+                        modifier = Modifier.fillMaxWidth().height(52.dp),
+                        shape = MaterialTheme.shapes.medium,
+                        border = BorderStroke(2.dp, tones.onField),
+                        colors = ButtonDefaults.outlinedButtonColors(contentColor = tones.onField),
+                    ) { Text(stringResource(R.string.reading), style = MaterialTheme.typography.labelLarge) }
+                }
             }
         }
 

@@ -33,7 +33,7 @@ import kotlin.math.sin
  * @param standing whether the body is standing as this begins; false straight after a salam
  * @param takbir when the hands were seen raised before this began, if they were
  */
-class Tracker(val stance: Stance, standing: Boolean = true, takbir: Long? = null) {
+class Tracker(val stance: Stance, standing: Boolean = true, takbir: Long? = null, private val careful: Boolean = false) {
 
     /** Rakaat counted so far. */
     var count = 0
@@ -112,7 +112,7 @@ class Tracker(val stance: Stance, standing: Boolean = true, takbir: Long? = null
     private var firstAt = -1L
     private var lastSeen = 0L
     private var beganAt: Long? = null
-    private val raise = Raise()
+    private val raise = Raise(careful)
     private val turns = Turns()
 
     /** When the sitting the body is in began, a moment of something else in the middle of it not counted. */
@@ -177,13 +177,42 @@ class Tracker(val stance: Stance, standing: Boolean = true, takbir: Long? = null
             waiting.clear()
         }
         waiting += sample
-        if (at - waiting.first().at >= SETTLE_MS) {
+        if (at - waiting.first().at >= settle(sample.posture, current)) {
             open(sample.posture, waiting.toList())
             away.clear()
             waiting.clear()
             rival = null
         }
     }
+
+    /**
+     * How long a position has to be seen without a break before it is taken up. A ruku
+     * the picture has come to show plainly, the shoulders well down it or well nearer, is
+     * believed as soon as any other position. One that rests on less is asked to last longer, since a ruku is
+     * held; and where it comes before the standing has lasted as long as any recitation
+     * takes, which is out of the prayer's order, longer still. Reading carefully, every
+     * position is asked to last [CAREFUL_MS].
+     */
+    private fun settle(next: Posture, current: Span): Long {
+        val least = if (careful) CAREFUL_MS else SETTLE_MS
+        return when {
+            next != Posture.BOWING -> least
+            waiting.last().body.bow(stance) >= PLAIN -> least
+            current.posture == Posture.STANDING && current.length < QIYAM_MS -> EARLY_MS
+            else -> maxOf(BOW_MS, least)
+        }
+    }
+
+    /** The position the pictures are showing that hasn't been taken up yet, if they show one. */
+    val pending: Posture? get() = rival?.takeIf { it != Posture.MOVING && waiting.isNotEmpty() }
+
+    /** How far through its wait that position is, 0 to 1. */
+    val sure: Float
+        get() {
+            val next = pending ?: return 0f
+            val wait = settle(next, span ?: return 0f)
+            return ((waiting.last().at - waiting.first().at) / wait.toFloat()).coerceIn(0f, 1f)
+        }
 
     /** The prayer is over. Gives every rakaa counted, the last one included. */
     fun finish(): List<Rakaa> {
@@ -574,7 +603,9 @@ class Tracker(val stance: Stance, standing: Boolean = true, takbir: Long? = null
      * The hands held up. One picture of them up is not the takbir: they have to be up in
      * [PICTURES] pictures over [TAKBIR_MS], with no more than [GAP_MS] between two of them.
      */
-    internal class Raise {
+    internal class Raise(careful: Boolean = false) {
+        // The larger model reads fewer pictures a second, so two of them are further apart.
+        private val gap = if (careful) SLOW_GAP_MS else GAP_MS
         private var since = -1L
         private var last = -1L
         private var seen = 0
@@ -591,7 +622,7 @@ class Tracker(val stance: Stance, standing: Boolean = true, takbir: Long? = null
         /** The next picture. Gives when the hands went up, once they have stayed up long enough. */
         fun see(at: Long, raised: Boolean): Long? {
             if (!raised) {
-                if (since >= 0 && at - last > GAP_MS) reset()
+                if (since >= 0 && at - last > gap) reset()
                 return null
             }
             if (since < 0) since = at
@@ -603,12 +634,28 @@ class Tracker(val stance: Stance, standing: Boolean = true, takbir: Long? = null
         private companion object {
             const val PICTURES = 3
             const val GAP_MS = 200L
+            const val SLOW_GAP_MS = 450L
         }
     }
 
     companion object {
         /** How long a position has to be seen before it is taken up. */
         const val SETTLE_MS = 400L
+
+        /** The same when reading carefully: slower to follow, and less often wrong. */
+        const val CAREFUL_MS = 700L
+
+        /** How much of a bow the picture shows, by [Body.bow], in a ruku that needs no longer wait than any other position. */
+        const val PLAIN = 2.5f
+
+        /** How long a ruku the picture shows less plainly has to be seen before it is taken up. */
+        const val BOW_MS = 800L
+
+        /** The same for a ruku that comes before the standing has lasted [QIYAM_MS]. */
+        const val EARLY_MS = 1500L
+
+        /** The least a standing lasts before its ruku: no recitation is shorter. */
+        const val QIYAM_MS = 4000L
 
         /** How long a rise out of sujud has to last to split it in two. */
         const val RISE_MS = 200L

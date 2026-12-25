@@ -14,10 +14,35 @@ package app.rakaat.core
  * The salam ends the prayer, and the next one begins at its own takbir, so several prayers
  * made one after the other each come out on their own. When a prayer has ended and nobody
  * has been in view for [LEAVE_MS], there is nothing more to wait for: [left].
+ *
+ * Between prayers the four positions can be shown once ([teach]): standing, a bow, a
+ * sujud and a sitting, each held still. From then on a position is told by which of those
+ * the picture is like, until the phone is leant another way, which is taken for its
+ * having been moved.
+ *
+ * @param careful whether every position is asked to last longer before it is believed,
+ *   and the pictures are taken to come slower
+ * @param taught the positions as shown before from where the phone still stands
  */
-class Session {
+class Session(private val careful: Boolean = false, taught: Taught? = null) {
     /** The prayer being followed or waited for. Null until the body has stood ready. */
     var tracker: Tracker? = null
+        private set
+
+    /** The four positions as they were shown from where the phone stands. Null until they have been, and again once the phone is moved. */
+    var taught: Taught? = taught
+        private set
+
+    /** The positions being shown, while they are. */
+    var lesson: Lesson? = null
+        private set
+
+    /** Whether the positions are to be shown: from [teach] until the last is, or [skip]. */
+    var teaching = false
+        private set
+
+    /** How many positions have been shown since counting began, so each can be marked with a sound. */
+    var shown = 0
         private set
 
     /** What is in the way of counting. Only looked at while no prayer is being followed. */
@@ -56,12 +81,17 @@ class Session {
         val body = seen?.body()
         now = at
         if (body != null || closed.isEmpty()) seenAt = at
+        moved(pose)
+        if (teaching && !counting) {
+            teach(at, pose, seen, body)
+            return
+        }
         tracker?.let {
             it.feed(at, body)
             if (it.salamAt != null) {
                 close(it)
                 // The next prayer is waited for from where this one ended, sitting.
-                tracker = Tracker(it.stance, standing = false)
+                tracker = Tracker(it.stance, standing = false, careful = careful)
                 restart(at)
                 return
             }
@@ -114,11 +144,56 @@ class Session {
                 },
                 level = standing.level,
                 focal = standing.focal,
+                span = middle(stances.map { it.span }),
+                taught = taught,
             )
-            tracker = Tracker(taken, takbir = raisedAt)
+            tracker = Tracker(taken, takbir = raisedAt, careful = careful)
             ready = 1f
         }
         restart(at)
+    }
+
+    /** The positions are to be shown now. Nothing happens while a prayer is being followed. */
+    fun teach() {
+        if (counting) return
+        teaching = true
+        lesson = null
+    }
+
+    /** They aren't to be shown after all. What was shown before, if anything, stays. */
+    fun skip() {
+        teaching = false
+        lesson = null
+    }
+
+    /** Showing the positions: first the stance is taken as for a prayer, then each is waited for. */
+    private fun teach(at: Long, pose: Pose?, seen: Pose?, body: Body?) {
+        val stance = tracker?.stance
+        if (stance == null) {
+            await(at, pose, seen, body)
+            // A takbir made meanwhile is a prayer begun, and the showing is off.
+            if (counting) teaching = false
+            return
+        }
+        // The lesson starts from the plain stance, whatever was shown before.
+        val lesson = lesson ?: Lesson(stance.copy(taught = null)).also { lesson = it }
+        if (lesson.see(at, body)) shown++
+        val learnt = lesson.taught ?: return
+        taught = learnt.copy(lift = pose?.lift)
+        teaching = false
+        this.lesson = null
+        // The next prayer is waited for afresh, standing, with what was shown.
+        tracker = null
+        ready = 0f
+        hint = Hint.NOT_STANDING
+        restart(at)
+    }
+
+    /** A phone leant another way than when the positions were shown has been moved: they are let go. */
+    private fun moved(pose: Pose?) {
+        val then = taught?.lift ?: return
+        val lift = pose?.lift ?: return
+        if (kotlin.math.abs(lift - then) > MOVED) taught = null
     }
 
     /** Starts the wait for the next stance from this picture. */
@@ -164,5 +239,8 @@ class Session {
          * picture's longer side. Used when the phone doesn't say.
          */
         const val LENS = 0.85f
+
+        /** How many degrees the phone's lean may change before it is taken to have been moved. */
+        const val MOVED = 4f
     }
 }

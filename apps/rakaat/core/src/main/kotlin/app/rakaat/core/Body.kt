@@ -75,6 +75,7 @@ fun Pose.upright(): Pose {
  *   read the same whichever side the camera is on
  * @param raised whether the hands are up at the height of the shoulders or above, as in the
  *   takbir: both of them where both are read, so that one hand at the face isn't taken for it
+ * @param span how far apart the two shoulders are across the picture; 0 when they aren't both read
  * @param look which way the head faces across the picture, in degrees: 0 to the right, 90
  *   toward the camera, 180 to the left, -90 away from it. Worked out from where the nose
  *   is against the two ears. Null when the face isn't read well.
@@ -95,6 +96,7 @@ data class Body(
     val foot: Point = ankle,
     val raised: Boolean = false,
     val look: Float? = null,
+    val span: Float = 0f,
 ) {
     /** Shoulder to hip, the length everything else is measured against. */
     val torso: Float get() = distance(shoulder, hip)
@@ -215,6 +217,11 @@ fun Pose.body(): Body? {
         // The takbir is made with both hands. One alone is taken only where the other can't be read.
         raised = if (read(left) && read(right)) up(left) && up(right) else up(left) || up(right),
         look = look,
+        span = run {
+            val a = left[Joint.SHOULDER]
+            val b = right[Joint.SHOULDER]
+            if (a == null || b == null || a.sure < SURE || b.sure < SURE) 0f else abs(a.x - b.x)
+        },
     )
 }
 

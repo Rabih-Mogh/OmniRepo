@@ -48,6 +48,17 @@
             android:exported="false"
             android:foregroundServiceType="dataSync" />
 
+        <!-- Hands a recording of a count (numbers, no picture) to whatever app it is shared with. -->
+        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="${applicationId}.files"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/shared_files" />
+        </provider>
+
         <receiver
             android:name=".update.UpdateReceiver"
             android:exported="false">

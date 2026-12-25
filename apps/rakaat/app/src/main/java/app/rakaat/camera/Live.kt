@@ -3,10 +3,13 @@ package app.rakaat.camera
 import app.rakaat.core.Check
 import app.rakaat.core.Followed
 import app.rakaat.core.Hint
+import app.rakaat.core.Lesson
 import app.rakaat.core.Pose
 import app.rakaat.core.Posture
 import app.rakaat.core.Session
 import app.rakaat.core.Steps
+import app.rakaat.core.Tape
+import app.rakaat.core.Taught
 import app.rakaat.core.body
 import app.rakaat.core.Limits
 import app.rakaat.core.shortfalls
@@ -55,6 +58,19 @@ object Live {
         val pose: Pose? = null,
         /** Whether a prayer has ended and nobody has been in view for a while since: counting is over. */
         val left: Boolean = false,
+        /** The position the pictures are showing that isn't believed yet, and how far through its wait it is. */
+        val reading: Posture? = null,
+        val sure: Float = 0f,
+        /** Whether the four positions are being shown, and which is waited for once the body has stood ready. */
+        val teaching: Boolean = false,
+        val step: Lesson.Step? = null,
+        /** How far through holding that position still, and whether it has been waited for too long. */
+        val held: Float = 0f,
+        val stuck: Boolean = false,
+        /** How many positions have been taken since the camera opened, so each can be marked with a sound. */
+        val shown: Int = 0,
+        /** Whether positions are read by what was shown from where the phone stands. */
+        val taught: Boolean = false,
     )
 
     private val _view = MutableStateFlow(View())
@@ -62,15 +78,49 @@ object Live {
 
     private var session: Session? = null
 
+    /**
+     * The positions as they were last shown. They outlast a count, so a prayer made after
+     * Finish is read by them too, until the phone is moved or the app is closed.
+     */
+    var taught: Taught? = null
+        private set
+
     /** The clock's time at the camera's first picture, and that picture's own time. */
     private var clockAt = 0L
     private var firstAt = -1L
 
+    /** What was shown is let go, as when the app is closed. */
     @Synchronized
-    fun begin() {
-        session = Session()
+    internal fun forget() {
+        taught = null
+    }
+
+    /** @param careful whether every position is asked to last longer before it is believed */
+    @Synchronized
+    fun begin(careful: Boolean = false) {
+        session = Session(careful, taught)
         firstAt = -1
-        _view.value = View()
+        _view.value = View(taught = taught != null)
+    }
+
+    /** The four positions are to be shown, once the body has stood ready. Not while a prayer is being made. */
+    @Synchronized
+    fun teach() {
+        val session = session ?: return
+        session.teach()
+        if (!session.teaching) return
+        Trace.mark(Tape.Mark.TEACH)
+        _view.value = _view.value.copy(teaching = true, step = null, held = 0f, stuck = false)
+    }
+
+    /** They aren't to be shown after all. */
+    @Synchronized
+    fun skip() {
+        val session = session ?: return
+        if (!session.teaching) return
+        session.skip()
+        Trace.mark(Tape.Mark.SKIP)
+        _view.value = _view.value.copy(teaching = false, step = null, held = 0f, stuck = false)
     }
 
     /** The next picture: when it was taken, in milliseconds since the phone started, and what was made of it. */
@@ -83,6 +133,8 @@ object Live {
         }
         Trace.write(at, pose)
         session.see(at, pose)
+        taught = session.taught
+        val lesson = session.lesson
         // The prayer being made, from its takbir on.
         val tracker = session.tracker?.takeIf { it.active }
         val body = pose?.body()
@@ -111,6 +163,14 @@ object Live {
             elapsedMs = tracker?.let { (at - it.from).coerceAtLeast(0) },
             pose = pose?.takeIf { body != null },
             left = session.left,
+            reading = tracker?.pending?.takeIf { it != tracker.posture },
+            sure = tracker?.sure ?: 0f,
+            teaching = session.teaching,
+            step = lesson?.step,
+            held = lesson?.held ?: 0f,
+            stuck = lesson?.stuck == true,
+            shown = session.shown,
+            taught = session.taught != null,
         )
     }
 

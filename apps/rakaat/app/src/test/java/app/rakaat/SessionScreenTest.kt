@@ -2,10 +2,14 @@ package app.rakaat
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
@@ -13,6 +17,7 @@ import androidx.compose.ui.test.performClick
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import app.rakaat.camera.Live
 import app.rakaat.core.Joint
+import app.rakaat.core.Lesson
 import app.rakaat.core.Pose
 import app.rakaat.core.Hint
 import app.rakaat.core.Point
@@ -45,6 +50,8 @@ class SessionScreenTest {
 
     private var flipped = 0
     private var finished = 0
+    private var asked = 0
+    private var skipped = 0
 
     /** A body standing facing the camera in a picture 480 by 640, as the camera would give it. */
     private val standing: Pose = run {
@@ -58,15 +65,38 @@ class SessionScreenTest {
         Pose(480f, 640f, Point(240f, 156f, 0.9f), side(1f), side(-1f))
     }
 
-    private fun show(view: Live.View, picture: String) {
+    /** The same body sat on its heels. */
+    private val sitting: Pose = run {
+        fun side(out: Float) = mapOf(
+            Joint.EAR to Point(240f + out * 16f, 318f, 0.9f), Joint.SHOULDER to Point(240f + out * 46f, 376f, 0.9f),
+            Joint.ELBOW to Point(240f + out * 58f, 440f, 0.9f), Joint.WRIST to Point(240f + out * 40f, 486f, 0.9f),
+            Joint.HIP to Point(240f + out * 30f, 492f, 0.9f), Joint.KNEE to Point(240f + out * 44f, 512f, 0.9f),
+            Joint.ANKLE to Point(240f + out * 30f, 520f, 0.9f), Joint.HEEL to Point(240f + out * 30f, 522f, 0.9f),
+            Joint.TOE to Point(240f + out * 34f, 526f, 0.9f),
+        )
+        Pose(480f, 640f, Point(240f, 324f, 0.9f), side(1f), side(-1f))
+    }
+
+    private fun show(seen: Live.View, picture: String) {
+        // While counting the camera's picture is in the corner, with the body drawn over it.
+        val body = if (seen.posture == Posture.SITTING || seen.tashahhud) sitting else standing
+        val view = if (seen.counting && seen.seeing && seen.pose == null) seen.copy(pose = body) else seen
         compose.setContent {
             RakaatTheme {
                 SessionContent(
                     view = view,
                     mirrored = false,
-                    camera = { Box(Modifier.fillMaxSize().background(Color(0xFF6B7078))) },
+                    // A wall and a floor, standing in for the room.
+                    camera = {
+                        Column(Modifier.fillMaxSize()) {
+                            Box(Modifier.fillMaxWidth().weight(0.74f).background(Color(0xFF7B8089)))
+                            Box(Modifier.fillMaxWidth().weight(0.26f).background(Color(0xFF5A5F68)))
+                        }
+                    },
                     onFlip = { flipped++ },
                     onFinish = { finished++ },
+                    onPrayers = { asked++ },
+                    onSkip = { skipped++ },
                 )
             }
         }
@@ -82,8 +112,91 @@ class SessionScreenTest {
         compose.onNodeWithText("It has to fit in the picture. Move the phone further back.").assertIsDisplayed()
         compose.onNodeWithContentDescription("Use the other camera").performClick()
         assertEquals(1, flipped)
-        compose.onNodeWithText("Cancel").performClick()
-        assertEquals(1, finished)
+        // The way to the prayers counted before, which ends nothing.
+        compose.onNodeWithText("Earlier prayers").performClick()
+        assertEquals(1, asked)
+        assertEquals(0, finished)
+    }
+
+    @Test
+    @Config(qualifiers = "en-rUS-w411dp-h891dp-420dpi")
+    fun aPositionNotBelievedYetIsAskedUnderTheCamerasPicture() {
+        show(
+            Live.View(counting = true, takbir = true, seeing = true, steps = Steps(stood = true), elapsedMs = 9_000, reading = Posture.BOWING, sure = 0.45f),
+            "en-count-reading",
+        )
+        // The count hasn't moved on: it is still the standing, and the bow is a question.
+        compose.onNodeWithText("Bowing?").assertIsDisplayed()
+        compose.onNodeWithText("Standing").assertIsDisplayed()
+    }
+
+    @Test
+    @Config(qualifiers = "en-rUS-w411dp-h891dp-420dpi")
+    fun withNothingInDoubtNothingIsAsked() {
+        show(Live.View(counting = true, takbir = true, seeing = true, steps = Steps(stood = true), elapsedMs = 9_000), "en-count-sure")
+        for (word in listOf("Standing?", "Bowing?", "Prostrating?", "Sitting?")) compose.onAllNodesWithText(word).assertCountEquals(0)
+    }
+
+    @Test
+    @Config(qualifiers = "ar-rLB-w411dp-h891dp-420dpi")
+    fun theQuestionInArabic() {
+        show(
+            Live.View(counting = true, takbir = true, seeing = true, steps = Steps(stood = true), elapsedMs = 9_000, reading = Posture.BOWING, sure = 0.45f),
+            "ar-count-reading",
+        )
+        compose.onNodeWithText("ركوع؟").assertIsDisplayed()
+    }
+
+    @Test
+    @Config(qualifiers = "en-rUS-w411dp-h891dp-420dpi")
+    fun showingThePositionsSaysWhichIsWaitedForAndCanBeSkipped() {
+        show(
+            Live.View(hint = Hint.GOOD, ready = 1f, seeing = true, pose = standing, teaching = true, step = Lesson.Step.BOW, held = 0.6f, shown = 1),
+            "en-teach-bow",
+        )
+        compose.onNodeWithText("Bow, and hold").assertIsDisplayed()
+        compose.onNodeWithText("So it knows how your ruku looks from where the phone is.").assertIsDisplayed()
+        // The way out is to leave it off, not the list of prayers.
+        compose.onAllNodesWithText("Earlier prayers").assertCountEquals(0)
+        compose.onNodeWithText("Skip").performClick()
+        assertEquals(1, skipped)
+        assertEquals(0, asked)
+    }
+
+    @Test
+    @Config(qualifiers = "en-rUS-w411dp-h891dp-420dpi")
+    fun beforeTheBodyHasStoodReadyShowingThePositionsSaysWhatIsInTheWay() {
+        show(Live.View(hint = Hint.CUT_OFF, seeing = true, pose = standing, teaching = true), "en-teach-framing")
+        compose.onNodeWithText("Head to feet").assertIsDisplayed()
+        compose.onNodeWithText("Skip").assertIsDisplayed()
+    }
+
+    @Test
+    @Config(qualifiers = "en-rUS-w411dp-h891dp-420dpi")
+    fun aPositionWaitedForTooLongSaysWhatIsInTheWay() {
+        show(
+            Live.View(hint = Hint.GOOD, ready = 1f, seeing = true, pose = standing, teaching = true, step = Lesson.Step.BOW, stuck = true, shown = 1),
+            "en-teach-stuck",
+        )
+        compose.onNodeWithText("It can't tell this from the one before. Stand the phone a little to one side and start again, or skip.").assertIsDisplayed()
+    }
+
+    @Test
+    @Config(qualifiers = "ar-rLB-w411dp-h891dp-420dpi")
+    fun showingThePositionsInArabic() {
+        show(
+            Live.View(hint = Hint.GOOD, ready = 1f, seeing = true, pose = sitting, teaching = true, step = Lesson.Step.SIT, held = 0.3f, shown = 3),
+            "ar-teach-sit",
+        )
+        compose.onNodeWithText("اجلس واثبت").assertIsDisplayed()
+        compose.onNodeWithText("تخطَّ").assertIsDisplayed()
+    }
+
+    @Test
+    @Config(qualifiers = "en-rUS-w411dp-h891dp-420dpi")
+    fun onceThePositionsWereShownThePageThatWaitsForTheTakbirSaysSo() {
+        show(Live.View(hint = Hint.GOOD, ready = 1f, poised = true, seeing = true, pose = standing, taught = true), "en-framing-taught")
+        compose.onNodeWithText("Reading by the positions you showed it.").assertIsDisplayed()
     }
 
     @Test

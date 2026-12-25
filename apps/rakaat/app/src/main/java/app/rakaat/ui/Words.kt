@@ -8,6 +8,8 @@ import app.rakaat.R
 import app.rakaat.core.Check
 import app.rakaat.core.Kind
 import app.rakaat.core.Hint
+import app.rakaat.core.Lesson
+import app.rakaat.core.Posture
 import app.rakaat.core.Note
 import app.rakaat.core.Rank
 import app.rakaat.core.Verdict
@@ -98,6 +100,23 @@ internal object Words {
         Hint.NO_ROOM -> R.string.hint_no_room to R.string.hint_no_room_more
     }
 
+    /** A position the pictures are showing that isn't believed yet, as a question. */
+    @StringRes
+    fun reading(posture: Posture): Int = when (posture) {
+        Posture.BOWING -> R.string.reading_bowing
+        Posture.PROSTRATING -> R.string.reading_prostrating
+        Posture.SITTING -> R.string.reading_sitting
+        else -> R.string.reading_standing
+    }
+
+    /** The two lines shown while a position is waited for in showing the four of them. */
+    fun teach(step: Lesson.Step): Pair<Int, Int> = when (step) {
+        Lesson.Step.STAND -> R.string.teach_stand to R.string.teach_stand_more
+        Lesson.Step.BOW -> R.string.teach_bow to R.string.teach_bow_more
+        Lesson.Step.PROSTRATE -> R.string.teach_prostrate to R.string.teach_prostrate_more
+        Lesson.Step.SIT -> R.string.teach_sit to R.string.teach_sit_more
+    }
+
     /** A number in the digits of the language the app is shown in. */
     fun number(context: Context, value: Int): String = String.format(locale(context), "%d", value)
 
@@ -126,9 +145,12 @@ internal object Words {
     }
 
     /** "Today, 13:02". */
-    fun whenStarted(context: Context, prayer: Prayer, now: Long = System.currentTimeMillis()): String {
-        val day = DateUtils.getRelativeTimeSpanString(prayer.startedAt, now, DateUtils.DAY_IN_MILLIS).toString()
-        val time = DateFormat.getTimeFormat(context).format(Date(prayer.startedAt))
+    fun whenStarted(context: Context, prayer: Prayer, now: Long = System.currentTimeMillis()): String = whenAt(context, prayer.startedAt, now)
+
+    /** The same for any moment. */
+    fun whenAt(context: Context, at: Long, now: Long = System.currentTimeMillis()): String {
+        val day = DateUtils.getRelativeTimeSpanString(at, now, DateUtils.DAY_IN_MILLIS).toString()
+        val time = DateFormat.getTimeFormat(context).format(Date(at))
         return context.getString(R.string.`when`, day, time)
     }
 

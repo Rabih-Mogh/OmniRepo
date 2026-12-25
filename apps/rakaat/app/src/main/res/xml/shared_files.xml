@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The recordings of a count, wherever the phone keeps them. Nothing else can be shared. -->
+<paths>
+    <external-files-path name="recordings" path="traces/" />
+    <files-path name="recordings_kept" path="traces/" />
+</paths>

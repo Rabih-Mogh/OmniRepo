@@ -8,11 +8,13 @@ import java.io.File
 import java.util.concurrent.Executor
 import java.util.concurrent.Executors
 
-/** What the app keeps on the phone: the prayers counted, newest first, and which camera to use. */
+/** What the app keeps on the phone: the prayers counted, newest first, which camera to use and how it reads. */
 object Store {
     private const val KEPT = 60
     private const val PREFS = "rakaat"
     private const val FRONT = "front"
+    private const val CAREFUL = "careful"
+    private const val RECORD = "record"
 
     private val _prayers = MutableStateFlow<List<Prayer>>(emptyList())
     val prayers: StateFlow<List<Prayer>> = _prayers.asStateFlow()
@@ -20,6 +22,14 @@ object Store {
     /** The front camera, so the count can be read off the screen while the phone watches. */
     private val _front = MutableStateFlow(true)
     val front: StateFlow<Boolean> = _front.asStateFlow()
+
+    /** Reading with the larger model and believing a change later: slower, and surer. */
+    private val _careful = MutableStateFlow(false)
+    val careful: StateFlow<Boolean> = _careful.asStateFlow()
+
+    /** Whether the next prayer is to be recorded, as numbers (see Trace). */
+    private val _record = MutableStateFlow(false)
+    val record: StateFlow<Boolean> = _record.asStateFlow()
 
     /** Where Prayer Times is asked, which may take a moment when that app has to be woken. */
     internal var worker: Executor = Executors.newSingleThreadExecutor()
@@ -31,6 +41,8 @@ object Store {
         val file = file(context)
         _prayers.value = if (file.exists()) Codec.read(file.readText()) else emptyList()
         _front.value = prefs(context).getBoolean(FRONT, true)
+        _careful.value = prefs(context).getBoolean(CAREFUL, false)
+        _record.value = prefs(context).getBoolean(RECORD, false)
         name(context)
     }
 
@@ -62,6 +74,16 @@ object Store {
     fun useFront(context: Context, front: Boolean) {
         _front.value = front
         prefs(context).edit().putBoolean(FRONT, front).apply()
+    }
+
+    fun readCarefully(context: Context, careful: Boolean) {
+        _careful.value = careful
+        prefs(context).edit().putBoolean(CAREFUL, careful).apply()
+    }
+
+    fun recordNext(context: Context, record: Boolean) {
+        _record.value = record
+        prefs(context).edit().putBoolean(RECORD, record).apply()
     }
 
     @Synchronized

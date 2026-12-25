@@ -111,6 +111,28 @@ class TrackerTest {
     }
 
     @Test
+    fun `a ruku the picture shows plainly is taken up at once, and a faint one only once it has lasted`() {
+        // From the side the shoulders come well down the picture.
+        val plain = Film().hold(1000).to(Mannequin.ruku(), 700).hold(500).play(finish = false)
+        assertEquals(Posture.BOWING, plain.posture)
+
+        // A shallow one facing a low camera hardly moves them, and it comes a second into the standing.
+        fun faint(held: Long) = Film(camera = Camera(90f, 0.3f, 2.2f, aimed = true))
+            .hold(1000).to(Mannequin.ruku(tilt = 40f), 700).hold(held).play(finish = false)
+        val early = faint(900)
+        assertEquals(Posture.STANDING, early.posture)
+        assertEquals(Posture.BOWING, early.pending)
+        assertTrue(early.sure > 0.3f && early.sure < 1f)
+        assertEquals(Posture.BOWING, faint(1600).posture)
+        assertNull(faint(1600).pending)
+
+        // After a standing as long as a recitation it is believed sooner.
+        val late = Film(camera = Camera(90f, 0.3f, 2.2f, aimed = true))
+            .hold(5000).to(Mannequin.ruku(tilt = 40f), 700).hold(900).play(finish = false)
+        assertEquals(Posture.BOWING, late.posture)
+    }
+
+    @Test
     fun `going down to sujud without standing straight first is noted, and the rakaa still counts`() {
         val halfway = Mannequin.ruku().toward(Mannequin.standing, 0.5f)
         val tracker = Film().apply {

@@ -93,6 +93,35 @@ class ModelDownloadTest {
     }
 
     @Test
+    fun `the larger models are fetched the same way and kept beside the others`() {
+        val context = androidx.test.core.app.ApplicationProvider.getApplicationContext<android.content.Context>()
+        val was = Triple(Model.fullUrl, Model.fullSha256, Model.fullSize)
+        Model.fullUrl = server.url("/pose_landmarker_full.task").toString()
+        Model.fullSha256 = sha256(task)
+        Model.fullSize = task.size.toLong()
+        try {
+            assertEquals(null, Model.carefulFiles(context))
+            Model.prepareCareful(context)
+            val until = System.currentTimeMillis() + 10_000
+            while (Model.careful.value != Model.State.Ready && System.currentTimeMillis() < until) Thread.sleep(20)
+            assertEquals(Model.State.Ready, Model.careful.value)
+            val files = Model.carefulFiles(context)!!
+            assertArrayEquals(landmarks, files.landmarks.readBytes())
+            assertEquals("reader-full", files.landmarks.parentFile!!.name)
+            // The usual ones are another matter.
+            assertEquals(null, Model.files(context))
+            // Ones that can't be loaded are thrown away, and said to be.
+            Model.discardCareful(context)
+            assertEquals(null, Model.carefulFiles(context))
+            assertEquals(Model.State.Failed(Model.Why.Unusable), Model.careful.value)
+        } finally {
+            Model.fullUrl = was.first
+            Model.fullSha256 = was.second
+            Model.fullSize = was.third
+        }
+    }
+
+    @Test
     fun `a download that stopped carries on from the bytes on the phone`() {
         dir.mkdirs()
         val had = task.size / 3

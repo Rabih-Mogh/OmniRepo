@@ -233,6 +233,43 @@ class AnyAngleTest {
     }
 
     @Test
+    fun `standing straight is standing, whatever the model guesses of how near the shoulders are`() {
+        for (turn in listOf(60f, 90f, 120f, 240f, 270f, 300f)) for (height in heights) for (away in aways) {
+            val where = "turned $turn, $height high, $away away"
+            val camera = Camera(turn, height, away, aimed = true)
+            val film = Film(camera = camera)
+            val stance = film.stance()
+            val body = Mannequin.seen(Mannequin.standing, camera).guessedLeaning().upright().body()!!
+            // By the guess the back leans too far to be standing, which used to be enough.
+            if (turn == 90f || turn == 270f) assertTrue(body.bend(stance) >= 25f, where)
+            assertTrue(body.bow(stance) < 0.5f, where)
+            assertEquals(Posture.STANDING, body.posture(stance), where)
+        }
+    }
+
+    @Test
+    fun `a prayer read with that guess wrong all through is counted as it was made`() {
+        for (turn in listOf(90f, 270f)) for (height in heights) for (away in aways) {
+            val where = "turned $turn, $height high, $away away"
+            val tracker = four(Film(camera = Camera(turn, height, away, aimed = true), misread = Pose::guessedLeaning)).play()
+            assertEquals(4, tracker.count, where)
+            assertEquals(0, tracker.rakaat.sumOf { it.missed().size }, where)
+            // The standing is all there, not cut short by a ruku seen in it.
+            assertTrue(tracker.rakaat.all { (it.stoodMs ?: 0) >= 2500 }, where)
+        }
+    }
+
+    @Test
+    fun `standing through a long recitation with that guess wrong is no ruku`() {
+        for (height in heights) for (away in aways) {
+            val film = Film(camera = Camera(90f, height, away, aimed = true), misread = Pose::guessedLeaning)
+            val tracker = film.takbir().hold(60_000).play(finish = false)
+            assertEquals(Posture.STANDING, tracker.posture, "$height high, $away away")
+            assertTrue(tracker.course.none { it.posture == Posture.BOWING }, "$height high, $away away")
+        }
+    }
+
+    @Test
     fun `the camera knows the side from the front, and facing it from facing away`() {
         fun stance(turn: Float) = Mannequin.seen(Mannequin.standing, Camera(turn)).let { Stance.of(it.body()!!, it.spread()!!)!! }
         assertTrue(stance(0f).side)

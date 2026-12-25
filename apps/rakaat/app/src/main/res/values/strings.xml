@@ -156,6 +156,42 @@
     <string name="sit_good">Sat up</string>
     <string name="sit_missing">Went back down without sitting still</string>
 
+    <!-- What is being read, under the camera's picture, before it is believed -->
+    <string name="reading_standing">Standing?</string>
+    <string name="reading_bowing">Bowing?</string>
+    <string name="reading_prostrating">Prostrating?</string>
+    <string name="reading_sitting">Sitting?</string>
+
+    <!-- How it reads -->
+    <string name="reading">Reading</string>
+    <string name="careful_title">Careful reading</string>
+    <string name="careful_body">Reads each picture with a larger model and waits longer before it believes a change. Slower, and surer.</string>
+    <string name="careful_fetching">Fetching the larger model, 9 MB: %1$s%%</string>
+    <string name="careful_failed">The larger model couldn\'t be fetched. Until it is, pictures are read with the usual one.</string>
+    <string name="teach_title">Teach it this spot</string>
+    <string name="teach_body">Stand, bow, prostrate and sit once, so it knows how each looks from where the phone is. Kept until the phone is moved or the app is closed.</string>
+    <string name="teach_start">Start</string>
+    <string name="teach_again">Again</string>
+    <string name="teach_in_use">Shown. In use until the phone is moved.</string>
+    <string name="record_title">Record the next prayer</string>
+    <string name="record_body">Keeps where your joints were read, as numbers, so the reading can be put right. No picture is kept.</string>
+    <string name="recording_title">Last recording</string>
+    <string name="recording_none">None yet.</string>
+    <string name="share">Share</string>
+
+    <!-- Showing the four positions once -->
+    <string name="skip">Skip</string>
+    <string name="teach_stand">Stand, and hold</string>
+    <string name="teach_stand_more">So it knows how you stand from where the phone is.</string>
+    <string name="teach_bow">Bow, and hold</string>
+    <string name="teach_bow_more">So it knows how your ruku looks from where the phone is.</string>
+    <string name="teach_prostrate">Prostrate, and hold</string>
+    <string name="teach_prostrate_more">So it knows how your sujud looks.</string>
+    <string name="teach_sit">Sit up, and hold</string>
+    <string name="teach_sit_more">So it knows how your sitting looks.</string>
+    <string name="teach_stuck">It can\'t tell this from the one before. Stand the phone a little to one side and start again, or skip.</string>
+    <string name="taught_in_use">Reading by the positions you showed it.</string>
+
     <!-- App updates -->
     <string name="close">Close</string>
     <string name="update_title">App update</string>
