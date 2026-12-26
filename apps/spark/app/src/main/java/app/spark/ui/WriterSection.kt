@@ -163,9 +163,12 @@ fun WriterBar(stage: Pace.Stage, waited: Long, whole: Long, modifier: Modifier =
     val doing = title ?: stringResource(
         when (stage) {
             Pace.Stage.NEWS -> R.string.writer_stage_news
+            Pace.Stage.PATHS -> R.string.writer_stage_paths
             Pace.Stage.REELS -> R.string.writer_stage_reels
+            Pace.Stage.REELS_CHECK -> R.string.writer_stage_reels_check
             Pace.Stage.REELS_AGAIN -> R.string.writer_stage_reels_again
             Pace.Stage.LESSONS -> R.string.writer_stage_lessons
+            Pace.Stage.LESSONS_CHECK -> R.string.writer_stage_lessons_check
             Pace.Stage.LESSONS_AGAIN -> R.string.writer_stage_lessons_again
             Pace.Stage.PICTURES -> R.string.writer_stage_pictures
         },

@@ -1,11 +1,10 @@
 package app.spark.core
 
 /**
- * The day's goal and the streak. The goal is met once [goal] reels have been watched and
- * one lesson finished; the lesson isn't asked for when there is none left to take. The
- * streak asks for less: a day counts once [KEEPS] reels are watched or a lesson is
- * finished, and one missed day in a week is let go. Days are counted from 1970, so the
- * next day is the next number.
+ * The day's goal and the streak. The goal is one lesson finished; when there is none left
+ * to take, [goal] reels watched meet it instead. The streak asks for less: a day counts
+ * once a lesson is finished or [KEEPS] reels are watched, and one missed day in a week is
+ * let go. Days are counted from 1970, so the next day is the next number.
  */
 data class Days(
     val day: Long = 0,
@@ -72,7 +71,7 @@ data class Days(
             val rest = if (kept == today - 2 && streakOn(today) > 0) today - 1 else rested
             now = now.copy(streak = streakOn(today) + 1, kept = today, rested = rest)
         }
-        if (met != today && reels >= goal && (lesson || !lessonsLeft)) now = now.copy(met = today)
+        if (met != today && (lesson || (!lessonsLeft && reels >= goal))) now = now.copy(met = today)
         return now
     }
 

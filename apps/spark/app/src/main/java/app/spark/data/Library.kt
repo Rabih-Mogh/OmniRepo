@@ -11,6 +11,8 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import org.json.JSONArray
+import org.json.JSONObject
 import java.io.File
 import java.io.IOException
 
@@ -26,8 +28,8 @@ object Library {
     /** Where a pack came from. */
     enum class Where { STARTER, FETCHED, MADE }
 
-    /** Where a reel came from, and who its pack says wrote it. */
-    data class Origin(val where: Where, val by: String?)
+    /** Where a reel came from, who its pack says wrote it, and whether its pack's facts were checked a second time. */
+    data class Origin(val where: Where, val by: String?, val checked: Boolean = false)
 
     /** The reels and lessons by id, oldest pack first, and where each reel came from. */
     data class Shelf(val reels: Map<String, Reel> = emptyMap(), val lessons: Map<String, Lesson> = emptyMap(), val origins: Map<String, Origin> = emptyMap())
@@ -87,7 +89,7 @@ object Library {
         for ((where, text) in texts) {
             val pack = Packs.read(text).pack ?: continue
             pack.lessons.forEach { lessons.putIfAbsent(it.id, it) }
-            pack.reels.forEach { if (reels.putIfAbsent(it.id, it) == null) origins[it.id] = Origin(where, pack.by) }
+            pack.reels.forEach { if (reels.putIfAbsent(it.id, it) == null) origins[it.id] = Origin(where, pack.by, pack.checked) }
         }
         _shelf.value = Shelf(reels, lessons, origins)
     }
@@ -159,10 +161,27 @@ object Library {
     fun keep(context: Context, day: String, text: String, oldest: String) {
         val dir = made(context.applicationContext)
         dir.mkdirs()
-        for (file in dir.listFiles().orEmpty()) if (file.nameWithoutExtension < oldest) file.delete()
+        for (file in dir.listFiles().orEmpty()) if (file.nameWithoutExtension < oldest) outgrow(file)
         val part = File(dir, "$day.part")
         part.writeText(text)
         if (part.renameTo(File(dir, "$day.json"))) read(context.applicationContext)
+    }
+
+    /**
+     * An old pack is let go, but for the lessons of paths in it and the reels that lead
+     * to them: a path is kept whole however long it takes to work through.
+     */
+    private fun outgrow(file: File) {
+        val kept = try {
+            val pack = JSONObject(file.readText())
+            fun all(name: String) = pack.optJSONArray(name)?.let { list -> (0 until list.length()).mapNotNull(list::optJSONObject) }.orEmpty()
+            val lessons = all("lessons").filter { it.has("path") }
+            val ids = lessons.map { it.optString("id") }.toSet()
+            if (lessons.isEmpty()) null else pack.put("lessons", JSONArray(lessons)).put("reels", JSONArray(all("reels").filter { it.optString("lesson") in ids })).toString()
+        } catch (_: Exception) {
+            null
+        }
+        if (kept == null) file.delete() else file.writeText(kept)
     }
 
     private fun folder(context: Context) = File(context.filesDir, "packs")

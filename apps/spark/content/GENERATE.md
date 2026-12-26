@@ -43,7 +43,27 @@ after another: the hook, then each beat, then the takeaway.
 
 ### Lessons
 
-A lesson teaches one thing by having the reader do it, in five to eight steps.
+A lesson teaches one thing by having the reader do it, in five to eight steps. The
+lessons are what the app is for: it opens on them, and a day's goal is one lesson
+finished. The reader should come out able to do something they couldn't, having done it.
+
+- **Every step is something to do.** Drag a piece to where it belongs (`place`), type the
+  number a line of working comes to (`fill`), pair things off (`match`), set a value and
+  run an experiment until it comes out (`run`), bend a curve through a point (`explore`),
+  pick, order or estimate. A `read` step is the exception: at most two in a lesson, each
+  short, to set a problem up or to sum up, and never first. If a step only tells, turn it
+  into the question whose answer is what it would have told. The checker refuses a lesson
+  with more than two `read` steps.
+- **Build one step on the last.** A lesson is a staircase, not a quiz: each step uses what
+  the one before it showed, and the last asks the reader to put it all to work on a case
+  they haven't seen. Start with the case small enough to do by hand, then make it bigger.
+- **Vary the doing.** Use at least three different kinds of step in a lesson, and reach
+  first for the ones the hand does: `place`, `run`, `explore`, `fill`. A lesson that is
+  five `choice` steps is a test.
+- **Give every marked step a `hint`.** A wrong answer is not the end of a step: the reader
+  is told "not yet", shown the hint, and tries again, or asks to be shown. A hint points
+  at the way in ("Follow the two rays out from the bulb", "Which number, times itself,
+  makes 10?"). It never states the answer, and never repeats the question.
 
 - **Open with a guess.** The first step is a `choice`, an `estimate` or an `order` about
   the most surprising thing the lesson has to say, asked before anything is explained.
@@ -57,19 +77,20 @@ A lesson teaches one thing by having the reader do it, in five to eight steps.
   beside it, or a rule just stated, applied to a new case. A reader who gets one wrong
   should be able to see where their reasoning slipped. A question that can only be
   answered by already knowing the answer teaches nothing and reads as a test.
-- One idea per step. Most steps should ask for something; a `read` step is for setting
-  up or summing up, and never comes first.
+- One idea per step.
 - The `why` of a step is where the teaching happens. It is shown after the answer,
   right or wrong, so it should explain, not just confirm.
 - **Wrong options are the mistakes people really make, not filler**, and each says what
   is wrong with it (`mistakes`). After a wrong pick the reader is shown the line for the
-  option they picked, then the `why`. Write it to that reader: name the slip that leads
-  there ("That adds the same 3 every year"), don't just repeat the right answer. An
-  option you can't write such a line for is filler: replace it.
-- Use `explore` whenever a relationship can be seen: let the reader drag a number and
-  watch the curve change, then ask them to hit a target.
-- **Show it.** Most steps should carry a picture, and at least two must (an `explore`
-  counts); the checker refuses a lesson that is all words. There are two places for one:
+  option they picked and goes again with that option struck out; the `why` comes once
+  they are right or ask to be shown. Write the line to that reader: name the slip that
+  leads there ("That adds the same 3 every year") without giving the right answer away.
+  An option you can't write such a line for is filler: replace it.
+- Use `explore` or `run` whenever a relationship can be seen: let the reader change a
+  number and watch what it does, then ask them to hit a target.
+- **Show it.** Most steps should carry a picture, and at least two must (an `explore`, a
+  `place` and a `run` each count); the checker refuses a lesson that is all words. There
+  are two places for one:
   - `reveal`, shown with the explanation once the step is answered. This is the one to
     reach for: the answer drawn. The four halvings as shrinking bars, the real figure
     and the common guess on one line, the curve with the answer marked on it.
@@ -157,6 +178,7 @@ unless noted. Ordinary symbols such as × ÷ − … ° are fine. English only f
 | `visual` | Optional. See below. |
 | `source` | Needed for news, optional otherwise. `title` (at most 60 characters) and an `https://` `url`. |
 | `lesson` | Optional. The `id` of a lesson in the same pack. |
+| `basis` | The title of the English Wikipedia article that covers what the reel says, exactly as written at the top of its page (at most 80 characters). Every idea and puzzle should have one: the reel's facts are checked against the opening of that article, and a reel found wrong is left out. Name the article about the thing itself, not a list or a person loosely connected to it. News needs none: it is checked against its story. |
 | `background` | Optional. The title of an English Wikipedia article, exactly as written at the top of its page (at most 80 characters). The picture at the head of that article lies behind the whole reel, darkened so the words stay readable. Name an article whose picture is a photograph of the reel's subject or its setting: `"background": "Milky Way"`. It is scenery, so it must not be needed to understand the reel, and a reel can have both a `visual` and a background. Never write an address. |
 
 ### Visuals
@@ -280,20 +302,31 @@ must have a value everywhere in its range.
 }
 ```
 
+A lesson also takes a `basis`, like a reel: the Wikipedia article that covers what it
+teaches, which its facts and its marked answers are checked against. A lesson that is
+one of a path's has the path's id as `path` and its number as `part`; write these only
+when asked to, with the values given.
+
+Never write `doubt` on a reel or `checked` on a pack: the app sets them from its own check.
+
 `title` is at most 60 characters, `summary` at most 140. A lesson has 3 to 10 steps (five
 to eight is the length to aim for). The first is a `choice`, an `estimate` or an `order`.
-At least two steps carry a picture: a `visual`, a `reveal`, or being an `explore`. A
-photograph (`image`) doesn't count towards the two: it shows what a thing looks like, not
-how the idea works.
+At most two are `read`. At least two steps carry a picture: a `visual`, a `reveal`, or
+being an `explore`, a `place` or a `run`. A photograph (`image`) doesn't count towards the
+two: it shows what a thing looks like, not how the idea works.
 
 ### Steps
 
 Every step has a `kind` and a `text` (at most 300 characters; 500 for `read`). Every kind
-but `read` also has a `why` (at most 300 characters).
+but `read` also has a `why` (at most 300 characters), shown once the step is answered
+right or the reader asks to be shown, and takes a `hint` (at most 200 characters), shown
+when the reader asks for it and after a wrong answer. Only the first answer to a step is
+marked; the reader can go again as often as they like.
 
-A `choice`, an `order` and an `estimate` can each have two pictures, both optional and
-both written like any [visual](#visuals): `visual`, shown under the question, and
-`reveal`, shown with the `why` once the step is answered.
+A `choice`, an `order`, an `estimate` and a `fill` can each have two pictures, both
+optional and both written like any [visual](#visuals): `visual`, shown under the
+question, and `reveal`, shown with the `why` once the step is answered. A `match`, a
+`place` and a `run` take a `reveal` only.
 
 ```json
 {"kind": "estimate", "text": "You test positive. What is the chance you have the disease?",
@@ -339,6 +372,75 @@ low end; make the range wide enough that the answer isn't given away by its plac
 
 ```json
 {"kind": "estimate", "text": "How many people for a 50% chance of a shared birthday?", "range": [2, 100], "step": 1, "answer": 23, "tolerance": 3, "unit": "people", "why": "23 people make 253 pairs."}
+```
+
+**`fill`**: type the number that fills the gap in a line of working. `before` (at most 40
+characters) is what stands in front of the gap and `after` (at most 24) what follows it,
+usually the unit; either may be left out. `answer` is the number, and `tolerance` how far
+off still counts (leave it out when only the exact number will do). The reader types on a
+keypad of digits, a point and a minus sign, so the answer must be a number of at most 8
+characters: write it the way it would be typed (`0.25`, not a fraction or a percentage
+sign). Use it where the reader should work a value out, not recognise it.
+
+```json
+{"kind": "fill", "text": "At 1 m the lamp puts 900 units on your page. How many at 3 m?",
+ "before": "900 ÷ (3 × 3) =", "after": "units", "answer": 100,
+ "hint": "Three times as far is three times as wide and three times as tall.",
+ "why": "Nine times the area, so 900 ÷ 9 = 100."}
+```
+
+**`match`**: pair things off. `pairs` holds 3 to 5 pairs, each a thing on the left and its
+partner on the right, each at most 28 characters, **written as they belong together**. The
+app shuffles the right-hand side. No two on a side may be the same, and each left must
+have exactly one right that fits: a reader who knows the idea can't be left choosing
+between two partners that are both true.
+
+```json
+{"kind": "match", "text": "Match each distance to how bright the page is.",
+ "pairs": [["1 m", "100%"], ["2 m", "25%"], ["3 m", "11%"], ["4 m", "6%"]],
+ "hint": "Divide 100 by the distance times itself.",
+ "why": "100 ÷ 1, 100 ÷ 4, 100 ÷ 9 and 100 ÷ 16."}
+```
+
+**`place`**: drag one piece to where it belongs on the board. `things` are the shapes on
+the board, written like the `things` of a [scene](#scenes) on the same 10 by 6 stage, all
+of them there from the start; there are no `steps`. `piece` is the id of the one the
+reader drags: a `dot`, `circle`, `box`, `polygon` or `text`. `to` is where its centre
+belongs, and `within` how near counts (0.3 to 2, 0.6 if left out). The piece must start at
+least twice `within` away from `to`, and everything must be on the board. Draw what makes
+the right place findable (the rays, the axis, the outline it fits), never a mark at the
+answer itself unless finding which mark is the question.
+
+```json
+{"kind": "place", "text": "Drag the light to where it lands at 2 m.",
+ "things": [
+   {"id": "r1", "shape": "line", "from": [1.2, 2.7], "to": [8.6, 4.154], "color": "grey"},
+   {"id": "r2", "shape": "line", "from": [1.2, 2.7], "to": [8.6, 1.246], "color": "grey"},
+   {"id": "far", "shape": "box", "at": [6.8, 2.7], "w": 2.2, "h": 2.2},
+   {"id": "light", "shape": "box", "at": [4, 2.7], "w": 1.1, "h": 1.1, "color": "yellow", "fill": true},
+   {"id": "bulb", "shape": "dot", "at": [1.2, 2.7], "color": "yellow"}],
+ "piece": "light", "to": [6.8, 2.7], "within": 0.6,
+ "hint": "Follow the two rays out from the bulb.",
+ "why": "At 2 m the same light has a square four times the size to cover."}
+```
+
+**`run`**: an experiment. The reader sets one value on a slider, presses Run, and reads
+what comes out; they change it and run again until the reading lands on the goal. `param`
+gives the slider's `range`, `step` and `start`; `name` (at most 14 characters) and `unit`
+(at most 12) say what it sets. `value` is a formula in `a`, the slider's value, for what
+the experiment reads; `label` (at most 24 characters) names that reading and `measure` (at
+most 12) is its unit. The step is done when a run reads within `tolerance` of `goal`. Some
+stop of the slider must get there and the start must not, and the formula must have a
+value at every stop. Nothing is read until Run is pressed, so the reader has to commit to
+a setting first: choose a formula whose answer isn't obvious from the slider's ends.
+Reaching the goal within three runs counts as right first time.
+
+```json
+{"kind": "run", "text": "How far must the page be for the light to fall to a tenth? Set the distance, then run.",
+ "param": {"range": [1, 5], "step": 0.1, "start": 1}, "name": "Distance", "unit": "m",
+ "value": "100/a^2", "label": "Light on the page", "measure": "%", "goal": 10, "tolerance": 0.6,
+ "hint": "Which number, times itself, makes 10?",
+ "why": "About 3.2 m: 3.2 × 3.2 is close to 10."}
 ```
 
 **`explore`**: bend a curve by dragging the parameter `a`. `plot` is a formula in `x` and

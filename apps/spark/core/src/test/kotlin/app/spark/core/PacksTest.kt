@@ -272,6 +272,33 @@ class PacksTest {
     }
 
     @Test
+    fun `a pack says whether its facts were checked, and a reel what it was checked against and what wasn't confirmed`() {
+        val plain = Packs.read(text).pack!!
+        assertTrue(!plain.checked)
+        assertNull(plain.reels[2].basis)
+        assertNull(plain.reels[2].doubt)
+        val reading = with("\"kind\": \"puzzle\",", "\"kind\": \"puzzle\", \"basis\": \"Monty Hall problem\", \"doubt\": \"That most people stay is not confirmed.\",")
+        assertEquals(emptyList(), reading.problems)
+        assertEquals("Monty Hall problem", reading.pack!!.reels[2].basis)
+        assertEquals("That most people stay is not confirmed.", reading.pack!!.reels[2].doubt)
+        assertProblem(with("\"kind\": \"puzzle\",", "\"kind\": \"puzzle\", \"basis\": \"https://example.com\","), "\"basis\" is the title of an English Wikipedia article")
+        assertTrue(with("\"format\": 1,", "\"format\": 1, \"checked\": true,").pack!!.checked)
+        assertEquals("Birthday problem", with("\"title\": \"Counting pairs\",", "\"title\": \"Counting pairs\", \"basis\": \"Birthday problem\",").pack!!.lessons.single().basis)
+    }
+
+    @Test
+    fun `a lesson of a path says which path and which part of it`() {
+        val title = "\"title\": \"Counting pairs\","
+        assertNull(Packs.read(text).pack!!.lessons.single().path)
+        val lesson = with(title, "$title \"path\": \"2026-11-20-chances\", \"part\": 3,").pack!!.lessons.single()
+        assertEquals("2026-11-20-chances" to 3, lesson.path to lesson.part)
+        assertProblem(with(title, "$title \"path\": \"2026-11-20-chances\","), "needs both \"path\" and \"part\"")
+        assertProblem(with(title, "$title \"part\": 3,"), "needs both \"path\" and \"part\"")
+        assertProblem(with(title, "$title \"path\": \"Chances!\", \"part\": 3,"), "\"path\" must be a path's id")
+        assertProblem(with(title, "$title \"path\": \"2026-11-20-chances\", \"part\": 0,"), "\"part\" must be 1 to 10")
+    }
+
+    @Test
     fun `a photograph doesn't count as showing how an idea works`() {
         val ask = """{"kind": "order", "text": "Smallest first.", "items": ["1", "2", "3"], "why": "Counting."}"""
         val drawn = """{"kind": "order", "text": "Smallest first.", "items": ["1", "2", "3"], "why": "Counting.", "reveal": {"kind": "dots", "total": 3, "lit": 1}}"""

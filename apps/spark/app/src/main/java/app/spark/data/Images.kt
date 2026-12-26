@@ -83,6 +83,46 @@ object Images {
         }
     }
 
+    /**
+     * The opening of each of [articles] on Wikipedia, as plain text, under the name it was
+     * asked for by. An article that isn't there is left out, and with the phone offline so
+     * are they all. Waits for the network: not for the main thread.
+     */
+    fun extracts(articles: Collection<String>): Map<String, String> {
+        val address = api ?: return emptyMap()
+        val found = HashMap<String, String>()
+        // Wikipedia answers for twenty articles at a time.
+        for (batch in articles.map { it.trim() }.filter { it.isNotEmpty() }.distinct().chunked(20)) {
+            try {
+                val asked = "$address?action=query&format=json&formatversion=2&redirects=1&prop=extracts&exintro=1&explaintext=1&exlimit=max&exchars=1200" +
+                    "&titles=" + URLEncoder.encode(batch.joinToString("|"), "UTF-8")
+                val query = JSONObject(Net.get(asked, LIMIT, AGENT)).optJSONObject("query") ?: continue
+                // A name may be tidied, and then sent on to the article's real name.
+                val moved = HashMap<String, String>()
+                for (kind in listOf("normalized", "redirects")) {
+                    val all = query.optJSONArray(kind) ?: continue
+                    for (i in 0 until all.length()) all.optJSONObject(i)?.let { moved[it.optString("from")] = it.optString("to") }
+                }
+                val texts = HashMap<String, String>()
+                val pages = query.optJSONArray("pages")
+                for (i in 0 until (pages?.length() ?: 0)) {
+                    val page = pages?.optJSONObject(i) ?: continue
+                    page.optString("extract").trim().takeIf { it.isNotEmpty() }?.let { texts[page.optString("title")] = it }
+                }
+                for (name in batch) {
+                    var title = name
+                    repeat(3) { title = moved[title] ?: title }
+                    texts[title]?.let { found[name] = it }
+                }
+            } catch (_: IOException) {
+                // Offline, or Wikipedia unwell: these go unchecked against it.
+            } catch (_: Exception) {
+                // An answer that isn't what Wikipedia's answers look like.
+            }
+        }
+        return found
+    }
+
     /** Forgets what was found to have no picture. For tests. */
     internal fun reset() = bare.clear()
 

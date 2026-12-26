@@ -1,11 +1,14 @@
 # Spark (Android)
 
-A feed of short reels that teach, in place of the ones that don't. Each reel is one idea
-on one screen: a hook, a moving picture, a few lines, and the sentence worth keeping.
-The app learns which reels hold your attention and orders the feed by it. Some reels open
-into a short lesson you do with your hands. When the feed runs low, the app writes new
-reels and lessons itself, for what you asked to learn and what has held you, with a free
-key of your own for Google's Gemini.
+Lessons you do with your hands, and a feed of short reels that teach in place of the ones
+that don't. A lesson is five to eight steps, each something to do: drag a piece to where
+it belongs, type the number a line of working comes to, pair things off, run an
+experiment until it comes out, bend a curve through a point. A wrong answer is "not yet":
+you get a hint and another go. A reel is one idea on one screen: a hook, a moving picture,
+a few lines, and the sentence worth keeping; the app learns which reels hold your
+attention and orders them by it. When either runs low, the app writes new lessons and
+reels itself, for what you asked to learn and what has held you, with a free key of your
+own for Google's Gemini.
 
 ## Features
 
@@ -29,16 +32,25 @@ key of your own for Google's Gemini.
   - **Ask about it**: type a question. With a key, Gemini answers it on the page, given
     the reel and what you asked about it before, and the answers are kept with the
     reel. Without a key, the question can go on your list of things to learn.
-- **Three tabs** along the foot of the app.
-  - **Feed**: the reels, edge to edge, with the streak and the day's count in the
+- **Three tabs** along the foot of the app, which opens on the first.
+  - **Learn**: today's lesson on a card with one button to start it, then your paths
+    with their parts in order, the other lessons still to take, and the ones finished
+    with their scores. The lesson on the card is the next part of a path, a path you
+    have begun before one you haven't; with no path, it is a lesson on the subject that
+    holds you most.
+  - **Reels**: the reels, edge to edge, with the streak and the day's count in the
     corner of the reel.
-  - **Library**: the lessons still to take, the ones finished with their scores, the
-    reels you liked as small cards that open on a page of their own, and the questions
-    you asked with their answers.
-  - **You**: the streak with the week laid out day by day, where today stands, one bar
-    showing which subjects hold you, and your list of things to learn. The sliders at
-    its head open **Settings**: the daily goal, sounds, the Gemini key and its writer,
-    and, folded away, what is sent to whom, the published packs, and the app's version.
+  - **You**: the streak with the week laid out day by day, where today stands, your
+    list of things to learn, one bar showing which subjects hold you, the reels you
+    liked as small cards that open on a page of their own, and the questions you asked
+    with their answers. The sliders at its head open **Settings**: how many reels a day,
+    sounds, the Gemini key and its writer, and, folded away, what is sent to whom, the
+    published packs, and the app's version.
+- **Paths**: with a key, each thing on your list becomes a path: five to eight lessons
+  planned to build on each other. The plan is made once, one path a day, and the
+  lessons are then written a part at a time, in order, with the day's reels. A path
+  is on the **Learn** tab with its parts in order: the ones written open as lessons, the
+  rest say what they will teach. Something asked as a single question gets no path.
 - **One board**: the reels, the lessons and the scenes all sit on the same dark board,
   whatever the phone is set to, each in its subject's colour. The pages around them are
   light or dark as the phone is. One colour, the amber of the spark in the app's icon,
@@ -50,14 +62,31 @@ key of your own for Google's Gemini.
   them is the one thing moving.
 - **A feed that learns**: how long you stay on a reel, a like, opening its lesson, and
   **Not for me** all move what comes next. See [How the feed is ordered](#how-the-feed-is-ordered).
-- **Lessons**: five to eight steps each. Besides reading, a step can ask you to pick an
-  answer, put things in order, guess a number on a slider, or drag a curve until it passes
-  through a point. Each is marked on the first answer and then explains itself.
+- **Lessons you do, not read**: five to eight steps each, every one something to do. At
+  most two steps of a lesson are for reading, and the checker refuses a lesson with more.
+  - **Drag it**: a board with one piece to move to where it belongs: the patch of light
+    to the distance where it covers nine times the area, the next guess to the middle of
+    what is left of a line of numbers.
+  - **Type it**: a line of working with a gap in it and a keypad to fill it from. Nothing
+    to pick from, so the number has to be worked out.
+  - **Match it**: two columns to pair off, a tap on the left and then on its partner.
+  - **Run it**: an experiment. Set one value, press Run, and read what comes out; change
+    it and run again until the reading lands on the goal. Nothing is read until it is
+    run, so each try is a prediction.
+  - **Bend it**: drag a number and watch a curve change until it passes through a point.
+  - **Pick, order, estimate**: choose an answer, put things in order, set a number on a
+    slider.
+  - **Not yet, not wrong**: a wrong answer gets "Not yet" and a nudge, the step's own
+    hint or what was wrong with that pick, and then **Try again** or **Show me**. A hint
+    can also be asked for before answering. A pick already found wrong is struck out for
+    the next go. The explanation comes once you are right or ask to be shown. Only the
+    first answer counts in the score, so going again costs nothing. An experiment that
+    comes out within three runs counts as right first time.
   - **A guess first, not marked**: every lesson opens by asking, before it explains
     anything, because a question you have had a go at makes the explanation stick. Since
     nothing has been taught yet, it is called a guess, isn't counted in the score, and a
-    miss is shown the answer, not told it is wrong. The questions after it are marked,
-    and are meant to be answerable from what the lesson has shown by then.
+    miss is shown the answer, not told it is wrong. The steps after it are marked, and
+    are meant to be workable from what the lesson has shown by then.
   - **A last page that sums up**: the sentence to keep, the week with today's mark
     landing on it, and the next lesson to take.
   - **Your answer against the right one**: a guess on the slider stays where you put it
@@ -70,7 +99,7 @@ key of your own for Google's Gemini.
     with its explanation, drawn as it appears: the answer as bars, as a share of a ring,
     as points on a line, as squares in a grid, or as a curve with the answer marked on it
     and a second curve to set it against. Each says underneath what it shows. In the
-    starter lessons 41 of the 57 steps have one.
+    starter lessons 41 of the 61 steps have one.
   - **Films that explain**: a step can play a scene, a short film on a dark board in the
     manner of a maths-explainer video. Shapes are drawn stroke by stroke, slide, grow,
     turn and bend into one another, a beat at a time, with a line of words under each
@@ -80,21 +109,23 @@ key of your own for Google's Gemini.
     for one in each. See [Scenes](#scenes).
 - **What I want to learn**: a list you write in the app. Reels that match it come first,
   and the next reels and lessons written are made for it.
-- **A daily goal, then a gentle stop**: 5, 10, 15 or 20 reels and one lesson a day. Once
-  you reach it the feed says you're done for today, with your streak. Swiping past it
-  carries on.
-- **A forgiving streak**: a day counts towards the streak once you watch 3 reels or finish
-  a lesson, well short of the goal. One missed day in a week is let go without a word; a
+- **A lesson makes the day**: the day's goal is one lesson finished, however many reels
+  are watched. With no lesson left to take, the reels are the goal instead. The reels
+  have a gentle stop of their own: after 5, 10, 15 or 20 of them in a day, as you set
+  it, the feed says that's the day's reels, and whether the day still wants its lesson.
+  Swiping past it carries on.
+- **A forgiving streak**: a day counts towards the streak once you finish a lesson or
+  watch 3 reels. One missed day in a week is let go without a word; a
   second ends the streak, and nothing announces it.
 - **New reels when you need them**: about 15 reels and 2 lessons, a few of them news from
   the last few days, written on the phone when the feed is running out or has gone old.
-  While they are written a bar says how far along the work is, on the feed and in
-  **Settings**.
+  While they are written a bar says how far along the work is, on the Learn tab, on the
+  feed and in **Settings**.
   See [Where the reels come from](#where-the-reels-come-from).
 - **Little sounds**: what you do is marked with a chime and a tap of vibration, and what
   the page does by itself with a quieter sound alone.
-  - **What you do**: a right answer, a softer wrong one, a pick, a puzzle's answer, a
-    finished lesson, the day's goal. Right answers in a row each sound a note higher than
+  - **What you do**: a right answer, a softer "not yet", an answer shown, a pick, an
+    experiment run, a puzzle's answer, a finished lesson, the day's goal. Right answers in a row each sound a note higher than
     the last. Things put in order climb a note with each pick, and one taken back falls.
     A slider ticks as it moves, higher the further along it is. **Not for me** has a
     falling blip.
@@ -180,8 +211,9 @@ shows the steps: open [Google AI Studio](https://aistudio.google.com/api-keys), 
 accept its terms, copy the key, paste it. The key is free and needs no subscription.
 
 - **When it writes**: only when it has to. Each time the app comes to the front, and when
-  the feed turns low while it is open, it writes a pack if fewer reels are left unseen
-  than your daily goal, or your newest pack is more than a week old. At most one pack a
+  things turn low while it is open, it writes a pack if you have taken every lesson
+  there is, if fewer reels are left unseen than a day's worth, or if your newest pack is
+  more than a week old. At most one pack a
   day, and after a try that failed it waits an hour. **Write new reels now** does it by hand.
 - **What it asks for**: two answers, the reels and then the lessons. Each request carries
   the rules of a pack ([content/GENERATE.md](content/GENERATE.md), which ships in the
@@ -191,12 +223,27 @@ accept its terms, copy the key, paste it. The key is free and needs no subscript
   technology). The model is given each story's title, one-line summary and address, and
   told to say no more than they do. A news reel whose link isn't one of those addresses
   is left out: a link nobody handed the model is one it made up.
-- **Checking**: each answer is checked like any pack and sent back once with what was
-  wrong. What still breaks a rule is left out. A lesson turned down only because its
-  scene can't play is kept without the scene.
+- **Checking the form**: each answer is checked like any pack and sent back once with
+  what was wrong. What still breaks a rule is left out. A lesson turned down only
+  because its scene can't play is kept without the scene.
+- **Checking the facts**: each answer is then put to the model a second time, with
+  different instructions: check every claim, number and calculation, and report what
+  is wrong and what can't be confirmed. Every reel and lesson names the Wikipedia
+  article that covers it, and the checker is given the opening of that article as
+  evidence; a news reel is checked against its story. What the check finds goes back
+  to the writer with the problems of form, once, and the corrected answer is checked
+  again. A reel or lesson still found wrong is left out. One the check couldn't
+  confirm is kept, and its page says what wasn't confirmed. This is a model checking a
+  model: it catches many mistakes, not all, and the page about a reel says so.
+- **Paths**: before the reels, one thing on your list that has no path yet is planned.
+  The lessons are asked for with the next part of each path whose turn it is, the one
+  furthest behind first, and told what the parts before it taught. A lesson can only
+  belong to a path as the part it was asked to be. When old packs are let go after 45
+  days, the lessons of paths in them are kept.
 - **The bar**: the work is a few stages (reading the news, writing the reels, correcting
   them if the checker found fault, the same for the lessons, finding the pictures), each
-  a stretch of the bar, shown with the percent and the time taken so far. A model's
+  a stretch of the bar, shown with the percent and the time taken so far. Planning a
+  path and checking the facts are stages of their own. A model's
   answer arrives all at once after a minute or so, so inside a stage the bar moves on
   the clock, ever more slowly, and jumps on when the answer is in. It is an estimate of
   how far along the work is, not a count of what has been received.
@@ -212,8 +259,8 @@ accept its terms, copy the key, paste it. The key is free and needs no subscript
 - **Your key** is kept in a file of the app's that Android leaves out of backups. It goes
   to Google in a header with each request and nowhere else. The app shows only its last
   four characters, and **Remove** deletes it.
-- **What Wikipedia sees**: the name of each article whose picture is fetched, and that
-  the request comes from this app. Nothing about you.
+- **What Wikipedia sees**: the name of each article whose picture or opening text is
+  fetched, and that the request comes from this app. Nothing about you.
 - **What Google sees**: your list, the subjects and tags that held you, the hooks of
   reels you already have and of those you asked for more or fewer of, and any question
   you ask about a reel. On the free plan, Google's terms let it use what is sent to
@@ -231,6 +278,19 @@ accept its terms, copy the key, paste it. The key is free and needs no subscript
 - **Scenes written by a model are untried.** The starter lessons' scenes were written by
   hand and looked at frame by frame on a computer. Whether a model writes ones that are
   as clear, and how often the checker turns its scenes down, is only known from use.
+- **Lessons written by a model in the new style are untried.** The eight starter lessons
+  were reworked by hand into steps that are done, and each such step is done through
+  the screen in the tests. Whether Gemini writes boards worth dragging on, experiments
+  whose answer isn't obvious, and hints that help without telling is only known from
+  use. A step it gets wrong in form is refused by the checker and asked for again.
+- **Dragging is untried under a finger.** A piece is moved by dragging anywhere on its
+  board, and counts as placed within a set distance of where it belongs. How that feels
+  on a real screen, and whether the distance is kind enough, is only known from a phone.
+- **The fact check and the paths are untried with a real key.** They roughly double the
+  requests a pack takes (from two to four, up to nine on a day when everything is
+  sent back and a path is planned), so writing takes longer and uses more of the free
+  allowance. How good the plans are, and how much the checker flags, is only known
+  from use.
 - **Answers to questions are a model's**, written without looking anything up. They can
   be wrong, and the page says so.
 - **Photographs are untried on a phone**, and a model chooses the article. The lookup
@@ -256,10 +316,10 @@ accept its terms, copy the key, paste it. The key is free and needs no subscript
 
 ```
 spark/
-├── core/      Pure Kotlin/JVM: the pack format and its checker, formulas, scenes and how each frame of one is worked out, the feed's ordering, the day's goal and the streak, the sounds, how full the writer's bar is (unit-tested)
+├── core/      Pure Kotlin/JVM: the pack format and its checker (the steps of a lesson among them), formulas, scenes and how each frame of one is worked out, the feed's ordering, paths, the fact check's verdicts, the day's goal and the streak, the sounds, how full the writer's bar is (unit-tested)
 ├── app/       Android app (Kotlin, Jetpack Compose, Material 3)
 │   ├── data/    The library of packs (starter, fetched and written here), the writer that asks Gemini, questions asked about a reel, the news feeds, the pictures from Wikipedia, and what is remembered about the user
-│   ├── ui/      The three tabs, the feed and its reels, the page about a reel, the lesson screen, drawing the pictures and playing the scenes, the first screen, playing the sounds
+│   ├── ui/      The three tabs, the Learn page, the feed and its reels, the page about a reel, the lesson screen and the steps done by hand, drawing the pictures and playing the scenes, the first screen, playing the sounds
 │   ├── update/  The self-updater
 │   └── src/main/assets/starter.json  The starter pack
 ├── content/   GENERATE.md: how to write, check and publish a pack
@@ -273,7 +333,7 @@ Requirements: Android Studio (Ladybug or newer) or the Android SDK with platform
 ```bash
 cd apps/spark
 ./gradlew :core:test              # the pack reader, formulas, scenes frame by frame and what makes one unplayable, the feed's ordering, the goal and streak, the sounds' shape, the writer's bar, what a model is asked (no Android SDK needed)
-./gradlew :app:testDebugUnitTest  # the feed walked through, the three tabs and the settings, the sheet about a reel and a question asked on it, a lesson taken, every picture of the starter lessons drawn, every starter scene played half way and to its end, a photograph looked up on a stand-in for Wikipedia and shown, fetching packs from a stand-in server, a pack written with a stand-in for Google, the news feeds read, storage, when the sounds play, every starter reel on a small phone, the updater, every icon drawn, and the screens in English and Arabic (pictures in app/build/screens)
+./gradlew :app:testDebugUnitTest  # the feed walked through, the three tabs and the settings, the sheet about a reel and a question asked on it, a lesson taken right and wrong, a lesson of dragging, typing, matching and running taken with hints and second goes, every hand-done step of the starter lessons done through the screen, every picture of the starter lessons drawn, every starter scene played half way and to its end, a photograph looked up on a stand-in for Wikipedia and shown, fetching packs from a stand-in server, a pack written with a stand-in for Google, the news feeds read, storage, when the sounds play, every starter reel on a small phone, the updater, every icon drawn, and the screens in English and Arabic (pictures in app/build/screens)
 ./gradlew :app:assembleDebug      # → app/build/outputs/apk/debug/app-debug.apk
 adb install app/build/outputs/apk/debug/app-debug.apk
 ```

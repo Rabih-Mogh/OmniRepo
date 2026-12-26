@@ -72,10 +72,12 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.spark.R
 import app.spark.core.Chime
+import app.spark.core.Course
 import app.spark.core.Days
 import app.spark.core.Lesson
 import app.spark.core.Letter
 import app.spark.core.Reel
+import app.spark.data.Courses
 import app.spark.data.Library
 import app.spark.data.Store
 import app.spark.data.Writer
@@ -87,15 +89,15 @@ import java.util.Locale
 
 private const val ISSUES = "https://github.com/Rabih-Mogh/OmniRepo/issues/new"
 
-private val PAGE = PaddingValues(horizontal = 18.dp, vertical = 10.dp)
+internal val PAGE = PaddingValues(horizontal = 18.dp, vertical = 10.dp)
 
 /** The head of a tab's page. */
 @Composable
-private fun Heading(title: String, modifier: Modifier = Modifier) = Text(title, modifier.padding(top = 6.dp), style = MaterialTheme.typography.headlineMedium)
+internal fun Heading(title: String, modifier: Modifier = Modifier) = Text(title, modifier.padding(top = 6.dp), style = MaterialTheme.typography.headlineMedium)
 
 /** The name of a part of a page. */
 @Composable
-private fun Part(title: String, count: Int? = null) {
+internal fun Part(title: String, count: Int? = null) {
     Row(Modifier.padding(top = 8.dp), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
         Text(title, style = MaterialTheme.typography.titleMedium)
         count?.let { Text(String.format("%d", it), style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) }
@@ -103,7 +105,7 @@ private fun Part(title: String, count: Int? = null) {
 }
 
 @Composable
-private fun Note(text: String) = Text(text, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+internal fun Note(text: String) = Text(text, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
 
 /**
  * The week [today] is in, a mark to a day, from the day the phone's language starts its
@@ -156,15 +158,20 @@ fun WeekStrip(days: Days, today: Long, modifier: Modifier = Modifier, land: Bool
 }
 
 /**
- * The tab about the user: the streak and the week, where today stands, what holds their
- * attention, and what they want to learn. The settings are behind the sliders at its head.
+ * The tab about the user: the streak and the week, where today stands, what they want to
+ * learn, what holds their attention, the reels they liked and the questions they asked.
+ * The settings are behind the sliders at its head.
  */
 @Composable
-fun YouScreen(kept: Store.Kept, shelf: Library.Shelf, onSettings: () -> Unit) {
+fun YouScreen(kept: Store.Kept, shelf: Library.Shelf, onSettings: () -> Unit, onReel: (Reel) -> Unit, onAbout: (Reel) -> Unit) {
     val today = Store.today()
     val days = kept.days.on(today)
     val writes = Writer.key.collectAsStateWithLifecycle().value != null
     val faint = MaterialTheme.colorScheme.onSurfaceVariant
+    val liked = shelf.reels.values.filter { it.id in kept.liked }.reversed()
+    val asked = kept.asked.entries.mapNotNull { (id, all) -> shelf.reels[id]?.let { reel -> all.lastOrNull()?.let { reel to it } } }.sortedByDescending { it.second.day }
+    // The day is a lesson's to make. With none left to take, the reels make it.
+    val byReels = !days.lesson && !FeedState.lessonsLeft()
 
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PAGE, verticalArrangement = Arrangement.spacedBy(22.dp)) {
         item {
@@ -188,8 +195,8 @@ fun YouScreen(kept: Store.Kept, shelf: Library.Shelf, onSettings: () -> Unit) {
         item {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Part(stringResource(R.string.you_today))
-                Row {
-                    Text(stringResource(R.string.you_today_reels, days.reels, kept.goal), Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    if (kept.days.metOn(today)) Icon(AppIcons.Check, null, Modifier.size(18.dp), tint = Amber.ink)
                     Text(
                         stringResource(
                             when {
@@ -198,18 +205,29 @@ fun YouScreen(kept: Store.Kept, shelf: Library.Shelf, onSettings: () -> Unit) {
                                 else -> R.string.you_lesson_none
                             },
                         ),
+                        Modifier.weight(1f),
                         style = MaterialTheme.typography.bodyLarge,
-                        color = faint,
+                    )
+                    Text(stringResource(R.string.you_today_reels, days.reels, kept.goal), style = MaterialTheme.typography.bodyLarge, color = faint)
+                }
+                if (byReels) {
+                    LinearProgressIndicator(
+                        progress = { (days.reels / kept.goal.toFloat()).coerceIn(0f, 1f) },
+                        Modifier.fillMaxWidth(),
+                        color = Amber.fill,
+                        trackColor = MaterialTheme.colorScheme.surfaceContainerHighest,
+                        drawStopIndicator = {},
                     )
                 }
-                LinearProgressIndicator(
-                    progress = { (days.reels / kept.goal.toFloat()).coerceIn(0f, 1f) },
-                    Modifier.fillMaxWidth(),
-                    color = Amber.fill,
-                    trackColor = MaterialTheme.colorScheme.surfaceContainerHighest,
-                    drawStopIndicator = {},
-                )
-                Note(stringResource(R.string.you_totals, kept.seen.count { it in shelf.reels }, kept.lessons.keys.count { it in shelf.lessons }, kept.liked.count { it in shelf.reels }))
+                Note(stringResource(R.string.you_totals, kept.lessons.keys.count { it in shelf.lessons }, kept.seen.count { it in shelf.reels }, kept.liked.count { it in shelf.reels }))
+            }
+        }
+
+        item {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Part(stringResource(R.string.wishes_title))
+                Note(stringResource(if (writes) R.string.wishes_about_writer else R.string.wishes_about))
+                WishEditor(kept.wishes)
             }
         }
 
@@ -234,53 +252,22 @@ fun YouScreen(kept: Store.Kept, shelf: Library.Shelf, onSettings: () -> Unit) {
         }
 
         item {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Part(stringResource(R.string.wishes_title))
-                Note(stringResource(if (writes) R.string.wishes_about_writer else R.string.wishes_about))
-                WishEditor(kept.wishes)
-            }
-        }
-    }
-}
-
-/**
- * The tab of what there is to go back to: every lesson, those still to take first, the
- * reels the user liked, and the questions they asked.
- */
-@Composable
-fun LibraryScreen(kept: Store.Kept, shelf: Library.Shelf, onLesson: (Lesson) -> Unit, onReel: (Reel) -> Unit, onAbout: (Reel) -> Unit) {
-    val lessons = shelf.lessons.values.reversed()
-    val (done, todo) = lessons.partition { it.id in kept.lessons }
-    val liked = shelf.reels.values.filter { it.id in kept.liked }.reversed()
-    val asked = kept.asked.entries.mapNotNull { (id, all) -> shelf.reels[id]?.let { reel -> all.lastOrNull()?.let { reel to it } } }.sortedByDescending { it.second.day }
-
-    LazyColumn(Modifier.fillMaxSize(), contentPadding = PAGE, verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        item { Heading(stringResource(R.string.tab_library)) }
-
-        item { Part(stringResource(R.string.lessons_todo), todo.size) }
-        if (todo.isEmpty()) item { Note(stringResource(R.string.lessons_todo_none)) }
-        items(todo, key = { it.id }) { LessonRow(it, null, onLesson) }
-
-        if (done.isNotEmpty()) {
-            item { Part(stringResource(R.string.lessons_done), done.size) }
-            items(done, key = { it.id }) { LessonRow(it, kept.lessons[it.id], onLesson) }
-        }
-
-        item { Part(stringResource(R.string.liked_title), liked.size) }
-        if (liked.isEmpty()) {
-            item { Note(stringResource(R.string.liked_none)) }
-        } else {
-            item {
-                // The reels themselves in small, each a piece of the board under its subject's colour.
-                LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    items(liked, key = { it.id }) { reel ->
-                        Column(
-                            Modifier.width(128.dp).height(148.dp).clip(RoundedCornerShape(14.dp)).background(Ink).clickable { onReel(reel) },
-                        ) {
-                            Box(Modifier.fillMaxWidth().height(4.dp).background(look(reel.topic).glow))
-                            Spacer(Modifier.weight(1f))
-                            CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
-                                Text(reel.hook, Modifier.padding(10.dp), color = Chalk, style = MaterialTheme.typography.labelLarge, maxLines = 5, overflow = TextOverflow.Ellipsis)
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Part(stringResource(R.string.liked_title), liked.size)
+                if (liked.isEmpty()) {
+                    Note(stringResource(R.string.liked_none))
+                } else {
+                    // The reels themselves in small, each a piece of the board under its subject's colour.
+                    LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        items(liked, key = { it.id }) { reel ->
+                            Column(
+                                Modifier.width(128.dp).height(148.dp).clip(RoundedCornerShape(14.dp)).background(Ink).clickable { onReel(reel) },
+                            ) {
+                                Box(Modifier.fillMaxWidth().height(4.dp).background(look(reel.topic).glow))
+                                Spacer(Modifier.weight(1f))
+                                CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+                                    Text(reel.hook, Modifier.padding(10.dp), color = Chalk, style = MaterialTheme.typography.labelLarge, maxLines = 5, overflow = TextOverflow.Ellipsis)
+                                }
                             }
                         }
                     }
@@ -288,33 +275,18 @@ fun LibraryScreen(kept: Store.Kept, shelf: Library.Shelf, onLesson: (Lesson) -> 
             }
         }
 
-        item { Part(stringResource(R.string.asked_title), asked.size) }
-        if (asked.isEmpty()) item { Note(stringResource(R.string.asked_none)) }
-        items(asked, key = { "asked " + it.first.id }) { (reel, one) ->
-            Surface(onClick = { onAbout(reel) }, shape = RoundedCornerShape(16.dp), color = MaterialTheme.colorScheme.surfaceContainerLow) {
-                Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp), Arrangement.spacedBy(3.dp)) {
-                    Text(one.question, style = MaterialTheme.typography.titleSmall)
-                    Text(one.answer, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 3, overflow = TextOverflow.Ellipsis)
+        item {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Part(stringResource(R.string.asked_title), asked.size)
+                if (asked.isEmpty()) Note(stringResource(R.string.asked_none))
+                for ((reel, one) in asked) {
+                    Surface(onClick = { onAbout(reel) }, shape = RoundedCornerShape(16.dp), color = MaterialTheme.colorScheme.surfaceContainerLow) {
+                        Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp), Arrangement.spacedBy(3.dp)) {
+                            Text(one.question, style = MaterialTheme.typography.titleSmall)
+                            Text(one.answer, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 3, overflow = TextOverflow.Ellipsis)
+                        }
+                    }
                 }
-            }
-        }
-    }
-}
-
-@Composable
-private fun LessonRow(lesson: Lesson, score: Store.Score?, onLesson: (Lesson) -> Unit) {
-    val dark = isSystemInDarkTheme()
-    Surface(onClick = { onLesson(lesson) }, shape = RoundedCornerShape(16.dp), color = MaterialTheme.colorScheme.surfaceContainerLow) {
-        Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min).padding(horizontal = 12.dp, vertical = 12.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
-            // Its subject, as a stripe of the subject's colour.
-            Box(Modifier.width(5.dp).fillMaxHeight().clip(RoundedCornerShape(50)).background(look(lesson.topic).let { if (dark) it.glow else it.deep }))
-            Column(Modifier.weight(1f)) {
-                Text(lesson.title, style = MaterialTheme.typography.titleSmall)
-                Text(lesson.summary, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
-            score?.let {
-                if (it.of > 0) Text(stringResource(R.string.lessons_score, it.right, it.of), style = MaterialTheme.typography.labelLarge, color = Right.ink)
-                Icon(AppIcons.Check, stringResource(R.string.reel_lesson_done), Modifier.size(20.dp), tint = Right.ink)
             }
         }
     }

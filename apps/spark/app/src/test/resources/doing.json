@@ -1,0 +1,55 @@
+{
+  "format": 1,
+  "day": "2026-11-26",
+  "reels": [
+    {
+      "id": "2026-11-26-lamp",
+      "topic": "science",
+      "tags": ["light", "inverse square"],
+      "kind": "idea",
+      "hook": "Move twice as far from a lamp and you get a quarter of the light.",
+      "beats": ["Light spreads out as it travels."],
+      "takeaway": "Strength falls with the square of the distance.",
+      "lesson": "2026-11-26-quarter"
+    }
+  ],
+  "lessons": [
+    {
+      "id": "2026-11-26-quarter",
+      "topic": "science",
+      "tags": ["light"],
+      "title": "Twice as far, a quarter as bright",
+      "summary": "Why light fades with the square of the distance.",
+      "steps": [
+        {"kind": "choice", "text": "You move from 1 m to 2 m from a bulb. How bright is your page now?",
+         "options": ["A quarter as bright", "Half as bright", "Just as bright"],
+         "mistakes": ["Half would be right if light spread along a line.", "The page now catches a smaller share of the light."],
+         "hint": "Think of how wide and how tall the beam is by then.",
+         "why": "Twice as wide and twice as tall: four times the area, a quarter of the light on each bit."},
+        {"kind": "place", "text": "Drag the light to where it lands at 2 m.",
+         "things": [
+           {"id": "r1", "shape": "line", "from": [1.2, 2.7], "to": [8.6, 4.154], "color": "grey"},
+           {"id": "r2", "shape": "line", "from": [1.2, 2.7], "to": [8.6, 1.246], "color": "grey"},
+           {"id": "far", "shape": "box", "at": [6.8, 2.7], "w": 2.2, "h": 2.2},
+           {"id": "light", "shape": "box", "at": [4, 2.7], "w": 1.1, "h": 1.1, "color": "yellow", "fill": true},
+           {"id": "bulb", "shape": "dot", "at": [1.2, 2.7], "color": "yellow"}],
+         "piece": "light", "to": [6.8, 2.7], "within": 0.6,
+         "hint": "Follow the two rays out from the bulb.",
+         "why": "At 2 m the same light has a square four times the size to cover."},
+        {"kind": "fill", "text": "At 1 m the lamp puts 900 units on your page. How many at 3 m?",
+         "before": "900 ÷ (3 × 3) =", "after": "units", "answer": 100,
+         "hint": "Three times as far is three times as wide and three times as tall.",
+         "why": "Nine times the area, so 900 ÷ 9 = 100."},
+        {"kind": "match", "text": "Match each distance to how bright the page is.",
+         "pairs": [["1 m", "100%"], ["2 m", "25%"], ["3 m", "11%"], ["4 m", "6%"]],
+         "hint": "Divide 100 by the distance times itself.",
+         "why": "100 ÷ 1, 100 ÷ 4, 100 ÷ 9 and 100 ÷ 16."},
+        {"kind": "run", "text": "How far must the page be for the light to fall to a tenth? Set the distance, then run.",
+         "param": {"range": [1, 5], "step": 0.1, "start": 1}, "name": "Distance", "unit": "m",
+         "value": "100/a^2", "label": "Light on the page", "measure": "%", "goal": 10, "tolerance": 0.6,
+         "hint": "Which number, times itself, makes 10?",
+         "why": "About 3.2 m: 3.2 × 3.2 is close to 10."}
+      ]
+    }
+  ]
+}

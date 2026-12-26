@@ -96,10 +96,12 @@ class StoreTest {
     }
 
     @Test
-    fun `the reels and a lesson meet the day and start the streak`() {
+    fun `a lesson makes the day, which the reels alone do not`() {
         Store.goal(5)
         repeat(5) { Store.watched(reel("r$it"), Watch(1.0), lessonsLeft = true) }
         assertFalse(Store.kept.value.days.metOn(today))
+        // The streak is kinder: the reels have already started it.
+        assertEquals(1, Store.kept.value.days.streakOn(today))
         Store.finished(lesson("l"), Store.Score(1, 1), lessonsLeft = true)
         assertTrue(Store.kept.value.days.metOn(today))
         assertEquals(1, Store.kept.value.days.streakOn(today))

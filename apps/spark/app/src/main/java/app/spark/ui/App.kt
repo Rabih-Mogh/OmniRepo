@@ -64,15 +64,16 @@ import app.spark.R
 import app.spark.core.Chime
 import app.spark.core.Lesson
 import app.spark.core.Reel
+import app.spark.data.Courses
 import app.spark.data.Library
 import app.spark.data.Store
 import app.spark.data.Writer
 import kotlinx.coroutines.launch
 
-/** The app's three places, along its foot: each in outline, and filled for the one you are in. */
+/** The app's three places, along its foot: each in outline, and filled for the one you are in. The lessons come first: they are what the app is for. */
 enum class Tab(val icon: ImageVector, val picked: ImageVector, val title: Int) {
+    LEARN(AppIcons.Books, AppIcons.BooksFilled, R.string.tab_learn),
     FEED(AppIcons.Reels, AppIcons.ReelsFilled, R.string.tab_feed),
-    LIBRARY(AppIcons.Books, AppIcons.BooksFilled, R.string.tab_library),
     YOU(AppIcons.Person, AppIcons.PersonFilled, R.string.tab_you),
 }
 
@@ -86,8 +87,9 @@ private sealed interface Over {
 
 /**
  * The whole app: the first screen once, then the three tabs, with a lesson, a reel or the
- * settings opened over them. The feed and the lessons are on the board, dark edge to edge
- * whatever the phone is set to; the pages around them are light or dark as the phone is.
+ * settings opened over them. It opens on the lessons. The reels and the lessons themselves
+ * are on the board, dark edge to edge whatever the phone is set to; the pages around them
+ * are light or dark as the phone is.
  */
 @Composable
 fun App() {
@@ -95,7 +97,8 @@ fun App() {
     val scope = rememberCoroutineScope()
     val kept by Store.kept.collectAsStateWithLifecycle()
     val shelf by Library.shelf.collectAsStateWithLifecycle()
-    var tab by rememberSaveable { mutableStateOf(Tab.FEED) }
+    val courses by Courses.all.collectAsStateWithLifecycle()
+    var tab by rememberSaveable { mutableStateOf(Tab.LEARN) }
     val over = remember { mutableStateListOf<Over>() }
     // Kept here, above the screens, so the feed is where it was left after a lesson.
     val feed = remember { FeedState() }
@@ -106,9 +109,10 @@ fun App() {
         scope.launch { Library.refresh(context) }
         Writer.start(context, quiet = true)
     }
-    // With a key, the phone writes its own reels, but only when the feed is running out or has gone old:
-    // looked at when the app comes to the front, above, and at the moment the feed turns low.
-    val low = remember(kept.seen.size, kept.goal, shelf) { Writer.needed() }
+    // With a key, the phone writes its own lessons and reels, but only when the lessons have all been taken
+    // or the feed is running out or has gone old: looked at when the app comes to the front, above, and at
+    // the moment either runs low.
+    val low = remember(kept.seen.size, kept.lessons.size, kept.goal, shelf) { Writer.needed() }
     LaunchedEffect(low) { if (low) Writer.start(context, quiet = true) }
     LaunchedEffect(shelf) { if (shelf.reels.isNotEmpty()) Store.keepOnly(shelf.reels.keys, shelf.lessons.keys) }
 
@@ -137,9 +141,14 @@ fun App() {
         if (over.isNotEmpty()) over.removeAt(over.lastIndex)
         if (over.isEmpty() && tab == Tab.FEED) feed.resume()
     }
-    // Back closes what is open, then returns to the feed, then leaves the app.
-    BackHandler(kept.welcomed && (over.isNotEmpty() || tab != Tab.FEED)) {
-        if (over.isNotEmpty()) close() else tab = Tab.FEED
+    // Back closes what is open, then returns to the lessons, then leaves the app.
+    BackHandler(kept.welcomed && (over.isNotEmpty() || tab != Tab.LEARN)) {
+        if (over.isNotEmpty()) {
+            close()
+        } else {
+            if (tab == Tab.FEED) feed.pause()
+            tab = Tab.LEARN
+        }
     }
 
     // A sheet lies over whatever page is beneath it; the page is the last thing opened that isn't a sheet.
@@ -176,8 +185,9 @@ fun App() {
                             LessonScreen(
                                 lesson,
                                 takeaway = teaser?.takeaway,
-                                // What to take next: the lesson suggested once this one is counted as done.
-                                next = FeedState.suggested()?.takeIf { it.id != lesson.id },
+                                // What to take next: the part after this one on its path, if it is written and not taken; failing that, the lesson suggested.
+                                next = shelf.lessons.values.firstOrNull { it.path != null && it.path == lesson.path && it.part == (lesson.part ?: 0) + 1 && it.id !in kept.lessons }
+                                    ?: upNext(shelf, kept, courses)?.takeIf { it.id != lesson.id },
                                 onNext = {
                                     close()
                                     open(Over.Learn(it.id))
@@ -237,7 +247,7 @@ fun App() {
     }
 }
 
-/** The three tabs and the bar along their foot. The feed is on the board, and so is its bar. */
+/** The three tabs and the bar along their foot. The reels are on the board, and so is their bar. */
 @Composable
 private fun Tabs(
     tab: Tab,
@@ -255,8 +265,8 @@ private fun Tabs(
                     FeedScreen(feed, pager, shelf, kept, onLesson = { open(Over.Learn(it.id)) }, onYou = { onTab(Tab.YOU) }, onAbout = { open(Over.About(it.id)) })
                 }
 
-                Tab.LIBRARY -> LibraryScreen(kept, shelf, onLesson = { open(Over.Learn(it.id)) }, onReel = { open(Over.Watch(it.id)) }, onAbout = { open(Over.About(it.id)) })
-                Tab.YOU -> YouScreen(kept, shelf, onSettings = { open(Over.Settings) })
+                Tab.LEARN -> LearnScreen(kept, shelf, onLesson = { open(Over.Learn(it.id)) }, onYou = { onTab(Tab.YOU) })
+                Tab.YOU -> YouScreen(kept, shelf, onSettings = { open(Over.Settings) }, onReel = { open(Over.Watch(it.id)) }, onAbout = { open(Over.About(it.id)) })
             }
         }
         TabBar(tab, onBoard = tab == Tab.FEED, onTab)

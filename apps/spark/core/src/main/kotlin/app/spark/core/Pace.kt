@@ -12,11 +12,14 @@ object Pace {
 
     /** A stage of the work: the stretch of the bar it fills, and the seconds it usually takes. */
     enum class Stage(val from: Double, val to: Double, val usual: Int) {
-        NEWS(0.0, 0.06, 5),
-        REELS(0.06, 0.44, 45),
-        REELS_AGAIN(0.44, 0.53, 40),
-        LESSONS(0.53, 0.85, 60),
-        LESSONS_AGAIN(0.85, 0.93, 50),
+        NEWS(0.0, 0.03, 5),
+        PATHS(0.03, 0.05, 15),
+        REELS(0.05, 0.3, 45),
+        REELS_CHECK(0.3, 0.38, 20),
+        REELS_AGAIN(0.38, 0.47, 50),
+        LESSONS(0.47, 0.71, 60),
+        LESSONS_CHECK(0.71, 0.79, 25),
+        LESSONS_AGAIN(0.79, 0.93, 60),
         PICTURES(0.93, 0.99, 6),
     }
 

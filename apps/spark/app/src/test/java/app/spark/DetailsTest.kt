@@ -136,6 +136,17 @@ class DetailsTest {
     }
 
     @Test
+    fun `a reel whose facts were checked says what against, and what the check couldn't confirm`() {
+        val reel = pack.reels[2].copy(basis = "Monty Hall problem", doubt = "That most people stay is not confirmed")
+        show(reel, Library.Origin(Library.Where.MADE, "gemini-3.8-flash", checked = true))
+        compose.onNodeWithText("Checked against: Wikipedia, Monty Hall problem").assertIsDisplayed()
+        compose.onNodeWithText("A check could not confirm this: That most people stay is not confirmed").assertIsDisplayed()
+        compose.onNodeWithText("A model wrote this reel, and its facts were then checked by the model a second time. That catches many mistakes, not all of them.").assertIsDisplayed()
+        compose.onNodeWithText("No source was given", substring = true).assertDoesNotExist()
+        picture("en-about-checked")
+    }
+
+    @Test
     fun `more like this and fewer like this take turns, and say what they do`() {
         show(news, null)
         compose.onNodeWithText("Say which way to take your feed from here.").assertIsDisplayed()

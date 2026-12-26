@@ -119,11 +119,13 @@ class SoundsTest {
         assertEquals(listOf(1f, 1f, Chime.climb(1)), rates())
         assertTrue(Chime.climb(1) > 1f)
 
-        // A wrong answer is heard as one.
+        // A curve given up on isn't called wrong: the answer is shown, with no sound of a miss.
         tap("Continue")
-        tap("Skip")
+        compose.onNode(androidx.compose.ui.test.SemanticsMatcher.keyIsDefined(androidx.compose.ui.semantics.SemanticsActions.SetProgress))
+            .performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.SetProgress) { it(1.6f) }
+        tap("Show me")
         compose.waitForIdle()
-        assertEquals(1, played(Chime.WRONG))
+        assertEquals(0, played(Chime.WRONG))
     }
 
     @Test
@@ -239,11 +241,21 @@ class SoundsTest {
         compose.waitForIdle()
         assertEquals(1, played(Chime.WRONG))
         assertEquals(1, played(Chime.RIGHT))
+        // Another go, right this time: heard as right.
+        tap("Try again")
+        for (item in listOf("5 people", "10 people", "23 people")) tap(item)
+        tap("Check")
+        compose.waitForIdle()
+        assertEquals(2, played(Chime.RIGHT))
         tap("Continue")
 
+        // Wrong, then shown the answer: the reveal's sound, not a second wrong.
         tap("Check")
+        tap("Show me")
+        compose.waitForIdle()
+        assertEquals(2, played(Chime.WRONG))
         tap("Continue")
-        tap("Skip")
+        tap("Show me")
         tap("Finish")
         compose.waitForIdle()
         assertEquals(1, played(Chime.FINISH))

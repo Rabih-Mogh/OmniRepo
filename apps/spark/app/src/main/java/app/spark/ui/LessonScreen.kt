@@ -52,6 +52,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
@@ -130,28 +131,72 @@ fun LessonScreen(
     }
 }
 
+/** Where a step stands: being answered, answered wrongly with another go on offer, or done with and explained. */
+internal enum class Phase { ASKING, MISSED, DONE }
+
 /**
- * One step: what it asks, then what was right and why, then on to the next. [run] is how
- * many answers in a row were right before it. [next] is given the mark, or null for a step
- * that has none.
+ * One step: what it asks, then what was right and why, then on to the next. A wrong answer
+ * isn't the end of it: it is told what was off, and can be tried again or shown the
+ * answer. The mark is how the first answer went. [run] is how many first answers in a row
+ * were right before it. [next] is given the mark, or null for a step that has none.
  */
 @Composable
 private fun StepPage(lesson: Lesson, index: Int, last: Boolean, run: Int, next: (Boolean?) -> Unit) {
     val step = lesson.steps[index]
     // The same shuffle every time the lesson is opened, and a different one for each step.
-    val random = remember { Random(lesson.id.hashCode() * 31 + index) }
-    var mark by remember { mutableStateOf<Boolean?>(null) }
-    var ready by remember { mutableStateOf(step is Step.Read || step is Step.Estimate || (step is Step.Explore && step.target == null)) }
+    val seed = lesson.id.hashCode() * 31 + index
+    val asks = step !is Step.Read && !(step is Step.Explore && step.target == null)
+    // Answered on the board itself, with nothing to press.
+    val hands = step is Step.Explore || step is Step.Run
+    // Nobody can be wrong about what they haven't been told yet: the opening question is a guess.
+    val guess = index == 0 && asks
+    fun fresh() = step is Step.Read || step is Step.Estimate || (step is Step.Explore && step.target == null)
+
+    var phase by remember { mutableStateOf(Phase.ASKING) }
+    var first by remember { mutableStateOf<Boolean?>(null) }
+    var solved by remember { mutableStateOf(false) }
+    var attempt by remember { mutableIntStateOf(0) }
+    var hinted by remember { mutableStateOf(false) }
+    var ready by remember { mutableStateOf(fresh()) }
     var check by remember { mutableStateOf<() -> Boolean>({ true }) }
     var answer by remember { mutableStateOf<String?>(null) }
-    val marked = step !is Step.Read && !(step is Step.Explore && step.target == null)
-    // Nobody can be wrong about what they haven't been told yet: the opening question is a guess.
-    val guess = index == 0 && marked
+    var picked by remember { mutableStateOf<String?>(null) }
+    val barred = remember { mutableStateListOf<String>() }
     val feel = rememberFeel()
     val scroll = rememberScrollState()
-    LaunchedEffect(mark) {
-        // A right answer after others sounds a note higher than the last. A guess that missed is only shown the answer.
-        mark?.let { if (it) feel(Chime.RIGHT, Chime.climb(run)) else if (guess) feel(Chime.REVEAL) else feel(Chime.WRONG) }
+
+    fun judge(right: Boolean) {
+        if (first == null) first = right
+        when {
+            // A right answer after others sounds a note higher than the last.
+            right -> {
+                solved = true
+                phase = Phase.DONE
+                feel(Chime.RIGHT, Chime.climb(run))
+            }
+            // A guess that missed is only shown the answer.
+            guess -> {
+                phase = Phase.DONE
+                feel(Chime.REVEAL)
+            }
+            else -> {
+                phase = Phase.MISSED
+                feel(Chime.WRONG)
+            }
+        }
+    }
+    fun show() {
+        if (first == null) first = false
+        phase = Phase.DONE
+        feel.hear(Chime.REVEAL)
+    }
+    fun again() {
+        // A pick already found wrong is taken off the table.
+        if (step is Step.Choice) picked?.let { if (it != step.right) barred += it }
+        picked = null
+        attempt++
+        ready = fresh()
+        phase = Phase.ASKING
     }
 
     Column(Modifier.fillMaxSize()) {
@@ -169,33 +214,70 @@ private fun StepPage(lesson: Lesson, index: Int, last: Boolean, run: Int, next: 
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
-                when (step) {
-                    is Step.Read -> ReadStep(step)
-                    is Step.Choice -> ChoiceStep(step, random, mark != null, guess, {
-                        ready = true
-                        feel(Chime.TAP)
-                    }, { answer = it }) { check = it }
+                // Another go starts the step afresh: nothing picked, nothing typed.
+                key(attempt) {
+                    val done = phase == Phase.DONE
+                    val open = phase == Phase.ASKING
+                    when (step) {
+                        is Step.Read -> ReadStep(step)
+                        is Step.Choice -> ChoiceStep(step, seed, done, guess, phase == Phase.MISSED, barred, {
+                            picked = it
+                            ready = true
+                            feel(Chime.TAP)
+                        }, { answer = it }) { check = it }
 
-                    is Step.Order -> OrderStep(step, random, mark != null, guess, { all, place ->
-                        ready = all
-                        // Each thing picked sounds a note above the last; one taken back falls.
-                        if (place >= 0) feel(Chime.TAP, Chime.tune(place + 2)) else feel(Chime.POP)
-                    }, { answer = it }) { check = it }
+                        is Step.Order -> OrderStep(step, seed, done, guess, open, { all, place ->
+                            ready = all
+                            // Each thing picked sounds a note above the last; one taken back falls.
+                            if (place >= 0) feel(Chime.TAP, Chime.tune(place + 2)) else feel(Chime.POP)
+                        }, { answer = it }) { check = it }
 
-                    is Step.Estimate -> EstimateStep(step, mark != null, guess, { answer = it }) { check = it }
-                    is Step.Explore -> ExploreStep(step, mark != null) { hit ->
-                        // Reaching the target is the answer; there is nothing to press.
-                        if (hit && mark == null && step.target != null) mark = true
+                        is Step.Estimate -> EstimateStep(step, done, guess, open, { answer = it }) { check = it }
+                        is Step.Fill -> FillStep(step, phase, solved, { ready = it }, { answer = it }) { check = it }
+                        is Step.Match -> MatchStep(step, seed, phase, { ready = it }, { answer = it }) { check = it }
+                        is Step.Place -> PlaceStep(step, phase, solved, { ready = it }) { check = it }
+                        is Step.Run -> RunStep(step, phase, solved) { runs ->
+                            // Reaching the goal is the answer. Within a few runs counts as right first time: an experiment is meant to be tried.
+                            if (phase == Phase.ASKING) {
+                                first = first ?: (runs <= RUNS)
+                                solved = true
+                                phase = Phase.DONE
+                                feel(Chime.RIGHT, Chime.climb(run))
+                            }
+                        }
+                        is Step.Explore -> ExploreStep(step, done) { hit ->
+                            // Reaching the target is the answer; there is nothing to press.
+                            if (hit && phase == Phase.ASKING && step.target != null) {
+                                first = first ?: true
+                                solved = true
+                                phase = Phase.DONE
+                                feel(Chime.RIGHT, Chime.climb(run))
+                            }
+                        }
                     }
+                }
+                // A nudge, asked for or earned by a wrong answer. It never gives the answer away.
+                if (phase == Phase.ASKING && hinted) step.hint?.let { Nudge(null, it) }
+                if (phase == Phase.MISSED) {
+                    LaunchedEffect(Unit) {
+                        withFrameNanos { }
+                        scroll.animateScrollTo(scroll.maxValue)
+                    }
+                    // What was wrong with this answer where the step can say, and the hint otherwise.
+                    Nudge(stringResource(R.string.lesson_wrong), (answer.takeIf { step is Step.Choice } ?: step.hint) ?: stringResource(R.string.lesson_wrong_plain))
                 }
                 val why = when (step) {
                     is Step.Read -> null
                     is Step.Choice -> step.why
                     is Step.Order -> step.why
                     is Step.Estimate -> step.why
+                    is Step.Fill -> step.why
+                    is Step.Match -> step.why
+                    is Step.Place -> step.why
+                    is Step.Run -> step.why
                     is Step.Explore -> step.why
                 }
-                mark?.let { right ->
+                if (phase == Phase.DONE && asks) {
                     val up = remember { Animatable(0f) }
                     LaunchedEffect(Unit) {
                         launch { up.animateTo(1f, tween(220)) }
@@ -204,27 +286,27 @@ private fun StepPage(lesson: Lesson, index: Int, last: Boolean, run: Int, next: 
                         scroll.animateScrollTo(scroll.maxValue)
                     }
                     Surface(
-                        Modifier.fillMaxWidth().graphicsLayer {
-                            alpha = up.value
-                            translationY = (1f - up.value) * 16.dp.toPx()
-                        },
+                        Modifier.fillMaxWidth().graphicsLayer { alpha = up.value },
                         shape = RoundedCornerShape(16.dp),
-                        color = if (right) Right.box else if (guess) MaterialTheme.colorScheme.surfaceContainerHigh else MaterialTheme.colorScheme.errorContainer,
+                        color = if (solved) Right.box else MaterialTheme.colorScheme.surfaceContainerHigh,
                     ) {
                         Column(Modifier.padding(14.dp), Arrangement.spacedBy(6.dp)) {
                             Text(
                                 stringResource(
                                     when {
-                                        guess -> if (right) R.string.lesson_guess_right else R.string.lesson_guess_wrong
-                                        right -> if (step is Step.Explore) R.string.lesson_hit else R.string.lesson_right
-                                        else -> R.string.lesson_wrong
+                                        guess -> if (solved) R.string.lesson_guess_right else R.string.lesson_guess_wrong
+                                        // Shown the answer, got there on another go, or right at once.
+                                        !solved -> R.string.lesson_guess_wrong
+                                        first == false -> R.string.lesson_got
+                                        hands -> R.string.lesson_hit
+                                        else -> R.string.lesson_right
                                     },
                                 ),
                                 style = MaterialTheme.typography.titleMedium,
                                 fontWeight = FontWeight.Bold,
-                                color = if (right) Right.ink else if (guess) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onErrorContainer,
+                                color = if (solved) Right.ink else MaterialTheme.colorScheme.onSurface,
                             )
-                            if (!right) answer?.let { Text(it, style = MaterialTheme.typography.bodyMedium) }
+                            if (!solved) answer?.let { Text(it, style = MaterialTheme.typography.bodyMedium) }
                             why?.let { Text(it, style = MaterialTheme.typography.bodyMedium) }
                             step.reveal?.let { PictureView(it, compact = true, Modifier.padding(top = 4.dp), MaterialTheme.colorScheme.surface) }
                         }
@@ -233,31 +315,51 @@ private fun StepPage(lesson: Lesson, index: Int, last: Boolean, run: Int, next: 
             }
         }
         Row(Modifier.fillMaxWidth().padding(vertical = 10.dp), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
-            // A curve that won't go through the dot shouldn't hold the whole lesson up.
-            if (step is Step.Explore && step.target != null && mark == null) {
-                TextButton(onClick = { mark = false }) { Text(stringResource(R.string.lesson_skip)) }
-            }
-            Spacer(Modifier.weight(1f))
             when {
-                marked && mark == null && step !is Step.Explore ->
-                    SparkButton(onClick = { mark = check() }, enabled = ready) { Text(stringResource(R.string.lesson_check)) }
+                !asks || phase == Phase.DONE -> {
+                    Spacer(Modifier.weight(1f))
+                    SparkButton(onClick = {
+                        // The page turns with a breath of air; the last one ends on the lesson's own chime.
+                        if (!last) feel.hear(Chime.SLIDE)
+                        next(if (guess || !asks) null else first)
+                    }) { Text(stringResource(if (last) R.string.lesson_finish else R.string.lesson_continue)) }
+                }
 
-                // An explore step is answered on the picture: the way on opens when the curve is through the dot.
-                else -> SparkButton(onClick = {
-                    // The page turns with a breath of air; the last one ends on the lesson's own chime.
-                    if (!last) feel.hear(Chime.SLIDE)
-                    next(if (guess) null else mark)
-                }, enabled = !marked || mark != null) {
-                    Text(stringResource(if (last) R.string.lesson_finish else R.string.lesson_continue))
+                phase == Phase.MISSED -> {
+                    TextButton(onClick = ::show) { Text(stringResource(R.string.lesson_show)) }
+                    Spacer(Modifier.weight(1f))
+                    SparkButton(onClick = ::again) { Text(stringResource(R.string.lesson_again)) }
+                }
+
+                else -> {
+                    if (step.hint != null && !hinted) TextButton(onClick = { hinted = true }) { Text(stringResource(R.string.lesson_hint)) }
+                    // A curve that won't go through the dot, or an experiment that won't come out, shouldn't hold the whole lesson up.
+                    if (hands) TextButton(onClick = ::show) { Text(stringResource(R.string.lesson_show)) }
+                    Spacer(Modifier.weight(1f))
+                    if (!hands) SparkButton(onClick = { judge(check()) }, enabled = ready) { Text(stringResource(R.string.lesson_check)) }
                 }
             }
         }
     }
 }
 
+// The runs of an experiment that still count as getting it right the first time.
+private const val RUNS = 3
+
+/** A word to someone stuck or just wrong: under [title], when it follows a wrong answer. */
+@Composable
+private fun Nudge(title: String?, text: String) {
+    Surface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(16.dp), color = MaterialTheme.colorScheme.surfaceContainerHigh) {
+        Column(Modifier.padding(14.dp), Arrangement.spacedBy(6.dp)) {
+            title?.let { Text(it, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = Amber.fill) }
+            Text(text, style = MaterialTheme.typography.bodyMedium)
+        }
+    }
+}
+
 /** What a step asks, and the picture that goes with the question. */
 @Composable
-private fun Question(step: Step) {
+internal fun Question(step: Step) {
     Text(step.text, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
     step.picture?.let { PictureView(it, compact = true) }
 }
@@ -368,26 +470,37 @@ private fun Option(
 @Composable
 private fun ChoiceStep(
     step: Step.Choice,
-    random: Random,
+    seed: Int,
     marked: Boolean,
     gentle: Boolean,
-    onPicked: () -> Unit,
+    missed: Boolean,
+    barred: List<String>,
+    onPicked: (String) -> Unit,
     answer: (String?) -> Unit,
     judge: (() -> Boolean) -> Unit,
 ) {
-    val options = remember { (step.wrong + step.right).shuffled(random) }
+    val options = remember { (step.wrong + step.right).shuffled(Random(seed)) }
     var picked by remember { mutableStateOf<String?>(null) }
     Question(step)
     for (option in options) {
         Option(
             option,
             picked = option == picked,
-            // A guess that missed isn't crossed out: the right one is simply shown.
-            right = if (!marked) null else if (option == step.right) true else if (option == picked && !gentle) false else null,
-            enabled = !marked,
+            // A pick just found wrong is marked so, with the right one kept back for another go. Once the step is
+            // done the right one is shown; a guess that missed isn't crossed out.
+            right = when {
+                missed -> if (option == picked) false else null
+                !marked -> null
+                option == step.right -> true
+                option == picked && !gentle -> false
+                else -> null
+            },
+            enabled = !marked && !missed && option !in barred,
+            // One already tried and found wrong stays in its place, out of play.
+            modifier = if (option in barred && !marked) Modifier.alpha(0.4f) else Modifier,
         ) {
             picked = option
-            onPicked()
+            onPicked(option)
             // What is said after a wrong pick is about that pick.
             answer(step.mistake(option))
             judge { option == step.right }
@@ -398,16 +511,17 @@ private fun ChoiceStep(
 @Composable
 private fun OrderStep(
     step: Step.Order,
-    random: Random,
+    seed: Int,
     marked: Boolean,
     gentle: Boolean,
+    open: Boolean,
     onPicked: (all: Boolean, place: Int) -> Unit,
     answer: (String) -> Unit,
     judge: (() -> Boolean) -> Unit,
 ) {
     val shown = remember {
         // Shuffled until it isn't the right order by chance.
-        generateSequence { step.items.shuffled(random) }.first { it != step.items }
+        Random(seed).let { random -> generateSequence { step.items.shuffled(random) }.first { it != step.items } }
     }
     val picked = remember { mutableStateListOf<String>() }
     val right = stringResource(R.string.lesson_order_right)
@@ -431,7 +545,7 @@ private fun OrderStep(
                 picked = place >= 0,
                 right = if (!marked) null else if (place == step.items.indexOf(item)) true else if (gentle) null else false,
                 badge = if (place >= 0) (place + 1).toString() else null,
-                enabled = !marked,
+                enabled = open,
                 modifier = Modifier.onSizeChanged { heights[item] = it.height }.graphicsLayer { translationY = travel * home.value },
                 still = true,
             ) {
@@ -449,7 +563,7 @@ private fun OrderStep(
 private val ORDER_GAP = 16.dp
 
 @Composable
-private fun EstimateStep(step: Step.Estimate, marked: Boolean, gentle: Boolean, answer: (String) -> Unit, judge: (() -> Boolean) -> Unit) {
+private fun EstimateStep(step: Step.Estimate, marked: Boolean, gentle: Boolean, open: Boolean, answer: (String) -> Unit, judge: (() -> Boolean) -> Unit) {
     var value by remember { mutableFloatStateOf(step.min.toFloat()) }
     val feel = rememberFeel()
     fun stop(raw: Float): Double = step.min + Math.round((raw - step.min) / step.step) * step.step
@@ -474,7 +588,7 @@ private fun EstimateStep(step: Step.Estimate, marked: Boolean, gentle: Boolean, 
         Slider(value, {
             if (notch(it, step.min, step.step, stops) != notch(value, step.min, step.step, stops)) feel.tick(((it - step.min) / (step.max - step.min)).toFloat())
             value = it
-        }, valueRange = step.min.toFloat()..step.max.toFloat())
+        }, enabled = open, valueRange = step.min.toFloat()..step.max.toFloat())
     }
     Row(Modifier.fillMaxWidth()) {
         Text(plain(step.min), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)

@@ -151,7 +151,11 @@ private fun DayChip(kept: Store.Kept, modifier: Modifier, onClick: () -> Unit) {
     }
 }
 
-/** The gentle stop. It says where the day stands; swiping past it carries on. */
+/**
+ * The gentle stop, after the day's reels. It says where the day stands: made, by a lesson
+ * or, with none left to take, by the reels; or still waiting for its lesson. Swiping past
+ * it carries on.
+ */
 @Composable
 private fun DonePage(kept: Store.Kept, onLesson: (Lesson) -> Unit) {
     val today = Store.today()
@@ -171,15 +175,15 @@ private fun DonePage(kept: Store.Kept, onLesson: (Lesson) -> Unit) {
                 )
             }
 
-            left > 0 -> {
-                Title(stringResource(R.string.done_reels_title))
-                Body(pluralStringResource(R.plurals.done_reels_body, left, left))
+            lesson != null -> {
+                Title(stringResource(R.string.done_lesson_title))
+                Body(stringResource(R.string.done_lesson_body))
+                SparkButton(onClick = { onLesson(lesson) }) { Text(stringResource(R.string.done_lesson_button)) }
             }
 
             else -> {
-                Title(stringResource(R.string.done_lesson_title))
-                Body(stringResource(R.string.done_lesson_body))
-                lesson?.let { SparkButton(onClick = { onLesson(it) }) { Text(stringResource(R.string.done_lesson_button)) } }
+                Title(stringResource(R.string.done_reels_title))
+                Body(pluralStringResource(R.plurals.done_reels_body, maxOf(left, 1), maxOf(left, 1)))
             }
         }
     }

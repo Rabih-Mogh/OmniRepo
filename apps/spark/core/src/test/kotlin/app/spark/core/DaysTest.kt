@@ -14,19 +14,24 @@ class DaysTest {
     }
 
     @Test
-    fun `the goal is met by the reels and a lesson together`() {
-        val reelsOnly = day(Days(), 100, reels = 3, lesson = false)
+    fun `the goal is a lesson finished, however many reels are watched`() {
+        // Reels alone don't make the day while there is a lesson to take.
+        val reelsOnly = day(Days(), 100, reels = 8, lesson = false)
         assertFalse(reelsOnly.metOn(100))
-        val both = reelsOnly.learned(100, 3, true)
-        assertTrue(both.metOn(100))
-        assertEquals(1, both.streakOn(100))
-        // The lesson first, then the reels, comes to the same.
-        assertTrue(day(Days().learned(100, 3, true), 100, reels = 3, lesson = false).metOn(100))
+        assertTrue(reelsOnly.learned(100, 3, true).metOn(100))
+        // A lesson alone does, with no reel watched.
+        val lessonOnly = Days().learned(100, 3, true)
+        assertTrue(lessonOnly.metOn(100))
+        assertEquals(1, lessonOnly.streakOn(100))
+        // Finishing the last lesson there is makes the day too.
+        assertTrue(Days().learned(100, 3, false).metOn(100))
     }
 
     @Test
-    fun `no lesson is asked for when none is left to take`() {
-        assertTrue(day(Days(), 100, reels = 3, lesson = false, lessonsLeft = false).metOn(100))
+    fun `with no lesson left to take, the reels are the goal`() {
+        val two = day(Days(), 100, reels = 2, lesson = false, lessonsLeft = false)
+        assertFalse(two.metOn(100))
+        assertTrue(two.watched(100, 3, false).metOn(100))
     }
 
     @Test
@@ -51,6 +56,7 @@ class DaysTest {
         // And reaching the goal later the same day doesn't count the day twice.
         assertEquals(1, day(three, 100, reels = 7, goal = 10).streakOn(100))
         assertTrue(day(three, 100, reels = 7, goal = 10).metOn(100))
+        assertFalse(day(three, 100, reels = 7, lesson = false, goal = 10).metOn(100))
     }
 
     @Test

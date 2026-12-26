@@ -151,14 +151,14 @@ fun SceneView(scene: Scene, modifier: Modifier = Modifier) {
     }
 }
 
-private fun layer(shape: Shape) = when (shape) {
+internal fun layer(shape: Shape) = when (shape) {
     Shape.TEXT -> 2
     Shape.DOT -> 1
     else -> 0
 }
 
 /** Draws one thing as it looks at this moment. The board is [Scene.WIDE] units across, y upwards. */
-private fun DrawScope.draw(look: Look, measurer: TextMeasurer) {
+internal fun DrawScope.draw(look: Look, measurer: TextMeasurer) {
     val unit = size.width / Scene.WIDE.toFloat()
     fun place(point: Point) = Offset(point.x.toFloat() * unit, size.height - point.y.toFloat() * unit)
     val flash = look.flash.toFloat()

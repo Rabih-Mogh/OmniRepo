@@ -6,8 +6,10 @@ import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import app.spark.core.Kind
 import app.spark.core.Pace
+import app.spark.core.Prompt
 import app.spark.core.Visual
 import app.spark.core.Watch
+import app.spark.data.Courses
 import app.spark.data.Gemini
 import app.spark.data.Images
 import app.spark.data.Library
@@ -61,6 +63,14 @@ class WriterTest {
     private var reelsAnswer: (again: Boolean) -> String = { reels(reel("chip"), reel("doors")).toString() }
     private var lessonsAnswer: () -> String = { lessons.toString() }
 
+    // What the second look at the facts reports, given what it was asked to check.
+    private var checkAnswer: (asked: String) -> String = { """{"problems": []}""" }
+    private val checks = ArrayList<String>()
+
+    // What is planned for a wish. Left alone, a wish is taken for a single question, which needs no path.
+    private var planAnswer: (asked: String) -> String = { """{"parts": []}""" }
+    private val plans = ArrayList<String>()
+
     // What the writer said it was doing each time something was asked of the server.
     private val stages = ArrayList<Pace.Stage?>()
     private val looked = ArrayList<String>()
@@ -81,6 +91,12 @@ class WriterTest {
                 }
                 stages += (Writer.state.value as? Writer.State.Working)?.stage
                 // Standing in for Wikipedia: one article has a picture, the rest have none.
+                if (path.startsWith("/w/api.php") && request.requestUrl?.queryParameter("prop") == "extracts") {
+                    // The opening of each article asked about, but for one that isn't there.
+                    val pages = request.requestUrl?.queryParameter("titles").orEmpty().split("|").filter { it != "No such article" }
+                        .map { JSONObject().put("title", it).put("extract", "$it: what an encyclopedia says of it.") }
+                    return MockResponse().setBody(JSONObject().put("query", JSONObject().put("pages", JSONArray(pages))).toString())
+                }
                 if (path.startsWith("/w/api.php")) {
                     looked += request.requestUrl?.queryParameter("titles").orEmpty()
                     val page = JSONObject().put("title", looked.last()).put("fullurl", "https://en.wikipedia.org/wiki/Monty_Hall_problem")
@@ -101,7 +117,15 @@ class WriterTest {
                 val model = if (new) json.getString("model") else path.substringAfter("/models/").substringBefore(":")
                 if (model in gone) return error(404, "not_found", "No such model.")
                 val text = if (new) json.getString("input") else json.getJSONArray("contents").getJSONObject(0).getJSONArray("parts").getJSONObject(0).getString("text")
-                val answer = if ("Write today's reels" in text) reelsAnswer("# What is wrong with it" in text) else lessonsAnswer()
+                val told = if (new) json.getString("system_instruction") else json.getJSONObject("systemInstruction").getJSONArray("parts").getJSONObject(0).getString("text")
+                if (told == Prompt.CHECKER) checks += text
+                if (told == Prompt.PLANNER) plans += text
+                val answer = when {
+                    told == Prompt.CHECKER -> checkAnswer(text)
+                    told == Prompt.PLANNER -> planAnswer(text)
+                    "Write today's reels" in text -> reelsAnswer("# What is wrong with it" in text)
+                    else -> lessonsAnswer()
+                }
                 // Wrapped the way a model likes to wrap it.
                 val wrapped = "```json\n$answer\n```"
                 return MockResponse().setBody(
@@ -125,6 +149,7 @@ class WriterTest {
         Store.load(context)
         Writer.today = { LocalDate.parse(day) }
         Writer.load(context)
+        Courses.load(context)
     }
 
     @After
@@ -227,9 +252,13 @@ class WriterTest {
         stages.clear()
         write()
         assertEquals(Writer.State.Done(reels = 3, lessons = 1), Writer.state.value)
-        // The models are listed while the news is read; then the reels, sent back once, the lessons, and the picture looked up and fetched.
+        // The models are listed while the news is read; then the reels, their facts checked, sent back once and checked
+        // again, the lessons and their check, and the picture looked up and fetched.
         assertEquals(
-            listOf(Pace.Stage.NEWS, Pace.Stage.REELS, Pace.Stage.REELS_AGAIN, Pace.Stage.LESSONS, Pace.Stage.PICTURES, Pace.Stage.PICTURES),
+            listOf(
+                Pace.Stage.NEWS, Pace.Stage.REELS, Pace.Stage.REELS_CHECK, Pace.Stage.REELS_AGAIN, Pace.Stage.REELS_AGAIN,
+                Pace.Stage.LESSONS, Pace.Stage.LESSONS_CHECK, Pace.Stage.PICTURES, Pace.Stage.PICTURES,
+            ),
             stages.filterNotNull(),
         )
     }
@@ -254,6 +283,121 @@ class WriterTest {
     }
 
     @Test
+    fun `the facts of each answer are checked a second time, against Wikipedia and the day's news`() {
+        val based = reel("doors").put("basis", "Monty Hall problem")
+        reelsAnswer = { reels(reel("chip"), based).toString() }
+        key("k")
+        write()
+        assertEquals(Writer.State.Done(reels = 3, lessons = 1), Writer.state.value)
+        // One check of the reels and one of the lessons, each given what was written and the evidence for it.
+        assertEquals(2, checks.size)
+        assertTrue("# To check" in checks[0] && "$day-doors" in checks[0])
+        assertTrue("- $day-doors: Monty Hall problem: what an encyclopedia says of it." in checks[0])
+        assertTrue("- $day-chip: A new chip. It does one thing well." in checks[0])
+        assertTrue("$day-pairs" in checks[1])
+        // The pack says it was checked, and the reel what against.
+        assertEquals(Library.Origin(Library.Where.MADE, "gemini-3.8-flash", checked = true), shelf.origins["$day-doors"])
+        assertEquals("Monty Hall problem", shelf.reels.getValue("$day-doors").basis)
+        assertNull(shelf.reels.getValue("$day-doors").doubt)
+        // Nothing was found, so nothing was sent back.
+        assertEquals(2, written.size)
+    }
+
+    @Test
+    fun `what a check finds is sent back once, then what is still wrong is left out and what can't be confirmed is kept with a note`() {
+        val doubted = reel("doors").put("doubt", "Something the writer wrote here itself.")
+        reelsAnswer = { reels(reel("chip"), doubted).toString() }
+        checkAnswer = { asked ->
+            if ("$day-chip" in asked) {
+                """{"problems": [{"id": "$day-chip", "verdict": "wrong", "what": "The chip does two things, not one"},
+                                 {"id": "$day-doors", "verdict": "unsupported", "what": "That most people stay is not confirmed"},
+                                 {"id": "$day-nobody", "verdict": "wrong", "what": "Not a reel that was asked about"}]}"""
+            } else {
+                """{"problems": []}"""
+            }
+        }
+        key("k")
+        write()
+        // Reels, sent back with what the check found, then the lessons, which the check passed.
+        assertEquals(3, written.size)
+        val again = JSONObject(written[1]).getString("input")
+        assertTrue("- $day-chip: a check of the facts found this wrong: The chip does two things, not one." in again)
+        assertTrue("- $day-doors: a check of the facts found this unsupported: " in again)
+        // The second answer was checked too: three checks in all.
+        assertEquals(3, checks.size)
+        assertEquals(Writer.State.Done(reels = 2, lessons = 1), Writer.state.value)
+        assertFalse("$day-chip" in shelf.reels)
+        assertEquals("That most people stay is not confirmed", shelf.reels.getValue("$day-doors").doubt)
+        assertTrue(shelf.origins.getValue("$day-doors").checked)
+    }
+
+    @Test
+    fun `a lesson found wrong is left out with the reel that leads to it, and a check that can't be made leaves the pack unchecked`() {
+        checkAnswer = { asked -> if ("$day-pairs" in asked) """{"problems": [{"id": "$day-pairs", "verdict": "wrong", "what": "Four people make six pairs, which it gets wrong"}]}""" else "I can't help with that." }
+        key("k")
+        write()
+        assertEquals(Writer.State.Done(reels = 2, lessons = 0), Writer.state.value)
+        assertFalse("$day-pairs" in shelf.lessons)
+        assertFalse("$day-birthday" in shelf.reels)
+        // The reels' check gave no answer that could be read: they are kept, and the pack doesn't claim to be checked.
+        assertTrue("$day-doors" in shelf.reels)
+        assertFalse(shelf.origins.getValue("$day-doors").checked)
+    }
+
+    @Test
+    fun `a wish is planned as a path, and the day's lesson is written as its first part`() {
+        Store.wish("how chances work")
+        val parts = (1..5).joinToString(", ") { """{"title": "Part $it of chances", "aim": "Understand thing $it."}""" }
+        planAnswer = { """{"title": "Thinking in chances", "parts": [$parts]}""" }
+        val id = "$day-thinking-in-chances"
+        lessonsAnswer = {
+            val answer = JSONObject(lessons.toString())
+            answer.getJSONArray("lessons").getJSONObject(0).put("path", id).put("part", 1)
+            answer.toString()
+        }
+        key("k")
+        write()
+        assertEquals(Writer.State.Done(reels = 3, lessons = 1), Writer.state.value)
+
+        // The wish was put to the planner once, and what came back is kept as the path.
+        assertTrue(plans.single().startsWith("# Wanted\n\nhow chances work\n"))
+        val path = Courses.all.value.single()
+        assertEquals(listOf(id, "how chances work", "Thinking in chances"), listOf(path.id, path.wish, path.title))
+        assertEquals(5, path.parts.size)
+        // The lessons were asked for with the path's first part among them, and the lesson that came back is that part.
+        val ask = JSONObject(written[1]).getString("input")
+        assertTrue("Part 1 of 5 of the path \"Thinking in chances\"" in ask)
+        assertTrue("\"path\": \"$id\" and \"part\": 1" in ask)
+        val lesson = shelf.lessons.getValue("$day-pairs")
+        assertEquals(id to 1, lesson.path to lesson.part)
+        // So the path has moved on: its second part is next, and it is still there when the app opens again.
+        assertEquals(1, path.written)
+        assertEquals(2, path.next)
+        Courses.load(context)
+        assertEquals(path, Courses.all.value.single())
+    }
+
+    @Test
+    fun `a wish that is one question gets no path and isn't planned twice, and a lesson can't claim a path it wasn't given`() {
+        Store.wish("why is the sky blue?")
+        lessonsAnswer = {
+            val answer = JSONObject(lessons.toString())
+            answer.getJSONArray("lessons").getJSONObject(0).put("path", "$day-somewhere-else").put("part", 4)
+            answer.toString()
+        }
+        key("k")
+        write()
+        assertEquals(Writer.State.Done(reels = 3, lessons = 1), Writer.state.value)
+        assertEquals(1, plans.size)
+        // Remembered as needing no path, so that it isn't asked about every day.
+        assertTrue(Courses.all.value.single().parts.isEmpty())
+        assertTrue("# Paths" !in JSONObject(written[1]).getString("input"))
+        // The lesson is kept, on its own.
+        assertNull(shelf.lessons.getValue("$day-pairs").path)
+        assertNull(shelf.lessons.getValue("$day-pairs").part)
+    }
+
+    @Test
     fun `a pack says which model wrote it, and a reel keeps the picture behind it only if there is one`() {
         val scenic = reel("doors").put("background", "Monty Hall problem")
         val bare = reel("chip").put("background", "A chip nobody photographed")
@@ -266,7 +410,7 @@ class WriterTest {
         // A background is asked for larger than a picture on the page, and is on the phone before the reel is shown.
         assertNotNull(Images.find(context, "Monty Hall problem", Images.BACKDROP))
         assertEquals(2, looked.size)
-        assertEquals(Library.Origin(Library.Where.MADE, "gemini-3.8-flash"), shelf.origins["$day-doors"])
+        assertEquals(Library.Origin(Library.Where.MADE, "gemini-3.8-flash", checked = true), shelf.origins["$day-doors"])
     }
 
     @Test
@@ -363,6 +507,16 @@ class WriterTest {
         assertTrue(Writer.needed())
         write(quiet = true, now = 10_000_000)
         assertEquals(Writer.State.Done(reels = 3, lessons = 1), Writer.state.value)
+    }
+
+    @Test
+    fun `with every lesson taken the app asks for more, however many reels are left`() {
+        key("k")
+        val lessons = shelf.lessons.values.toList()
+        for (lesson in lessons.dropLast(1)) Store.finished(lesson, Store.Score(1, 1), lessonsLeft = true)
+        assertFalse(Writer.needed())
+        Store.finished(lessons.last(), Store.Score(1, 1), lessonsLeft = false)
+        assertTrue(Writer.needed())
     }
 
     @Test

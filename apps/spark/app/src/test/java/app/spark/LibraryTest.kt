@@ -78,6 +78,26 @@ class LibraryTest {
     }
 
     @Test
+    fun `when an old pack is let go, the lessons of a path in it stay, with the reels that lead to them`() {
+        val pack = javaClass.getResource("/pack.json")!!.readText()
+        val pathed = pack.replace("\"title\": \"Counting pairs\",", "\"title\": \"Counting pairs\", \"path\": \"2026-11-20-chances\", \"part\": 1,")
+        Library.keep(context, "2026-11-26", pathed, oldest = "2026-10-12")
+        assertEquals(43, Library.shelf.value.reels.size)
+        // Seven weeks on, a new pack arrives and the old one is past keeping.
+        Library.keep(context, "2027-01-14", pack.replace("2026-11-26", "2027-01-14"), oldest = "2026-11-30")
+        val shelf = Library.shelf.value
+        assertEquals("2026-11-20-chances", shelf.lessons.getValue("2026-11-26-pairs").path)
+        assertTrue("2026-11-26-birthday" in shelf.reels)
+        assertFalse("2026-11-26-doors" in shelf.reels)
+        assertFalse("2026-11-26-chip" in shelf.reels)
+        assertEquals(40 + 1 + 3, shelf.reels.size)
+        // A pack with no path in it goes whole.
+        Library.keep(context, "2027-03-01", pack.replace("2026-11-26", "2027-03-01"), oldest = "2027-01-15")
+        assertFalse("2027-01-14-pairs" in Library.shelf.value.lessons)
+        assertTrue("2026-11-26-pairs" in Library.shelf.value.lessons)
+    }
+
+    @Test
     fun `a pack written on the phone is kept apart, and remembers who wrote it`() {
         val pack = javaClass.getResource("/pack.json")!!.readText().replace("\"format\": 1,", "\"format\": 1, \"by\": \"gemini-3.8-flash\",")
         Library.keep(context, "2026-11-26", pack, oldest = "2026-10-12")

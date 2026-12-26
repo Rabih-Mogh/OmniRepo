@@ -68,6 +68,8 @@ data class Picture(val visual: Visual, val caption: String?)
 /**
  * One screen of the feed. [day] is the day its pack was made, counted from 1970. [backdrop]
  * is the English Wikipedia article whose picture lies behind the reel, when it has one.
+ * [basis] is the article that covers what the reel says, the one its facts were checked
+ * against; [doubt] is what a check of its facts could not confirm.
  */
 data class Reel(
     val id: String,
@@ -82,8 +84,15 @@ data class Reel(
     val source: Source?,
     val lesson: String?,
     val backdrop: String? = null,
+    val basis: String? = null,
+    val doubt: String? = null,
 )
 
+/**
+ * A lesson. [basis] is the English Wikipedia article that covers what it teaches. A lesson
+ * that is one of a series has the series' id as its [path] and its place in it as its
+ * [part], counted from 1.
+ */
 data class Lesson(
     val id: String,
     val day: Long,
@@ -92,16 +101,21 @@ data class Lesson(
     val title: String,
     val summary: String,
     val steps: List<Step>,
+    val basis: String? = null,
+    val path: String? = null,
+    val part: Int? = null,
 )
 
 /**
  * One page of a lesson. Every kind but [Read] asks for something and is marked. [picture]
- * is shown with the step, and [reveal] with the explanation once it is answered.
+ * is shown with the step, and [reveal] with the explanation once it is answered. [hint] is
+ * a nudge for someone stuck or just wrong: it points the way without giving the answer.
  */
 sealed interface Step {
     val text: String
     val picture: Picture? get() = null
     val reveal: Picture? get() = null
+    val hint: String? get() = null
 
     data class Read(override val text: String, val title: String?, override val picture: Picture?) : Step
 
@@ -117,6 +131,7 @@ sealed interface Step {
         val why: String,
         override val picture: Picture? = null,
         override val reveal: Picture? = null,
+        override val hint: String? = null,
     ) : Step {
         /** What is wrong with [option], or null when it is the right one. */
         fun mistake(option: String): String? = mistakes.getOrNull(wrong.indexOf(option))
@@ -129,6 +144,7 @@ sealed interface Step {
         val why: String,
         override val picture: Picture? = null,
         override val reveal: Picture? = null,
+        override val hint: String? = null,
     ) : Step
 
     /** A guess on a slider, right when it lands within [tolerance] of [answer]. */
@@ -143,7 +159,78 @@ sealed interface Step {
         val why: String,
         override val picture: Picture? = null,
         override val reveal: Picture? = null,
+        override val hint: String? = null,
     ) : Step
+
+    /**
+     * A number typed in, to fill the gap in a line of working: [before] it, the gap, then
+     * [after] it. Right when it is within [tolerance] of [answer].
+     */
+    data class Fill(
+        override val text: String,
+        val before: String,
+        val after: String,
+        val answer: Double,
+        val tolerance: Double,
+        val why: String,
+        override val picture: Picture? = null,
+        override val reveal: Picture? = null,
+        override val hint: String? = null,
+    ) : Step {
+        fun right(typed: Double): Boolean = kotlin.math.abs(typed - answer) <= tolerance + 1e-9
+    }
+
+    /** Things to pair off: each of [left] goes with the one of [right] in the same place. The right-hand ones are shown shuffled. */
+    data class Match(
+        override val text: String,
+        val left: List<String>,
+        val right: List<String>,
+        val why: String,
+        override val reveal: Picture? = null,
+        override val hint: String? = null,
+    ) : Step
+
+    /**
+     * A board of [things], one of which, [piece], is dragged to where it belongs: right
+     * when its centre is let go [within] that far of [to].
+     */
+    data class Place(
+        override val text: String,
+        val things: List<Thing>,
+        val piece: String,
+        val to: Point,
+        val within: Double,
+        val why: String,
+        override val reveal: Picture? = null,
+        override val hint: String? = null,
+    ) : Step {
+        fun right(at: Point): Boolean = kotlin.math.hypot(at.x - to.x, at.y - to.y) <= within + 1e-9
+    }
+
+    /**
+     * An experiment: a quantity called [name] is set on a slider and the experiment run,
+     * which shows what [value] comes to, under its [label]. Done when a run lands within
+     * [tolerance] of [goal]. Nothing is shown until it is run: the learner predicts, then sees.
+     */
+    data class Run(
+        override val text: String,
+        val param: Param,
+        val name: String,
+        val unit: String,
+        val value: Expr,
+        val label: String,
+        val measure: String,
+        val goal: Double,
+        val tolerance: Double,
+        val why: String,
+        override val reveal: Picture? = null,
+        override val hint: String? = null,
+    ) : Step {
+        /** What the experiment reads with the slider at [a]. */
+        fun reads(a: Double): Double = value.at(0.0, a)
+
+        fun hits(a: Double): Boolean = kotlin.math.abs(reads(a) - goal) <= tolerance + 1e-9
+    }
 
     /**
      * A curve bent by dragging the parameter `a`. With a [target] it is right once the curve
@@ -160,6 +247,7 @@ sealed interface Step {
         val target: Point?,
         val shows: List<Show>,
         val why: String,
+        override val hint: String? = null,
     ) : Step {
         /** Whether the curve passes through the target with the parameter at [a]: within a 25th of the picture's height. */
         fun hits(a: Double): Boolean =
@@ -178,8 +266,8 @@ data class Point(val x: Double, val y: Double)
 /** A number shown beside an [Step.Explore], worked out from `a` as it is dragged. */
 data class Show(val label: String, val value: Expr)
 
-/** A day's reels and lessons. [by] names whoever wrote them, when the pack says. */
-data class Pack(val day: Long, val reels: List<Reel>, val lessons: List<Lesson>, val by: String? = null)
+/** A day's reels and lessons. [by] names whoever wrote them, when the pack says, and [checked] says its facts were gone over a second time. */
+data class Pack(val day: Long, val reels: List<Reel>, val lessons: List<Lesson>, val by: String? = null, val checked: Boolean = false)
 
 /**
  * Reads a pack: the JSON file of reels and lessons made on one day. `apps/spark/content/GENERATE.md`
@@ -195,12 +283,16 @@ object Packs {
     /** The fewest steps of a lesson that carry a picture. */
     const val SHOWN = 2
 
+    /** The most steps of a lesson that only give something to read: a lesson teaches by having things done. */
+    const val READS = 2
+
     /** What a pack's text holds, and everything wrong with it. A reel or lesson with something wrong is left out of [pack]. */
     data class Reading(val pack: Pack?, val problems: List<String>)
 
     private val ID = Regex("[a-z0-9-]{3,80}")
     private val TOPIC = Regex("[a-z]{2,20}")
     private val TAG = Regex("[a-z0-9][a-z0-9 -]{1,29}")
+    private val PATH = Regex("[a-z0-9-]{3,40}")
 
     fun read(text: String): Reading {
         val problems = ArrayList<String>()
@@ -225,7 +317,7 @@ object Packs {
         val reels = top.children("reels", 0..60).mapNotNull { reel(it, day, ids, known) }
         // A lesson is kept even so: the app lists every lesson. But the feed has no way into this one.
         for (lesson in lessons) if (reels.none { it.lesson == lesson.id }) problems += "${lesson.id}: no reel leads to this lesson"
-        return Reading(Pack(day.toEpochDay(), reels, lessons, top.textOrNull("by", 60)), problems)
+        return Reading(Pack(day.toEpochDay(), reels, lessons, top.textOrNull("by", 60), top.flag("checked")), problems)
     }
 
     /** The names of the packs on offer, from the text of the branch's `index.json`. Null when the text isn't one. */
@@ -279,6 +371,8 @@ object Packs {
             source = source,
             lesson = lesson,
             backdrop = if (f.has("background")) article(f, "background") else null,
+            basis = if (f.has("basis")) article(f, "basis") else null,
+            doubt = f.textOrNull("doubt", 300),
         )
         return reel.takeIf { f.ok }
     }
@@ -288,14 +382,21 @@ object Packs {
         val steps = f.children("steps", 3..10).map(::step)
         if (steps.isNotEmpty() && steps.all { it is Step.Read }) f.wrong("a lesson needs a step that asks for something")
         // A guess comes first: an explanation lands better on someone who has already said what they think.
-        if (steps.firstOrNull().let { it is Step.Read || it is Step.Explore }) {
+        if (steps.firstOrNull().let { it != null && it !is Step.Choice && it !is Step.Estimate && it !is Step.Order }) {
             f.wrong("a lesson opens with a guess: its first step must be a choice, an estimate or an order")
         }
         // Something to look at: a lesson that is all words is a lesson half taught.
+        if (steps.count { it is Step.Read } > READS) f.wrong("a lesson teaches by doing: at most $READS of its steps may be \"read\"")
         // A photograph shows what a thing looks like, not how an idea works, so it doesn't count here.
-        if (steps.count { explains(it.picture) || explains(it.reveal) || it is Step.Explore } < SHOWN) {
-            f.wrong("a lesson shows as well as tells: at least $SHOWN of its steps need a \"visual\", a \"reveal\" or to be an explore")
+        if (steps.count { explains(it.picture) || explains(it.reveal) || it is Step.Explore || it is Step.Place || it is Step.Run } < SHOWN) {
+            f.wrong("a lesson shows as well as tells: at least $SHOWN of its steps need a \"visual\", a \"reveal\" or to be an explore, a place or a run")
         }
+        // A lesson of a series says which series and which part of it: both, or neither.
+        val path = f.textOrNull("path", 40)
+        val part = f.wholeOrNull("part")
+        if ((path == null) != (part == null)) f.wrong("a lesson of a path needs both \"path\" and \"part\"")
+        if (path != null && !PATH.matches(path)) f.wrong("\"path\" must be a path's id: lowercase letters, digits and hyphens")
+        if (part != null && part !in 1..Course.MOST) f.wrong("\"part\" must be 1 to ${Course.MOST}")
         val lesson = Lesson(
             id = id,
             day = day.toEpochDay(),
@@ -304,6 +405,9 @@ object Packs {
             title = f.text("title", 60),
             summary = f.text("summary", 140),
             steps = steps,
+            basis = if (f.has("basis")) article(f, "basis") else null,
+            path = path,
+            part = part,
         )
         return lesson.takeIf { f.ok }
     }
@@ -420,9 +524,10 @@ object Packs {
         }
     }
 
-    private fun scene(f: Fields): Visual? {
+    /** The things on a board: a scene's, or the ones a piece is dragged among. */
+    private fun things(f: Fields): List<Thing> {
         val ids = HashSet<String>()
-        val things = f.children("things", 1..12).mapNotNull { t ->
+        return f.children("things", 1..12).mapNotNull { t ->
             val id = t.text("id", 12)
             if (id.isNotEmpty() && !THING.matches(id)) t.wrong("\"id\" must be a short lowercase name, letters then digits")
             if (!ids.add(id)) t.wrong("the id is used twice")
@@ -471,6 +576,10 @@ object Packs {
                 }
             }
         }
+    }
+
+    private fun scene(f: Fields): Visual? {
+        val things = things(f)
         val moves = f.children("moves", 1..20).mapNotNull { m ->
             val thing = m.text("thing", 12)
             val say = m.textOrNull("say", 90)
@@ -524,13 +633,13 @@ object Packs {
             }
             Step.Choice(
                 f.text("text", 300), options.firstOrNull().orEmpty(), options.drop(1), mistakes, f.text("why", 300),
-                picture(f, "visual"), picture(f, "reveal"),
+                picture(f, "visual"), picture(f, "reveal"), hint(f),
             )
         }
         "order" -> {
             val items = f.texts("items", 3..5, 70)
             if (items.distinct().size != items.size) f.wrong("two items are the same")
-            Step.Order(f.text("text", 300), items, f.text("why", 300), picture(f, "visual"), picture(f, "reveal"))
+            Step.Order(f.text("text", 300), items, f.text("why", 300), picture(f, "visual"), picture(f, "reveal"), hint(f))
         }
         "estimate" -> {
             val (min, max) = f.range("range")
@@ -546,14 +655,99 @@ object Packs {
             }
             Step.Estimate(
                 f.text("text", 300), min, max, step, answer, tolerance, f.textOrNull("unit", 12).orEmpty(), f.text("why", 300),
-                picture(f, "visual"), picture(f, "reveal"),
+                picture(f, "visual"), picture(f, "reveal"), hint(f),
             )
         }
+        "fill" -> {
+            val answer = f.number("answer")
+            val tolerance = if (f.has("tolerance")) f.number("tolerance") else 0.0
+            if (!(tolerance >= 0)) f.wrong("\"tolerance\" can't be negative")
+            // What is typed has to fit the box: a number of at most eight characters.
+            if (plain(answer).length > 8) f.wrong("\"answer\" is too long to type: at most 8 characters, the point and a minus sign among them")
+            val before = f.textOrNull("before", 40).orEmpty()
+            val after = f.textOrNull("after", 24).orEmpty()
+            Step.Fill(f.text("text", 300), before, after, answer, tolerance, f.text("why", 300), picture(f, "visual"), picture(f, "reveal"), hint(f))
+        }
+        "match" -> {
+            val pairs = f.pairs("pairs", 3..5, 28)
+            if (pairs.map { it.first }.distinct().size != pairs.size || pairs.map { it.second }.distinct().size != pairs.size) {
+                f.wrong("two of the things to match are the same")
+            }
+            Step.Match(f.text("text", 300), pairs.map { it.first }, pairs.map { it.second }, f.text("why", 300), picture(f, "reveal"), hint(f))
+        }
+        "place" -> place(f)
+        "run" -> run(f)
         "explore" -> explore(f)
         else -> {
-            if (kind.isNotEmpty()) f.wrong("\"kind\" is \"$kind\"; a step is read, choice, order, estimate or explore")
+            if (kind.isNotEmpty()) f.wrong("\"kind\" is \"$kind\"; a step is read, choice, order, estimate, fill, match, place, run or explore")
             Step.Read("", null, null)
         }
+    }
+
+    private fun hint(f: Fields): String? = f.textOrNull("hint", 200)
+
+    /** A number as it would be typed: no ".0", and no more decimals than it has. */
+    private fun plain(value: Double): String =
+        if (value == Math.rint(value) && kotlin.math.abs(value) < 1e15) value.toLong().toString() else value.toBigDecimal().stripTrailingZeros().toPlainString()
+
+    private fun place(f: Fields): Step {
+        val things = things(f)
+        val piece = f.text("piece", 12)
+        val to = f.point("to")
+        val within = if (f.has("within")) f.number("within") else 0.6
+        val moved = things.firstOrNull { it.id == piece }
+        if (f.ok) {
+            when {
+                moved == null -> f.wrong("\"piece\" must be the id of one of the things: the one to be dragged")
+                moved.shape !in listOf(Shape.DOT, Shape.CIRCLE, Shape.BOX, Shape.POLYGON, Shape.TEXT) -> f.wrong("the piece to drag must be a dot, circle, box, polygon or text")
+                within !in 0.3..2.0 -> f.wrong("\"within\" is how near counts as right: 0.3 to 2")
+                to.x !in 0.0..Scene.WIDE || to.y !in 0.0..Scene.TALL -> f.wrong("\"to\" is off the board")
+                // It has to be dragged some way: a piece that starts where it belongs asks nothing.
+                kotlin.math.hypot(moved.centre.x - to.x, moved.centre.y - to.y) < within * 2 -> f.wrong("the piece starts too near where it belongs: put it at least twice \"within\" away")
+                // Everything is on the board from the start.
+                else -> Scene(things, things.mapIndexed { i, thing -> Move(Act.FADE, thing.id, together = i > 0) }).faults().forEach(f::wrong)
+            }
+        }
+        return Step.Place(f.text("text", 300), things, piece, to, within, f.text("why", 300), picture(f, "reveal"), hint(f))
+    }
+
+    private fun run(f: Fields): Step {
+        val value = f.formula("value")
+        val param = f.child("param")?.let { p ->
+            val (min, max) = p.range("range")
+            val step = p.number("step")
+            val start = p.number("start")
+            if (!(step > 0) || (max - min) / step > 1000) p.wrong("\"step\" must be above zero and give at most 1000 stops")
+            if (start !in min..max) p.wrong("\"start\" is outside the range")
+            Param(min, max, step, start)
+        }
+        if (param == null) f.wrong("\"param\" is missing")
+        val goal = f.number("goal")
+        val tolerance = f.number("tolerance")
+        val step = Step.Run(
+            text = f.text("text", 300),
+            param = param ?: Param(0.0, 1.0, 1.0, 0.0),
+            name = f.text("name", 14),
+            unit = f.textOrNull("unit", 12).orEmpty(),
+            value = value ?: Expr.parse("0"),
+            label = f.text("label", 24),
+            measure = f.textOrNull("measure", 12).orEmpty(),
+            goal = goal,
+            tolerance = tolerance,
+            why = f.text("why", 300),
+            reveal = picture(f, "reveal"),
+            hint = hint(f),
+        )
+        if (f.ok) {
+            val stops = step.param.values()
+            when {
+                !(tolerance >= 0) -> f.wrong("\"tolerance\" can't be negative")
+                stops.any { !step.reads(it).isFinite() } -> f.wrong("\"value\" has no value at some stop of the slider")
+                step.hits(step.param.start) -> f.wrong("the experiment already reads the goal at the start")
+                stops.none(step::hits) -> f.wrong("no stop of the slider makes the experiment read within \"tolerance\" of the goal")
+            }
+        }
+        return step
     }
 
     private fun explore(f: Fields): Step {
@@ -579,6 +773,7 @@ object Packs {
             target = target,
             shows = shows,
             why = f.text("why", 300),
+            hint = hint(f),
         )
         if (f.ok && target != null) {
             when {
@@ -633,6 +828,17 @@ object Packs {
         fun point(name: String): Point {
             val pair = numbers(name, 2..2)
             return if (pair.size == 2) Point(pair[0], pair[1]) else Point(0.0, 0.0)
+        }
+
+        /** Things in twos, each two pieces of text of at most [max] characters. */
+        fun pairs(name: String, count: IntRange, max: Int): List<Pair<String, String>> = list(name, count).mapNotNull { item ->
+            val pair = (item as? List<*>)?.map { (it as? String)?.trim() }
+            if (pair == null || pair.size != 2 || pair.any { it.isNullOrEmpty() || it.length > max || '\n' in it }) {
+                wrong("each of \"$name\" must be two pieces of text, each one line of at most $max characters")
+                null
+            } else {
+                pair[0]!! to pair[1]!!
+            }
         }
 
         /** Places, each two numbers. */

@@ -27,7 +27,8 @@ import org.robolectric.annotation.GraphicsMode
 
 /**
  * A lesson taken on the JVM from its first step to its last, one of each kind of step,
- * answered right and answered wrong. Saves a picture of each step to app/build/screens.
+ * answered right and answered wrong. A wrong answer is "not yet": it can be tried again or
+ * shown, and only the first answer is the mark. Saves a picture of each step to app/build/screens.
  */
 @RunWith(AndroidJUnit4::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -110,7 +111,9 @@ class LessonTest {
         tap("Continue")
 
         compose.onNodeWithText("a = 0.2").assertIsDisplayed()
-        compose.onNodeWithText("Finish").assertIsNotEnabled()
+        // Nothing to press but a way out: reaching the dot is the answer.
+        compose.onNodeWithText("Finish").assertDoesNotExist()
+        compose.onNodeWithText("Show me").assertIsDisplayed()
         slide(1.02f)
         compose.onNodeWithText("a = 1").assertIsDisplayed()
         compose.onNodeWithText("That's it").assertIsDisplayed()
@@ -123,7 +126,7 @@ class LessonTest {
         // The opening guess doesn't count: three steps were marked.
         compose.onNodeWithText("3 of 3 right first time").assertIsDisplayed()
         picture("finished")
-        tap("Back to the feed")
+        tap("Done")
         assertEquals(Store.Score(3, 3), score)
     }
 
@@ -151,24 +154,35 @@ class LessonTest {
         tap("5 people")
         tap("23 people")
         tap("Check")
-        compose.onNodeWithText("Not quite").assertIsDisplayed()
+        // Wrong is "not yet": the answer stays hidden until it is asked for.
+        compose.onNodeWithText("Not yet").assertIsDisplayed()
+        compose.onNodeWithText("The right order: 5 people → 10 people → 23 people").assertDoesNotExist()
+        picture("order-missed")
+        tap("Show me")
+        compose.onNodeWithText("Here is the answer").assertIsDisplayed()
         compose.onNodeWithText("The right order: 5 people → 10 people → 23 people").assertIsDisplayed()
         picture("order-wrong")
         tap("Continue")
 
         slide(60f)
         tap("Check")
-        compose.onNodeWithText("Not quite").assertIsDisplayed()
+        compose.onNodeWithText("Not yet").assertIsDisplayed()
+        // Another go, wrong again, then given up on.
+        tap("Try again")
+        slide(40f)
+        tap("Check")
+        compose.onNodeWithText("Not yet").assertIsDisplayed()
+        tap("Show me")
         compose.onNodeWithText("The answer is 23 people.").assertIsDisplayed()
         picture("estimate-wrong")
         tap("Continue")
 
         slide(1.6f)
-        tap("Skip")
-        compose.onNodeWithText("Not quite").assertIsDisplayed()
+        tap("Show me")
+        compose.onNodeWithText("Here is the answer").assertIsDisplayed()
         tap("Finish")
         compose.onNodeWithText("0 of 3 right first time").assertIsDisplayed()
-        tap("Back to the feed")
+        tap("Done")
         assertEquals(Store.Score(0, 3), score)
     }
 

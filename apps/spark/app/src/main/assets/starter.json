@@ -1136,22 +1136,16 @@
               "value": "72/a"
             }
           ],
-          "why": "At about 7% the pile doubles in 10 years. Now compare the two numbers beside the picture: 72 ÷ a stays close to the true doubling time at every rate you try."
+          "why": "At about 7% the pile doubles in 10 years. Now compare the two numbers beside the picture: 72 ÷ a stays close to the true doubling time at every rate you try.",
+          "hint": "Each stop of a is a yearly rate. Try the one the first question was about."
         },
         {
-          "kind": "choice",
-          "text": "The rule of 72: the years to double is about 72 ÷ the yearly rate in %. At 3% a year, how long does doubling take?",
-          "options": [
-            "About 24 years",
-            "About 33 years",
-            "About 36 years",
-            "About 72 years"
-          ],
-          "mistakes": [
-            "That is 100 ÷ 3: the time to double if the same 3 were added every year. Compounding gets there sooner.",
-            "That is the answer at 2% a year: 72 ÷ 2. Here the rate is 3%.",
-            "72 years is the doubling time at 1% a year. Divide 72 by the rate: 72 ÷ 3."
-          ],
+          "kind": "fill",
+          "text": "The rule of 72: the years to double is about 72 ÷ the yearly rate in %. At 3% a year, how many years does doubling take?",
+          "before": "72 ÷ 3 =",
+          "after": "years",
+          "answer": 24,
+          "hint": "The rate is 3. The rule divides 72 by it.",
           "why": "72 ÷ 3 = 24. The exact answer is about 23.4 years. Dividing 100 by 3 gives 33 years, which forgets that growth compounds.",
           "reveal": {
             "kind": "bars",
@@ -1195,20 +1189,27 @@
             ],
             "highlight": 3,
             "caption": "Where each 100 ends up"
-          }
+          },
+          "hint": "Count doublings: how many times does each one's doubling time fit into its years?"
         },
         {
-          "kind": "estimate",
-          "text": "Prices rise 3% a year. After 48 years, about how many times higher are they?",
-          "range": [
-            1,
-            20
-          ],
-          "step": 1,
-          "answer": 4,
-          "tolerance": 0,
-          "unit": "times",
-          "why": "At 3%, prices double every 24 years. In 48 years they double twice: 2 × 2 = 4 times higher (the exact figure is about 4.1). Slow rates still add up over a lifetime.",
+          "kind": "run",
+          "text": "Prices rise 3% a year. Set the number of years and run it: after how long are prices 4 times higher?",
+          "param": {
+            "range": [
+              0,
+              100
+            ],
+            "step": 1,
+            "start": 10
+          },
+          "name": "Years",
+          "value": "1.03^a",
+          "label": "Prices, times higher",
+          "goal": 4,
+          "tolerance": 0.15,
+          "hint": "One doubling takes 72 ÷ 3 years. Four times higher is two doublings.",
+          "why": "At 3%, prices double every 24 years, so in 48 years they double twice: 2 × 2 = 4 times higher. The exact time is about 47 years. Slow rates still add up over a lifetime.",
           "reveal": {
             "kind": "scene",
             "caption": "Prices rising 3% a year",
@@ -1438,7 +1439,8 @@
               "label": "Doubled: 3.2 years"
             },
             "caption": "A debt of 100 growing 24% a year"
-          }
+          },
+          "hint": "The rule works the same for a debt: 72 ÷ the rate."
         }
       ]
     },
@@ -1486,10 +1488,23 @@
           }
         },
         {
-          "kind": "read",
-          "title": "Count people, not percentages",
-          "text": "Imagine 100,000 people take the test.\n100 of them have the disease. The test catches 99.\n99,900 are healthy. The test wrongly flags 1% of them: 999 people.\nSo 1,098 people test positive, and only 99 of them are ill.",
-          "visual": {
+          "kind": "fill",
+          "text": "Count people, not percentages. 100,000 people take the test, and 1 person in 1,000 has the disease. How many of them are ill?",
+          "before": "100,000 ÷ 1,000 =",
+          "after": "people",
+          "answer": 100,
+          "hint": "One in every thousand: how many thousands are there in 100,000?",
+          "why": "100 people are ill, and the test catches 99 of them. The other 99,900 are healthy."
+        },
+        {
+          "kind": "fill",
+          "text": "The test wrongly flags 1% of the 99,900 healthy people. How many healthy people test positive?",
+          "before": "1% of 99,900 =",
+          "after": "people",
+          "answer": 999,
+          "hint": "1% is one in every hundred.",
+          "why": "999 healthy people are flagged, next to the 99 who are ill. So 1,098 people test positive, and only 99 of them are ill.",
+          "reveal": {
             "kind": "scene",
             "caption": "100,000 people take the test",
             "things": [
@@ -1703,18 +1718,32 @@
             ],
             "highlight": 0,
             "caption": "Everyone who tested positive"
-          }
+          },
+          "hint": "The question is about the people who test positive: 99 who are ill and 999 who are not."
         },
         {
-          "kind": "order",
-          "text": "Same test, different diseases. Order them by the chance that a positive result is real, lowest first.",
-          "items": [
-            "A disease 1 person in 10,000 has",
-            "A disease 1 person in 1,000 has",
-            "A disease 1 person in 100 has",
-            "A disease 1 person in 10 has"
+          "kind": "match",
+          "text": "Same test, different diseases. Match how common each disease is to the chance that a positive result is real.",
+          "pairs": [
+            [
+              "1 person in 10,000",
+              "About 1%"
+            ],
+            [
+              "1 person in 1,000",
+              "About 9%"
+            ],
+            [
+              "1 person in 100",
+              "About 50%"
+            ],
+            [
+              "1 person in 10",
+              "About 92%"
+            ]
           ],
-          "why": "The rarer the condition, the more the false alarms outnumber the real ones. The chances are about 1%, 9%, 50% and 92%. How common the thing is to begin with, the base rate, matters as much as the test.",
+          "hint": "You have worked one of them out already. What happens to the false alarms as the disease gets rarer?",
+          "why": "The rarer the condition, the more the false alarms outnumber the real ones. How common the thing is to begin with, the base rate, matters as much as the test.",
           "reveal": {
             "kind": "bars",
             "labels": [
@@ -1762,7 +1791,8 @@
               "value": "100/(1+a)"
             }
           ],
-          "why": "With false alarms at 1%, a disease that 1 in 100 people have gives 50%: one true alarm for each false one. Push a lower and the whole curve lifts. Cutting false alarms matters most when the condition is rare."
+          "why": "With false alarms at 1%, a disease that 1 in 100 people have gives 50%: one true alarm for each false one. Push a lower and the whole curve lifts. Cutting false alarms matters most when the condition is rare.",
+          "hint": "A coin flip means one false alarm for each true one."
         },
         {
           "kind": "choice",
@@ -1804,7 +1834,8 @@
             ],
             "highlight": 0,
             "caption": "Positive on both tests"
-          }
+          },
+          "hint": "This time you start in a crowd where 9% are ill, not 0.1%."
         },
         {
           "kind": "read",
@@ -2086,19 +2117,27 @@
               0.1
             ],
             "caption": "% left after 60 years, by half-life"
-          }
+          },
+          "hint": "After 60 years, how many half-lives has each one been through?"
         },
         {
-          "kind": "estimate",
-          "text": "After how many half-lives is less than 1% of a sample left?",
-          "range": [
-            1,
-            30
-          ],
-          "step": 1,
-          "answer": 7,
-          "tolerance": 0,
-          "unit": "half-lives",
+          "kind": "run",
+          "text": "Halve a sample again and again. Set the number of half-lives and run it: when is less than 1% left for the first time?",
+          "param": {
+            "range": [
+              1,
+              12
+            ],
+            "step": 1,
+            "start": 1
+          },
+          "name": "Half-lives",
+          "value": "100*0.5^a",
+          "label": "Left",
+          "measure": "%",
+          "goal": 0.8,
+          "tolerance": 0.1,
+          "hint": "Halve 100 in your head: 50, 25, 12.5… and count the steps.",
           "why": "Halve 100% seven times: 50, 25, 12.5, 6.3, 3.1, 1.6, 0.8. It takes 7. Ten half-lives leave about a thousandth.",
           "reveal": {
             "kind": "curve",
@@ -2144,22 +2183,16 @@
               "value": "100*0.5^(20/a)"
             }
           ],
-          "why": "25% is half of a half: two half-lives. If two half-lives take 20 years, one takes 10. Dating works the same way: measure what's left, and the known half-life tells you the time."
+          "why": "25% is half of a half: two half-lives. If two half-lives take 20 years, one takes 10. Dating works the same way: measure what's left, and the known half-life tells you the time.",
+          "hint": "25% is half of a half."
         },
         {
-          "kind": "choice",
-          "text": "Carbon-14 has a half-life of about 5,730 years. A bone holds a quarter of the carbon-14 a living animal has. About how old is it?",
-          "options": [
-            "About 11,500 years",
-            "About 5,700 years",
-            "About 23,000 years",
-            "About 1,400 years"
-          ],
-          "mistakes": [
-            "One half-life leaves a half. A quarter is half of a half, so two half-lives have passed.",
-            "That is four half-lives, which would leave a sixteenth. A quarter takes two.",
-            "That is a quarter of one half-life. A quarter left means two whole half-lives have gone by."
-          ],
+          "kind": "fill",
+          "text": "Carbon-14 has a half-life of about 5,730 years. A bone holds a quarter of the carbon-14 a living animal has. About how many years old is it?",
+          "after": "years",
+          "answer": 11460,
+          "tolerance": 100,
+          "hint": "A quarter is half of a half. How many half-lives is that?",
           "why": "A quarter left means two half-lives: 2 × 5,730 is about 11,500 years. Beyond about 50,000 years too little carbon-14 remains to measure well, so older things need slower clocks, such as uranium.",
           "reveal": {
             "kind": "chain",
@@ -2204,7 +2237,8 @@
             ],
             "highlight": 4,
             "caption": "mg still in the body"
-          }
+          },
+          "hint": "A day is 24 hours. How many 6-hour half-lives is that?"
         }
       ]
     },
@@ -2439,6 +2473,117 @@
           }
         },
         {
+          "kind": "place",
+          "text": "The small square is the light on your page at 1 metre. You have seen it at 2 metres. Now drag it to where the same light covers 9 times the area.",
+          "things": [
+            {
+              "id": "r1",
+              "shape": "line",
+              "from": [
+                0.8,
+                3
+              ],
+              "to": [
+                9.5,
+                4.392
+              ],
+              "color": "grey"
+            },
+            {
+              "id": "r2",
+              "shape": "line",
+              "from": [
+                0.8,
+                3
+              ],
+              "to": [
+                9.5,
+                1.608
+              ],
+              "color": "grey"
+            },
+            {
+              "id": "s2",
+              "shape": "box",
+              "at": [
+                5.8,
+                3
+              ],
+              "w": 1.6,
+              "h": 1.6
+            },
+            {
+              "id": "s3",
+              "shape": "box",
+              "at": [
+                8.3,
+                3
+              ],
+              "w": 2.4,
+              "h": 2.4
+            },
+            {
+              "id": "light",
+              "shape": "box",
+              "at": [
+                3.3,
+                3
+              ],
+              "w": 0.8,
+              "h": 0.8,
+              "color": "yellow",
+              "fill": true
+            },
+            {
+              "id": "bulb",
+              "shape": "dot",
+              "at": [
+                0.8,
+                3
+              ],
+              "color": "yellow"
+            },
+            {
+              "id": "m1",
+              "shape": "text",
+              "at": [
+                3.3,
+                0.9
+              ],
+              "text": "1 m",
+              "color": "grey"
+            },
+            {
+              "id": "m2",
+              "shape": "text",
+              "at": [
+                5.8,
+                0.9
+              ],
+              "text": "2 m",
+              "color": "grey"
+            },
+            {
+              "id": "m3",
+              "shape": "text",
+              "at": [
+                8.3,
+                0.9
+              ],
+              "text": "3 m",
+              "color": "grey"
+            }
+          ],
+          "piece": "light",
+          "to": [
+            8.3,
+            3
+          ],
+          "within": 0.6,
+          "hint": "Nine times the area is three times as wide and three times as tall.",
+          "why": "Three times as far, the beam is three times as wide and three times as tall: 9 times the area. Your page is one of nine, so it gets a ninth of the light."
+        },
+        {
           "kind": "read",
           "title": "Light on a growing sphere",
           "text": "A bare bulb sends light out in every direction. Picture it landing on the inside of a sphere around the bulb.\nThe amount of light is the same whatever the sphere's size. But a sphere's area is 4 × pi × radius × radius. Double the radius and the area is four times bigger, so every square centimetre gets a quarter as much.",
@@ -2461,16 +2606,11 @@
           }
         },
         {
-          "kind": "estimate",
+          "kind": "fill",
           "text": "At 1 metre a lamp puts 900 units of light on your page. How many units at 3 metres?",
-          "range": [
-            0,
-            900
-          ],
-          "step": 10,
+          "after": "units",
           "answer": 100,
-          "tolerance": 10,
-          "unit": "units",
+          "hint": "Three times as far is three times as wide and three times as tall.",
           "why": "Three times as far means 3 × 3 = 9 times the area, so 900 ÷ 9 = 100. Dividing by 3 gives 300, the most common slip. Brightness follows the square of the distance.",
           "reveal": {
             "kind": "grid",
@@ -2514,7 +2654,8 @@
               "value": "100/3^a"
             }
           ],
-          "why": "Only a power of 2 fits: 100 ÷ (2 × 2) = 25. A power of 1 would give 50%, a power of 3 only 12.5%. The 2 comes from geometry: area grows with the square of the radius."
+          "why": "Only a power of 2 fits: 100 ÷ (2 × 2) = 25. A power of 1 would give 50%, a power of 3 only 12.5%. The 2 comes from geometry: area grows with the square of the radius.",
+          "hint": "Watch the brightness at 2 m beside the picture."
         },
         {
           "kind": "order",
@@ -2542,7 +2683,8 @@
             ],
             "highlight": 0,
             "caption": "Power ÷ distance squared"
-          }
+          },
+          "hint": "Divide each lamp's power by its distance times itself."
         },
         {
           "kind": "choice",
@@ -2571,20 +2713,28 @@
               "label": "Twice as far: 25%"
             },
             "caption": "Earth's pull, by distance from its centre"
-          }
+          },
+          "hint": "Gravity thins out the way light does."
         },
         {
-          "kind": "estimate",
-          "text": "Mars is about 1.5 times as far from the Sun as Earth is. How strong is sunlight there, as a percent of sunlight at Earth?",
-          "range": [
-            0,
-            100
-          ],
-          "step": 1,
-          "answer": 44,
-          "tolerance": 4,
-          "unit": "%",
-          "why": "1.5 × 1.5 = 2.25, and 100 ÷ 2.25 is about 44%. A solar panel on Mars needs more than twice the area to collect the same power.",
+          "kind": "run",
+          "text": "Sunlight on Mars is about 44% as strong as on Earth. How far from the Sun is Mars, counting Earth's distance as 1? Set the distance, then run it.",
+          "param": {
+            "range": [
+              1,
+              5
+            ],
+            "step": 0.1,
+            "start": 1
+          },
+          "name": "Distance",
+          "value": "100/a^2",
+          "label": "Sunlight",
+          "measure": "%",
+          "goal": 44,
+          "tolerance": 2,
+          "hint": "Which number, times itself, divides 100 down to 44?",
+          "why": "1.5 × 1.5 = 2.25, and 100 ÷ 2.25 is about 44%. Mars is about 1.5 times as far from the Sun as Earth is, so a solar panel there needs more than twice the area to collect the same power.",
           "reveal": {
             "kind": "bars",
             "labels": [
@@ -2634,19 +2784,12 @@
           "text": "Our model's job is to turn Celsius into Fahrenheit.\nIts formula is F = a × C + 32. The weight a is the only thing it can change, and it starts as a bad guess: a = 1.\nWe won't tell it the right value. We'll show it one true example and let the example do the teaching."
         },
         {
-          "kind": "choice",
+          "kind": "fill",
           "text": "The example: water boils at 100°C, which is 212°F. With a = 1, what does the model F = a × C + 32 predict for 100°C?",
-          "options": [
-            "132°F",
-            "212°F",
-            "100°F",
-            "232°F"
-          ],
-          "mistakes": [
-            "212 is the true answer, the one the model should give. With a = 1 it says 1 × 100 + 32.",
-            "That leaves out the + 32 in the formula.",
-            "That doubles the 100. With a = 1 the formula gives 1 × 100 + 32."
-          ],
+          "before": "1 × 100 + 32 =",
+          "after": "°F",
+          "answer": 132,
+          "hint": "Put a = 1 and C = 100 into the formula.",
           "why": "1 × 100 + 32 = 132. The truth is 212, so the model is off by 80. That gap is called the error, or the loss. Training is nothing more than making it small.",
           "reveal": {
             "kind": "line",
@@ -2912,7 +3055,8 @@
                 "say": "Now it is 40 short. Keep raising a and the gap closes."
               }
             ]
-          }
+          },
+          "hint": "The prediction is a × 100 + 32. What does a bigger a do to it?"
         },
         {
           "kind": "explore",
@@ -2948,19 +3092,16 @@
               "value": "abs(a*100+32-212)"
             }
           ],
-          "why": "At a = 1.8 the error is zero, and 1.8 is the true conversion: F = 1.8 × C + 32. Nobody typed that rule in. An example pushed the weight there. That is what learning means for a model."
+          "why": "At a = 1.8 the error is zero, and 1.8 is the true conversion: F = 1.8 × C + 32. Nobody typed that rule in. An example pushed the weight there. That is what learning means for a model.",
+          "hint": "The prediction is too low, so a has to go up. Watch the error beside the picture."
         },
         {
-          "kind": "estimate",
-          "text": "Your trained model is F = 1.8 × C + 32. It has never seen body temperature, 37°C. What does it predict, in °F?",
-          "range": [
-            50,
-            150
-          ],
-          "step": 1,
+          "kind": "fill",
+          "text": "Your trained model is F = 1.8 × C + 32. It has never seen body temperature, 37°C. What does it predict?",
+          "after": "°F",
           "answer": 98.6,
-          "tolerance": 2,
-          "unit": "°F",
+          "tolerance": 0.1,
+          "hint": "1.8 × 37 is 66.6.",
           "why": "1.8 × 37 + 32 = 98.6°F, which is right, though the model only ever saw boiling water. A well-set weight captures the pattern, not just the example. That is called generalising.",
           "reveal": {
             "kind": "curve",
@@ -2995,7 +3136,8 @@
               "Nudge"
             ],
             "caption": "One round, repeated again and again"
-          }
+          },
+          "hint": "It starts with a guess and ends with a small change."
         },
         {
           "kind": "choice",
@@ -3011,7 +3153,8 @@
             "Adjusting weights is all that training does. Nothing else in the model changes.",
             "Without an error to measure, nothing says which way to nudge. The error steers every step."
           ],
-          "why": "The loop is the same. A language model's examples are pieces of text, its prediction is the next word-piece, and its error is how unlikely it thought the real one was. Billions of small nudges later, the weights hold grammar, facts and style."
+          "why": "The loop is the same. A language model's examples are pieces of text, its prediction is the next word-piece, and its error is how unlikely it thought the real one was. Billions of small nudges later, the weights hold grammar, facts and style.",
+          "hint": "Think of what you did with one weight, then of doing it billions of times."
         }
       ]
     },
@@ -3056,6 +3199,94 @@
             "highlight": 0,
             "caption": "Numbers ruled out, at the least"
           }
+        },
+        {
+          "kind": "place",
+          "text": "You guessed 50 and heard \"higher\", so 1 to 50 are ruled out. Drag your next guess to the best place on the line.",
+          "things": [
+            {
+              "id": "out",
+              "shape": "line",
+              "from": [
+                1,
+                3
+              ],
+              "to": [
+                5,
+                3
+              ],
+              "color": "grey"
+            },
+            {
+              "id": "left",
+              "shape": "line",
+              "from": [
+                5,
+                3
+              ],
+              "to": [
+                9,
+                3
+              ],
+              "color": "teal"
+            },
+            {
+              "id": "a",
+              "shape": "text",
+              "at": [
+                1,
+                2.2
+              ],
+              "text": "1",
+              "color": "grey"
+            },
+            {
+              "id": "b",
+              "shape": "text",
+              "at": [
+                5,
+                2.2
+              ],
+              "text": "50",
+              "color": "grey"
+            },
+            {
+              "id": "c",
+              "shape": "text",
+              "at": [
+                9,
+                2.2
+              ],
+              "text": "100"
+            },
+            {
+              "id": "gone",
+              "shape": "text",
+              "at": [
+                3,
+                3.7
+              ],
+              "text": "Ruled out",
+              "color": "grey"
+            },
+            {
+              "id": "guess",
+              "shape": "dot",
+              "at": [
+                5,
+                3
+              ],
+              "color": "yellow"
+            }
+          ],
+          "piece": "guess",
+          "to": [
+            7,
+            3
+          ],
+          "within": 0.5,
+          "hint": "The best guess leaves the same number of possibilities on each side of it.",
+          "why": "75 is the middle of what is left, 51 to 100. Whatever the answer, half of those 50 numbers go, and 25 remain."
         },
         {
           "kind": "estimate",
@@ -3277,7 +3508,8 @@
                 "thing": "last"
               }
             ]
-          }
+          },
+          "hint": "Halve 100 until one number is left, and count the halvings."
         },
         {
           "kind": "order",
@@ -3298,7 +3530,8 @@
               "Repeat"
             ],
             "caption": "Each round halves the list"
-          }
+          },
+          "hint": "You have just done it twice: where did you look, and what did you do with the answer?"
         },
         {
           "kind": "read",
@@ -3319,16 +3552,11 @@
           }
         },
         {
-          "kind": "estimate",
+          "kind": "fill",
           "text": "A sorted list holds 1,000,000 names. How many looks do you need, at most, to find any one of them?",
-          "range": [
-            1,
-            500
-          ],
-          "step": 1,
+          "after": "looks",
           "answer": 20,
-          "tolerance": 0,
-          "unit": "looks",
+          "hint": "Ten looks handle about a thousand names. A million is a thousand thousands.",
           "why": "20. Ten halvings shrink about a thousand to one, since 2 multiplied by itself 10 times is 1,024. A million is a thousand thousands, so it takes twenty. Checking one by one could take a million looks.",
           "reveal": {
             "kind": "bars",
@@ -3373,7 +3601,8 @@
             ],
             "highlight": 1,
             "caption": "Looks binary search needs"
-          }
+          },
+          "hint": "How many halvings turn 2,000,000 names back into 1,000,000?"
         },
         {
           "kind": "choice",
@@ -3389,7 +3618,8 @@
             "Repeats do no harm. The search still lands on one of the copies.",
             "Anything that can be put in order will do: names, dates, the words in a dictionary."
           ],
-          "why": "Halving works only if looking at the middle item tells you which half to drop, and that needs order. It is why computers work so hard to keep data sorted or indexed: it turns a million looks into twenty."
+          "why": "Halving works only if looking at the middle item tells you which half to drop, and that needs order. It is why computers work so hard to keep data sorted or indexed: it turns a million looks into twenty.",
+          "hint": "After a look at the middle, how do you know which half to throw away?"
         }
       ]
     },
@@ -3419,18 +3649,10 @@
           "why": "The time is the same; the result is very different. The benefit of spreading study out is called the spacing effect, one of the most repeated findings in memory research. To see why, look at how forgetting behaves."
         },
         {
-          "kind": "estimate",
-          "text": "In the 1880s the psychologist Hermann Ebbinghaus memorised lists of nonsense syllables and tested himself later. After one day with no review, about what percent did he still hold?",
-          "range": [
-            0,
-            100
-          ],
-          "step": 1,
-          "answer": 34,
-          "tolerance": 10,
-          "unit": "%",
-          "why": "About a third, by his own measure. Nonsense syllables are an extreme case, and meaningful material fades more slowly. But the shape holds: the steepest loss comes first.",
-          "reveal": {
+          "kind": "read",
+          "title": "The forgetting curve",
+          "text": "In the 1880s the psychologist Hermann Ebbinghaus memorised lists of nonsense syllables and tested himself later. A day on, with no review, he still held about a third.\nForgetting is steep at first, then levels off. A simple model of that shape: each day you lose the same fraction of what is left. It is a rough sketch, not an exact law, but it explains a lot about how to study.",
+          "visual": {
             "kind": "bars",
             "labels": [
               "20 min",
@@ -3453,17 +3675,36 @@
           }
         },
         {
-          "kind": "read",
-          "title": "The forgetting curve",
-          "text": "Forgetting is steep at first, then levels off.\nA simple model of that shape: each day you lose the same fraction of what is left. How big that fraction is depends on how sturdy the memory is.\nIt is a rough sketch, not an exact law, but it explains a lot about how to study.",
-          "visual": {
+          "kind": "run",
+          "text": "Try the model. A flimsy memory loses 30% of what is left each day. Set the number of days and run it: when is about a quarter left?",
+          "param": {
+            "range": [
+              0,
+              14
+            ],
+            "step": 1,
+            "start": 0
+          },
+          "name": "Days",
+          "value": "100*0.7^a",
+          "label": "Still remembered",
+          "measure": "%",
+          "goal": 25,
+          "tolerance": 2,
+          "hint": "Each day keeps 70% of the day before: 100, 70, 49…",
+          "why": "100 → 70 → 49 → 34 → 24. The first day costs 30 points and the fourth only 10: the steepest loss comes first, and what survives the first days fades slowly.",
+          "reveal": {
             "kind": "curve",
-            "plot": "100*exp(-x/3)",
+            "plot": "100*0.7^x",
             "x": [
               0,
               14
             ],
-            "caption": "A simple model: % remembered, day by day"
+            "mark": {
+              "x": 4,
+              "label": "Day 4: 24%"
+            },
+            "caption": "% remembered, day by day"
           }
         },
         {
@@ -3500,7 +3741,8 @@
               "value": "100*exp(-30/a)"
             }
           ],
-          "why": "A sturdier memory is a flatter curve. Studying longer in one sitting barely moves a. What moves it is recalling the thing again after some forgetting has set in: each successful recall makes the next fall slower."
+          "why": "A sturdier memory is a flatter curve. Studying longer in one sitting barely moves a. What moves it is recalling the thing again after some forgetting has set in: each successful recall makes the next fall slower.",
+          "hint": "A bigger a is a flatter curve."
         },
         {
           "kind": "choice",
@@ -3704,7 +3946,8 @@
                 "thing": "end"
               }
             ]
-          }
+          },
+          "hint": "Think of what recalling it would cost you at each of these moments."
         },
         {
           "kind": "order",
@@ -3734,7 +3977,8 @@
               60
             ],
             "caption": "Days to wait before each review"
-          }
+          },
+          "hint": "Each good review lets the next one wait longer."
         },
         {
           "kind": "choice",
@@ -3750,7 +3994,8 @@
             "Highlighting picks out what matters, but it doesn't make you recall anything.",
             "Copying keeps the answer in front of you the whole time. The memory is never tested."
           ],
-          "why": "Pulling something out of memory strengthens it more than putting it in again. This is called the testing effect. Rereading feels smooth, and that ease misleads: familiar is not the same as remembered."
+          "why": "Pulling something out of memory strengthens it more than putting it in again. This is called the testing effect. Rereading feels smooth, and that ease misleads: familiar is not the same as remembered.",
+          "hint": "Which of these makes you pull the thing out of your own memory?"
         }
       ]
     },
@@ -3796,16 +4041,11 @@
           }
         },
         {
-          "kind": "estimate",
+          "kind": "fill",
           "text": "A firm has spent 9 million on a product. Finishing it costs 1 million more, and the finished product will bring in 3 million. In millions, how much better off is the firm if it finishes than if it stops now?",
-          "range": [
-            -10,
-            10
-          ],
-          "step": 1,
+          "after": "million",
           "answer": 2,
-          "tolerance": 0,
-          "unit": "million",
+          "hint": "What is spent is the same on both paths. Compare only what happens from here.",
           "why": "2 million better off. From here, finishing costs 1 and brings in 3. Counting the 9 gives 3 − 10 = −7, which looks like a reason to stop. But stopping doesn't return the 9: it leaves the firm at −9 instead of −7.",
           "reveal": {
             "kind": "scene",
@@ -4005,6 +4245,27 @@
           }
         },
         {
+          "kind": "run",
+          "text": "Same firm: 9 million spent, 1 million more to finish. Set what the finished product will bring in and run it. Find the figure at which finishing gains exactly nothing.",
+          "param": {
+            "range": [
+              0,
+              5
+            ],
+            "step": 0.5,
+            "start": 3
+          },
+          "name": "Brings in",
+          "unit": "million",
+          "value": "a-1",
+          "label": "Gain from finishing",
+          "measure": "million",
+          "goal": 0,
+          "tolerance": 0.01,
+          "hint": "Finishing gains what the product brings in, less what finishing still costs.",
+          "why": "At 1 million, finishing costs 1 and brings in 1. Above that, finish; below it, stop. The 9 million already spent never enters the sum: change it to 90 and the answer is the same."
+        },
+        {
           "kind": "choice",
           "text": "Change one number. The finished product will bring in only 0.5 million. Finishing still costs 1 million, and 9 million is already spent. What should the firm do?",
           "options": [
@@ -4037,16 +4298,27 @@
             ],
             "highlight": 0,
             "caption": "Where the firm ends up, in millions"
-          }
+          },
+          "hint": "Which of these amounts is still to be decided, and which is gone on both paths?"
         },
         {
-          "kind": "order",
-          "text": "Three projects, with amounts in millions. Rank them from the best to carry on with to the worst.",
-          "items": [
-            "Spent 9, needs 1 more, will bring in 5",
-            "Spent 0, needs 2, will bring in 4",
-            "Spent 20, needs 3 more, will bring in 2"
+          "kind": "match",
+          "text": "Three projects, with amounts in millions. Match each to what carrying on with it is worth from here.",
+          "pairs": [
+            [
+              "Spent 9, needs 1, brings 5",
+              "+4 million"
+            ],
+            [
+              "Spent 0, needs 2, brings 4",
+              "+2 million"
+            ],
+            [
+              "Spent 20, needs 3, brings 2",
+              "−1 million"
+            ]
           ],
+          "hint": "Look only forward: what it brings in, less what it still needs.",
           "why": "Look only forward: 5 − 1 = +4, then 4 − 2 = +2, then 2 − 3 = −1. The project with 20 already in it is the only one not worth another penny.",
           "reveal": {
             "kind": "line",
@@ -4086,7 +4358,8 @@
             "What is spent is the same whichever way you go, so it can't favour either.",
             "Persistence helps while the goal is still worth reaching. When it isn't, finishing only costs more."
           ],
-          "why": "While you carry on, the loss isn't final and you can still hope. Stopping makes it real, and people feel a loss more sharply than an equal gain. Not wanting to look wasteful adds to the pull."
+          "why": "While you carry on, the loss isn't final and you can still hope. Stopping makes it real, and people feel a loss more sharply than an equal gain. Not wanting to look wasteful adds to the pull.",
+          "hint": "The sums are easy. What does stopping feel like?"
         },
         {
           "kind": "choice",
@@ -4102,7 +4375,8 @@
             "That is about how you look, not about whether the next 600 pages are worth your time.",
             "The price is paid either way. It can't tell you whether to keep reading."
           ],
-          "why": "Imagining a fresh start strips out what is already spent and leaves only the future. If the answer is no, stop. Stopping doesn't waste the pages you've read. They are read either way."
+          "why": "Imagining a fresh start strips out what is already spent and leaves only the future. If the answer is no, stop. Stopping doesn't waste the pages you've read. They are read either way.",
+          "hint": "Which question leaves out everything that is already spent?"
         }
       ]
     }

@@ -5,6 +5,7 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import app.spark.data.Courses
 import app.spark.data.Library
 import app.spark.data.Store
 import app.spark.data.Writer
@@ -19,6 +20,7 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         Store.open(this)
         Library.open(this)
+        Courses.open(this)
         Writer.open(this)
         Sounds.open(this)
         // The volume keys set how loud the app's sounds are, whether or not one is playing.

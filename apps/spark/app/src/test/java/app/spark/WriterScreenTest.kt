@@ -117,7 +117,7 @@ class WriterScreenTest {
         Writer.show(Writer.State.Working(Pace.Stage.REELS, since = 20_000, began = 0))
         compose.waitForIdle()
         compose.onNodeWithText("Writing the reels").assertIsDisplayed()
-        compose.onNodeWithText("30%, 01:05").assertIsDisplayed()
+        compose.onNodeWithText("${(Pace.share(Pace.Stage.REELS, 45_000) * 100).toInt()}%, 01:05").assertIsDisplayed()
         val bar = compose.onNode(SemanticsMatcher.keyIsDefined(SemanticsProperties.ProgressBarRangeInfo)).fetchSemanticsNode()
             .config[SemanticsProperties.ProgressBarRangeInfo]
         assertEquals(Pace.share(Pace.Stage.REELS, 45_000).toFloat(), bar.current, 0.01f)
@@ -129,7 +129,7 @@ class WriterScreenTest {
         Writer.show(Writer.State.Working(Pace.Stage.REELS_AGAIN, since = 65_000, began = 0))
         compose.waitForIdle()
         compose.onNodeWithText("Correcting the reels").assertIsDisplayed()
-        compose.onNodeWithText("44%, 01:05").assertIsDisplayed()
+        compose.onNodeWithText("${(Pace.Stage.REELS_AGAIN.from * 100).toInt()}%, 01:05").assertIsDisplayed()
 
         Writer.show(Writer.State.Done(13, 2))
         compose.waitForIdle()

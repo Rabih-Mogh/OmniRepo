@@ -205,8 +205,16 @@ fun ReelDetails(reel: Reel, origin: Library.Origin?, kept: Store.Kept, lesson: L
                 reel.source?.let { Link(stringResource(R.string.about_source_story, it.title), it.url) }
                 (reel.visual as? Visual.Image)?.let { Link(stringResource(R.string.about_source_picture, it.article), Images.page(it.article)) }
                 reel.backdrop?.let { Link(stringResource(R.string.about_source_backdrop, it), Images.page(it)) }
-                // What a model wrote without a source to point at is said to be just that.
-                if (reel.source == null) Text(stringResource(R.string.about_source_none), style = MaterialTheme.typography.bodyMedium, color = faint)
+                // What its facts were checked against, where they were.
+                val checked = origin?.checked == true
+                reel.basis?.let { Link(stringResource(if (checked) R.string.about_source_checked else R.string.about_source_basis, it), Images.page(it)) }
+                reel.doubt?.let { Text(stringResource(R.string.about_doubt, it), style = MaterialTheme.typography.bodyMedium, color = Amber.ink) }
+                // What a model wrote is said to be just that, checked or not.
+                if (checked) {
+                    Text(stringResource(R.string.about_checked), style = MaterialTheme.typography.bodyMedium, color = faint)
+                } else if (reel.source == null) {
+                    Text(stringResource(R.string.about_source_none), style = MaterialTheme.typography.bodyMedium, color = faint)
+                }
             }
         }
 
