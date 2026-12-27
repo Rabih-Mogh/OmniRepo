@@ -44,6 +44,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.safeguard.R
 import app.safeguard.core.Book
 import app.safeguard.core.Change
+import app.safeguard.core.Feed
 import app.safeguard.core.Limit
 import app.safeguard.core.Listed
 import app.safeguard.core.Page
@@ -59,7 +60,7 @@ import java.time.LocalDateTime
  * The pages of the app. The first says how things stand; each kind of rule has its own;
  * Setup is two steps in when it is opened from Locking.
  */
-internal enum class Screen { HOME, WAITING, LIMITS, APPS, SITES, WORDS, SAFE, LOCK, SETUP }
+internal enum class Screen { HOME, WAITING, LIMITS, APPS, SITES, WORDS, FEED, SAFE, LOCK, SETUP }
 
 /** What the phone has switched on for the app. */
 internal data class Setup(val watching: Boolean, val admin: Boolean, val installs: Boolean) {
@@ -104,8 +105,19 @@ fun Home() {
     val show = rememberOwnerCheck(stringResource(R.string.show_prompt)) { shown = true }
     val sight = Sight(hidden = !shown, onShow = show, onHide = { shown = false })
 
+    // Whether [change] is turned away because it is working hours; if so it says from when it can be asked.
+    val held: (Change) -> Boolean = { change ->
+        Store.held(context, change).also {
+            if (it) {
+                val from = Store.workEnds()?.let { ends -> Words.at(context, ends) }.orEmpty()
+                Toast.makeText(context, context.getString(R.string.work_held, from), Toast.LENGTH_LONG).show()
+            }
+        }
+    }
     val ask: (Change) -> Unit = { change ->
-        if (Store.ask(context, change)) {
+        if (held(change)) {
+            // Not taken up at all.
+        } else if (Store.ask(context, change)) {
             val said = if (change is Change.Forever) {
                 context.getString(R.string.forever_queued, Words.warmUp(context))
             } else {
@@ -148,7 +160,10 @@ fun Home() {
         LimitEditor(
             limit = limit,
             fresh = rules.limits.none { it.id == limit.id },
-            wait = if (rules.locked) Words.period(context, rules.waitHours) else null,
+            // Said unless the limit was made or changed a moment ago, when it can still be put back at once.
+            wait = Words.period(context, rules.waitHours).takeIf {
+                book.fresh.none { f -> (f.change as? Change.PutLimit)?.limit?.id == limit.id || f.change == Change.DropLimit(limit.id) }
+            },
             onSave = {
                 ask(Change.PutLimit(it))
                 editing = null
@@ -173,6 +188,7 @@ fun Home() {
         keep = { Store.cancel(context, Change.Drop(list, it)) },
         forever = rules.forever(list),
         warming = book.pending.mapNotNull { p -> (p.change as? Change.Forever)?.takeIf { it.list == list }?.let { it.value to p.left } }.toMap(),
+        refused = { held(Change.Drop(list, it)) },
         bind = { ask(Change.Forever(list, it)) },
         unbind = { Store.cancel(context, Change.Forever(list, it)) },
     )
@@ -189,6 +205,7 @@ fun Home() {
     ) { screen ->
         when (screen) {
             Screen.HOME -> Overview(book, setup, dns, today, open, onLimit = { editing = it }, onLock = { locking = true })
+            Screen.FEED -> FeedPage(book, today[Feed.KEY] ?: 0, ask, back)
             Screen.SAFE -> SafePage(book, dns, ask, back)
             Screen.WAITING -> WaitingPage(book, sight, back)
             Screen.LIMITS -> LimitsPage(limits = rules.limits, today = today, onOpen = { editing = it }, onBack = back)
@@ -243,6 +260,8 @@ internal class Shelf(
     val warming: Map<String, Long> = emptyMap(),
     val bind: (String) -> Unit = {},
     val unbind: (String) -> Unit = {},
+    /** Whether asking for an entry to come off is turned away just now, as it is in working hours; it says so itself. */
+    val refused: (String) -> Boolean = { false },
 )
 
 /** Whether what is blocked is out of sight, and the ways to bring it into sight and put it away again. */
@@ -346,6 +365,24 @@ private fun Overview(
             Tile(Glyph.APPS, rules.apps.size, stringResource(R.string.tile_apps), stringResource(R.string.apps_title), Modifier.weight(1f)) { open(Screen.APPS) }
             Tile(Glyph.GLOBE, rules.sites.size, stringResource(R.string.tile_sites), stringResource(R.string.sites_title), Modifier.weight(1f)) { open(Screen.SITES) }
             Tile(Glyph.WORDS, rules.keywords.size, stringResource(R.string.tile_words), stringResource(R.string.keywords_title), Modifier.weight(1f)) { open(Screen.WORDS) }
+        }
+
+        // Scrolling on through short videos, counted for the day.
+        Panel(onClick = { open(Screen.FEED) }) {
+            Row(
+                Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
+                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                Sign(Glyph.CLOSED, size = 22.dp, tint = colors.onSurfaceVariant)
+                Column(Modifier.weight(1f)) {
+                    Text(stringResource(R.string.feed_title), style = MaterialTheme.typography.titleMedium)
+                    Text(
+                        rules.feedSwipes?.let { stringResource(R.string.feed_used, today[Feed.KEY] ?: 0, it) } ?: stringResource(R.string.feed_off),
+                        style = MaterialTheme.typography.bodyMedium, color = soft(),
+                    )
+                }
+                Sign(Glyph.FORWARD, size = 20.dp, tint = colors.onSurfaceVariant)
+            }
         }
 
         // Safe search rests on a setting of the phone's; when that isn't as it should be, the row says so.

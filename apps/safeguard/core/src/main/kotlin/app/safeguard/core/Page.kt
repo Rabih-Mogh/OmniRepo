@@ -18,6 +18,10 @@ object Page {
             .mapNotNull { hostOf(it.text) }
             .firstOrNull()
 
+    /** What a browser's address bar says, whole; null when the bar isn't showing an address. */
+    fun address(seen: List<Seen>): String? =
+        seen.firstOrNull { s -> (s.editable || s.id?.substringAfterLast('/')?.let { id -> bars.any { it in id } } == true) && hostOf(s.text) != null }?.text
+
     /** The host in an address as a browser shows it, with or without "https://"; null for anything else, a search say. */
     fun hostOf(address: String): String? {
         // Browsers put invisible direction marks around an address.

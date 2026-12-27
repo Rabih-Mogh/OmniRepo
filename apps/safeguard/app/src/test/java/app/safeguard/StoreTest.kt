@@ -15,8 +15,10 @@ import app.safeguard.data.Codec
 import app.safeguard.data.Store
 import org.json.JSONArray
 import org.json.JSONObject
+import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -24,6 +26,7 @@ import org.junit.runner.RunWith
 import org.robolectric.shadows.ShadowSystemClock
 import java.time.DayOfWeek
 import java.time.Duration
+import java.time.LocalDateTime
 
 /** What the app keeps on the phone: the rules, the changes that are waiting, and the day's use. */
 @RunWith(AndroidJUnit4::class)
@@ -31,7 +34,16 @@ class StoreTest {
     private val app: Application get() = ApplicationProvider.getApplicationContext()
 
     @Before
-    fun fresh() = Store.load(app)
+    fun fresh() {
+        // A Saturday morning, outside any working hours.
+        Store.clock = { LocalDateTime.of(2026, 11, 28, 11, 0) }
+        Store.load(app)
+    }
+
+    @After
+    fun after() {
+        Store.clock = LocalDateTime::now
+    }
 
     @Test
     fun `a first run starts unlocked with the three limits`() {
@@ -40,6 +52,51 @@ class StoreTest {
         assertEquals(Presets.limits, rules.limits)
         assertFalse(rules.locked)
         assertEquals(24, rules.waitHours)
+        // And with the usual working hours, in which nothing is loosened.
+        assertEquals(Presets.working, rules.work)
+    }
+
+    @Test
+    fun `a first run gives an hour to set its limits, after which loosening them waits`() {
+        val youtube = Presets.limits.first()
+        assertFalse(Store.ask(app, Change.PutLimit(youtube.copy(minutesPerDay = 45))))
+        assertEquals(45, Store.book.value.rules.limits.first().minutesPerDay)
+        ShadowSystemClock.advanceBy(Duration.ofMinutes(61))
+        Store.tick(app)
+        assertTrue(Store.ask(app, Change.PutLimit(youtube.copy(minutesPerDay = 90))))
+        assertEquals(45, Store.book.value.rules.limits.first().minutesPerDay)
+    }
+
+    @Test
+    fun `in working hours a loosening is turned away, and one whose wait runs out is held until they end`() {
+        Store.ask(app, Change.Add(Listed.SITE, "reddit.com"))
+        ShadowSystemClock.advanceBy(Duration.ofMinutes(6))
+        // Monday at ten.
+        Store.clock = { LocalDateTime.of(2026, 11, 23, 10, 0) }
+        assertTrue(Store.held(app, Change.Drop(Listed.SITE, "reddit.com")))
+        assertEquals(LocalDateTime.of(2026, 11, 23, 17, 0), Store.workEnds())
+        assertFalse(Store.ask(app, Change.Drop(Listed.SITE, "reddit.com")))
+        assertTrue(Store.book.value.pending.isEmpty())
+
+        // That evening it is taken up; a day on, at ten on Tuesday, its wait is over but it is held.
+        Store.clock = { LocalDateTime.of(2026, 11, 23, 20, 0) }
+        assertNull(Store.workEnds())
+        assertTrue(Store.ask(app, Change.Drop(Listed.SITE, "reddit.com")))
+        ShadowSystemClock.advanceBy(Duration.ofHours(24))
+        Store.clock = { LocalDateTime.of(2026, 11, 24, 10, 0) }
+        Store.tick(app)
+        assertEquals(setOf("reddit.com"), Store.book.value.rules.sites)
+        Store.clock = { LocalDateTime.of(2026, 11, 24, 17, 0) }
+        Store.tick(app)
+        assertTrue(Store.book.value.rules.sites.isEmpty())
+    }
+
+    @Test
+    fun `scrolling on through short videos is counted for the day`() {
+        assertEquals(0, Store.counted("feed"))
+        repeat(3) { Store.count(app, "feed") }
+        Store.load(app)
+        assertEquals(3, Store.counted("feed"))
     }
 
     @Test
@@ -63,13 +120,14 @@ class StoreTest {
         assertFalse(Store.ask(app, Change.Add(Listed.KEYWORD, "the")))
         // What was only just added is remembered as such across a restart of the app.
         Store.load(app)
-        assertEquals(2, Store.book.value.fresh.size)
+        // Beside the six that make the three starting limits free to set for their first hour.
+        assertEquals(8, Store.book.value.fresh.size)
         assertFalse(Store.ask(app, Change.Drop(Listed.KEYWORD, "the")))
         assertTrue(Store.book.value.rules.keywords.isEmpty())
 
         ShadowSystemClock.advanceBy(Duration.ofMinutes(6))
         Store.tick(app)
-        assertTrue(Store.book.value.fresh.isEmpty())
+        assertEquals(6, Store.book.value.fresh.size)
         assertTrue(Store.ask(app, Change.Drop(Listed.APP, "TikTok")))
         assertEquals(setOf("TikTok"), Store.book.value.rules.apps)
 
@@ -103,6 +161,9 @@ class StoreTest {
 
         val old = JSONObject(Codec.write(Rules(sites = setOf("reddit.com"))).toString()).apply { remove("forever") }
         assertEquals(Rules(sites = setOf("reddit.com")), Codec.rules(old))
+        // Rules from before there were working hours get the usual ones; rules that say there are none keep none.
+        old.remove("work")
+        assertEquals(Presets.working, Codec.rules(old).work)
     }
 
     @Test
@@ -137,6 +198,8 @@ class StoreTest {
             waitHours = 72,
             locked = true,
             safeSearch = true,
+            feedSwipes = 10,
+            work = Hours(8 * 60, 18 * 60, setOf(DayOfWeek.MONDAY, DayOfWeek.SATURDAY)),
             forever = mapOf(Listed.APP to setOf("TikTok"), Listed.KEYWORD to setOf("قمار")),
         )
         assertEquals(rules, Codec.rules(JSONObject(Codec.write(rules).toString())))
@@ -150,6 +213,10 @@ class StoreTest {
             Change.DropLimit("games"),
             Change.Wait(1),
             Change.Safe(false),
+            Change.Feed(30),
+            Change.Feed(null),
+            Change.Work(Presets.working),
+            Change.Work(null),
             Change.Lock,
             Change.Unlock,
         )

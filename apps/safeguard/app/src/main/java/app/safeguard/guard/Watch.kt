@@ -6,6 +6,7 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
+import android.graphics.Rect
 import android.net.Uri
 import android.os.Handler
 import android.os.Looper
@@ -16,10 +17,12 @@ import android.view.accessibility.AccessibilityNodeInfo
 import android.widget.Toast
 import androidx.core.content.ContextCompat
 import app.safeguard.R
+import app.safeguard.core.Feed
 import app.safeguard.core.Front
 import app.safeguard.core.Judge
 import app.safeguard.core.Page
 import app.safeguard.core.Seen
+import app.safeguard.core.Swipes
 import app.safeguard.core.Verdict
 import app.safeguard.core.Why
 import app.safeguard.data.Store
@@ -72,6 +75,12 @@ class Watch : AccessibilityService() {
     // Where a browser last showed itself to be, for while its address bar is scrolled away.
     private var lastHost: Pair<String, String>? = null
 
+    // Short videos. Tells one swipe from the next; whether an app's player was in front at
+    // the last swipe, and which app's; and the short video a browser last showed.
+    private val swipes = Swipes()
+    private var playing: String? = null
+    private var lastVideo: String? = null
+
     /** The window in front. Replaced in tests, which have no screen. */
     internal var window: () -> AccessibilityNodeInfo? = { rootInActiveWindow }
 
@@ -109,6 +118,7 @@ class Watch : AccessibilityService() {
     override fun onAccessibilityEvent(event: AccessibilityEvent) {
         val app = event.packageName?.toString() ?: return
         when {
+            event.eventType == AccessibilityEvent.TYPE_VIEW_SCROLLED -> scrolled(event, app)
             event.eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED -> look()
             // What a window shows only matters where it is read, and not on every keystroke.
             !apps.read(app) -> Unit
@@ -147,6 +157,8 @@ class Watch : AccessibilityService() {
         val app = root?.packageName?.toString()
         // Nothing to judge, or one of the app's own screens.
         if (root == null || app == null || app == packageName) return count(null)
+        // Another app in front: its short-video player, if it has one, hasn't been seen yet.
+        if (app != playing) playing = null
 
         val browser = apps.browser(app)
         val installer = apps.installer(app)
@@ -155,6 +167,8 @@ class Watch : AccessibilityService() {
         val settings = apps.settings(app) && !updating
         val seen = if (browser || installer || settings) Reading.texts(root) else emptyList()
         val host = if (browser) host(app, seen) else null
+        // In a browser each short video has its own address, so going on to the next shows as a new one.
+        if (browser && onward(Page.address(seen))) return
         val front = Front(app, apps.label(app), browser, installer, settings, seen, host)
 
         when (val verdict = Judge.look(Store.book.value.rules, front, LocalDateTime.now(), names(), Store::usedSeconds)) {
@@ -221,6 +235,82 @@ class Watch : AccessibilityService() {
         leaving = null
         // Long after the last step, it would come out of nowhere.
         if (SystemClock.uptimeMillis() - steppedAt < STALE) cover(why, leave = false)
+    }
+
+    /**
+     * Something was scrolled in [app]. If that was its short-video player going on to the
+     * next video, it is counted, and past the day's limit the player is stepped back out
+     * of. The first scrolling seen in a player that wasn't in front before isn't counted:
+     * it may be the player settling on the video that was opened, and a video opened from
+     * a link is always let through.
+     */
+    private fun scrolled(event: AccessibilityEvent, app: String) {
+        val limit = Store.book.value.rules.feedSwipes ?: return
+        if (Feed.marks(app) == null) return
+        if (!swipes.next(SystemClock.uptimeMillis())) return
+        val root = try {
+            window()
+        } catch (_: Exception) {
+            null
+        }
+        if (root?.packageName?.toString() != app || !Feed.playing(app, Reading.ids(root))) {
+            if (playing == app) playing = null
+            return
+        }
+        if (playing != app) {
+            playing = app
+            return
+        }
+        if (!pager(event, root, app)) return
+        if (!swiped(limit)) playing = null
+    }
+
+    // Whether what scrolled is the player itself, which fills the screen, and not something
+    // smaller on it such as the comments. When Android doesn't say what scrolled, it is taken to be.
+    private fun pager(event: AccessibilityEvent, root: AccessibilityNodeInfo, app: String): Boolean {
+        val source = try {
+            event.source
+        } catch (_: Exception) {
+            null
+        } ?: return true
+        if (Feed.playing(app, listOfNotNull(source.viewIdResourceName, source.parent?.viewIdResourceName))) return true
+        val whole = Rect().also(root::getBoundsInScreen)
+        val part = Rect().also(source::getBoundsInScreen)
+        return whole.height() > 0 && part.height() >= whole.height() * 0.8
+    }
+
+    // A browser on a short video's page: going from one to a different one is a swipe.
+    // Returns whether the page was stepped back out of.
+    private fun onward(address: String?): Boolean {
+        val limit = Store.book.value.rules.feedSwipes
+        // An address bar scrolled out of sight says nothing either way.
+        if (address == null) return false
+        val video = Feed.video(address)
+        val before = lastVideo
+        lastVideo = video
+        if (limit == null || video == null || before == null || video == before) return false
+        if (swiped(limit)) return false
+        // The page stepped back to is the one before, which was let through.
+        lastVideo = null
+        return true
+    }
+
+    /**
+     * One more short video scrolled on to. Within the day's [limit] it is counted and let
+     * through; past it, what is in front is stepped back out of and the reason shown once
+     * that has taken effect. Returns whether it was let through.
+     */
+    private fun swiped(limit: Int): Boolean {
+        if (Store.counted(Feed.KEY) < limit) {
+            Store.count(this, Feed.KEY)
+            return true
+        }
+        steps = 1
+        steppedAt = SystemClock.uptimeMillis()
+        leaving = Why.Feed(limit)
+        performGlobalAction(GLOBAL_ACTION_BACK)
+        later(STEP)
+        return false
     }
 
     private fun cover(why: Why, leave: Boolean) =

@@ -37,6 +37,8 @@ object Words {
     fun left(context: Context, millis: Long): String {
         val minutes = (millis + 59_999) / 60_000
         return when {
+            // Over, and held by the working hours.
+            millis <= 0 -> context.getString(R.string.left_held)
             millis < 60_000 -> context.getString(R.string.left_soon)
             minutes < 60 -> context.getString(R.string.left_m, minutes)
             else -> context.getString(R.string.left_hm, minutes / 60, minutes % 60)
@@ -74,6 +76,14 @@ object Words {
             else -> sorted.joinToString(context.getString(R.string.comma)) { day(context, it) }
         }
     }
+
+    /** Hours of the week, in a line: "Mon–Fri, 9:00 AM to 5:00 PM". */
+    fun span(context: Context, hours: Hours): String =
+        if (hours.from == hours.to) {
+            context.getString(R.string.work_all_day, days(context, hours.days))
+        } else {
+            context.getString(R.string.work_span, days(context, hours.days), time(context, hours.from), time(context, hours.to))
+        }
 
     fun hours(context: Context, hours: Hours?): String = when {
         hours == null || hours.days.isEmpty() -> context.getString(R.string.limit_no_hours)
@@ -126,6 +136,8 @@ object Words {
             context.getString(R.string.change_drop_limit, rules.limits.firstOrNull { it.id == change.id }?.name ?: change.id)
         is Change.PutLimit -> context.getString(R.string.change_put_limit, change.limit.name)
         is Change.Wait -> context.getString(R.string.change_wait, period(context, change.hours))
+        is Change.Feed -> change.swipes?.let { context.getString(R.string.change_feed, it) } ?: context.getString(R.string.change_feed_off)
+        is Change.Work -> change.hours?.let { context.getString(R.string.change_work, span(context, it)) } ?: context.getString(R.string.change_work_off)
         // Switching it on never waits.
         is Change.Safe -> if (change.on) "" else context.getString(R.string.change_safe_off)
         // These never wait.
@@ -148,6 +160,7 @@ object Words {
         is Why.Keyword -> context.getString(R.string.why_keyword, why.word)
         Why.Guarded -> context.getString(R.string.why_guarded)
         Why.SafeSearch -> context.getString(R.string.why_safe)
+        is Why.Feed -> if (why.limit > 0) context.getString(R.string.why_feed, why.limit) else context.getString(R.string.why_feed_none)
     }
 
     /**
@@ -162,12 +175,14 @@ object Words {
             lead to time(context, until.hour * 60 + until.minute)
         }
         is Why.Spent -> context.getString(R.string.opens_again, why.name) to context.getString(R.string.tomorrow)
+        is Why.Feed -> if (why.limit > 0) context.getString(R.string.opens_scrolling) to context.getString(R.string.tomorrow) else null
         else -> null
     }
 
     /** What that screen says under the time, when the time doesn't say it all. */
     fun opensNote(context: Context, why: Why): String? = when (why) {
         is Why.Spent -> context.getString(R.string.why_spent_short, why.minutes)
+        is Why.Feed -> if (why.limit > 0) context.getString(R.string.feed_block_note) else null
         else -> null
     }
 }

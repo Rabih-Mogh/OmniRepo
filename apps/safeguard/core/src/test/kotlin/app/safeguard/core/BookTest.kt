@@ -17,22 +17,66 @@ class BookTest {
     private val locked = Book(Rules(limits = Presets.limits, sites = setOf("reddit.com"), locked = true))
 
     @Test
-    fun `unlocked, a change is immediate unless it takes an entry off a list or shortens the wait`() {
+    fun `unlocked too, whatever tightens is immediate and whatever loosens waits`() {
         val book = Book(Rules(limits = Presets.limits, sites = setOf("reddit.com")))
             .ask(Change.Add(Listed.KEYWORD, "casino"), start)
-            .ask(Change.PutLimit(youtube.copy(minutesPerDay = 90)), start)
-            .ask(Change.DropLimit("facebook"), start)
+            .ask(Change.PutLimit(youtube.copy(minutesPerDay = 10)), start)
             .ask(Change.Wait(48), start)
         assertTrue(book.pending.isEmpty())
         assertEquals(setOf("casino"), book.rules.keywords)
-        assertEquals(90, book.rules.limits.first().minutesPerDay)
-        assertEquals(2, book.rules.limits.size)
+        assertEquals(10, book.rules.limits.first().minutesPerDay)
         assertEquals(48, book.rules.waitHours)
 
-        val asked = book.ask(Change.Drop(Listed.SITE, "reddit.com"), start).ask(Change.Wait(1), start)
-        assertEquals(setOf("reddit.com"), asked.rules.sites)
-        assertEquals(48, asked.rules.waitHours)
-        assertEquals(listOf(48 * hour, 48 * hour), asked.pending.map { it.left })
+        // Long enough after for none of it to be a slip put right.
+        val asked = book.at(later(1.0))
+            .ask(Change.Drop(Listed.SITE, "reddit.com"), later(1.0))
+            .ask(Change.PutLimit(youtube.copy(minutesPerDay = 90)), later(1.0))
+            .ask(Change.DropLimit("facebook"), later(1.0))
+            .ask(Change.Wait(1), later(1.0))
+        assertEquals(book.rules, asked.rules)
+        assertEquals(listOf(48 * hour, 48 * hour, 48 * hour, 48 * hour), asked.pending.map { it.left })
+        val done = asked.at(later(49.0))
+        assertEquals(90, done.rules.limits.first().minutesPerDay)
+        assertEquals(2, done.rules.limits.size)
+        // Unlocked, there is nothing to unlock.
+        assertTrue(book.ask(Change.Unlock, start).pending.isEmpty())
+    }
+
+    @Test
+    fun `a limit made stricter a moment ago goes back at once, and no looser than it was`() {
+        val book = Book(Rules(limits = Presets.limits))
+        val slip = book.ask(Change.PutLimit(youtube.copy(minutesPerDay = 3)), start)
+        val minute = later(1.0 / 60)
+        // Back to the 30 it was, or anything in between, at once.
+        assertEquals(30, slip.at(minute).ask(Change.PutLimit(youtube), minute).rules.limits.first().minutesPerDay)
+        assertEquals(20, slip.at(minute).ask(Change.PutLimit(youtube.copy(minutesPerDay = 20)), minute).rules.limits.first().minutesPerDay)
+        // Looser than it was waits like any loosening.
+        val more = slip.at(minute).ask(Change.PutLimit(youtube.copy(minutesPerDay = 60)), minute)
+        assertEquals(3, more.rules.limits.first().minutesPerDay)
+        assertEquals(1, more.pending.size)
+        // And the moment passes.
+        val late = later(10.0 / 60)
+        assertEquals(1, slip.at(late).ask(Change.PutLimit(youtube), late).pending.size)
+    }
+
+    @Test
+    fun `a limit made a moment ago can be changed and removed freely, and so can the ones a first run starts with, for an hour`() {
+        val games = Limit("games", "Games", apps = setOf("com.example.game"), minutesPerDay = 15)
+        val made = Book().ask(Change.PutLimit(games), start)
+        val minute = later(1.0 / 60)
+        assertEquals(60, made.at(minute).ask(Change.PutLimit(games.copy(minutesPerDay = 60)), minute).rules.limits.single().minutesPerDay)
+        assertTrue(made.at(minute).ask(Change.DropLimit("games"), minute).rules.limits.isEmpty())
+        assertEquals(1, made.at(later(1.0)).ask(Change.DropLimit("games"), later(1.0)).pending.size)
+
+        val first = Book.starting(Rules(limits = Presets.limits), start)
+        val half = later(0.5)
+        val set = first.at(half).ask(Change.PutLimit(youtube.copy(minutesPerDay = 45, hours = null)), half).ask(Change.DropLimit("facebook"), half)
+        assertTrue(set.pending.isEmpty())
+        assertEquals(45, set.rules.limits.first().minutesPerDay)
+        assertEquals(2, set.rules.limits.size)
+        // After the hour they are limits like any other.
+        val after = later(1.5)
+        assertEquals(1, first.at(after).ask(Change.PutLimit(youtube.copy(minutesPerDay = 45)), after).pending.size)
     }
 
     @Test
@@ -166,7 +210,7 @@ class BookTest {
     }
 
     @Test
-    fun `once unlocked, what waited only for the lock goes through, and an entry leaving a list waits on`() {
+    fun `unlocking loosens nothing else, and what was waiting waits on`() {
         val asked = locked
             .ask(Change.Unlock, start)
             .ask(Change.Drop(Listed.SITE, "reddit.com"), later(12.0))
@@ -174,11 +218,12 @@ class BookTest {
         assertEquals(3, asked.pending.size)
         val unlocked = asked.at(later(24.0)).at(later(24.0))
         assertFalse(unlocked.rules.locked)
-        assertEquals(2, unlocked.rules.limits.size)
+        assertEquals(3, unlocked.rules.limits.size)
         assertEquals(setOf("reddit.com"), unlocked.rules.sites)
-        assertEquals(12 * hour, unlocked.pending.single().left)
+        assertEquals(listOf(12 * hour, 12 * hour), unlocked.pending.map { it.left })
         val done = unlocked.at(later(36.0))
         assertTrue(done.rules.sites.isEmpty())
+        assertEquals(2, done.rules.limits.size)
         assertTrue(done.pending.isEmpty())
     }
 
@@ -295,5 +340,79 @@ class BookTest {
         assertTrue(kept.at(later(100.0)).rules.safeSearch)
         // Off already, there is nothing to wait for.
         assertTrue(Book().ask(Change.Safe(false), start).pending.isEmpty())
+    }
+
+    @Test
+    fun `the scroll limit tightens at once and loosens only after the wait, but for a slip`() {
+        val on = Book().ask(Change.Feed(10), start)
+        assertEquals(10, on.rules.feedSwipes)
+        assertTrue(on.pending.isEmpty())
+        // A moment later it can go back to off, which is what it was.
+        assertEquals(null, on.at(later(0.01)).ask(Change.Feed(null), later(0.01)).rules.feedSwipes)
+
+        val settled = on.at(later(1.0))
+        assertEquals(0, settled.ask(Change.Feed(0), later(1.0)).rules.feedSwipes)
+        val more = settled.ask(Change.Feed(30), later(1.0))
+        assertEquals(10, more.rules.feedSwipes)
+        assertEquals(24 * hour, more.pending.single().left)
+        val off = more.ask(Change.Feed(null), later(2.0))
+        assertEquals(Change.Feed(null), off.pending.single().change)
+        assertEquals(null, off.at(later(26.0)).rules.feedSwipes)
+        // Tightening withdraws a loosening that was waiting.
+        assertTrue(more.ask(Change.Feed(5), later(2.0)).pending.isEmpty())
+    }
+
+    // Monday 23 November 2026 at ten in the morning is inside nine to five, Monday to Friday; eight that evening is not.
+    private val atWork = java.time.LocalDateTime.of(2026, 11, 23, 10, 0)
+    private val evening = java.time.LocalDateTime.of(2026, 11, 23, 20, 0)
+    private val working = Book(Rules(limits = Presets.limits, sites = setOf("reddit.com"), feedSwipes = 10, safeSearch = true, locked = true, work = Presets.working))
+
+    @Test
+    fun `during the working hours nothing that loosens is taken up, and whatever tightens still is`() {
+        val loosenings = listOf(
+            Change.Drop(Listed.SITE, "reddit.com"), Change.PutLimit(youtube.copy(minutesPerDay = 90)), Change.DropLimit("youtube"),
+            Change.Feed(null), Change.Safe(false), Change.Wait(1), Change.Unlock, Change.Work(null),
+        )
+        for (change in loosenings) {
+            assertTrue(working.held(change, atWork), "$change is turned away")
+            assertEquals(working, working.ask(change, start, atWork))
+            assertFalse(working.held(change, evening))
+            assertEquals(1, working.ask(change, start, evening).pending.size, "$change is taken up in the evening")
+        }
+        val tightened = working
+            .ask(Change.Add(Listed.KEYWORD, "casino"), start, atWork)
+            .ask(Change.PutLimit(youtube.copy(minutesPerDay = 5)), start, atWork)
+            .ask(Change.Feed(0), start, atWork)
+            .ask(Change.Forever(Listed.SITE, "reddit.com"), start, atWork)
+        assertEquals(setOf("casino"), tightened.rules.keywords)
+        assertEquals(5, tightened.rules.limits.first().minutesPerDay)
+        assertEquals(0, tightened.rules.feedSwipes)
+        assertEquals(Change.Forever(Listed.SITE, "reddit.com"), tightened.pending.single().change)
+        // A slip is still put right, whatever the hour.
+        assertFalse(tightened.held(Change.PutLimit(youtube), atWork))
+        assertEquals(30, tightened.ask(Change.PutLimit(youtube), start, atWork).rules.limits.first().minutesPerDay)
+    }
+
+    @Test
+    fun `a wait that runs out during the working hours is held until they are over`() {
+        val asked = working.ask(Change.Drop(Listed.SITE, "reddit.com"), start, evening)
+        // A day on, the wait is over, but it is ten in the morning of a working day.
+        val held = asked.at(later(24.0), atWork.plusDays(1))
+        assertEquals(setOf("reddit.com"), held.rules.sites)
+        assertTrue(held.pending.single().left <= 0)
+        // That evening it goes through.
+        assertTrue(held.at(later(34.0), evening.plusDays(1)).rules.sites.isEmpty())
+    }
+
+    @Test
+    fun `fewer working hours loosen, more don't`() {
+        val shorter = Hours(10 * 60, 16 * 60, Presets.working.days)
+        val longer = Hours(8 * 60, 18 * 60, java.time.DayOfWeek.values().toSet())
+        assertTrue(Change.Work(shorter).loosens(working.rules))
+        assertTrue(Change.Work(null).loosens(working.rules))
+        assertFalse(Change.Work(longer).loosens(working.rules))
+        assertFalse(Change.Work(Presets.working).loosens(working.rules.copy(work = null)))
+        assertEquals(longer, working.ask(Change.Work(longer), start, atWork).rules.work)
+        assertEquals(24 * hour, working.ask(Change.Work(shorter), start, evening).pending.single().left)
     }
 }

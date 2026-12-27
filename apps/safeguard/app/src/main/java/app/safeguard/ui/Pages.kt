@@ -64,12 +64,14 @@ import app.safeguard.R
 import app.safeguard.core.Book
 import app.safeguard.core.Change
 import app.safeguard.core.Limit
+import app.safeguard.core.Presets
 import app.safeguard.core.SafeSearch
 import app.safeguard.data.Store
 import app.safeguard.guard.Admin
 import app.safeguard.guard.Dns
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import java.time.DayOfWeek
 import java.time.LocalDateTime
 
 /** The time limits: each one's use today as a bar, and its closed hours, opening to be changed. */
@@ -364,7 +366,8 @@ internal fun ListPage(
                                             }
                                         } else {
                                             TextButton(
-                                                onClick = { removing = item },
+                                                // In working hours it is turned away before the page, not after it.
+                                                onClick = { if (!shelf.refused(item)) removing = item },
                                                 modifier = Modifier.semantics { contentDescription = remove },
                                                 colors = ButtonDefaults.textButtonColors(contentColor = colors.onSurfaceVariant),
                                             ) { Text(stringResource(R.string.take_off)) }
@@ -400,6 +403,151 @@ private fun Struck(text: String, struck: Boolean) {
         },
         style = MaterialTheme.typography.bodyLarge, color = color,
     )
+}
+
+/**
+ * Short videos: the switch that limits scrolling on from one to the next, how many times
+ * a day, today's count, and where it is counted. Raising or lifting the limit waits like
+ * any other loosening; a limit set a moment ago can still be put back.
+ */
+@Composable
+internal fun FeedPage(book: Book, used: Long, ask: (Change) -> Unit, onBack: () -> Unit) {
+    val context = LocalContext.current
+    val colors = MaterialTheme.colorScheme
+    val rules = book.rules
+    val limit = rules.feedSwipes
+    val waiting = book.pending.firstOrNull { it.change is Change.Feed }
+
+    PageFrame(stringResource(R.string.feed_title), onBack) {
+        About(stringResource(R.string.feed_about))
+        Panel {
+            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Column(Modifier.weight(1f)) {
+                        Text(stringResource(R.string.feed_switch), style = MaterialTheme.typography.titleMedium)
+                        Text(
+                            stringResource(R.string.feed_switch_about, Words.period(context, rules.waitHours)),
+                            style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant,
+                        )
+                    }
+                    val name = stringResource(R.string.feed_switch)
+                    Switch(
+                        checked = limit != null, onCheckedChange = { ask(Change.Feed(if (it) FEED_START else null)) },
+                        modifier = Modifier.semantics { contentDescription = name },
+                    )
+                }
+                if (limit != null) {
+                    Text(stringResource(R.string.feed_per_day), style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
+                    Stops(
+                        FEED_STOPS, chosen = { it == limit },
+                        short = { context.getString(R.string.number, it) }, long = { context.getString(R.string.feed_stop, it) },
+                    ) { if (it != limit) ask(Change.Feed(it)) }
+                    Bar(if (limit == 0) 1f else used.toFloat() / limit, full = used >= limit)
+                    Text(stringResource(R.string.feed_used, used, limit), style = MaterialTheme.typography.bodyMedium)
+                }
+                waiting?.let {
+                    WaitChip(stringResource(R.string.wait_entry, Words.change(context, it.change, rules), Words.left(context, it.left))) {
+                        TextButton(onClick = { Store.cancel(context, it.change) }, colors = ButtonDefaults.textButtonColors(contentColor = Hue.OnLantern)) {
+                            Text(stringResource(R.string.withdraw))
+                        }
+                    }
+                }
+            }
+        }
+
+        Label(stringResource(R.string.feed_where))
+        Panel {
+            Column {
+                val places = listOf(
+                    Glyph.CHECK to stringResource(R.string.feed_where_apps),
+                    Glyph.CHECK to stringResource(R.string.feed_where_web),
+                    Glyph.CLOSED to stringResource(R.string.feed_where_not),
+                )
+                places.forEachIndexed { index, (glyph, text) ->
+                    if (index > 0) Hairline()
+                    Row(Modifier.padding(horizontal = 16.dp, vertical = 12.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Sign(glyph, size = 20.dp, tint = if (glyph == Glyph.CHECK) colors.primary else colors.onSurfaceVariant)
+                        Text(text, style = MaterialTheme.typography.bodyMedium)
+                    }
+                }
+            }
+        }
+        About(stringResource(R.string.feed_note))
+    }
+}
+
+// The scroll limits on offer, a day, and the one the switch starts with.
+private val FEED_STOPS = listOf(0, 3, 5, 10, 20, 30)
+private const val FEED_START = 10
+
+/**
+ * The working hours, on the Locking page: whether there are any, from when to when and
+ * on which days, and that they hold just now when they do. Fewer of them wait like any
+ * other loosening, and can't be asked for while they hold.
+ */
+@Composable
+private fun WorkPanel(book: Book, ask: (Change) -> Unit) {
+    val context = LocalContext.current
+    val colors = MaterialTheme.colorScheme
+    val work = book.rules.work
+    // The end of the hours being set: true for the start, false for the end.
+    var setting by remember { mutableStateOf<Boolean?>(null) }
+
+    Panel {
+        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Column(Modifier.weight(1f)) {
+                    Text(stringResource(R.string.work_switch), style = MaterialTheme.typography.titleMedium)
+                    Text(
+                        work?.let { Words.span(context, it) } ?: stringResource(R.string.work_none),
+                        style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant,
+                    )
+                }
+                val name = stringResource(R.string.work_switch)
+                Switch(
+                    checked = work != null, onCheckedChange = { ask(Change.Work(if (it) Presets.working else null)) },
+                    modifier = Modifier.semantics { contentDescription = name },
+                )
+            }
+            if (work != null) {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedButton(onClick = { setting = true }) { Text(stringResource(R.string.limit_from, Words.time(context, work.from))) }
+                    OutlinedButton(onClick = { setting = false }) { Text(stringResource(R.string.limit_to, Words.time(context, work.to))) }
+                }
+                Stops(
+                    DayOfWeek.values().toList(), chosen = { it in work.days },
+                    short = { Words.initial(context, it) }, long = { Words.dayName(context, it) },
+                ) { day ->
+                    val days = if (day in work.days) work.days - day else work.days + day
+                    // No days left is no working hours.
+                    ask(Change.Work(if (days.isEmpty()) null else work.copy(days = days)))
+                }
+                Store.workEnds()?.let {
+                    Text(stringResource(R.string.work_now, Words.at(context, it)), style = MaterialTheme.typography.bodyMedium, color = colors.primary)
+                }
+            }
+            Text(stringResource(R.string.work_about), style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant)
+            book.pending.firstOrNull { it.change is Change.Work }?.let {
+                WaitChip(stringResource(R.string.wait_entry, Words.change(context, it.change, book.rules), Words.left(context, it.left))) {
+                    TextButton(onClick = { Store.cancel(context, it.change) }, colors = ButtonDefaults.textButtonColors(contentColor = Hue.OnLantern)) {
+                        Text(stringResource(R.string.withdraw))
+                    }
+                }
+            }
+        }
+    }
+    val hours = work
+    val which = setting
+    if (hours != null && which != null) {
+        TimeDialog(
+            minute = if (which) hours.from else hours.to,
+            onPick = {
+                ask(Change.Work(if (which) hours.copy(from = it) else hours.copy(to = it)))
+                setting = null
+            },
+            onClose = { setting = null },
+        )
+    }
 }
 
 /**
@@ -582,6 +730,9 @@ internal fun LockPage(book: Book, setup: Setup, ask: (Change) -> Unit, onLock: (
                 }
             }
         }
+
+        Label(stringResource(R.string.work_title))
+        WorkPanel(book, ask)
 
         Panel(onClick = onSetup) {
             Row(

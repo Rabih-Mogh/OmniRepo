@@ -32,6 +32,7 @@ import org.robolectric.Robolectric
 import org.robolectric.Shadows.shadowOf
 import java.time.DayOfWeek
 import java.time.Duration
+import java.time.LocalDateTime
 
 /**
  * The watching service on the JVM, shown made-up windows: what it closes, how it closes
@@ -48,6 +49,8 @@ class WatchTest {
 
     @Before
     fun start() {
+        // A Saturday morning, outside any working hours.
+        Store.clock = { LocalDateTime.of(2026, 11, 28, 11, 0) }
         Store.load(app)
         // Chrome is on the phone and opens web links, which is what makes it a browser.
         val link = Intent(Intent.ACTION_VIEW, Uri.parse("https://example.com")).addCategory(Intent.CATEGORY_BROWSABLE)
@@ -300,5 +303,100 @@ class WatchTest {
         Store.ask(app, Change.Lock)
         show("com.android.settings", Seen("Wi-Fi"), Seen("Bluetooth"))
         assertNull(blocked())
+    }
+
+    private val youtube = "com.google.android.youtube"
+    private val shorts = Seen("", "com.google.android.youtube:id/reel_recycler")
+
+    private fun scroll(app: String) {
+        watch.onAccessibilityEvent(AccessibilityEvent.obtain(AccessibilityEvent.TYPE_VIEW_SCROLLED).apply { packageName = app })
+        // Long enough for the next scrolling to be another swipe.
+        later(2)
+    }
+
+    @Test
+    fun `a short video opens, and scrolling on from it is counted and then closed`() {
+        Store.ask(app, Change.Feed(2))
+        show(youtube, shorts)
+        assertNull(blocked())
+        // The first scrolling seen in the player may be it settling on the video that was opened.
+        scroll(youtube)
+        assertEquals(0, Store.counted("feed"))
+        scroll(youtube)
+        scroll(youtube)
+        assertEquals(2, Store.counted("feed"))
+        assertFalse(steppedBack())
+
+        // Past the day's two, a swipe steps back out of the player and says why.
+        scroll(youtube)
+        assertEquals(1, stepsBack())
+        assertEquals(2, Store.counted("feed"))
+        val block = blocked()!!
+        assertEquals(
+            "Today's 2 scrolls through short videos are used up. A video you open from a link still plays; going on from it is closed until tomorrow.",
+            block.getStringExtra("reason"),
+        )
+        assertEquals("Tomorrow", block.getStringExtra("head"))
+        assertFalse(block.getBooleanExtra("leave", true))
+
+        // Opened again, the video plays; the next swipe is closed again.
+        scroll(youtube)
+        assertEquals(1, stepsBack())
+        scroll(youtube)
+        assertEquals(2, stepsBack())
+    }
+
+    @Test
+    fun `a burst of scrolling is one swipe, and scrolling elsewhere in the app is none`() {
+        Store.ask(app, Change.Feed(10))
+        show(youtube, shorts)
+        scroll(youtube)
+        repeat(4) { watch.onAccessibilityEvent(AccessibilityEvent.obtain(AccessibilityEvent.TYPE_VIEW_SCROLLED).apply { packageName = youtube }) }
+        later(2)
+        assertEquals(1, Store.counted("feed"))
+
+        // The home page of the app, and an app with no short videos.
+        show(youtube, Seen("Home", "com.google.android.youtube:id/results"))
+        scroll(youtube)
+        scroll(youtube)
+        show("com.whatsapp")
+        scroll("com.whatsapp")
+        assertEquals(1, Store.counted("feed"))
+    }
+
+    @Test
+    fun `with no limit set, scrolling is nobody's business`() {
+        show(youtube, shorts)
+        repeat(5) { scroll(youtube) }
+        assertEquals(0, Store.counted("feed"))
+        assertFalse(steppedBack())
+    }
+
+    @Test
+    fun `in a browser each short video has its own address, and going on to the next is a swipe`() {
+        Store.ask(app, Change.Feed(1))
+        fun page(address: String) = show("com.android.chrome", Seen(address, "com.android.chrome:id/url_bar", editable = true))
+        // The one that was sent.
+        page("m.youtube.com/shorts/aaa")
+        later(1)
+        assertEquals(0, Store.counted("feed"))
+        // The same one again is still the same one.
+        page("m.youtube.com/shorts/aaa?feature=share")
+        later(1)
+        assertEquals(0, Store.counted("feed"))
+        page("m.youtube.com/shorts/bbb")
+        later(1)
+        assertEquals(1, Store.counted("feed"))
+        assertFalse(steppedBack())
+        // Past the day's one, the next is stepped back out of.
+        page("m.youtube.com/shorts/ccc")
+        assertTrue(steppedBack())
+        later(2)
+        assertTrue(blocked()!!.getStringExtra("reason")!!.startsWith("Today's 1 scrolls"))
+        // An ordinary video is no part of it.
+        page("m.youtube.com/watch?v=abc")
+        page("m.youtube.com/watch?v=def")
+        later(1)
+        assertEquals(1, Store.counted("feed"))
     }
 }

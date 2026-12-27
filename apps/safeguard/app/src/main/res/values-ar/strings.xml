@@ -4,7 +4,7 @@
     <string name="app_name">الحارس</string>
 
     <!-- What Android shows about the app in its own settings -->
-    <string name="watch_about">يرى «الحارس» التطبيق الظاهر أمامك، ويقرأ النص المعروض في المتصفحات ونافذة التثبيت في أندرويد وإعدادات الهاتف، ليغلق ما طلبت منه إغلاقه. لا يُحفظ شيء مما يراه ولا يغادر الهاتف.</string>
+    <string name="watch_about">يرى «الحارس» التطبيق الظاهر أمامك، ويقرأ النص المعروض في المتصفحات ونافذة التثبيت في أندرويد وإعدادات الهاتف، ليغلق ما طلبت منه إغلاقه. لا يُحفظ شيء مما يراه ولا يغادر الهاتف. ويلاحظ كذلك التمرير في مشغّل الفيديوهات القصيرة ليحسبه.</string>
     <string name="admin_about">يمنع إلغاء تثبيت «الحارس» ما دام هذا مفعّلاً. لا يستخدم أي صلاحية أخرى لمشرف الجهاز.</string>
     <string name="admin_warning">يمكن إلغاء تثبيت «الحارس» بعد إيقاف هذا.</string>
 
@@ -48,15 +48,15 @@
     <!-- Locking -->
     <string name="lock_page">القفل</string>
     <string name="lock_off_title">غير مقفل</string>
-    <string name="lock_off_body">حذف تطبيق أو موقع أو كلمة من قائمة محظورة ينتظر مدة الانتظار، وكذلك تقصير هذه المدة. كل تغيير آخر يسري فوراً، ويمكن إيقاف «الحارس» أو إزالته. اقفله حين تصبح الحدود والقوائم كما تريد.</string>
+    <string name="lock_off_body">وهو غير مقفل يمكن إيقاف «الحارس» أو إزالته من إعدادات الهاتف. أما تخفيف أي قاعدة فينتظر مدة الانتظار في كل حال. اقفله لتغلق هذا المنفذ أيضاً.</string>
     <string name="lock">قفل</string>
     <string name="lock_confirm_title">قفل «الحارس»؟</string>
-    <string name="lock_confirm_body">بعد القفل، حذف أي شيء من القوائم أو تخفيف حدّ أو فتح القفل أو إيقاف «الحارس» أو إزالته يستغرق %1$s من وقت طلبك.</string>
+    <string name="lock_confirm_body">بعد القفل لا يمكن إيقاف «الحارس» أو إزالته من إعدادات الهاتف، وفتح القفل يستغرق %1$s من وقت طلبك.</string>
     <string name="lock_on_title">مقفل</string>
-    <string name="lock_on_body">الإضافة إلى القوائم تسري فوراً. أما حذف شيء منها أو تخفيف حدّ أو فتح القفل فيستغرق %1$s من وقت طلبك.</string>
+    <string name="lock_on_body">لا يمكن إيقاف «الحارس» أو إزالته من إعدادات الهاتف. الإضافة إلى القوائم تسري فوراً. أما حذف شيء منها أو تخفيف حدّ أو فتح القفل فيستغرق %1$s من وقت طلبك.</string>
     <string name="unlock_ask">طلب فتح القفل</string>
     <string name="wait_title">مدة الانتظار</string>
-    <string name="wait_about">المدة التي يستغرقها حذف تطبيق أو موقع أو كلمة من قائمة محظورة، سواء كان «الحارس» مقفلاً أم لا، والمدة التي ينتظرها أي تخفيف آخر وهو مقفل. المدة الأطول تبدأ فوراً، والأقصر تنتظر انقضاء مدتك الحالية.</string>
+    <string name="wait_about">المدة التي يستغرقها حذف تطبيق أو موقع أو كلمة من قائمة محظورة، أو تخفيف حدّ، أو فتح القفل. المدة الأطول تبدأ فوراً، والأقصر تنتظر انقضاء مدتك الحالية.</string>
     <string name="cancel">إلغاء</string>
     <plurals name="hours">
         <item quantity="zero">%1$d ساعة</item>
@@ -117,7 +117,7 @@
     <string name="limit_closed">ساعات الإغلاق</string>
     <string name="limit_from">من %1$s</string>
     <string name="limit_to">إلى %1$s</string>
-    <string name="limit_locked_note">«الحارس» مقفل: حفظ أي شيء أخفّ من الحالي يستغرق %1$s.</string>
+    <string name="limit_locked_note">حفظ أي شيء أخفّ من الحالي يستغرق %1$s.</string>
     <string name="save">حفظ</string>
     <string name="remove_item">إزالة %1$s</string>
     <string name="done">تم</string>
@@ -205,7 +205,7 @@
     <string name="state_locked_title">يراقب وهو مقفل</string>
     <string name="state_locked_body">أي تخفيف يستغرق %1$s</string>
     <string name="state_open_title">يراقب وهو غير مقفل</string>
-    <string name="state_open_body">يمكن تخفيف الحدود فوراً</string>
+    <string name="state_open_body">ما زال يمكن إيقافه من إعدادات الهاتف</string>
     <string name="setup_finish">أكمل الإعداد، %1$d من %2$d</string>
     <string name="setup_progress">%1$d من %2$d مشغَّلة</string>
     <string name="setup_on">مشغَّل</string>
@@ -294,4 +294,37 @@
     <string name="safe_notes">المرشِّح هو «Family Filter» من CleanBrowsing. يحظر كذلك المواقع الإباحية، ويرى أسماء المواقع التي يطلبها هذا الهاتف. وفي شبكة Wi-Fi تحجبه يبقى الهاتف بلا إنترنت إلى أن تغيّر الشبكة.</string>
     <string name="change_safe_off">إيقاف البحث الآمن</string>
     <string name="why_safe">البحث الآمن مشغَّل و«الحارس» مقفل، فإعداد «DNS الخاص» في الهاتف مغلق. لتغييره افتح «الحارس» وأوقف البحث الآمن، وهذا يستغرق مدة الانتظار.</string>
+
+    <!-- Short videos, working hours, and loosening that always waits -->
+    <string name="feed_title">الفيديوهات القصيرة</string>
+    <string name="feed_off">التمرير غير محدود</string>
+    <string name="feed_used">التمرير اليوم: %1$d من %2$d</string>
+    <string name="feed_about">الفيديو القصير الذي تفتحه، من رابط أرسله إليك أحد مثلاً، يُعرض كالمعتاد. أما الانتقال منه إلى الذي يليه فهو ما يُحسب، بعدد محدد في اليوم في كل التطبيقات. وبعد ذلك يُغلق المشغّل عند أي تمرير.</string>
+    <string name="feed_switch">تحديد التمرير</string>
+    <string name="feed_switch_about">رفع الحدّ أو إلغاؤه يستغرق %1$s</string>
+    <string name="feed_per_day">عدد المرات في اليوم</string>
+    <string name="feed_stop">%1$d في اليوم</string>
+    <string name="feed_where">أين يُحسب</string>
+    <string name="feed_where_apps">YouTube Shorts و Instagram Reels في تطبيقيهما</string>
+    <string name="feed_where_web">Shorts و Reels ومقاطع Facebook وفيديوهات TikTok في المتصفح</string>
+    <string name="feed_where_not">لا يشمل تطبيقَي Facebook و TikTok. ضع لهما حدّ وقت أو احظرهما.</string>
+    <string name="feed_note">التطبيقات تغيّر أسماء أجزاء مشغّلاتها في تحديثاتها. إذا توقف حساب التمرير بعد تحديث، فـ«الحارس» يحتاج إلى تحديث كذلك.</string>
+    <string name="change_feed_off">إلغاء حدّ تمرير الفيديوهات القصيرة</string>
+    <string name="change_feed">رفع حدّ التمرير إلى %1$d في اليوم</string>
+    <string name="why_feed">انتهت مرات تمرير الفيديوهات القصيرة لهذا اليوم وعددها %1$d. الفيديو الذي تفتحه من رابط يُعرض، أما الانتقال منه إلى غيره فمغلق حتى الغد.</string>
+    <string name="why_feed_none">تمرير الفيديوهات القصيرة مغلق. الفيديو الذي تفتحه من رابط يُعرض.</string>
+    <string name="opens_scrolling">يُفتح تمرير الفيديوهات القصيرة مجدداً</string>
+    <string name="feed_block_note">الفيديو الذي تفتحه من رابط يُعرض.</string>
+    <string name="work_title">ساعات العمل</string>
+    <string name="work_switch">لا تخفيف في ساعات العمل</string>
+    <string name="work_none">بلا ساعات عمل</string>
+    <string name="work_span">%1$s، من %2$s إلى %3$s</string>
+    <string name="work_all_day">%1$s، طوال اليوم</string>
+    <string name="work_about">خلالها لا يمكن تخفيف أي قاعدة ولا حتى طلب ذلك، والانتظار الذي ينتهي فيها يُؤجَّل إلى نهايتها. تقصيرها ينتظر كأي تخفيف آخر.</string>
+    <string name="work_now">الآن ساعات عمل، حتى %1$s.</string>
+    <string name="work_held">ليس في ساعات العمل. يمكن تخفيف القواعد مجدداً من %1$s.</string>
+    <string name="change_work_off">إلغاء ساعات العمل</string>
+    <string name="change_work">تغيير ساعات العمل إلى %1$s</string>
+    <string name="left_held">انتهاء ساعات العمل</string>
+    <string name="wait_entry">%1$s، بعد %2$s</string>
 </resources>

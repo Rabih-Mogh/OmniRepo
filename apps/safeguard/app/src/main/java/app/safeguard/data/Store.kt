@@ -15,6 +15,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import org.json.JSONArray
 import org.json.JSONObject
 import java.time.LocalDate
+import java.time.LocalDateTime
 import kotlin.math.abs
 
 /**
@@ -35,6 +36,9 @@ object Store {
 
     private var prefs: SharedPreferences? = null
 
+    /** The time of day, which the working hours go by. Replaced in tests. */
+    internal var clock: () -> LocalDateTime = LocalDateTime::now
+
     // The moment last looked at, and the running time at which the waits were last written down.
     private var last: Stamp? = null
     private var written = 0L
@@ -47,11 +51,16 @@ object Store {
     internal fun load(context: Context) {
         val p = context.applicationContext.getSharedPreferences("safeguard", Context.MODE_PRIVATE)
         prefs = p
-        // A first run starts with the three limits most people come for.
-        val rules = p.getString("rules", null)?.let { Codec.rules(JSONObject(it)) } ?: Rules(limits = Presets.limits)
-        val pending = p.getString("pending", null)?.let { Codec.pending(JSONArray(it)) }.orEmpty()
-        val fresh = p.getString("fresh", null)?.let { Codec.pending(JSONArray(it)) }.orEmpty()
-        _book.value = Book(rules, pending, fresh)
+        val kept = p.getString("rules", null)?.let { Codec.rules(JSONObject(it)) }
+        _book.value = if (kept == null) {
+            // A first run starts with the three limits most people come for and the usual working
+            // hours, and gives an hour in which those limits can be set as one wants them.
+            Book.starting(Rules(limits = Presets.limits, work = Presets.working), now(context))
+        } else {
+            val pending = p.getString("pending", null)?.let { Codec.pending(JSONArray(it)) }.orEmpty()
+            val fresh = p.getString("fresh", null)?.let { Codec.pending(JSONArray(it)) }.orEmpty()
+            Book(kept, pending, fresh)
+        }
         _used.value = p.getString("used", null)?.let { text ->
             val json = JSONObject(text)
             val millis = json.getJSONObject("millis")
@@ -67,12 +76,25 @@ object Store {
      */
     fun ask(context: Context, change: Change): Boolean {
         open(context)
-        val before = _book.value.at(now(context))
-        val after = before.ask(change, now(context))
+        val before = _book.value.at(now(context), clock())
+        val after = before.ask(change, now(context), clock())
         _book.value = after
         write()
         return after.pending.any { it.change == change } && before.pending.none { it.change == change }
     }
+
+    /**
+     * Whether [change] would be turned away just now for loosening something during the
+     * working hours.
+     */
+    fun held(context: Context, change: Change): Boolean {
+        open(context)
+        // As things stand this moment: what could be put back a moment ago may no longer be.
+        return _book.value.at(now(context), clock()).held(change, clock())
+    }
+
+    /** When the working hours that hold just now end; null when none do. */
+    fun workEnds(): LocalDateTime? = clock().let { now -> _book.value.rules.work?.takeIf { it.holds(now) }?.until(now) }
 
     /** Withdraws a waiting [change]. */
     fun cancel(context: Context, change: Change) {
@@ -87,7 +109,7 @@ object Store {
         val before = _book.value
         if (before.pending.isEmpty() && before.fresh.isEmpty()) return
         val now = now(context)
-        val after = before.at(now)
+        val after = before.at(now, clock())
         _book.value = after
         // The clock was set by hand if it moved differently from the phone's running time.
         val jumped = last?.let { it.boot == now.boot && abs((now.wall - it.wall) - (now.elapsed - it.elapsed)) > 5_000 } ?: false
@@ -99,6 +121,12 @@ object Store {
     }
 
     fun usedSeconds(limit: String): Long = (today().millis[limit] ?: 0) / 1000
+
+    /** How many times today something kept under [name] was counted: scrolling on through short videos, say. */
+    fun counted(name: String): Long = today().millis[name] ?: 0
+
+    /** Counts one more of what is kept under [name] for today. It shares the day's record with the limits' time. */
+    fun count(context: Context, name: String) = spend(context, name, 1)
 
     /** Adds [millis] of use to [limit]'s day. */
     fun spend(context: Context, limit: String, millis: Long) {

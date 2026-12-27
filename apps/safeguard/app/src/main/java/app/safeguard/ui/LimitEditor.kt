@@ -264,7 +264,7 @@ internal fun AppPicker(
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun TimeDialog(minute: Int, onPick: (Int) -> Unit, onClose: () -> Unit) {
+internal fun TimeDialog(minute: Int, onPick: (Int) -> Unit, onClose: () -> Unit) {
     val state = rememberTimePickerState(minute / 60, minute % 60, DateFormat.is24HourFormat(LocalContext.current))
     AlertDialog(
         onDismissRequest = onClose,

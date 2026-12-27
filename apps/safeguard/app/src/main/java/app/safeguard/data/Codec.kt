@@ -5,6 +5,7 @@ import app.safeguard.core.Hours
 import app.safeguard.core.Limit
 import app.safeguard.core.Listed
 import app.safeguard.core.Pending
+import app.safeguard.core.Presets
 import app.safeguard.core.Rules
 import app.safeguard.core.Stamp
 import org.json.JSONArray
@@ -22,6 +23,9 @@ internal object Codec {
         .put("wait", rules.waitHours)
         .put("locked", rules.locked)
         .put("safe", rules.safeSearch)
+        .putOpt("feed", rules.feedSwipes)
+        // Written even when there are none, to tell that from rules written before there were any.
+        .put("work", rules.work?.let(::write) ?: JSONObject.NULL)
         .put("forever", JSONObject().also { kept -> for ((list, values) in rules.forever) kept.put(list.name, JSONArray(values)) })
 
     fun rules(json: JSONObject): Rules = Rules(
@@ -33,6 +37,9 @@ internal object Codec {
         locked = json.getBoolean("locked"),
         // Neither is there in what an older version wrote.
         safeSearch = json.optBoolean("safe", false),
+        feedSwipes = if (json.has("feed")) json.getInt("feed") else null,
+        // Rules kept by a version that had no working hours get the ones a new install starts with.
+        work = if (json.has("work")) json.optJSONObject("work")?.let(::hours) else Presets.working,
         forever = json.optJSONObject("forever")?.let { kept ->
             kept.keys().asSequence().associate { Listed.valueOf(it) to kept.getJSONArray(it).strings() }.filterValues { it.isNotEmpty() }
         }.orEmpty(),
@@ -44,10 +51,15 @@ internal object Codec {
         .put("apps", JSONArray(limit.apps))
         .put("sites", JSONArray(limit.sites))
         .putOpt("minutes", limit.minutesPerDay)
-        .putOpt(
-            "hours",
-            limit.hours?.let { JSONObject().put("from", it.from).put("to", it.to).put("days", JSONArray(it.days.map(DayOfWeek::getValue))) },
-        )
+        .putOpt("hours", limit.hours?.let(::write))
+
+    private fun write(hours: Hours): JSONObject =
+        JSONObject().put("from", hours.from).put("to", hours.to).put("days", JSONArray(hours.days.map(DayOfWeek::getValue)))
+
+    private fun hours(json: JSONObject): Hours {
+        val days = json.getJSONArray("days")
+        return Hours(json.getInt("from"), json.getInt("to"), (0 until days.length()).map { DayOfWeek.of(days.getInt(it)) }.toSet())
+    }
 
     private fun limit(json: JSONObject): Limit = Limit(
         id = json.getString("id"),
@@ -55,10 +67,7 @@ internal object Codec {
         apps = json.getJSONArray("apps").strings(),
         sites = json.getJSONArray("sites").strings(),
         minutesPerDay = if (json.has("minutes")) json.getInt("minutes") else null,
-        hours = json.optJSONObject("hours")?.let { h ->
-            val days = h.getJSONArray("days")
-            Hours(h.getInt("from"), h.getInt("to"), (0 until days.length()).map { DayOfWeek.of(days.getInt(it)) }.toSet())
-        },
+        hours = json.optJSONObject("hours")?.let(::hours),
     )
 
     fun write(pending: List<Pending>): JSONArray = JSONArray(
@@ -84,6 +93,8 @@ internal object Codec {
         is Change.DropLimit -> JSONObject().put("do", "unlimit").put("id", change.id)
         is Change.Wait -> JSONObject().put("do", "wait").put("hours", change.hours)
         is Change.Safe -> JSONObject().put("do", "safe").put("on", change.on)
+        is Change.Feed -> JSONObject().put("do", "feed").putOpt("swipes", change.swipes)
+        is Change.Work -> JSONObject().put("do", "work").putOpt("hours", change.hours?.let(::write))
         Change.Lock -> JSONObject().put("do", "lock")
         Change.Unlock -> JSONObject().put("do", "unlock")
     }
@@ -96,6 +107,8 @@ internal object Codec {
         "unlimit" -> Change.DropLimit(json.getString("id"))
         "wait" -> Change.Wait(json.getInt("hours"))
         "safe" -> Change.Safe(json.getBoolean("on"))
+        "feed" -> Change.Feed(if (json.has("swipes")) json.getInt("swipes") else null)
+        "work" -> Change.Work(json.optJSONObject("hours")?.let(::hours))
         "lock" -> Change.Lock
         "unlock" -> Change.Unlock
         else -> error("unknown change $what")

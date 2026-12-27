@@ -44,6 +44,7 @@ import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import org.robolectric.shadows.ShadowSystemClock
+import org.robolectric.shadows.ShadowToast
 import java.time.Duration
 import java.time.LocalDateTime
 
@@ -67,10 +68,13 @@ class ScreensTest {
     @After
     fun tearDown() {
         Dns.probe = null
+        Store.clock = LocalDateTime::now
     }
 
     @Before
     fun setUp() {
+        // A Saturday morning, outside any working hours.
+        Store.clock = { LocalDateTime.of(2026, 11, 28, 11, 0) }
         Store.load(context)
         Store.ask(context, Change.Add(Listed.APP, "TikTok"))
         Store.ask(context, Change.Add(Listed.SITE, "reddit.com"))
@@ -442,6 +446,90 @@ class ScreensTest {
             page("البحث الآمن", "ar-safe", back = "رجوع") {
                 compose.onNodeWithText("غير مضبوط. لا شيء يفرض أن يكون البحث آمناً.").assertIsDisplayed()
                 compose.onNodeWithText("فتح إعدادات الشبكة").assertIsDisplayed()
+            }
+        }
+    }
+
+    @Test
+    @Config(qualifiers = "en-rUS-w411dp-h1200dp-420dpi")
+    fun scrollingThroughShortVideosHasALimit() {
+        open<MainActivity>("en-main-feed") {
+            compose.onNodeWithText("Short videos").assertIsDisplayed()
+            compose.onNodeWithText("Scrolling isn't limited").assertIsDisplayed()
+            page("Short videos", "en-feed") {
+                compose.onNodeWithContentDescription("Limit scrolling").performClick()
+                compose.waitForIdle()
+                assertTrue(Store.book.value.rules.feedSwipes == 10)
+                compose.onNodeWithText("Scrolled on today: 0 of 10").assertIsDisplayed()
+                compose.onNodeWithText("YouTube Shorts and Instagram Reels, in their apps").assertIsDisplayed()
+                // Fewer is at once.
+                compose.onNodeWithContentDescription("3 a day").performClick()
+                compose.waitForIdle()
+                assertTrue(Store.book.value.rules.feedSwipes == 3)
+                // More, once the moment for putting a slip right has passed, waits.
+                ShadowSystemClock.advanceBy(Duration.ofMinutes(6))
+                Store.tick(context)
+                compose.onNodeWithContentDescription("30 a day").performClick()
+                compose.waitForIdle()
+                assertTrue(Store.book.value.rules.feedSwipes == 3)
+                compose.onNodeWithText("Raise the scroll limit to 30 a day, in 24 h 0 min").assertIsDisplayed()
+                compose.onNodeWithText("Withdraw").assertIsDisplayed()
+            }
+            compose.onNodeWithText("Scrolled on today: 0 of 3").assertIsDisplayed()
+            compose.onNodeWithText("1 change waiting").assertIsDisplayed()
+        }
+    }
+
+    @Test
+    @Config(qualifiers = "en-rUS-w411dp-h1300dp-420dpi")
+    fun nothingLoosensInWorkingHours() {
+        open<MainActivity>("en-main-work") {
+            page("Locking", "en-lock-work") {
+                compose.onNodeWithText("Working hours").assertIsDisplayed()
+                compose.onNodeWithText("Nothing loosens in working hours").assertIsDisplayed()
+                compose.onNodeWithText("Mon–Fri, 9:00 AM to 5:00 PM", substring = true).assertIsDisplayed()
+                compose.onNodeWithText("It is working hours now", substring = true).assertDoesNotExist()
+            }
+            // Monday at ten: asking for an entry to come off is turned away before its page.
+            Store.clock = { LocalDateTime.of(2026, 11, 23, 10, 0) }
+            page("Blocked words", "en-words-work") {
+                compose.onNodeWithText("Show").performClick()
+                compose.waitForIdle()
+                compose.onNodeWithContentDescription("Remove casino").performClick()
+                compose.waitForIdle()
+                compose.onNodeWithText("Stop blocking “casino”?").assertDoesNotExist()
+                // The test's Monday isn't today, so the day is named with the time.
+                val said = ShadowToast.getTextOfLatestToast()
+                assertTrue(said, said.startsWith("Not during working hours. Rules can be loosened again from") && "5:00" in said)
+                assertTrue(Store.book.value.pending.isEmpty())
+                // Adding is as ever.
+                compose.onAllNodes(hasSetTextAction()).onFirst().performTextInput("poker")
+                compose.onNodeWithText("Add").performClick()
+                compose.waitForIdle()
+                assertTrue("poker" in Store.book.value.rules.keywords)
+            }
+            page("Locking", "en-lock-working") {
+                compose.onNodeWithText("It is working hours now, until", substring = true).assertIsDisplayed()
+                // Dropping the working hours is a loosening too.
+                compose.onNodeWithContentDescription("Nothing loosens in working hours").performClick()
+                compose.waitForIdle()
+                assertTrue(Store.book.value.rules.work != null)
+                assertTrue(Store.book.value.pending.isEmpty())
+            }
+        }
+    }
+
+    @Test
+    @Config(qualifiers = "ar-rLB-w411dp-h1200dp-420dpi")
+    fun shortVideosInArabic() {
+        Store.ask(context, Change.Feed(10))
+        open<MainActivity>("ar-main-feed") {
+            compose.onNodeWithText("التمرير اليوم: ٠ من ١٠").assertIsDisplayed()
+            page("الفيديوهات القصيرة", "ar-feed", back = "رجوع") {
+                compose.onNodeWithText("تحديد التمرير").assertIsDisplayed()
+            }
+            page("القفل", "ar-lock-work", back = "رجوع") {
+                compose.onNodeWithText("ساعات العمل").assertIsDisplayed()
             }
         }
     }

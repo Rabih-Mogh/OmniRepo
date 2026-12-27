@@ -54,12 +54,21 @@ resists being switched off, loosened or uninstalled.
   the three steps that set it, says on its first page when it isn't set, and, while
   locked, keeps the box that holds the name shut. Switching safe search off waits out
   the waiting period like taking any other block off.
-- **Locking**: unlocked, every other change is immediate. Locked:
-  - adding a block or making a limit stricter is still immediate;
-  - loosening a limit, removing one or unlocking also waits out the waiting period.
-    Changes that are waiting are listed on the **Waiting** page, reached from the first
-    page, with the time left, and can be withdrawn;
-  - the settings pages that could switch Safeguard off, stop it or uninstall it are closed.
+- **Short videos**: a limit on scrolling, not on watching. A short video you open, from a
+  link someone sent you say, plays as usual. Going on from it to the next one is counted,
+  so many times a day (none, 3, 5, 10, 20 or 30) across YouTube Shorts and Instagram Reels
+  in their apps and Shorts, Reels, Facebook reels and TikTok videos in a browser. Past
+  the day's count a swipe steps back out of the player and says why.
+- **Every loosening waits**, locked or not: raising or removing a limit, taking a block
+  off, raising the scroll limit, switching safe search off, shortening the waiting period
+  or the working hours. Only a slip is put right at once: for five minutes a limit goes
+  back to no looser than it was, and a new install has an hour to set its three limits.
+- **Working hours** (Monday to Friday, nine to five to start with): during them nothing
+  can be loosened or even asked to be, and a wait that runs out is held until they end.
+- **Locking** adds that Safeguard itself can't be got rid of: the settings pages that
+  could switch it off, stop it or uninstall it are closed, and unlocking waits out the
+  waiting period. Changes that are waiting are listed on the **Waiting** page, reached
+  from the first page, with the time left, and can be withdrawn.
 - **The screen over what was closed** is deep green in light and dark alike, with the
   app's shield, whose tick draws itself once as the screen appears. When what was closed
   opens again by itself it says when, largest: a time for closed hours, "Tomorrow" when
@@ -122,6 +131,14 @@ button that opens the right settings page, and the others open when tapped.
   Locking closes those pages; the wait on its own doesn't.
 - **Closed hours and the daily allowance do go by the phone's clock.** Setting the time or
   the time zone by hand gets round them. This is not closed off yet.
+- **Short videos are told by what each app calls its player.** YouTube and Instagram
+  rename those parts in updates, and then scrolling stops being counted until Safeguard
+  is updated; neither has been tried on a phone yet. Facebook's and TikTok's own apps
+  aren't covered, because there a single video can't be told from the feed: give them a
+  time limit or block them. The first swipe after a player opens isn't counted, in case
+  it is the player settling, so each opening allows one.
+- **Unlocked, Safeguard can still be removed**, which lifts everything at once. The waits
+  and the working hours govern its rules; only locking keeps the app itself in place.
 - **Safe search is the phone's setting, watched.** Unlocked, Private DNS can be changed
   in the phone's settings and Safeguard only says so. A VPN app goes round the filter.
   The filter is run by a third party, which sees the names of the websites the phone

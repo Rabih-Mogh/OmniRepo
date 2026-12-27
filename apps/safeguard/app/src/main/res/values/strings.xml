@@ -4,7 +4,7 @@
     <string name="app_name">Safeguard</string>
 
     <!-- What Android shows about the app in its own settings -->
-    <string name="watch_about">Safeguard sees which app is in front, and reads the text on screen in browsers, Android\'s install prompt and the phone\'s settings, to close what you asked it to close. Nothing it sees is kept or leaves the phone.</string>
+    <string name="watch_about">Safeguard sees which app is in front, and reads the text on screen in browsers, Android\'s install prompt and the phone\'s settings, to close what you asked it to close. Nothing it sees is kept or leaves the phone. It also notices when a short-video player is scrolled on, to count it.</string>
     <string name="admin_about">Keeps Safeguard from being uninstalled while this is on. It uses no other device admin power.</string>
     <string name="admin_warning">Safeguard can be uninstalled once this is off.</string>
 
@@ -44,15 +44,15 @@
     <!-- Locking -->
     <string name="lock_page">Locking</string>
     <string name="lock_off_title">Unlocked</string>
-    <string name="lock_off_body">Taking an app, a website or a word off a blocked list waits out the waiting period, and so does shortening that period. Every other change takes effect at once, and Safeguard can be switched off or removed. Lock it when the limits and lists are as you want them.</string>
+    <string name="lock_off_body">Unlocked, Safeguard can still be switched off or removed in the phone\'s settings. Loosening a rule waits out the waiting period all the same. Lock it to close that way out too.</string>
     <string name="lock">Lock</string>
     <string name="lock_confirm_title">Lock Safeguard?</string>
-    <string name="lock_confirm_body">From then on, taking anything off the lists, loosening a limit, unlocking, switching Safeguard off or removing it takes %1$s from when you ask.</string>
+    <string name="lock_confirm_body">From then on Safeguard can\'t be switched off or removed in the phone\'s settings, and unlocking takes %1$s from when you ask.</string>
     <string name="lock_on_title">Locked</string>
-    <string name="lock_on_body">Adding to the lists is immediate. Taking anything off, loosening a limit or unlocking takes %1$s from when you ask.</string>
+    <string name="lock_on_body">Safeguard can\'t be switched off or removed in the phone\'s settings. Adding to the lists is immediate. Taking anything off, loosening a limit or unlocking takes %1$s from when you ask.</string>
     <string name="unlock_ask">Ask to unlock</string>
     <string name="wait_title">Waiting period</string>
-    <string name="wait_about">How long it takes to take an app, a website or a word off a blocked list, locked or not, and, while Safeguard is locked, to loosen anything else. A longer period starts at once; a shorter one waits out the period you have now.</string>
+    <string name="wait_about">How long it takes to take an app, a website or a word off a blocked list, to loosen a limit or to unlock. A longer period starts at once; a shorter one waits out the period you have now.</string>
     <string name="cancel">Cancel</string>
     <plurals name="hours">
         <item quantity="one">%1$d hour</item>
@@ -105,7 +105,7 @@
     <string name="limit_closed">Closed hours</string>
     <string name="limit_from">From %1$s</string>
     <string name="limit_to">To %1$s</string>
-    <string name="limit_locked_note">Safeguard is locked: saving anything looser than now takes %1$s.</string>
+    <string name="limit_locked_note">Saving anything looser than now takes %1$s.</string>
     <string name="save">Save</string>
     <string name="remove_item">Remove %1$s</string>
     <string name="done">Done</string>
@@ -193,7 +193,7 @@
     <string name="state_locked_title">Watching and locked</string>
     <string name="state_locked_body">Loosening anything takes %1$s</string>
     <string name="state_open_title">Watching, not locked</string>
-    <string name="state_open_body">Limits can be loosened at once</string>
+    <string name="state_open_body">It can still be switched off in the phone\'s settings</string>
     <string name="setup_finish">Finish setup, %1$d of %2$d</string>
     <string name="setup_progress">%1$d of %2$d switched on</string>
     <string name="setup_on">On</string>
@@ -278,4 +278,37 @@
     <string name="safe_notes">The filter is CleanBrowsing\'s Family Filter. It also blocks adult websites, and it sees the names of the websites this phone looks up. On a Wi-Fi network that blocks it the phone has no internet until you change network.</string>
     <string name="change_safe_off">Switch safe search off</string>
     <string name="why_safe">Safe search is on and Safeguard is locked, so the phone\'s Private DNS setting is kept shut. To change it, open Safeguard and switch safe search off, which takes the waiting period.</string>
+
+    <!-- Short videos, working hours, and loosening that always waits -->
+    <string name="feed_title">Short videos</string>
+    <string name="feed_off">Scrolling isn\'t limited</string>
+    <string name="feed_used">Scrolled on today: %1$d of %2$d</string>
+    <string name="feed_about">A short video you open, from a link someone sent you say, plays as usual. Going on from it to the next one is what is counted, so many times a day across every app. After that a swipe closes the player.</string>
+    <string name="feed_switch">Limit scrolling</string>
+    <string name="feed_switch_about">Raising or lifting the limit takes %1$s</string>
+    <string name="feed_per_day">Times a day</string>
+    <string name="feed_stop">%1$d a day</string>
+    <string name="feed_where">Where it counts</string>
+    <string name="feed_where_apps">YouTube Shorts and Instagram Reels, in their apps</string>
+    <string name="feed_where_web">Shorts, Reels, Facebook reels and TikTok videos, in a browser</string>
+    <string name="feed_where_not">Not Facebook\'s or TikTok\'s own apps. Give those a time limit, or block them.</string>
+    <string name="feed_note">Apps rename the parts of their players in updates. If scrolling stops being counted after one, Safeguard needs an update too.</string>
+    <string name="change_feed_off">Lift the limit on scrolling short videos</string>
+    <string name="change_feed">Raise the scroll limit to %1$d a day</string>
+    <string name="why_feed">Today\'s %1$d scrolls through short videos are used up. A video you open from a link still plays; going on from it is closed until tomorrow.</string>
+    <string name="why_feed_none">Scrolling through short videos is closed. A video you open from a link still plays.</string>
+    <string name="opens_scrolling">Scrolling short videos opens again</string>
+    <string name="feed_block_note">A video you open from a link still plays.</string>
+    <string name="work_title">Working hours</string>
+    <string name="work_switch">Nothing loosens in working hours</string>
+    <string name="work_none">No working hours</string>
+    <string name="work_span">%1$s, %2$s to %3$s</string>
+    <string name="work_all_day">%1$s, all day</string>
+    <string name="work_about">During them no rule can be loosened, or even asked to be, and a wait that runs out is held until they end. Shortening them waits like any other loosening.</string>
+    <string name="work_now">It is working hours now, until %1$s.</string>
+    <string name="work_held">Not during working hours. Rules can be loosened again from %1$s.</string>
+    <string name="change_work_off">Drop the working hours</string>
+    <string name="change_work">Change the working hours to %1$s</string>
+    <string name="left_held">a moment, once working hours end</string>
+    <string name="wait_entry">%1$s, in %2$s</string>
 </resources>

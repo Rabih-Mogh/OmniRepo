@@ -30,6 +30,9 @@ sealed interface Why {
 
     /** The phone's Private DNS setting, which safe search rests on, is kept shut. */
     data object SafeSearch : Why
+
+    /** The day's [limit] of scrolling on through short videos is used up. */
+    data class Feed(val limit: Int) : Why
 }
 
 sealed interface Verdict {

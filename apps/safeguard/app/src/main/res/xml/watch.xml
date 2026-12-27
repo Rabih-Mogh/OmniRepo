@@ -1,9 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- What the watching service asks Android for: when the window in front changes or its
-     content does, and to read that window's text. View names are how an address bar is told
-     from the page under it. -->
+     content does, when something in it is scrolled (which is how going on from one short
+     video to the next is counted), and to read that window's text. View names are how an
+     address bar is told from the page under it, and a short-video player from the rest of its app. -->
 <accessibility-service xmlns:android="http://schemas.android.com/apk/res/android"
-    android:accessibilityEventTypes="typeWindowStateChanged|typeWindowContentChanged"
+    android:accessibilityEventTypes="typeWindowStateChanged|typeWindowContentChanged|typeViewScrolled"
     android:accessibilityFeedbackType="feedbackGeneric"
     android:accessibilityFlags="flagReportViewIds"
     android:canRetrieveWindowContent="true"

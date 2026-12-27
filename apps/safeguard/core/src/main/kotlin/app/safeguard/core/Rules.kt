@@ -78,6 +78,16 @@ data class Rules(
      * DNS setting (see [SafeSearch]); the app checks the setting and, while [locked], guards it.
      */
     val safeSearch: Boolean = false,
+    /**
+     * How many times a day short videos may be scrolled on from one to the next (see
+     * [Feed]); null for as often as one likes. Opening one is never counted.
+     */
+    val feedSwipes: Int? = null,
+    /**
+     * The working hours. During them nothing is loosened: a change that would isn't taken
+     * up, and one whose wait runs out is held until they are over. Null for none.
+     */
+    val work: Hours? = null,
 ) {
     /** The entries of one of the blocked lists that are there for good. */
     fun forever(list: Listed): Set<String> = forever[list].orEmpty()
@@ -108,7 +118,9 @@ object SafeSearch {
 
 /** What a new install starts with. */
 object Presets {
-    private val workingHours = Hours(9 * 60, 17 * 60, EnumSet.range(DayOfWeek.MONDAY, DayOfWeek.FRIDAY))
+    /** Monday to Friday, nine to five: the working hours a new install starts with, and its limits' closed hours. */
+    val working = Hours(9 * 60, 17 * 60, EnumSet.range(DayOfWeek.MONDAY, DayOfWeek.FRIDAY))
+    private val workingHours = working
 
     val limits = listOf(
         Limit("youtube", "YouTube", setOf("com.google.android.youtube"), setOf("youtube.com", "youtu.be"), 30, workingHours),

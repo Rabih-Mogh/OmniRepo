@@ -86,4 +86,18 @@ internal object Reading {
         }
         return out
     }
+
+    /** The names the app gives the parts of the window under [root], up to [most] places looked at. */
+    fun ids(root: AccessibilityNodeInfo, most: Int = 400): List<String> {
+        val out = ArrayList<String>()
+        val queue = ArrayDeque<AccessibilityNodeInfo>()
+        queue += root
+        var looked = 0
+        while (queue.isNotEmpty() && looked++ < most) {
+            val node = queue.removeFirst()
+            node.viewIdResourceName?.let(out::add)
+            for (i in 0 until node.childCount) node.getChild(i)?.let(queue::add)
+        }
+        return out
+    }
 }
