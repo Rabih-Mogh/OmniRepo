@@ -164,7 +164,7 @@ private fun NowCard(state: PrayerNow, now: ZonedDateTime, strip: DayStrip?, onOp
             Text(
                 stringResource(if (current != null && ends != null) state.endKind(current).timeLeft else R.string.left_until_start),
                 style = MaterialTheme.typography.bodyLarge,
-                color = hero.content.copy(alpha = 0.86f),
+                color = hero.content.copy(alpha = HERO_QUIET),
             )
         }
         if (strip != null) {
@@ -181,7 +181,7 @@ private fun NowCard(state: PrayerNow, now: ZonedDateTime, strip: DayStrip?, onOp
                     ""
                 },
                 style = MaterialTheme.typography.bodyMedium,
-                color = hero.content.copy(alpha = 0.86f),
+                color = hero.content.copy(alpha = HERO_QUIET),
                 modifier = Modifier.weight(1f),
             )
             Row(

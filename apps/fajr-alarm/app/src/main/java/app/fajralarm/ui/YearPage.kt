@@ -73,6 +73,10 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.drawText
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
@@ -811,10 +815,14 @@ private fun DayCard(date: LocalDate, isToday: Boolean, row: YearDay?, nextFajr: 
                         Modifier.weight(1f).semantics(mergeDescendants = true) {},
                         horizontalAlignment = Alignment.CenterHorizontally,
                     ) {
-                        Icon(
-                            painterResource(prayer.icon),
-                            contentDescription = stringResource(prayer.label),
-                            modifier = Modifier.size(18.dp),
+                        // The name is under the icon, so nothing is said by a picture alone.
+                        Icon(painterResource(prayer.icon), contentDescription = null, modifier = Modifier.size(18.dp))
+                        Text(
+                            stringResource(prayer.label),
+                            style = MaterialTheme.typography.labelMedium,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.padding(top = 2.dp),
                         )
                         Text(stripClock(context, starts[i]), style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(top = 3.dp))
                         Text(
@@ -826,20 +834,39 @@ private fun DayCard(date: LocalDate, isToday: Boolean, row: YearDay?, nextFajr: 
                     }
                 }
             }
+            // What the two lines of figures are. In a line of its own, not as names before the two
+            // lines, which would take the width the five columns need for a night of eleven hours.
+            Text(
+                stringResource(R.string.year_legend),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
             Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                 Text(
-                    stringResource(R.string.year_daylight, length(context, row.sunset - row.sunrise)),
+                    figure(R.string.year_daylight, length(context, row.sunset - row.sunrise)),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 Text(
-                    stringResource(R.string.year_fast, length(context, row.maghrib - row.fajr)),
+                    figure(R.string.year_fast, length(context, row.maghrib - row.fajr)),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
         }
+    }
+}
+
+/** A sentence with a length of time in it, the length standing out from the words around it. */
+@Composable
+private fun figure(sentence: Int, value: String): AnnotatedString {
+    val text = stringResource(sentence, value)
+    val at = text.indexOf(value)
+    val strong = SpanStyle(color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.Medium)
+    return buildAnnotatedString {
+        append(text)
+        if (at >= 0) addStyle(strong, at, at + value.length)
     }
 }
 

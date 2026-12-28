@@ -108,6 +108,7 @@ class LanguageTest {
             assertTrue("the page's name starts from the right", startsFromTheRight("منبّه الفجر"))
             compose.onNodeWithText("المنبّه القادم").assertIsDisplayed()
             compose.onNodeWithText("قبل الفجر بـ", substring = true).assertIsDisplayed()
+            compose.onNodeWithText("كل يوم", substring = true).assertIsDisplayed()
             compose.onNodeWithText("وأُوقف بحلّ المسألة الحسابية", substring = true).assertIsDisplayed()
             compose.onNodeWithText("جرّب المنبّه الآن").assertIsDisplayed()
             compose.onNodeWithText("القمر").assertDoesNotExist()
@@ -163,19 +164,24 @@ class LanguageTest {
             compose.onNodeWithText("Hide").assertIsDisplayed()
         }
         open<MainActivity>("en-fajr") {
-            // The alarm for Fajr: its settings are folded up to a line each and open when tapped.
+            // The alarm for Fajr: its settings are folded up to a row each, in one card, and open when tapped.
             goTo("Alarm")
             compose.onNodeWithText("Fajr alarm").assertIsDisplayed()
             assertTrue("the page's name starts from the left", !startsFromTheRight("Fajr alarm"))
             compose.onNodeWithText("Next alarm").assertIsDisplayed()
-            compose.onNodeWithText("15 min before Fajr").assertIsDisplayed()
+            // The card says how long it is until the alarm rings, and the Alarm row on which days it does.
+            compose.onNodeWithText(" · in ", substring = true).assertIsDisplayed()
+            compose.onNodeWithText("15 min before Fajr · Every day").assertIsDisplayed()
             compose.onNodeWithText("and turned off by solving the sum at", substring = true).assertIsDisplayed()
+            assertTrue("the last alarm is under the settings", top("Last alarm") > top("To turn the alarm off"))
             compose.onNodeWithText("Solve a sum").assertIsDisplayed()
             compose.onNodeWithText("Test the alarm now").assertIsDisplayed()
             compose.onNodeWithText("Qiyam (last third)").assertDoesNotExist()
             compose.onNode(hasText("Alarm") and !tab("Alarm")).performClick()
             compose.waitForIdle()
             compose.onNodeWithText("Ring relative to").assertIsDisplayed()
+            // Open, the row has its settings in place of the line that said what was set.
+            compose.onNodeWithText("15 min before Fajr · Every day").assertDoesNotExist()
         }
         open<MainActivity>("en-settings") {
             // Settings: a list that says what is set in each group.
@@ -260,7 +266,12 @@ class LanguageTest {
         }
         open<MainActivity>("en-about") {
             goTo("Settings", "About these times")
-            compose.onNodeWithText("A pink one is a voluntary prayer", substring = true).assertIsDisplayed()
+            // A key: each icon beside what it means, in three groups.
+            listOf("The icon beside a time", "Notification, with sound", "The small marks under a name", "The times").forEach {
+                compose.onNodeWithText(it).performScrollTo().assertIsDisplayed()
+            }
+            compose.onNodeWithText("A pink icon is a voluntary prayer; a quieter one is not a prayer.").performScrollTo().assertIsDisplayed()
+            compose.onNodeWithText("10 minutes before Fajr. Not a prayer").assertExists()
         }
         open<MainActivity>("en-widgets") {
             goTo("Settings", "Widgets")
@@ -323,6 +334,19 @@ class LanguageTest {
             goTo("Alarm")
             compose.onNodeWithText("Next alarm").assertIsDisplayed()
         }
+        open<MainActivity>("en-alert-sheet-dark") {
+            compose.onNodeWithContentDescription("Notify at Dhuhr").performScrollTo().performClick()
+            compose.waitForIdle()
+            listOf("When it starts", "With full-screen notice", "Vibration").forEach {
+                compose.onNodeWithText(it).performClick()
+                compose.waitForIdle()
+            }
+            compose.onNodeWithText("ON SCREEN").assertIsDisplayed()
+        }
+        open<MainActivity>("en-about-dark") {
+            goTo("Settings", "About these times")
+            compose.onNodeWithText("The icon beside a time").assertIsDisplayed()
+        }
     }
 
     @Test
@@ -332,6 +356,51 @@ class LanguageTest {
         open<MainActivity>("en-main-phone") {
             compose.onNodeWithContentDescription("The day from midnight to midnight, with the time now marked on it").assertIsDisplayed()
             compose.onNode(tab("Settings")).assertIsDisplayed()
+        }
+        // The sheet behind a bell, the Alarm page and the year's day card where there is least room.
+        open<MainActivity>("en-alert-sheet-phone") {
+            compose.onNodeWithContentDescription("Notify at Asr").performScrollTo().performClick()
+            compose.waitForIdle()
+            listOf("15 minutes before it ends", "Notification only", "Sound").forEach {
+                compose.onNodeWithText(it).performClick()
+                compose.waitForIdle()
+            }
+            compose.onNodeWithText("Turn Asr's notice off").assertIsDisplayed()
+            compose.onNodeWithText("Done").assertIsDisplayed()
+        }
+        open<MainActivity>("en-fajr-phone") {
+            goTo("Alarm")
+            compose.onNodeWithText("Sound & wake-up").assertIsDisplayed()
+        }
+        open<MainActivity>("en-year-phone") {
+            compose.onNodeWithText("Year").performClick()
+            compose.waitForIdle()
+            compose.onNodeWithText("Under each prayer: when it starts, then how long it lasts").performScrollTo().assertIsDisplayed()
+        }
+    }
+
+    @Test
+    @Config(qualifiers = "ar-rLB-w411dp-h891dp-420dpi")
+    fun theSheetBehindABellAndTheKeyInArabic() {
+        open<MainActivity>("ar-alert-sheet") {
+            compose.onNodeWithContentDescription("إشعار عند الظهر").performScrollTo().performClick()
+            compose.waitForIdle()
+            listOf("متى", "عند دخول الوقت", "على الشاشة", "الصوت", "تم").forEach {
+                compose.onNodeWithText(it).assertIsDisplayed()
+            }
+            listOf("عند دخول الوقت", "مع تنبيه بملء الشاشة", "اهتزاز").forEach {
+                compose.onNodeWithText(it).performClick()
+                compose.waitForIdle()
+            }
+            assertTrue(
+                "the sheet runs from the right",
+                compose.onNodeWithText("إشعار فقط").fetchSemanticsNode().boundsInRoot.left >
+                    compose.onNodeWithText("مع تنبيه بملء الشاشة").fetchSemanticsNode().boundsInRoot.left,
+            )
+        }
+        open<MainActivity>("ar-about") {
+            goTo("الإعدادات", "عن هذه الأوقات")
+            compose.onNodeWithText("الأيقونة بجانب الوقت").assertIsDisplayed()
         }
     }
 
@@ -430,6 +499,7 @@ class LanguageTest {
             compose.onNodeWithText(LocalDate.now().year.toString()).assertIsDisplayed()
             compose.onNodeWithText("Today, ", substring = true).assertIsDisplayed()
             compose.onNodeWithText("Daylight", substring = true).assertIsDisplayed()
+            compose.onNodeWithText("Under each prayer: when it starts, then how long it lasts").assertIsDisplayed()
             compose.onNodeWithText("Fajr to Maghrib", substring = true).assertIsDisplayed()
             compose.onNodeWithContentDescription(chart).assertIsDisplayed()
         }

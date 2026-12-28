@@ -25,6 +25,9 @@ import app.fajralarm.core.WidgetTheme
 import app.fajralarm.data.StopReason
 import java.time.DayOfWeek
 import java.time.Duration
+import java.time.format.TextStyle
+import java.time.temporal.WeekFields
+import java.util.Locale
 import java.time.ZonedDateTime
 import java.util.Date
 
@@ -296,6 +299,11 @@ val AlertSound.label: Int
         AlertSound.SILENT -> R.string.alert_sound_silent
     }
 
+/** The same in a word, where three of them stand side by side. */
+@get:StringRes
+val AlertSound.shortLabel: Int
+    get() = if (this == AlertSound.VIBRATE) R.string.alert_sound_vibrate_short else label
+
 @get:StringRes
 val WidgetTheme.label: Int
     get() = when (this) {
@@ -386,6 +394,18 @@ fun AlarmSettings.describeOffset(context: Context): String {
         offsetMinutes < 0 ->
             context.resources.getQuantityString(R.plurals.offset_before, -offsetMinutes, -offsetMinutes, name)
         else -> context.resources.getQuantityString(R.plurals.offset_after, offsetMinutes, offsetMinutes, name)
+    }
+}
+
+/** The days the alarm rings on, in a few words: "Every day", "No days", or their short names in the week's own order. */
+fun AlarmSettings.describeDays(context: Context): String = when {
+    days.size == 7 -> context.getString(R.string.days_every)
+    days.isEmpty() -> context.getString(R.string.days_none)
+    else -> {
+        val locale = Locale.getDefault()
+        val first = WeekFields.of(locale).firstDayOfWeek
+        (0L until 7L).map { first.plus(it) }.filter { it in days }
+            .joinToString(context.getString(R.string.list_separator)) { it.getDisplayName(TextStyle.SHORT, locale) }
     }
 }
 

@@ -48,6 +48,7 @@
     <string name="summary_turn_on">شغّله لتستيقظ لصلاة الفجر.</string>
     <string name="today">اليوم</string>
     <string name="tomorrow">غداً</string>
+    <string name="alarm_in">بعد %1$s</string>
     <string name="prayer_times_today">مواقيت اليوم</string>
     <string name="prayer_times_tomorrow">مواقيت الغد</string>
     <string name="prayer_times_date">مواقيت يوم %1$s</string>
@@ -80,6 +81,8 @@
     <string name="offset_earliest">قبله بساعتين</string>
     <string name="offset_latest">بعده بساعة</string>
     <string name="days">الأيام</string>
+    <string name="days_every">كل يوم</string>
+    <string name="days_none">بلا أيام</string>
 
     <!-- Main screen: Location -->
     <string name="section_location">الموقع</string>
@@ -320,9 +323,18 @@
     <string name="duration_hours_minutes">%1$d س %2$d د</string>
     <string name="duration_minutes">%1$d د</string>
     <string name="alert_at">إشعار عند %1$s</string>
-    <string name="alerts_hint">اضغط على الأيقونة بجانب الوقت لتختار ما يفعله الهاتف بشأنه. متى: عند دخوله، أو قبل دخوله بمدة محددة (ساعة)، أو قبل انتهائه بمدة محددة (ساعة رملية)، أو أيٌّ من ذلك معاً. كيف: إشعار، أو إشعار مع تنبيه بملء الشاشة، مع صوت أو اهتزاز أو بصمت. الجرس فوق القائمة، «كل الأوقات»، يضبط الأوقات كلها دفعة واحدة. التنبيه بملء الشاشة أسود وعليه الوقت، ويظهر فوق شاشة القفل أيضاً؛ وعلى هاتف قيد الاستعمال يظهر الإشعار وحده. إشعار دخول الوقت يبقى حتى تمسحه، أو للمدة المحددة تحت القائمة؛ والتذكير يزول بعد مرور اللحظة التي يعدّ إليها. لا شيء من هذا هو المنبّه: دخول الفجر له المنبّه، ولأيقونته التذكيران فقط.</string>
     <!-- What the phone does at a time, chosen from the icon beside it -->
     <string name="alert_none">لا شيء</string>
+    <string name="alert_group_when">متى</string>
+    <string name="alert_group_when_hint">واحد أو أكثر</string>
+    <string name="alert_group_screen">على الشاشة</string>
+    <string name="alert_group_sound">الصوت</string>
+    <string name="alert_with_full_screen">مع تنبيه بملء الشاشة</string>
+    <string name="alert_sound_vibrate_short">اهتزاز</string>
+    <string name="alert_turn_off">إيقاف تنبيه %1$s</string>
+    <string name="alert_turn_off_reminders">إيقاف تذكيرات %1$s</string>
+    <string name="alert_turn_off_all">إيقاف كل التنبيهات</string>
+    <string name="alert_fajr_note">عند دخول الفجر يرنّ المنبّه، ويُضبط من صفحة المنبّه.</string>
     <!-- When a time's notification comes; the last two take a length of time, "10 minutes" -->
     <string name="alert_when_start">عند دخول الوقت</string>
     <string name="alert_when_before">قبل دخول الوقت بـ %1$s</string>
@@ -366,11 +378,9 @@
         <item quantity="many">%d ثانية</item>
         <item quantity="other">%d ثانية</item>
     </plurals>
-    <string name="optional_times_hint">يبدأ الضحى بعد الشروق بـ 15 دقيقة. يُحسب منتصف الليل والثلث الأخير من غروب الشمس إلى الفجر التالي.</string>
     <!-- The icon before each prayer in the list: what kind of prayer it is, read out by a screen reader -->
     <string name="mark_obligatory">فريضة</string>
     <string name="mark_nafl">نافلة</string>
-    <string name="nafl_hint">لكل وقت أيقونته. الأيقونة الوردية صلاة تطوّع (نافلة): الضحى، حتى ما قبل الظهر بـ 10 دقائق، وقيام الليل، من الثلث الأخير من الليل حتى الفجر. الإمساك والشروق ومنتصف الليل ليست صلوات، وأيقوناتها أهدأ لوناً.</string>
     <!-- Under a prayer's start in the list: when its time runs out. %1$s a clock time -->
     <string name="until_time">حتى %1$s</string>
     <string name="until_time_preferred">وقت الاختيار حتى %1$s</string>
@@ -487,10 +497,33 @@
     <string name="strip_as_mark">علامة</string>
     <string name="notif_reminders">التذكيرات</string>
     <string name="notif_arrival">عند دخول الوقت</string>
+    <string name="notif_arrival_note">إشعار دخول الوقت يبقى حتى تمسحه، أو للمدة المحددة هنا؛ والتذكير يزول بعد مرور اللحظة التي يعدّ إليها. التنبيه بملء الشاشة أسود وعليه الوقت، ويظهر فوق شاشة القفل أيضاً؛ وعلى هاتف قيد الاستعمال يظهر الإشعار وحده.</string>
     <string name="notif_lock_screen">شاشة القفل</string>
     <string name="notif_bells_note">الأوقات التي تُنبَّه إليها تُحدَّد في صفحة اليوم، من الأيقونة بجانب كل وقت.</string>
     <string name="settings_reminders_summary">%1$s قبل دخول الوقت، و%2$s قبل انتهاء وقت الصلاة</string>
     <string name="about_times_summary">معاني الأيقونات والأوقات الاختيارية</string>
+    <string name="about_group_icon">الأيقونة بجانب الوقت</string>
+    <string name="about_icon_nothing_note">لا يفعل الهاتف شيئاً عند هذا الوقت</string>
+    <string name="about_icon_sound">إشعار مع صوت</string>
+    <string name="about_icon_vibrate">إشعار مع اهتزاز فقط</string>
+    <string name="about_icon_silent">إشعار صامت</string>
+    <string name="about_icon_silent_note">يظهر فقط</string>
+    <string name="about_icon_alarm_note">عند الفجر والمنبّه مفعّل. الضغط عليها يضبط تذكيرَي الفجر فقط</string>
+    <string name="about_icon_hint">اضغط على الأيقونة لتختار. والتي فوق القائمة، «كل الأوقات»، تضبط الأوقات كلها دفعة واحدة.</string>
+    <string name="about_group_marks">العلامات الصغيرة تحت الاسم</string>
+    <string name="about_mark_screen">تنبيه بملء الشاشة</string>
+    <string name="about_mark_screen_note">أسود وعليه الوقت، ويظهر فوق شاشة القفل أيضاً</string>
+    <string name="about_mark_before">تذكير قبل دخول الوقت</string>
+    <string name="about_mark_ending">تذكير قبل انتهاء الوقت</string>
+    <string name="about_mark_mission_note">عند الفجر: ما يوقف المنبّه</string>
+    <string name="about_group_times">الأوقات</string>
+    <string name="about_time_obligatory">صلاة فريضة</string>
+    <string name="about_time_imsak">قبل الفجر بـ %1$s. ليس صلاة</string>
+    <string name="about_time_shuruq">شروق الشمس. ليس صلاة</string>
+    <string name="about_time_duha">نافلة. من بعد الشروق بـ 15 دقيقة حتى ما قبل الظهر بـ 10 دقائق</string>
+    <string name="about_time_midnight">منتصف المدة من غروب الشمس إلى الفجر التالي. ليس صلاة</string>
+    <string name="about_time_qiyam">نافلة. قيام الليل، من الثلث الأخير من الليل حتى الفجر؛ ويُحسب الليل من غروب الشمس إلى الفجر التالي</string>
+    <string name="about_times_hint">الأيقونة الوردية صلاة تطوّع، والأهدأ لوناً ليست صلاة.</string>
     <string name="widget_preview">هكذا تبدو الأداة بهذه الإعدادات، بأربع خانات في اثنتين</string>
     <string name="widget_colours">الألوان</string>
     <string name="widget_add">الإضافة إلى الشاشة الرئيسية</string>
@@ -509,6 +542,7 @@
     <string name="year_today">اليوم، %1$s</string>
     <string name="year_daylight">النهار %1$s</string>
     <string name="year_fast">من الفجر إلى المغرب %1$s</string>
+    <string name="year_legend">تحت كل صلاة: وقت دخولها، ثم مدّتها</string>
     <string name="year_hint">انقر يوماً، أو اضغط مطوّلاً واسحب، لترى أوقاته.</string>
 
     <!-- The Qibla page -->

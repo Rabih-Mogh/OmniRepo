@@ -40,6 +40,7 @@
     <string name="summary_turn_on">Turn it on to wake for Fajr.</string>
     <string name="today">Today</string>
     <string name="tomorrow">Tomorrow</string>
+    <string name="alarm_in">in %1$s</string>
     <string name="prayer_times_today">Prayer times for today</string>
     <string name="prayer_times_tomorrow">Prayer times for tomorrow</string>
     <string name="prayer_times_date">Prayer times for %1$s</string>
@@ -74,6 +75,8 @@
     <string name="offset_earliest">2 h before</string>
     <string name="offset_latest">1 h after</string>
     <string name="days">Days</string>
+    <string name="days_every">Every day</string>
+    <string name="days_none">No days</string>
 
     <!-- Main screen: Location -->
     <string name="section_location">Location</string>
@@ -306,9 +309,18 @@
     <string name="duration_hours_minutes">%1$d h %2$d min</string>
     <string name="duration_minutes">%1$d min</string>
     <string name="alert_at">Notify at %1$s</string>
-    <string name="alerts_hint">Tap the icon beside a time to choose what the phone does about it. When: as it starts, a set time before it starts (a clock), a set time before it ends (an hourglass), or any of these together. How: a notification, or a notification with a full-screen notice, with a sound, a vibration or silently. The bell above the list, All times, sets every time at once. The full-screen notice is black with the clock time, over the lock screen too; on a phone in use only the notification shows, as a banner. A notification that a time has arrived stays until you clear it, or for the time set under the list; a reminder goes when the moment it counts down to has passed. None of this is the alarm: Fajr\'s start has the alarm, and its icon has the two reminders only.</string>
     <!-- What the phone does at a time, chosen from the icon beside it -->
     <string name="alert_none">Nothing</string>
+    <string name="alert_group_when">When</string>
+    <string name="alert_group_when_hint">one or more</string>
+    <string name="alert_group_screen">On screen</string>
+    <string name="alert_group_sound">Sound</string>
+    <string name="alert_with_full_screen">With full-screen notice</string>
+    <string name="alert_sound_vibrate_short">Vibration</string>
+    <string name="alert_turn_off">Turn %1$s\'s notice off</string>
+    <string name="alert_turn_off_reminders">Turn %1$s\'s reminders off</string>
+    <string name="alert_turn_off_all">Turn every notice off</string>
+    <string name="alert_fajr_note">When Fajr starts, the alarm rings: that is set on the Alarm page.</string>
     <!-- When a time's notification comes; the last two take a length of time, "10 minutes" -->
     <string name="alert_when_start">When it starts</string>
     <string name="alert_when_before">%1$s before it starts</string>
@@ -344,11 +356,9 @@
         <item quantity="one">%d second</item>
         <item quantity="other">%d seconds</item>
     </plurals>
-    <string name="optional_times_hint">Duha starts 15 minutes after sunrise. Midnight and the last third of the night are measured from sunset to the next Fajr.</string>
     <!-- The icon before each prayer in the list: what kind of prayer it is, read out by a screen reader -->
     <string name="mark_obligatory">Obligatory</string>
     <string name="mark_nafl">Nafl</string>
-    <string name="nafl_hint">Each time has its icon. A pink one is a voluntary prayer (nafl): Duha, until 10 minutes before Dhuhr, and Qiyam, the night prayer, from the last third of the night until Fajr. Imsak, Shuruq and midnight are not prayers: their icons are quieter.</string>
     <!-- Under a prayer's start in the list: when its time runs out. %1$s a clock time -->
     <string name="until_time">until %1$s</string>
     <string name="until_time_preferred">preferred until %1$s</string>
@@ -466,11 +476,34 @@
     <string name="strip_as_mark">A mark</string>
     <string name="notif_reminders">Reminders</string>
     <string name="notif_arrival">When a time arrives</string>
+    <string name="notif_arrival_note">A notification that a time has arrived stays until you clear it, or for the time set here; a reminder goes when the moment it counts down to has passed. The full-screen notice is black with the clock time, over the lock screen too; on a phone in use only the notification shows, as a banner.</string>
     <string name="notif_lock_screen">Lock screen</string>
     <string name="notif_bells_note">Which times notify you is set on the Today page, with the icon beside each time.</string>
     <!-- %1$s and %2$s are lengths of time, e.g. "10 minutes". -->
     <string name="settings_reminders_summary">%1$s before a time starts, %2$s before a prayer ends</string>
     <string name="about_times_summary">What the icons and the optional times mean</string>
+    <string name="about_group_icon">The icon beside a time</string>
+    <string name="about_icon_nothing_note">The phone does nothing at this time</string>
+    <string name="about_icon_sound">Notification, with sound</string>
+    <string name="about_icon_vibrate">Notification, vibration only</string>
+    <string name="about_icon_silent">Notification, silent</string>
+    <string name="about_icon_silent_note">It only shows</string>
+    <string name="about_icon_alarm_note">On Fajr, while the alarm is on. Tapping it sets Fajr\'s two reminders only</string>
+    <string name="about_icon_hint">Tap the icon to choose. The one above the list, All times, sets every time at once.</string>
+    <string name="about_group_marks">The small marks under a name</string>
+    <string name="about_mark_screen">Full-screen notice</string>
+    <string name="about_mark_screen_note">Black, with the clock time; over the lock screen too</string>
+    <string name="about_mark_before">A reminder before it starts</string>
+    <string name="about_mark_ending">A reminder before it ends</string>
+    <string name="about_mark_mission_note">On Fajr: what turns the alarm off</string>
+    <string name="about_group_times">The times</string>
+    <string name="about_time_obligatory">Obligatory prayer</string>
+    <string name="about_time_imsak">%1$s before Fajr. Not a prayer</string>
+    <string name="about_time_shuruq">Sunrise. Not a prayer</string>
+    <string name="about_time_duha">Voluntary (nafl). From 15 minutes after sunrise until 10 minutes before Dhuhr</string>
+    <string name="about_time_midnight">Halfway from sunset to the next Fajr. Not a prayer</string>
+    <string name="about_time_qiyam">Voluntary (nafl). The night prayer, from the last third of the night until Fajr; the night is measured from sunset to the next Fajr</string>
+    <string name="about_times_hint">A pink icon is a voluntary prayer; a quieter one is not a prayer.</string>
     <string name="widget_preview">How the widget looks with these settings, at four cells by two</string>
     <string name="widget_colours">Colours</string>
     <string name="widget_add">Add to the home screen</string>
@@ -493,6 +526,7 @@
     <!-- %1$s a length of time, as in 9 h 56 min -->
     <string name="year_daylight">Daylight %1$s</string>
     <string name="year_fast">Fajr to Maghrib %1$s</string>
+    <string name="year_legend">Under each prayer: when it starts, then how long it lasts</string>
     <string name="year_hint">Tap a day, or hold and drag, to see its times.</string>
 
     <!-- The Qibla page -->

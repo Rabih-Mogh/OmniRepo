@@ -27,6 +27,7 @@ import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
@@ -167,20 +168,26 @@ class PrayerTimesTest {
             dhuhr.assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "Nothing"))
             dhuhr.performScrollTo().performClick()
             compose.waitForIdle()
-            listOf("Nothing", "Notification only", "Notification + full-screen notice", "Sound", "Vibration only", "Silent").forEach {
-                compose.onNodeWithText(it).assertIsDisplayed()
-            }
+            // A sheet from the bottom, with the time's name on it and its choices in three named groups.
+            listOf(
+                "WHEN", "When it starts", "ON SCREEN", "Notification only", "With full-screen notice",
+                "SOUND", "Sound", "Vibration", "Silent", "Done",
+            ).forEach { compose.onNodeWithText(it).assertIsDisplayed() }
+            // Nothing is set yet, so there is nothing to turn off.
+            compose.onNodeWithText("Turn $noon's notice off").assertIsNotEnabled()
             choose("Notification only")
             assertEquals(mapOf(PrayerTime.DHUHR to PrayerAlert(fullScreen = false, sound = AlertSound.SOUND)), store.load().alerts)
-            // The menu stays open, so the sound and the kind of notice are set in one go.
-            choose("Vibration only")
-            choose("Notification + full-screen notice")
+            // The sheet stays open, so the sound and the kind of notice are set in one go.
+            choose("Vibration")
+            choose("With full-screen notice")
             assertEquals(mapOf(PrayerTime.DHUHR to PrayerAlert(fullScreen = true, sound = AlertSound.VIBRATE)), store.load().alerts)
             dhuhr.assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "Notification + full-screen notice, Vibration only"))
             captureScreenRoboImage("build/screens/en-alert-menu.png")
-            choose("Nothing")
+            // The button at its foot clears the lot and closes the sheet.
+            choose("Turn $noon's notice off")
             assertEquals(emptyMap<PrayerTime, PrayerAlert>(), store.load().alerts)
-            compose.onNodeWithText("Vibration only").assertDoesNotExist()
+            compose.onNodeWithText("Vibration").assertDoesNotExist()
+            dhuhr.assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "Nothing"))
 
             // From nothing to everything set, for the picture, and a mission for the alarm: its
             // icon is the first of the marks under Fajr's name.
@@ -338,7 +345,7 @@ class PrayerTimesTest {
     }
 
     @Test
-    fun `the menu behind a bell has the reminders, and one bell sets every time`() {
+    fun `the sheet behind a bell has the reminders, and one bell sets every time`() {
         store.save(beirut)
         ActivityScenario.launch(MainActivity::class.java).use {
             compose.waitForIdle()
@@ -347,8 +354,9 @@ class PrayerTimesTest {
                 compose.waitForIdle()
             }
             fun close() {
-                Espresso.pressBack()
+                compose.onNodeWithText("Done").performClick()
                 compose.waitForIdle()
+                compose.onNodeWithText("Done").assertDoesNotExist()
             }
             // Asr: a reminder before it ends, with nothing at its start.
             compose.onNodeWithContentDescription("Notify at Asr").performScrollTo().performClick()
@@ -372,6 +380,7 @@ class PrayerTimesTest {
             choose("10 minutes before it starts")
             choose("15 minutes before it ends")
             assertTrue(store.load().alerts.isEmpty())
+            compose.onNodeWithText("Turn Asr's notice off").assertIsNotEnabled()
             close()
 
             // A moment has no end to be reminded of.
@@ -381,11 +390,14 @@ class PrayerTimesTest {
             compose.onNodeWithText("15 minutes before it ends").assertDoesNotExist()
             close()
 
-            // Fajr's start is the alarm's: its menu has the two reminders and no more.
+            // Fajr's start is the alarm's: its sheet says so, and has the two reminders and no more.
             compose.onNodeWithContentDescription("Reminders for Fajr").performScrollTo().performClick()
             compose.waitForIdle()
             compose.onNodeWithText("When it starts").assertDoesNotExist()
-            compose.onNodeWithText("Notification + full-screen notice").assertDoesNotExist()
+            compose.onNodeWithText("With full-screen notice").assertDoesNotExist()
+            compose.onNodeWithText("ON SCREEN").assertDoesNotExist()
+            compose.onNodeWithText("When Fajr starts, the alarm rings: that is set on the Alarm page.").assertIsDisplayed()
+            compose.onNodeWithText("Turn Fajr's reminders off").assertIsDisplayed()
             choose("15 minutes before it ends")
             assertEquals(mapOf(PrayerTime.FAJR to PrayerAlert(atStart = false, ending = true)), store.load().alerts)
             close()
@@ -403,7 +415,7 @@ class PrayerTimesTest {
             assertEquals("Fajr keeps the alarm for its start", PrayerAlert(atStart = false, ending = true), store.load().alerts[PrayerTime.FAJR])
             compose.onNodeWithText("Set one by one").assertDoesNotExist()
             captureScreenRoboImage("build/screens/en-alert-all.png")
-            choose("Nothing")
+            choose("Turn every notice off")
             assertTrue(store.load().alerts.isEmpty())
         }
     }
@@ -1231,7 +1243,7 @@ class PrayerTimesTest {
             reminder(prayer, settings).let { assertTrue("$title: $it", it.startsWith(title)) }
         }
 
-        // The list on the main screen: the two rows say which end theirs is, and their bells' menus too.
+        // The list on the main screen: the two rows say which end theirs is, and their bells' sheets too.
         fun starting(with: String) = SemanticsMatcher("starts with \"$with\"") { node ->
             node.config.getOrNull(SemanticsProperties.Text)?.any { it.text.startsWith(with) } == true
         }

@@ -4,12 +4,30 @@ import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.material.icons.rounded.Check
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Button
+import androidx.compose.material3.Checkbox
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
-import androidx.compose.ui.semantics.selected
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.launch
 import app.fajralarm.core.PrayerAlert
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -19,7 +37,6 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.material.icons.Icons
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -111,6 +128,9 @@ internal fun PrayerTimesCard(
                     alert = shared.takeIf { same },
                     description = stringResource(R.string.alert_all_description),
                     settings = settings,
+                    title = stringResource(R.string.alert_all),
+                    offLabel = stringResource(R.string.alert_turn_off_all),
+                    note = stringResource(R.string.alert_mixed).takeIf { !same },
                     mixed = !same,
                 ) { chosen -> onAlertsChange(listed.mapNotNull { time -> chosen?.forTime(time)?.let { time to it } }.toMap()) }
             }
@@ -134,19 +154,24 @@ internal fun PrayerTimesCard(
                         .padding(start = 12.dp, end = 4.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
+                    // A time that has gone is in the quiet colour at its full strength, so it can
+                    // still be read; of those to come the five prayers are a little heavier.
                     val color = when {
                         isCurrent -> MaterialTheme.colorScheme.onPrimaryContainer
-                        moment.prayer.obligatory -> MaterialTheme.colorScheme.onSurface
-                        else -> MaterialTheme.colorScheme.onSurfaceVariant
+                        passed -> MaterialTheme.colorScheme.onSurfaceVariant
+                        else -> MaterialTheme.colorScheme.onSurface
                     }
-                    val weight = if (isCurrent) FontWeight.SemiBold else FontWeight.Normal
-                    PrayerMark(moment.prayer, color, Modifier.alpha(if (passed) 0.6f else 1f))
+                    val weight = when {
+                        isCurrent -> FontWeight.SemiBold
+                        !passed && moment.prayer.obligatory -> FontWeight.Medium
+                        else -> FontWeight.Normal
+                    }
+                    PrayerMark(moment.prayer, color, Modifier.alpha(if (passed) 0.55f else 1f))
                     // The name, and under it what is set on the time. The button after the times
                     // is one icon wide whatever is set, so the times stand in one column.
                     Column(Modifier.weight(1f).padding(start = 10.dp, end = 8.dp)) {
                         Text(
                             stringResource(moment.label),
-                            Modifier.alpha(if (passed) 0.6f else 1f),
                             style = MaterialTheme.typography.bodyLarge,
                             fontWeight = weight,
                             color = color,
@@ -157,7 +182,7 @@ internal fun PrayerTimesCard(
                         )
                     }
                     // When it starts, and under that when its time runs out. Imsak, sunrise and midnight are single moments.
-                    Column(Modifier.alpha(if (passed) 0.6f else 1f), horizontalAlignment = Alignment.End) {
+                    Column(horizontalAlignment = Alignment.End) {
                         Text(
                             moment.at.clockTime(context),
                             style = MaterialTheme.typography.bodyLarge,
@@ -180,6 +205,11 @@ internal fun PrayerTimesCard(
                             alert = settings.alerts[moment.prayer],
                             description = stringResource(R.string.alert_reminders_for, stringResource(moment.prayer.label)),
                             settings = settings,
+                            title = stringResource(moment.label),
+                            offLabel = stringResource(R.string.alert_turn_off_reminders, stringResource(moment.shortLabel)),
+                            icon = moment.prayer.icon,
+                            time = moment.at.clockTime(context),
+                            note = stringResource(R.string.alert_fajr_note),
                             hasStart = false,
                             own = if (settings.enabled) {
                                 {
@@ -199,6 +229,10 @@ internal fun PrayerTimesCard(
                             alert = settings.alerts[moment.prayer],
                             description = stringResource(R.string.alert_at, stringResource(moment.prayer.label)),
                             settings = settings,
+                            title = stringResource(moment.label),
+                            offLabel = stringResource(R.string.alert_turn_off, stringResource(moment.shortLabel)),
+                            icon = moment.prayer.icon,
+                            time = moment.at.clockTime(context),
                             hasEnd = moment.prayer.hasEnd,
                             end = state.endKind(moment),
                         ) { set(moment.prayer, it) }
@@ -252,12 +286,81 @@ internal fun ArrivalSettings(settings: AlarmSettings, onChange: (AlarmSettings) 
     )
 }
 
-/** What the icons beside a time, the optional times and the icons before a name mean. */
+/**
+ * What the icons mean, as a key: each icon beside its meaning, in three groups. The icon
+ * beside a time, which says what the phone does; the small marks under a name, which say
+ * what else is set; and the times themselves, each with its own icon. Imsak is left out
+ * when it is [imsakMinutes] of nought before Fajr, as it is from the list.
+ */
 @Composable
-internal fun AboutTimes() {
-    for (hint in listOf(R.string.alerts_hint, R.string.optional_times_hint, R.string.nafl_hint)) {
-        Text(stringResource(hint), style = MaterialTheme.typography.bodyMedium)
+internal fun AboutTimes(imsakMinutes: Int) {
+    val accent = MaterialTheme.colorScheme.primary
+    Section(stringResource(R.string.about_group_icon)) {
+        KeyRow(R.drawable.ic_alert_off, offControlColor(), stringResource(R.string.alert_none), stringResource(R.string.about_icon_nothing_note), first = true)
+        KeyRow(R.drawable.ic_alert_sound, accent, stringResource(R.string.about_icon_sound))
+        KeyRow(R.drawable.ic_alert_vibrate, accent, stringResource(R.string.about_icon_vibrate))
+        KeyRow(R.drawable.ic_alert_silent, accent, stringResource(R.string.about_icon_silent), stringResource(R.string.about_icon_silent_note))
+        KeyRow(R.drawable.ic_alert_alarm, accent, stringResource(R.string.alert_alarm), stringResource(R.string.about_icon_alarm_note))
+        KeyNote(stringResource(R.string.about_icon_hint))
     }
+    Section(stringResource(R.string.about_group_marks)) {
+        KeyRow(R.drawable.ic_alert_screen, accent, stringResource(R.string.about_mark_screen), stringResource(R.string.about_mark_screen_note), first = true)
+        KeyRow(R.drawable.ic_clock, accent, stringResource(R.string.about_mark_before))
+        KeyRow(R.drawable.ic_hourglass, accent, stringResource(R.string.about_mark_ending))
+        KeyRow(R.drawable.ic_mission_sum, accent, stringResource(R.string.mission_sum), stringResource(R.string.about_mark_mission_note))
+        KeyRow(R.drawable.ic_mission_sink, accent, stringResource(R.string.mission_sink), stringResource(R.string.about_mark_mission_note))
+    }
+    Section(stringResource(R.string.about_group_times)) {
+        val times = PrayerTime.values().filter { it != PrayerTime.IMSAK || imsakMinutes > 0 }
+        times.forEachIndexed { index, time ->
+            KeyRow(
+                time.icon,
+                when {
+                    time.nafl -> MaterialTheme.colorScheme.tertiary
+                    time.obligatory -> MaterialTheme.colorScheme.onSurface
+                    else -> MaterialTheme.colorScheme.onSurfaceVariant
+                },
+                stringResource(time.label),
+                when (time) {
+                    PrayerTime.IMSAK -> stringResource(
+                        R.string.about_time_imsak, pluralStringResource(R.plurals.minutes, imsakMinutes, imsakMinutes),
+                    )
+                    PrayerTime.SUNRISE -> stringResource(R.string.about_time_shuruq)
+                    PrayerTime.DUHA -> stringResource(R.string.about_time_duha)
+                    PrayerTime.MIDNIGHT -> stringResource(R.string.about_time_midnight)
+                    PrayerTime.LAST_THIRD -> stringResource(R.string.about_time_qiyam)
+                    else -> stringResource(R.string.about_time_obligatory)
+                },
+                first = index == 0,
+            )
+        }
+        KeyNote(stringResource(R.string.about_times_hint))
+    }
+}
+
+/** One line of the key: an icon as it is drawn in the list, what it stands for, and a word more where that is needed. */
+@Composable
+private fun KeyRow(icon: Int, tint: Color, title: String, note: String? = null, first: Boolean = false) {
+    if (!first) HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+    Row(
+        Modifier.fillMaxWidth().semantics(mergeDescendants = true) {}.padding(vertical = 2.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(painterResource(icon), contentDescription = null, tint = tint, modifier = Modifier.size(22.dp))
+        Column(Modifier.weight(1f).padding(start = 16.dp)) {
+            Text(title, style = MaterialTheme.typography.bodyLarge)
+            if (note != null) {
+                Text(note, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
+    }
+}
+
+/** A sentence under a group of the key, for what its lines don't say. */
+@Composable
+private fun KeyNote(text: String) {
+    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+    Text(text, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
 }
 
 /**
@@ -279,14 +382,16 @@ private fun PrayerMark(prayer: PrayerTime, color: Color, modifier: Modifier = Mo
 }
 
 /**
- * What the phone does about a time, set from the menu behind one icon: a struck bell for
+ * What the phone does about a time, set from the sheet behind one icon: a struck bell for
  * nothing, otherwise a bell, a shaking phone or a bell in outline for sound, vibration or
  * silence. It is one icon wide whatever is set, so that the times before it stand in one
  * column; what else is set is in the [AlertMarks] under the time's name.
  *
- * Fajr's arrival is the alarm's, so its menu has no [hasStart] and its alarm clock comes
- * as the button's [own] icon; a time that is only a moment has no [hasEnd], and what kind
- * of [end] one has is how the reminder before it is worded. With [mixed] the button
+ * The sheet is headed by the time's [title], with its [icon] and clock [time] where it is
+ * one time, and [offLabel] is what its button that clears everything says. Fajr's arrival
+ * is the alarm's, so its sheet has no [hasStart], says so in a [note], and its alarm clock
+ * comes as the button's [own] icon; a time that is only a moment has no [hasEnd], and what
+ * kind of [end] one has is how the reminder before it is worded. With [mixed] the button
  * stands for several times that are not set alike.
  */
 @Composable
@@ -294,6 +399,11 @@ private fun AlertButton(
     alert: PrayerAlert?,
     description: String,
     settings: AlarmSettings,
+    title: String,
+    offLabel: String,
+    icon: Int? = null,
+    time: String? = null,
+    note: String? = null,
     hasStart: Boolean = true,
     hasEnd: Boolean = true,
     end: EndKind = EndKind.TIME,
@@ -320,66 +430,266 @@ private fun AlertButton(
             stringResource(alert.sound.label),
         ).joinToString(", ")
     }
+    Box(
+        Modifier
+            .size(44.dp)
+            .clip(MaterialTheme.shapes.small)
+            .clickable(role = Role.Button) { open = true }
+            .semantics {
+                contentDescription = description
+                stateDescription = state
+            },
+        contentAlignment = Alignment.Center,
+    ) {
+        if (own != null) {
+            own()
+        } else {
+            Icon(
+                painterResource(alert.soundIcon),
+                contentDescription = null,
+                tint = if (alert != null) MaterialTheme.colorScheme.primary else offControlColor(),
+                modifier = Modifier.size(20.dp),
+            )
+        }
+    }
+    if (open) {
+        AlertSheet(
+            title = title,
+            icon = icon,
+            time = time,
+            note = note,
+            offLabel = offLabel,
+            alert = alert,
+            mixed = mixed,
+            hasStart = hasStart,
+            hasEnd = hasEnd,
+            beforeLabel = beforeLabel,
+            endingLabel = endingLabel,
+            onChange = onChange,
+            onDismiss = { open = false },
+        )
+    }
+}
+
+/**
+ * The sheet behind a time's icon, up from the bottom of the screen: which time it is for,
+ * then what can be set on it in three groups that each say how they work. When: boxes,
+ * since any of them can be ticked together. On screen and Sound: one of two and one of
+ * three. It stays open after a choice, so that all three can be set in one go; the button
+ * at its foot clears the lot and closes it.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun AlertSheet(
+    title: String,
+    icon: Int?,
+    time: String?,
+    note: String?,
+    offLabel: String,
+    alert: PrayerAlert?,
+    mixed: Boolean,
+    hasStart: Boolean,
+    hasEnd: Boolean,
+    beforeLabel: String,
+    endingLabel: String,
+    onChange: (PrayerAlert?) -> Unit,
+    onDismiss: () -> Unit,
+) {
     // What a choice starts from where nothing is set yet: the arrival, for a time that has one.
     val base = alert ?: PrayerAlert(atStart = hasStart)
-    Box {
-        Box(
+    val sheet = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val scope = rememberCoroutineScope()
+    fun close() {
+        scope.launch { sheet.hide() }.invokeOnCompletion { onDismiss() }
+    }
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = sheet,
+        containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+    ) {
+        Column(
             Modifier
-                .size(44.dp)
-                .clip(MaterialTheme.shapes.small)
-                .clickable(role = Role.Button) { open = true }
-                .semantics {
-                    contentDescription = description
-                    stateDescription = state
-                },
-            contentAlignment = Alignment.Center,
+                .fillMaxWidth()
+                .verticalScroll(rememberScrollState())
+                .padding(start = 24.dp, end = 24.dp, bottom = 16.dp),
         ) {
-            if (own != null) {
-                own()
-            } else {
-                Icon(
-                    painterResource(alert.soundIcon),
-                    contentDescription = null,
-                    tint = if (alert != null) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline,
-                    modifier = Modifier.size(20.dp),
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                if (icon != null) {
+                    Icon(painterResource(icon), contentDescription = null, modifier = Modifier.padding(end = 10.dp).size(24.dp))
+                }
+                Text(
+                    title,
+                    style = MaterialTheme.typography.titleLarge,
+                    modifier = Modifier.weight(1f).semantics { heading() },
+                )
+                if (time != null) {
+                    Text(time, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            }
+            if (note != null) {
+                Text(
+                    note,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(top = 4.dp),
                 )
             }
-        }
-        // Left open after a choice, so that when, how and with what sound can all be set in one go.
-        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
-            AlertChoice(R.drawable.ic_alert_off, stringResource(R.string.alert_none), alert == null && !mixed) {
-                onChange(null)
-                open = false
-            }
-            HorizontalDivider()
+
             // When: any of these, together or alone.
+            GroupLabel(stringResource(R.string.alert_group_when), stringResource(R.string.alert_group_when_hint))
             if (hasStart) {
-                AlertChoice(R.drawable.ic_alert_start, stringResource(R.string.alert_when_start), alert?.atStart == true) {
+                TickRow(R.drawable.ic_alert_start, stringResource(R.string.alert_when_start), alert?.atStart == true) {
                     onChange(base.copy(atStart = alert?.atStart != true).orNothing())
                 }
             }
-            AlertChoice(R.drawable.ic_clock, beforeLabel, alert?.before == true) {
+            TickRow(R.drawable.ic_clock, beforeLabel, alert?.before == true) {
                 onChange((alert ?: PrayerAlert(atStart = false)).copy(before = alert?.before != true).orNothing())
             }
             if (hasEnd) {
-                AlertChoice(R.drawable.ic_hourglass, endingLabel, alert?.ending == true) {
+                TickRow(R.drawable.ic_hourglass, endingLabel, alert?.ending == true) {
                     onChange((alert ?: PrayerAlert(atStart = false)).copy(ending = alert?.ending != true).orNothing())
                 }
             }
+
+            // How its arrival shows: either of them has it notify when it starts.
             if (hasStart) {
-                HorizontalDivider()
-                AlertChoice(R.drawable.ic_alert_banner, stringResource(R.string.alert_notification), alert?.atStart == true && !alert.fullScreen) {
-                    onChange(base.copy(fullScreen = false, atStart = true))
+                GroupLabel(stringResource(R.string.alert_group_screen))
+                Segments(
+                    options = listOf(false, true),
+                    chosen = alert?.takeIf { it.atStart }?.fullScreen,
+                    label = { stringResource(if (it) R.string.alert_with_full_screen else R.string.alert_notification) },
+                ) { onChange(base.copy(fullScreen = it, atStart = true)) }
+            }
+
+            GroupLabel(stringResource(R.string.alert_group_sound))
+            Segments(
+                options = AlertSound.values().toList(),
+                chosen = alert?.sound,
+                label = { stringResource(it.shortLabel) },
+                icon = { PrayerAlert(sound = it).soundIcon },
+            ) { onChange(base.copy(sound = it).orNothing()) }
+
+            Row(
+                Modifier.fillMaxWidth().padding(top = 24.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                TextButton(
+                    onClick = {
+                        onChange(null)
+                        close()
+                    },
+                    enabled = alert != null || mixed,
+                    modifier = Modifier.weight(1f, fill = false),
+                ) {
+                    Icon(painterResource(R.drawable.ic_alert_off), contentDescription = null, modifier = Modifier.size(18.dp))
+                    Text(offLabel, Modifier.padding(start = 8.dp))
                 }
-                AlertChoice(R.drawable.ic_alert_screen, stringResource(R.string.alert_full_screen), alert?.atStart == true && alert.fullScreen) {
-                    onChange(base.copy(fullScreen = true, atStart = true))
+                Button(onClick = { close() }, modifier = Modifier.padding(start = 12.dp)) {
+                    Text(stringResource(R.string.done))
                 }
             }
-            HorizontalDivider()
-            AlertSound.values().forEach { sound ->
-                AlertChoice(PrayerAlert(sound = sound).soundIcon, stringResource(sound.label), alert?.sound == sound) {
-                    onChange(base.copy(sound = sound).orNothing())
+        }
+    }
+}
+
+/** The name over a group of the sheet's choices, and in a word how many of them can be taken. */
+@Composable
+private fun GroupLabel(name: String, hint: String? = null) {
+    Row(Modifier.padding(top = 20.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text(
+            name.uppercase(Locale.getDefault()),
+            style = MaterialTheme.typography.labelMedium,
+            fontWeight = FontWeight.SemiBold,
+            letterSpacing = 0.8.sp,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.semantics { heading() },
+        )
+        if (hint != null) {
+            Text(
+                " · $hint",
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+    }
+}
+
+/** One of the sheet's choices that can be taken with others: its icon, what it is, and a box that is ticked or not. */
+@Composable
+private fun TickRow(icon: Int, label: String, ticked: Boolean, onToggle: () -> Unit) {
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .clip(MaterialTheme.shapes.small)
+            .toggleable(value = ticked, role = Role.Checkbox, onValueChange = { onToggle() })
+            .heightIn(min = 52.dp)
+            .padding(vertical = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(
+            painterResource(icon),
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.size(22.dp),
+        )
+        Text(label, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f).padding(horizontal = 14.dp))
+        Checkbox(checked = ticked, onCheckedChange = null)
+    }
+}
+
+/**
+ * A choice of one among two or three, side by side in one outline. None is [chosen] where
+ * nothing is set yet. A long name takes two lines rather than being cut.
+ */
+@Composable
+private fun <T> Segments(
+    options: List<T>,
+    chosen: T?,
+    label: @Composable (T) -> String,
+    icon: ((T) -> Int)? = null,
+    onChoose: (T) -> Unit,
+) {
+    val line = MaterialTheme.colorScheme.outline
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .height(IntrinsicSize.Min)
+            .clip(MaterialTheme.shapes.extraLarge)
+            .border(1.dp, line, MaterialTheme.shapes.extraLarge)
+            .selectableGroup(),
+    ) {
+        options.forEachIndexed { index, option ->
+            if (index > 0) Box(Modifier.width(1.dp).fillMaxHeight().background(line))
+            val on = option == chosen
+            Row(
+                Modifier
+                    .weight(1f)
+                    .fillMaxHeight()
+                    .background(if (on) MaterialTheme.colorScheme.primaryContainer else Color.Transparent)
+                    .selectable(selected = on, role = Role.RadioButton) { onChoose(option) }
+                    .heightIn(min = 48.dp)
+                    .padding(horizontal = 8.dp, vertical = 6.dp),
+                horizontalArrangement = Arrangement.Center,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                val ink = if (on) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface
+                if (icon != null) {
+                    Icon(
+                        painterResource(icon(option)),
+                        contentDescription = null,
+                        tint = ink,
+                        modifier = Modifier.padding(end = 6.dp).size(18.dp),
+                    )
                 }
+                Text(
+                    label(option),
+                    style = MaterialTheme.typography.labelLarge,
+                    fontWeight = if (on) FontWeight.SemiBold else FontWeight.Medium,
+                    color = ink,
+                    textAlign = TextAlign.Center,
+                    maxLines = 2,
+                )
             }
         }
     }
@@ -413,18 +723,4 @@ private fun AlertMarks(alert: PrayerAlert?, mission: DismissMission? = null) {
             Icon(painterResource(it), contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(13.dp))
         }
     }
-}
-
-/** One line of the menu: its icon, what it does, and a tick when it is the one chosen. */
-@Composable
-private fun AlertChoice(icon: Int, label: String, chosen: Boolean, onClick: () -> Unit) {
-    DropdownMenuItem(
-        text = { Text(label) },
-        onClick = onClick,
-        leadingIcon = { Icon(painterResource(icon), contentDescription = null, modifier = Modifier.size(20.dp)) },
-        trailingIcon = {
-            if (chosen) Icon(Icons.Rounded.Check, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
-        },
-        modifier = Modifier.semantics { selected = chosen },
-    )
 }

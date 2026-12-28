@@ -276,7 +276,7 @@ internal fun DayStripView(
                         stripClock(context, time.at),
                         style = MaterialTheme.typography.labelMedium,
                         fontWeight = if (time.counted) FontWeight.SemiBold else null,
-                        color = ink.copy(alpha = if (time.counted) 0.95f else 0.62f),
+                        color = if (time.counted) ink else ink.copy(alpha = HERO_QUIET),
                         maxLines = 1,
                         modifier = if (time.counted) Modifier else Modifier.clearAndSetSemantics {},
                     )

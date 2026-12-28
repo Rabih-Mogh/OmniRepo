@@ -59,14 +59,14 @@ How it works and its limits:
 
 ## Prayer times, widgets and the lock screen
 
-**The look.** Quiet grey surfaces and one green accent, light when the phone is in light mode and dark in dark mode. The ringing screen is always dark, and the full-screen notice always black. The icon is a mosque's dome seen from above, green on near-black, with a one-colour version for themed icons.
+**The look.** Quiet grey surfaces and one green accent, light when the phone is in light mode and dark in dark mode. The ringing screen is always dark, and the full-screen notice always black. What is quiet can still be read: in the day's list a time that has gone is in the grey of the smaller writing at its full strength, a bell that is switched off is a grey that stands out from its card, and the smaller writing on a filled card is nearly as strong as the figures over it. The icon is a mosque's dome seen from above, green on near-black, with a one-colour version for themed icons.
 
 **Pages.** A bar at the bottom has the four pages: **Today**, **Alarm**, **Qibla** and **Settings**. The app opens on Today. Back goes from a settings page to the Settings list, from the year's page to Today, from any page to Today, and then leaves the app. One page gives way to the next with a short fade.
 
 - **Today** answers one thing first: which prayer it is and how long it has left. The date and the Hijri date are at the top with tonight's moon beside them, then the page's one filled card, then the day's times, then the moon.
-- **Alarm** has the next alarm on its filled card, the last one, and the settings for the alarm, its sound and its mission, each folded up to a line that says what is set.
+- **Alarm** has the next alarm on its filled card, with how long it is until it rings (**Tomorrow · in 17 h 9 min**). Under it is one card of three rows, for the alarm, its sound and its mission, made like the rows of the Settings list: an icon, the name, and a line that says what is set, the alarm's with its days (**15 min before Fajr · Every day**). A row opens where it is when tapped. The last alarm is under them.
 - **Qibla** finds the direction of the Kaaba from where you are, with the phone's compass or, on a phone without one, by the sun and the moon. See [The qibla](#the-qibla).
-- **Settings** is a list in which each row says what is set and opens a page of its own: **Location**, **Calculation**, **Notifications** (how far ahead the reminders come, how long a notice stays, and the lock screen's notification), **Times on the strip**, **Widgets** and **About these times**. The version and the check for updates are under the list.
+- **Settings** is a list in which each row says what is set and opens a page of its own: **Location**, **Calculation**, **Notifications** (how far ahead the reminders come, how long a notice stays, and the lock screen's notification), **Times on the strip**, **Widgets** and **About these times**, a key in which each icon stands beside what it means: the icon beside a time, the small marks under a name, and the ten times. The version and the check for updates are under the list.
 
 **What can stop an alarm.** On Today and Alarm, each setting that can keep the alarm or a notice from showing has a warning with a button that opens the right system page. Two or more of them fold into one line that says how many there are, so they don't push the prayer off the first screen; **Fix** opens the line to show them.
 
@@ -102,7 +102,7 @@ Until 1.147 the strip ran from one Fajr to the next, so it had no fixed hours; i
 - today's row is drawn as the strip itself, set into the chart on the chart's own hours with **Today** beside it and the mark at now: each length is over its own ribbon. A tap on any row picks that day, and so does a drag after holding a finger down (a drag without the hold scrolls the page); the picked day is set in the same way, with its date beside it;
 - the icons are over the clock, each where its ribbon starts as the year begins, in a second row where two would touch; the voluntary prayers' are in their rose;
 - **Today**, beside the year, goes back to today from any day or year and brings its row into view; it is there to take when another day is picked. The calendar button on the other side opens **Pick a date**: a year and a month to step through, in the calendar showing, and the month's days under the days of the week, with the picked day filled and today ringed. A tap on a day goes to it, in its own year;
-- the card under the chart has the picked day: its date in the calendar showing and in the other, when each of the five prayers starts and how long its time runs (to the point chosen for Asr and Isha, otherwise Isha to the next Fajr), the length of daylight from sunrise to sunset, and the time from Fajr to Maghrib;
+- the card under the chart has the picked day: its date in the calendar showing and in the other, when each of the five prayers starts and how long its time runs (to the point chosen for Asr and Isha, otherwise Isha to the next Fajr), each under its icon and its name with a line that says which figure is which, the length of daylight from sunrise to sunset, and the time from Fajr to Maghrib;
 - a day on which the sun doesn't rise or set has an empty row. In Arabic the clock runs from the right and the months are on the right.
 
 Until 1.147 the clock was named only every six hours with nothing ruled down the year, the icons stood over the middle of each ribbon and again over the picked day, the picked day was a pill a little short of the chart at each end, and only the five prayers were drawn.
@@ -151,7 +151,7 @@ The countdown runs to the chosen point. From then until the next prayer starts n
 | The reminder | Asr ends at 4:09 PM | Asr's preferred time ends at 4:09 PM | Isha's recommended time ends at 8:35 PM | Asr's disliked time starts at 4:09 PM |
 | The list, under the prayer | until 4:09 PM | preferred until 4:09 PM | recommended until 8:35 PM | disliked from 4:09 PM |
 | The list, over it while the prayer is current | 1 h 10 min left | 1 h 10 min left of its preferred time | 1 h 10 min left of its recommended time | 1 h 10 min until its disliked time |
-| The bell's menu | 15 minutes before it ends | 15 minutes before its preferred time ends | 15 minutes before its recommended time ends | 15 minutes before its disliked time starts |
+| The bell's sheet | 15 minutes before it ends | 15 minutes before its preferred time ends | 15 minutes before its recommended time ends | 15 minutes before its disliked time starts |
 
 Asr left to end at Maghrib, Isha at Fajr, and Isha with midnight taken as the end of its time are worded as every other prayer is. Where a chosen end falls back to the end of the time, as with Hanafi Asr above, it is worded as that too. The widget has the prayer's name alone and says what is counted under the countdown; one row high, in a word or two.
 
@@ -163,7 +163,7 @@ Asr left to end at Maghrib, Isha at Fajr, and Isha with midnight taken as the en
 | A bell | A notification with the phone's notification sound |
 | A phone with lines either side | Vibration only |
 | A bell in outline | Silent: it only shows |
-| An alarm clock, on Fajr | The alarm rings (while it is on); Fajr's start has no notice of its own, but its menu has the two reminders |
+| An alarm clock, on Fajr | The alarm rings (while it is on); Fajr's start has no notice of its own, but its sheet has the two reminders |
 
 What else is set on a time is a line of small marks under its name, and a time with none of them has no line:
 
@@ -176,11 +176,11 @@ What else is set on a time is a line of small marks under its name, and a time w
 
 Until 1.146 all of these stood in the button, one after another, so it grew wider with each thing set and pushed the times out of line.
 
-These icons are in the app only; the widgets don't show them. Each time has its own setting. The menu has three groups and stays open so all can be set in one go: when (**When it starts**, a set time **before it starts**, a set time **before it ends**; any of them, together or alone), how (**Notification only** or **Notification + full-screen notice**), and **Sound**, **Vibration only** or **Silent**. **Nothing** turns the time off, and so does taking the last "when" off.
+These icons are in the app only; the widgets don't show them. Each time has its own setting, chosen on a sheet that comes up from the bottom of the screen with the time's icon, name and clock time at its head. It has three named groups, each with the control that shows how it works, and stays open so all can be set in one go: **When**, boxes to tick, any of them together or alone (**When it starts**, a set time **before it starts**, a set time **before it ends**); **On screen**, one of two (**Notification only** or **With full-screen notice**); and **Sound**, one of three (**Sound**, **Vibration** or **Silent**). At its foot **Turn Dhuhr's notice off**, with the time's own name, clears the time and closes the sheet, and so does taking the last "when" off; **Done** closes it. Fajr's sheet has the two reminders only and says that its start is the alarm's. Until 1.164 the choice was a menu of nine lines, with nothing to say which of them could be taken together.
 
 **Reminders.** The reminder before a time starts comes 10 minutes ahead and the one before a prayer ends 15 minutes ahead; **Before a time starts** and **Before a prayer ends**, under **Settings → Notifications**, change that (5 minutes to an hour). The end is the one the list shows, so for Asr and Isha it is the end chosen under **Location & calculation**. Imsak, Shuruq and midnight are moments with no end to be reminded of. A reminder is always a plain notification, heard the way the time's bell is set, counts down to the moment, and goes once it has passed. Where the lock screen's notification is up and counts down to that same moment, the end of the current prayer or the start of the next time, the reminder is not a second notification: the lock screen's one takes the reminder's icon, the time's own over a ring, and is heard once the way the bell is set. A reminder that came before the lock screen's notification did gives way to it when it comes up.
 
-**All times at once.** The bell above the list, **All times**, has the same menu and sets every time alike: each time takes what applies to it, so Fajr keeps the alarm for its start and a moment gets no reminder of an end. It shows what the times share, or **Set one by one** where they differ.
+**All times at once.** The bell above the list, **All times**, opens the same sheet and sets every time alike: each time takes what applies to it, so Fajr keeps the alarm for its start and a moment gets no reminder of an end. It shows what the times share, or **Set one by one** where they differ.
 
  None of it is the alarm: nothing rings on the alarm stream and there is no mission. The notification stays in the shade until it is cleared, or until 30 minutes after the time itself; **Keep the notification for**, under **Settings → Notifications**, changes that. One that would be more than 10 minutes late (the phone was off) is skipped.
 

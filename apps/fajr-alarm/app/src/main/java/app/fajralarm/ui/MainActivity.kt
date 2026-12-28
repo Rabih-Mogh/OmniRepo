@@ -118,6 +118,16 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.material.icons.rounded.Done
+import androidx.compose.runtime.LaunchedEffect
+import kotlinx.coroutines.delay
+import java.time.Duration
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.semantics.collapse
+import androidx.compose.ui.semantics.expand
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -351,7 +361,7 @@ private fun SettingsScreen() {
                         sub = SettingsPage.LOCATION
                     }
 
-                    // The alarm that wakes you for Fajr. Its settings are folded up to a line that says what is set.
+                    // The alarm that wakes you for Fajr. Its settings are folded up to rows that say what is set.
                     shownTab == Tab.ALARM -> {
                         PageTitle(stringResource(R.string.tab_fajr_alarm))
                         warnings()
@@ -367,144 +377,157 @@ private fun SettingsScreen() {
                             update(settings.copy(enabled = on))
                         }
 
-                        LastAlarmCard(context, resumeTick)
-
-                        Section(stringResource(R.string.section_alarm), summary = settings.describeOffset(context)) {
-                            Text(stringResource(R.string.ring_relative_to), style = MaterialTheme.typography.labelLarge)
-                            SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
-                                val anchors = AlarmAnchor.values()
-                                anchors.forEachIndexed { i, a ->
-                                    SegmentedButton(
-                                        selected = settings.anchor == a,
-                                        onClick = { update(settings.copy(anchor = a)) },
-                                        shape = SegmentedButtonDefaults.itemShape(i, anchors.size),
-                                    ) { Text(stringResource(a.label)) }
-                                }
-                            }
-
-                            Text(
-                                settings.describeOffset(context),
-                                style = MaterialTheme.typography.titleMedium,
-                                color = MaterialTheme.colorScheme.primary,
-                                modifier = Modifier.padding(top = 8.dp),
-                            )
-                            Slider(
-                                value = settings.offsetMinutes.toFloat(),
-                                onValueChange = { v ->
-                                    val snapped = (v / 5f).roundToInt() * 5
-                                    if (snapped != settings.offsetMinutes) settings = settings.copy(offsetMinutes = snapped)
-                                },
-                                onValueChangeFinished = { update(settings) },
-                                valueRange = -120f..60f,
-                            )
-                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                                Text(
-                                    stringResource(R.string.offset_earliest),
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                )
-                                Text(
-                                    stringResource(R.string.offset_latest),
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                )
-                            }
-
-                            Text(stringResource(R.string.days), style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(top = 8.dp))
-                            DayPicker(settings.days) { update(settings.copy(days = it)) }
-                        }
-
-                        val soundName = remember(settings.soundUri) { soundTitle(context, settings.soundUri) }
-                        val snoozeLabel: @Composable (Int) -> String =
-                            { if (it == 0) stringResource(R.string.snooze_off) else pluralStringResource(R.plurals.minutes, it, it) }
-                        Section(
-                            stringResource(R.string.section_sound),
-                            summary = "$soundName · ${stringResource(R.string.snooze)}: ${snoozeLabel(settings.snoozeMinutes)}",
-                        ) {
-                            val pickerTitle = stringResource(R.string.sound_picker_title)
-                            Row(
-                                Modifier
-                                    .fillMaxWidth()
-                                    .clickable {
-                                        val intent = Intent(RingtoneManager.ACTION_RINGTONE_PICKER)
-                                            .putExtra(RingtoneManager.EXTRA_RINGTONE_TYPE, RingtoneManager.TYPE_ALARM)
-                                            .putExtra(RingtoneManager.EXTRA_RINGTONE_SHOW_DEFAULT, true)
-                                            .putExtra(RingtoneManager.EXTRA_RINGTONE_SHOW_SILENT, false)
-                                            .putExtra(RingtoneManager.EXTRA_RINGTONE_TITLE, pickerTitle)
-                                            .putExtra(
-                                                RingtoneManager.EXTRA_RINGTONE_EXISTING_URI,
-                                                settings.soundUri?.let(Uri::parse)
-                                                    ?: RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM),
-                                            )
-                                        soundPicker.launch(intent)
-                                    }
-                                    .padding(vertical = 8.dp),
-                                horizontalArrangement = Arrangement.SpaceBetween,
+                        // What is set, as rows of the kind the Settings page has: each says what it holds and opens where it is.
+                        FoldCard {
+                            FoldRow(
+                                stringResource(R.string.section_alarm),
+                                ImageVector.vectorResource(R.drawable.ic_alert_alarm),
+                                settings.describeOffset(context) + " · " + settings.describeDays(context),
+                                divider = false,
                             ) {
-                                Text(stringResource(R.string.alarm_sound), style = MaterialTheme.typography.bodyLarge)
-                                ValueWithChevron(soundName)
-                            }
-                            SwitchRow(stringResource(R.string.vibrate), settings.vibrate) { update(settings.copy(vibrate = it)) }
-                            SwitchRow(stringResource(R.string.gentle_start), settings.gradualVolume) { update(settings.copy(gradualVolume = it)) }
-
-                            ChoiceRow(
-                                title = stringResource(R.string.snooze),
-                                current = settings.snoozeMinutes,
-                                options = listOf(0, 3, 5, 10, 15),
-                                label = snoozeLabel,
-                            ) { update(settings.copy(snoozeMinutes = it)) }
-                            if (settings.snoozeMinutes > 0) {
-                                Stepper(stringResource(R.string.max_snoozes), settings.maxSnoozes, "", 1..10) { update(settings.copy(maxSnoozes = it)) }
-                            }
-                        }
-
-                        Section(stringResource(R.string.section_turn_off), summary = stringResource(settings.dismissMission.label)) {
-                            ChoiceRow(
-                                title = stringResource(R.string.mission),
-                                current = settings.dismissMission,
-                                options = DismissMission.values().toList(),
-                                label = { stringResource(it.label) },
-                            ) { mission ->
-                                update(settings.copy(dismissMission = mission))
-                                // The test screen asks for the camera, which the mission can't work without.
-                                if (mission == DismissMission.SINK_PHOTO &&
-                                    ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED
-                                ) {
-                                    context.startActivity(Intent(context, SinkSetupActivity::class.java))
-                                }
-                            }
-                            Text(
-                                stringResource(settings.dismissMission.summary),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-
-                            if (settings.dismissMission == DismissMission.SINK_PHOTO) {
-                                val cameraOk = remember(resumeTick) {
-                                    ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED
-                                }
-                                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                                    Text(stringResource(R.string.sink_no_photos), Modifier.weight(1f))
-                                    TextButton(onClick = { context.startActivity(Intent(context, SinkSetupActivity::class.java)) }) {
-                                        Text(stringResource(R.string.test_it))
+                                Text(stringResource(R.string.ring_relative_to), style = MaterialTheme.typography.labelLarge)
+                                SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
+                                    val anchors = AlarmAnchor.values()
+                                    anchors.forEachIndexed { i, a ->
+                                        SegmentedButton(
+                                            selected = settings.anchor == a,
+                                            onClick = { update(settings.copy(anchor = a)) },
+                                            shape = SegmentedButtonDefaults.itemShape(i, anchors.size),
+                                        ) { Text(stringResource(a.label)) }
                                     }
                                 }
-                                if (!cameraOk) {
+
+                                Text(
+                                    settings.describeOffset(context),
+                                    style = MaterialTheme.typography.titleMedium,
+                                    color = MaterialTheme.colorScheme.primary,
+                                    modifier = Modifier.padding(top = 8.dp),
+                                )
+                                Slider(
+                                    value = settings.offsetMinutes.toFloat(),
+                                    onValueChange = { v ->
+                                        val snapped = (v / 5f).roundToInt() * 5
+                                        if (snapped != settings.offsetMinutes) settings = settings.copy(offsetMinutes = snapped)
+                                    },
+                                    onValueChangeFinished = { update(settings) },
+                                    valueRange = -120f..60f,
+                                )
+                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                                     Text(
-                                        stringResource(R.string.camera_off_falls_back),
-                                        color = MaterialTheme.colorScheme.error,
+                                        stringResource(R.string.offset_earliest),
                                         style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     )
-                                }
-                                if (settings.snoozeMinutes > 0) {
                                     Text(
-                                        stringResource(R.string.sink_snooze_sunrise),
+                                        stringResource(R.string.offset_latest),
                                         style = MaterialTheme.typography.bodySmall,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     )
                                 }
+
+                                Text(stringResource(R.string.days), style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(top = 8.dp))
+                                DayPicker(settings.days) { update(settings.copy(days = it)) }
+                            }
+
+                            val soundName = remember(settings.soundUri) { soundTitle(context, settings.soundUri) }
+                            val snoozeLabel: @Composable (Int) -> String =
+                                { if (it == 0) stringResource(R.string.snooze_off) else pluralStringResource(R.plurals.minutes, it, it) }
+                            FoldRow(
+                                stringResource(R.string.section_sound),
+                                ImageVector.vectorResource(R.drawable.ic_volume),
+                                "$soundName · ${stringResource(R.string.snooze)}: ${snoozeLabel(settings.snoozeMinutes)}",
+                            ) {
+                                val pickerTitle = stringResource(R.string.sound_picker_title)
+                                Row(
+                                    Modifier
+                                        .fillMaxWidth()
+                                        .clickable {
+                                            val intent = Intent(RingtoneManager.ACTION_RINGTONE_PICKER)
+                                                .putExtra(RingtoneManager.EXTRA_RINGTONE_TYPE, RingtoneManager.TYPE_ALARM)
+                                                .putExtra(RingtoneManager.EXTRA_RINGTONE_SHOW_DEFAULT, true)
+                                                .putExtra(RingtoneManager.EXTRA_RINGTONE_SHOW_SILENT, false)
+                                                .putExtra(RingtoneManager.EXTRA_RINGTONE_TITLE, pickerTitle)
+                                                .putExtra(
+                                                    RingtoneManager.EXTRA_RINGTONE_EXISTING_URI,
+                                                    settings.soundUri?.let(Uri::parse)
+                                                        ?: RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM),
+                                                )
+                                            soundPicker.launch(intent)
+                                        }
+                                        .padding(vertical = 8.dp),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                ) {
+                                    Text(stringResource(R.string.alarm_sound), style = MaterialTheme.typography.bodyLarge)
+                                    ValueWithChevron(soundName)
+                                }
+                                SwitchRow(stringResource(R.string.vibrate), settings.vibrate) { update(settings.copy(vibrate = it)) }
+                                SwitchRow(stringResource(R.string.gentle_start), settings.gradualVolume) { update(settings.copy(gradualVolume = it)) }
+
+                                ChoiceRow(
+                                    title = stringResource(R.string.snooze),
+                                    current = settings.snoozeMinutes,
+                                    options = listOf(0, 3, 5, 10, 15),
+                                    label = snoozeLabel,
+                                ) { update(settings.copy(snoozeMinutes = it)) }
+                                if (settings.snoozeMinutes > 0) {
+                                    Stepper(stringResource(R.string.max_snoozes), settings.maxSnoozes, "", 1..10) { update(settings.copy(maxSnoozes = it)) }
+                                }
+                            }
+
+                            FoldRow(
+                                stringResource(R.string.section_turn_off),
+                                settings.dismissMission.icon?.let { ImageVector.vectorResource(it) } ?: Icons.Rounded.Done,
+                                stringResource(settings.dismissMission.label),
+                            ) {
+                                ChoiceRow(
+                                    title = stringResource(R.string.mission),
+                                    current = settings.dismissMission,
+                                    options = DismissMission.values().toList(),
+                                    label = { stringResource(it.label) },
+                                ) { mission ->
+                                    update(settings.copy(dismissMission = mission))
+                                    // The test screen asks for the camera, which the mission can't work without.
+                                    if (mission == DismissMission.SINK_PHOTO &&
+                                        ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED
+                                    ) {
+                                        context.startActivity(Intent(context, SinkSetupActivity::class.java))
+                                    }
+                                }
+                                Text(
+                                    stringResource(settings.dismissMission.summary),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+
+                                if (settings.dismissMission == DismissMission.SINK_PHOTO) {
+                                    val cameraOk = remember(resumeTick) {
+                                        ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED
+                                    }
+                                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                                        Text(stringResource(R.string.sink_no_photos), Modifier.weight(1f))
+                                        TextButton(onClick = { context.startActivity(Intent(context, SinkSetupActivity::class.java)) }) {
+                                            Text(stringResource(R.string.test_it))
+                                        }
+                                    }
+                                    if (!cameraOk) {
+                                        Text(
+                                            stringResource(R.string.camera_off_falls_back),
+                                            color = MaterialTheme.colorScheme.error,
+                                            style = MaterialTheme.typography.bodySmall,
+                                        )
+                                    }
+                                    if (settings.snoozeMinutes > 0) {
+                                        Text(
+                                            stringResource(R.string.sink_snooze_sunrise),
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        )
+                                    }
+                                }
                             }
                         }
+
+                        LastAlarmCard(context, resumeTick)
 
                         OutlinedButton(
                             onClick = {
@@ -739,7 +762,14 @@ private fun SettingsScreen() {
                     shownSub == SettingsPage.NOTIFICATIONS -> {
                         PageTitle(stringResource(SettingsPage.NOTIFICATIONS.title)) { sub = null }
                         Section(stringResource(R.string.notif_reminders)) { ReminderLeads(settings) { update(it) } }
-                        Section(stringResource(R.string.notif_arrival)) { ArrivalSettings(settings) { update(it) } }
+                        Section(stringResource(R.string.notif_arrival)) {
+                            ArrivalSettings(settings) { update(it) }
+                            Text(
+                                stringResource(R.string.notif_arrival_note),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
                         Section(stringResource(R.string.notif_lock_screen)) {
                             ChoiceRow(
                                 title = stringResource(R.string.lock_screen_countdown),
@@ -831,10 +861,10 @@ private fun SettingsScreen() {
                         }
                     }
 
-                    // What the icons and the optional times mean.
+                    // What the icons and the optional times mean, as a key.
                     else -> {
                         PageTitle(stringResource(SettingsPage.ABOUT.title)) { sub = null }
-                        Section(title = null) { AboutTimes() }
+                        AboutTimes(settings.imsakMinutes)
                     }
                 }
                 Spacer(Modifier.height(12.dp))
@@ -992,6 +1022,14 @@ private fun SummaryCard(context: Context, settings: AlarmSettings, tick: Int, on
         DateTimeFormatter.ofPattern("EEEE d MMM", locale).withDecimalStyle(DecimalStyle.of(locale))
     }
     val today = now.toLocalDate()
+    // How long until it rings is counted on the clock as it runs, not from when the page was opened.
+    var clock by remember(tick) { mutableStateOf(ZonedDateTime.now(zone)) }
+    LaunchedEffect(Unit) {
+        while (true) {
+            delay(15_000)
+            clock = ZonedDateTime.now(zone)
+        }
+    }
     // The page's one filled card, with the text that goes on it.
     val hero = heroColors()
     val onHero = hero.content
@@ -1007,7 +1045,7 @@ private fun SummaryCard(context: Context, settings: AlarmSettings, tick: Int, on
                 Text(
                     stringResource(if (settings.enabled) R.string.next_alarm else R.string.alarm_off),
                     style = MaterialTheme.typography.titleMedium,
-                    color = onHero.copy(alpha = 0.86f),
+                    color = onHero.copy(alpha = HERO_QUIET),
                     modifier = Modifier.weight(1f),
                 )
                 Switch(
@@ -1032,14 +1070,24 @@ private fun SummaryCard(context: Context, settings: AlarmSettings, tick: Int, on
                 )
                 planned != null -> {
                     Text(fmt(planned.triggerAt), style = MaterialTheme.typography.displayLarge, color = onHero)
+                    // The day, and for today and tomorrow how long that is from now: "Tomorrow · in 17 h 9 min".
+                    val day = when (planned.triggerAt.toLocalDate()) {
+                        today -> stringResource(R.string.today)
+                        today.plusDays(1) -> stringResource(R.string.tomorrow)
+                        else -> null
+                    }
+                    val left = Duration.between(clock, planned.triggerAt)
                     Text(
-                        when (planned.triggerAt.toLocalDate()) {
-                            today -> stringResource(R.string.today)
-                            today.plusDays(1) -> stringResource(R.string.tomorrow)
-                            else -> planned.triggerAt.format(dayFmt)
+                        buildAnnotatedString {
+                            withStyle(SpanStyle(fontWeight = FontWeight.SemiBold)) { append(day ?: planned.triggerAt.format(dayFmt)) }
+                            if (day != null && !left.isNegative && !left.isZero) {
+                                append(" · ")
+                                append(stringResource(R.string.alarm_in, left.describe(context)))
+                            }
                         },
                         style = MaterialTheme.typography.titleMedium,
-                        color = onHero.copy(alpha = 0.85f),
+                        fontWeight = FontWeight.Normal,
+                        color = onHero.copy(alpha = HERO_QUIET),
                     )
                 }
                 settings.enabled && settings.days.isEmpty() -> Text(
@@ -1058,14 +1106,14 @@ private fun SummaryCard(context: Context, settings: AlarmSettings, tick: Int, on
                 Text(
                     stringResource(R.string.alarm_held_until_rung),
                     style = MaterialTheme.typography.bodyMedium,
-                    color = onHero.copy(alpha = 0.85f),
+                    color = onHero.copy(alpha = HERO_QUIET),
                 )
             }
             if (backOnAt != null) {
                 Text(
                     stringResource(R.string.alarm_back_on_at, backOnAt.format(dayFmt), fmt(backOnAt)),
                     style = MaterialTheme.typography.bodyMedium,
-                    color = onHero.copy(alpha = 0.85f),
+                    color = onHero.copy(alpha = HERO_QUIET),
                 )
             }
             if (times != null) {
@@ -1081,7 +1129,7 @@ private fun SummaryCard(context: Context, settings: AlarmSettings, tick: Int, on
                         else -> stringResource(R.string.prayer_times_date, times.date.format(dayFmt))
                     },
                     style = MaterialTheme.typography.bodySmall,
-                    color = onHero.copy(alpha = 0.7f),
+                    color = onHero.copy(alpha = HERO_QUIET),
                     modifier = Modifier.padding(top = 4.dp),
                 )
             }
@@ -1148,7 +1196,7 @@ private fun TimePill(label: String, value: String, ink: Color, modifier: Modifie
             .background(ink.copy(alpha = 0.14f))
             .padding(horizontal = 14.dp, vertical = 10.dp),
     ) {
-        Text(label, style = MaterialTheme.typography.labelMedium, color = ink.copy(alpha = 0.8f))
+        Text(label, style = MaterialTheme.typography.labelMedium, color = ink.copy(alpha = HERO_QUIET))
         Text(value, style = MaterialTheme.typography.titleLarge, color = ink)
     }
 }
@@ -1158,39 +1206,72 @@ private fun TimePill(label: String, value: String, ink: Color, modifier: Modifie
  * one line and opens when tapped, so the page stays short until a setting is wanted.
  */
 @Composable
-internal fun Section(title: String?, summary: String? = null, content: @Composable () -> Unit) {
-    var open by rememberSaveable(title) { mutableStateOf(summary == null) }
+internal fun Section(title: String?, content: @Composable () -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         // A page of its own already has its name at the top.
-        if (title != null) Row(
-            Modifier
-                .fillMaxWidth()
-                .padding(top = 12.dp)
-                .clip(MaterialTheme.shapes.small)
-                .then(if (summary != null) Modifier.clickable { open = !open } else Modifier)
-                .padding(horizontal = 8.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Text(title, style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
-            if (summary != null) FoldArrow(open)
+        if (title != null) {
+            Text(
+                title,
+                style = MaterialTheme.typography.titleSmall,
+                modifier = Modifier.fillMaxWidth().padding(start = 8.dp, end = 8.dp, top = 12.dp),
+            )
         }
         Card(
             shape = MaterialTheme.shapes.large,
             colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
-            // Opening and closing, and anything inside that opens, moves what is under it rather than jumping.
+            // Anything inside that opens moves what is under it rather than jumping.
             modifier = Modifier.fillMaxWidth().animateContentSize(),
         ) {
-            if (open) {
-                Column(Modifier.padding(horizontal = 20.dp, vertical = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    content()
-                }
-            } else {
+            Column(Modifier.padding(horizontal = 20.dp, vertical = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                content()
+            }
+        }
+    }
+}
+
+/** The card the Alarm page's [FoldRow]s stand in, one under the other. */
+@Composable
+private fun FoldCard(content: @Composable () -> Unit) {
+    Card(
+        shape = MaterialTheme.shapes.large,
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
+        // Opening and closing a row moves what is under it rather than jumping.
+        modifier = Modifier.fillMaxWidth().animateContentSize(),
+    ) { content() }
+}
+
+/**
+ * A group of settings as one row of a [FoldCard], made like a row of the Settings list:
+ * its [icon] on a tile, its [title], and under that what is set, in a line. Tapping it
+ * opens the settings themselves where the row is, in place of the line. Every row but the
+ * first has a [divider] over it.
+ */
+@Composable
+private fun FoldRow(title: String, icon: ImageVector, summary: String, divider: Boolean = true, content: @Composable () -> Unit) {
+    var open by rememberSaveable(title) { mutableStateOf(false) }
+    if (divider) HorizontalDivider(Modifier.padding(horizontal = 20.dp), color = MaterialTheme.colorScheme.outlineVariant)
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .clickable(role = Role.Button) { open = !open }
+            .semantics {
+                if (open) collapse { open = false; true } else expand { open = true; true }
+            }
+            .padding(horizontal = 20.dp, vertical = 14.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(16.dp),
+    ) {
+        Box(
+            Modifier.size(40.dp).clip(MaterialTheme.shapes.small).background(MaterialTheme.colorScheme.surfaceContainerHigh),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(icon, contentDescription = null, modifier = Modifier.size(22.dp))
+        }
+        Column(Modifier.weight(1f)) {
+            Text(title, style = MaterialTheme.typography.bodyLarge)
+            if (!open) {
                 Text(
-                    summary.orEmpty(),
-                    Modifier
-                        .fillMaxWidth()
-                        .clickable { open = true }
-                        .padding(horizontal = 20.dp, vertical = 14.dp),
+                    summary,
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 2,
@@ -1198,6 +1279,13 @@ internal fun Section(title: String?, summary: String? = null, content: @Composab
                 )
             }
         }
+        FoldArrow(open)
+    }
+    if (open) {
+        Column(
+            Modifier.padding(start = 20.dp, end = 20.dp, bottom = 16.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) { content() }
     }
 }
 

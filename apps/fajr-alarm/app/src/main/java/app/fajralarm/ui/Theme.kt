@@ -138,6 +138,17 @@ fun heroColors(): HeroColors {
     }
 }
 
+/**
+ * A control that is switched off, such as a struck bell: quieter than writing, and still
+ * three to one against the card it is on, which the hairline colour is not.
+ */
+@Composable
+fun offControlColor(): Color =
+    if (MaterialTheme.colorScheme.background.luminance() < 0.5f) Color(0xFF6F7A75) else Color(0xFF7A847F)
+
+/** How strong the smaller writing on a filled card is, of the card's own writing colour. */
+const val HERO_QUIET = 0.94f
+
 /** Light or dark with the phone, unless a screen says which: the ringing screen is always [dark]. */
 @Composable
 fun FajrTheme(dark: Boolean = isSystemInDarkTheme(), content: @Composable () -> Unit) {
