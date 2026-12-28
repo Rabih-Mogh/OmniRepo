@@ -98,7 +98,7 @@ class ScreensTest {
     @Test
     fun aNewInstallOpensOnTheDownload() {
         open("setup") {
-            compose.onNodeWithText("Download (318 MB)").assertIsDisplayed()
+            compose.onNodeWithText("Download · 318 MB").assertIsDisplayed()
         }
     }
 
@@ -107,19 +107,19 @@ class ScreensTest {
     fun theAppOpensOnTheDaysSessionOnTheSoundGoingWorst() {
         open("today-lesson") { vm ->
             vm.ready()
-            compose.onNodeWithText("Today's session").assertIsDisplayed()
-            compose.onNodeWithText("0 of 5 done").assertIsDisplayed()
+            compose.onNodeWithText("Today's sound").assertIsDisplayed()
+            compose.onNodeWithText("5 steps").assertIsDisplayed()
             compose.onNodeWithText("TH as in think").assertIsDisplayed()
-            compose.onNodeWithText("The sound that has been coming out worst: native 3 times in the last 10, and you often say /s/.").assertIsDisplayed()
-            compose.onNodeWithText("Tell it apart by ear").assertIsDisplayed()
-            compose.onNodeWithText("Say it: the drill").assertIsDisplayed()
+            compose.onNodeWithText("Native in 3 of your last 10 tries. You often say /s/.").assertIsDisplayed()
+            compose.onNodeWithText("Hear the difference").assertIsDisplayed()
+            compose.onNodeWithText("Say it").assertIsDisplayed()
             // Every session ends on talking without a script.
-            compose.onNodeWithText("Talk without a script").assertIsDisplayed()
+            compose.onNodeWithText("Talk freely").assertIsDisplayed()
             assertEquals(2, vm.session!!.steps.count { it.startsWith("s:") })
-            compose.onNodeWithText("Start the session").assertIsDisplayed()
+            compose.onNodeWithText("Start · 7 min").assertIsDisplayed()
 
             // Every sound that has come up often enough, the worst first.
-            compose.onNodeWithText("Your sounds, weakest first").assertIsDisplayed()
+            compose.onNodeWithText("Weakest sounds").assertIsDisplayed()
             compose.onNodeWithContentDescription("TH as in think: native 3 of the last 10, you often say /s/").assertIsDisplayed()
             compose.onNodeWithContentDescription("Short i as in sit: native 5 of the last 7, you often say /i/").assertIsDisplayed()
             compose.onNodeWithContentDescription("American R: native 5 of the last 6").assertIsDisplayed()
@@ -128,15 +128,15 @@ class ScreensTest {
             captureScreenRoboImage("build/screens/today.png")
 
             // A step is done from the session and leads back to it.
-            compose.onNodeWithText("Say it: the drill").performClick()
+            compose.onNodeWithText("Say it").performClick()
             compose.onNodeWithText("Say the word").assertIsDisplayed()
             compose.onNodeWithText("think").assertIsDisplayed()
             compose.onNodeWithContentDescription("Back").performClick()
             compose.onNodeWithText("Today's session").assertIsDisplayed()
             compose.onNodeWithContentDescription("Back").performClick()
-            compose.onNodeWithText("Today's session").assertIsDisplayed()
+            compose.onNodeWithText("Today's sound").assertIsDisplayed()
             // Nothing was said, so no step is ticked and the session is still to start.
-            compose.onNodeWithText("Start the session").assertExists()
+            compose.onNodeWithText("Start · 7 min").assertExists()
 
             // A sound's row opens its lesson.
             compose.onNodeWithContentDescription("American R: native 5 of the last 6").performScrollTo().performClick()
@@ -149,8 +149,29 @@ class ScreensTest {
     fun atNightThePaperIsDeepInk() {
         open("today-night") { vm ->
             vm.ready()
-            compose.onNodeWithText("Today's session").assertIsDisplayed()
+            compose.onNodeWithText("Today's sound").assertIsDisplayed()
             compose.onNodeWithText("TH as in think").assertIsDisplayed()
+        }
+    }
+
+    @Test
+    @Config(qualifiers = "en-rUS-w411dp-h1500dp-night-420dpi")
+    fun atNightTheMarksOnAResultAndOnTheMapStillStandApart() {
+        open("sound-map-night") { vm ->
+            vm.ready()
+            compose.onNodeWithText("Read").performClick()
+            // An "s" for the first TH and the last sound left out, as in the result by day.
+            val native = Phonemes.normalize(vm.sentence.words.flatMap { it.phonemes })
+            val heard = native.dropLast(1).mapIndexed { i, p -> HeardPhoneme(if (i == 1) "s" else p, i * 80) }
+            vm.put("stage", Stage.Done(Assessor.assessTimed(vm.sentence, heard), Detail(heard, flow = Flow(8, 3_000, listOf(Pause(900, 500, "think"))))))
+            compose.waitForIdle()
+            compose.onNodeWithText("Mostly clear").assertIsDisplayed()
+            compose.onNodeWithText("/m/ dropped").performScrollTo().assertIsDisplayed()
+            captureScreenRoboImage("build/screens/result-night.png")
+
+            compose.onNodeWithContentDescription("Back").performClick()
+            compose.onNodeWithText("Sounds").performClick()
+            compose.onNodeWithContentDescription("TH as in think, today's sound").assertIsDisplayed()
         }
     }
 
@@ -158,21 +179,21 @@ class ScreensTest {
     fun theSessionCanBeMadeShortForADayWithNoTime() {
         open("today-short") { vm ->
             vm.ready()
-            compose.onNodeWithText("0 of 5 done").assertIsDisplayed()
+            compose.onNodeWithText("5 steps").assertIsDisplayed()
             compose.onNodeWithText("2 min").performClick()
             // A short drill and one sentence, on the same sound.
-            compose.onNodeWithText("0 of 2 done").assertIsDisplayed()
-            compose.onNodeWithText("5 to say").assertIsDisplayed()
+            compose.onNodeWithText("2 steps").assertIsDisplayed()
+            compose.onNodeWithText("5 words").assertIsDisplayed()
             compose.onNodeWithText("TH as in think").assertIsDisplayed()
             assertTrue("the length is kept", progress.readText().contains("\"minutes\":2"))
 
-            compose.onNodeWithText("Say it: the drill").performClick()
+            compose.onNodeWithText("Say it").performClick()
             compose.onNodeWithText("1 of 5").assertIsDisplayed()
             compose.onNodeWithContentDescription("Back").performClick()
             compose.onNodeWithContentDescription("Back").performClick()
             compose.onNodeWithText("12 min").performClick()
             // The long one ends on a passage to read.
-            compose.onNodeWithText("0 of 7 done").assertIsDisplayed()
+            compose.onNodeWithText("7 steps").assertIsDisplayed()
             compose.onNodeWithText("Your word: undisablable").assertIsDisplayed()
         }
     }
@@ -190,16 +211,17 @@ class ScreensTest {
             vm.put("stage", Stage.Done(Assessor.assessTimed(vm.sentence, heard), Detail(heard)))
             compose.waitForIdle()
             compose.onNodeWithText("94%").assertIsDisplayed()
-            compose.onNodeWithText("mostly clear").assertIsDisplayed()
+            compose.onNodeWithText("Mostly clear").assertIsDisplayed()
             compose.onNodeWithText("/m/ dropped").performScrollTo().assertIsDisplayed()
             // Nothing is said of the TH, nor of how native it sounded.
             compose.onAllNodesWithText("/θ/").assertCountEquals(0)
-            compose.onAllNodesWithText("% native", substring = true).assertCountEquals(0)
+            compose.onAllNodesWithText("Native").assertCountEquals(0)
             captureScreenRoboImage("build/screens/clarity-result.png")
 
             // With accent notes on, the same result says both.
             compose.onNode(isToggleable()).performScrollTo().performClick()
-            compose.onNodeWithText("88% native").assertIsDisplayed()
+            compose.onNodeWithText("88%").performScrollTo().assertIsDisplayed()
+            compose.onNodeWithText("Native").assertIsDisplayed()
             compose.onNodeWithText("/θ/").performScrollTo().assertIsDisplayed()
             assertTrue(vm.settings.accent)
         }
@@ -214,12 +236,16 @@ class ScreensTest {
                 """"scores":{"${today.minusDays(8)}":[2,150,120],"$today":[1,90,70]}}""",
         )
         shadowOf(context as android.app.Application).grantPermissions(android.Manifest.permission.POST_NOTIFICATIONS)
-        open("progress") { vm ->
+        open("settings") { vm ->
             vm.ready()
             compose.onNodeWithText("Progress").performClick()
             compose.onNodeWithText("3 days in a row").assertIsDisplayed()
             compose.onNodeWithContentDescription("Clarity by week, oldest first: nothing, nothing, nothing, nothing, nothing, nothing, 75%, 90%").assertIsDisplayed()
 
+            captureScreenRoboImage("build/screens/progress.png")
+            // How the app coaches is a page of its own, behind Settings.
+            compose.onNodeWithText("Settings").performScrollTo().performClick()
+            compose.onNodeWithText("Daily session").assertIsDisplayed()
             compose.onNodeWithText("2 min").performScrollTo().performClick()
             assertEquals(2, vm.session!!.minutes)
             assertEquals(2, vm.session!!.steps.size)
@@ -241,12 +267,12 @@ class ScreensTest {
             vm.ready()
             compose.onNodeWithText("Talk").performClick()
             compose.onNodeWithText("Talking by yourself").assertIsDisplayed()
-            compose.onNodeWithText("Pick a setting").assertIsDisplayed()
+            compose.onNodeWithText("Pick a scene").assertIsDisplayed()
             captureScreenRoboImage("build/screens/talk.png")
 
             compose.onNodeWithText("Your day").performClick()
             compose.onNodeWithText("How has your day been so far?").assertIsDisplayed()
-            compose.onNodeWithText("Tap and answer in your own words").assertIsDisplayed()
+            compose.onNodeWithText("Tap to answer in your own words").assertIsDisplayed()
             // The conversation takes the whole screen.
             compose.onAllNodesWithText("Read").assertCountEquals(0)
 
@@ -257,6 +283,7 @@ class ScreensTest {
             compose.waitForIdle()
             compose.onNodeWithText("Why is that?").assertIsDisplayed()
             compose.onNodeWithText("4.0 syllables a second, with no stops.").assertIsDisplayed()
+            captureScreenRoboImage("build/screens/talk-answer.png")
 
             compose.onNodeWithText("Finish and see how it went").performClick()
             compose.onNodeWithText("3 seconds").assertIsDisplayed()
@@ -283,7 +310,7 @@ class ScreensTest {
             compose.waitForIdle()
             compose.onNodeWithText("40 seconds").assertIsDisplayed()
             compose.onNodeWithText("of speaking, over 2 answers.").assertIsDisplayed()
-            compose.onNodeWithText("fillers: um ×3, uh ×1, like ×1.").assertIsDisplayed()
+            for (filler in listOf("um ×3", "uh ×1", "like ×1")) compose.onNodeWithText(filler).assertIsDisplayed()
             compose.onNodeWithText("Fillers: 5 of them, mostly \"um\".", substring = true).assertIsDisplayed()
             compose.onNodeWithText("I check the accounts carefully.").performScrollTo().assertIsDisplayed()
 
@@ -305,7 +332,7 @@ class ScreensTest {
             assertTrue(vm.guided)
             assertEquals(step, "s:" + vm.sentence.id)
             compose.onNodeWithText(vm.sentence.text).assertIsDisplayed()
-            compose.onNodeWithText("Tap and read the sentence aloud").assertIsDisplayed()
+            compose.onNodeWithText("Tap to read it aloud").assertIsDisplayed()
         }
     }
 
@@ -314,7 +341,7 @@ class ScreensTest {
         open("listen-drill") { vm ->
             vm.ready()
             compose.onNodeWithText("Sounds").performClick()
-            // On the map today's sound is the yellow one.
+            // On the map today's sound is the one in ink.
             compose.onNodeWithContentDescription("TH as in think, today's sound").performClick()
             compose.onNodeWithText("By ear first").performClick()
             compose.onNodeWithText("Which word did you hear?").assertIsDisplayed()
@@ -378,7 +405,7 @@ class ScreensTest {
             compose.onNodeWithText("undisablable").performClick()
             compose.onNodeWithText("Build it up from the end").performClick()
             until { vm.build?.preparing == false }
-            compose.onNodeWithText("Say only the yellow part. Each step adds the syllable before it.").assertIsDisplayed()
+            compose.onNodeWithText("Say only the marked part").assertIsDisplayed()
             // A block for each syllable of the word.
             for (syllable in listOf("ʌn", "dɪ", "seɪ", "blə", "bəl")) compose.onNodeWithText(syllable).assertIsDisplayed()
             compose.onNodeWithText("1 of 5").assertIsDisplayed()
@@ -390,7 +417,8 @@ class ScreensTest {
             val piece = app.accentcoach.core.Sentence("build", "Build-up", "bəl", listOf(vm.build!!.piece))
             vm.put("stage", Stage.Done(Assessor.assess(piece, listOf("b", "ə", "l"), mirrored = true)))
             compose.waitForIdle()
-            compose.onNodeWithText("100%").assertIsDisplayed()
+            // How clear it was, and how native: both whole.
+            compose.onAllNodesWithText("100%").assertCountEquals(2)
             compose.onNodeWithText("Add the syllable before").performClick()
             compose.onNodeWithText("2 of 5").assertIsDisplayed()
             assertEquals(listOf("b", "l", "ə", "b", "ə", "l"), vm.build!!.piece.phonemes)
@@ -409,8 +437,19 @@ class ScreensTest {
             // The page's name at the top, and its place in the bar at the bottom.
             compose.onAllNodesWithText("Read").assertCountEquals(2)
             compose.onNodeWithText("I think there are three of them.").performScrollTo().assertIsDisplayed()
-            compose.onNodeWithText("Tap and read the sentence aloud").assertIsDisplayed()
+            compose.onNodeWithText("Tap to read it aloud").assertIsDisplayed()
             captureScreenRoboImage("build/screens/read.png")
+
+            // While it listens, the sentence stands alone with the sounds heard so far under it.
+            vm.put("live", listOf("aɪ", "θ", "ɪ", "ŋ", "k"))
+            vm.put("stage", Stage.Recording)
+            compose.waitForIdle()
+            compose.onNodeWithText("Hearing").assertIsDisplayed()
+            compose.onNodeWithText("Tap when you're done").assertIsDisplayed()
+            captureScreenRoboImage("build/screens/read-recording.png")
+            vm.put("stage", Stage.Idle)
+            vm.put("live", emptyList<String>())
+            compose.waitForIdle()
 
             // The streak is a chip on every page; tapping it goes to Progress, where the week is.
             compose.onNodeWithContentDescription("Streak: 3 days in a row, 2 of 5 recordings today").performClick()
@@ -434,7 +473,6 @@ class ScreensTest {
             compose.onNodeWithText("1 of 29 learned").performScrollTo().assertIsDisplayed()
             compose.onNodeWithText("Learned. Best: 8 of 9").assertIsDisplayed()
             compose.onNodeWithText("Best so far: 4 of 9").assertIsDisplayed()
-            compose.onAllNodesWithContentDescription("Learned").assertCountEquals(1)
             compose.onAllNodesWithText("Not tried yet").assertCountEquals(27)
         }
     }
@@ -463,7 +501,7 @@ class ScreensTest {
             compose.onNodeWithText("red").assertIsDisplayed()
             compose.onNodeWithText("/ɹɛd/").assertIsDisplayed()
             compose.onNodeWithText("1 of 9").assertIsDisplayed()
-            compose.onNodeWithText("Tap and say it aloud").assertIsDisplayed()
+            compose.onNodeWithText("Tap to say it").assertIsDisplayed()
             captureScreenRoboImage("build/screens/drill-word.png")
 
             // Back goes to the lesson, then to the list.
@@ -603,7 +641,7 @@ class ScreensTest {
             compose.onNodeWithText("My word").assertIsDisplayed()
             compose.onNodeWithText("/ʌndɪseɪbləbəl/").assertIsDisplayed()
             compose.onNodeWithText("This isn't in the app's dictionary", substring = true).assertIsDisplayed()
-            compose.onNodeWithText("Tap and say it aloud").assertIsDisplayed()
+            compose.onNodeWithText("Tap to say it").assertIsDisplayed()
             compose.onAllNodesWithText("Read").assertCountEquals(0)
             captureScreenRoboImage("build/screens/word.png")
 

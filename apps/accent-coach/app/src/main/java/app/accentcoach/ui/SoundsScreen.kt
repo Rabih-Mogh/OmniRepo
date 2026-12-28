@@ -1,32 +1,28 @@
 package app.accentcoach.ui
 
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Check
-import androidx.compose.material3.Button
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -41,10 +37,14 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -64,7 +64,7 @@ import app.accentcoach.core.Where
 
 /** The Sounds page: the sounds as a map or a list, one of their lessons open, its listening round or its drill. */
 @Composable
-fun Sounds(vm: PracticeViewModel) {
+fun ColumnScope.Sounds(vm: PracticeViewModel) {
     val lesson = vm.lesson
     val run = vm.drill
     val listening = vm.listening
@@ -77,34 +77,38 @@ fun Sounds(vm: PracticeViewModel) {
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun SoundsHome(vm: PracticeViewModel) {
     var list by rememberSaveable { mutableStateOf(false) }
-    Text(
-        "${vm.lessons.count { vm.practice.learned(it) }} of ${vm.lessons.size} learned",
-        style = MaterialTheme.typography.bodyMedium,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-    )
     // The same lessons two ways: where each sound is made in the mouth, or one under another.
-    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(50)).background(MaterialTheme.colorScheme.surfaceContainer).padding(3.dp)) {
-        for ((name, isList) in listOf("Map" to false, "List" to true)) {
-            val chosen = list == isList
-            Text(
-                name,
-                style = MaterialTheme.typography.labelLarge,
-                fontWeight = if (chosen) FontWeight.Bold else FontWeight.Normal,
-                color = if (chosen) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
-                textAlign = androidx.compose.ui.text.style.TextAlign.Center,
-                modifier = Modifier
-                    .weight(1f)
-                    .clip(RoundedCornerShape(50))
-                    .background(if (chosen) MaterialTheme.colorScheme.surface else Color.Transparent)
-                    .clickable(role = Role.Tab) { list = isList }
-                    .padding(vertical = 10.dp),
-            )
-        }
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        Segmented(listOf(false to "Map", true to "List"), list, { list = it }, Modifier.weight(1f))
+        Text("${vm.lessons.count { vm.practice.learned(it) }} of ${vm.lessons.size} learned", style = MaterialTheme.typography.titleSmall)
     }
-    if (list) LessonList(vm) else SoundMap(vm)
+    if (list) {
+        LessonList(vm)
+    } else {
+        // What each way of drawing a sound means, before the sounds themselves.
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Key("Today") { Modifier.background(MaterialTheme.colorScheme.primary) }
+            Key("Learned") { Modifier.background(palette.voiceTint).border(1.5.dp, palette.voice, CircleShape) }
+            Key("Tried") { Modifier.background(palette.card).border(2.dp, MaterialTheme.colorScheme.onSurface, CircleShape) }
+            Key("Slightly off") { Modifier.background(palette.card).border(2.5.dp, palette.close, CircleShape) }
+            Key("Another sound") { Modifier.background(palette.card).border(2.5.dp, palette.wrong, CircleShape) }
+            Key("Not tried") { Modifier.background(palette.card).border(1.5.dp, palette.line, CircleShape) }
+        }
+        SoundMap(vm)
+    }
+}
+
+/** One entry of the map's key: a small token drawn the way the map draws it, and what that means. */
+@Composable
+private fun Key(name: String, look: @Composable () -> Modifier) {
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        Box(Modifier.size(14.dp).clip(CircleShape).then(look()))
+        Text(name, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Normal, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
 }
 
 /** How [lesson] is going, for the way its sound is drawn. */
@@ -151,17 +155,16 @@ private val CONSONANTS = listOf(
 @Composable
 private fun SoundMap(vm: PracticeViewModel) {
     val byId = vm.lessons.associateBy { it.id }
-    val line = MaterialTheme.colorScheme.outlineVariant
-    val ground = MaterialTheme.colorScheme.surfaceContainerLow
+    val line = palette.line
+    val ground = MaterialTheme.colorScheme.background
 
-    Heading("Vowels, by where the tongue is")
-    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        Row {
-            Text("front, high", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f))
-            Text("back, high", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    Card(padding = PaddingValues(16.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Over("Vowels", Modifier.weight(1f))
+            Note("front of the mouth ← → back")
         }
         BoxWithConstraints(
-            Modifier.fillMaxWidth().aspectRatio(350f / 186f).drawBehind {
+            Modifier.fillMaxWidth().aspectRatio(350f / 200f).drawBehind {
                 // The vowel chart: wide at the top, where the tongue is high, and slanting in at the front as the jaw opens.
                 fun at(x: Float, y: Float) = Offset(size.width * x / 350f, size.height * y / 186f)
                 val chart = Path().apply {
@@ -182,68 +185,78 @@ private fun SoundMap(vm: PracticeViewModel) {
                 val lesson = byId[id] ?: continue
                 SoundToken(
                     token(lesson), lesson.title, going(vm, lesson), onClick = { vm.open(lesson) },
-                    modifier = Modifier.offset(x = maxWidth * (at.first / 1000f) - 20.dp, y = maxHeight * (at.second / 1000f) - 20.dp),
+                    modifier = Modifier.offset(x = maxWidth * (at.first / 1000f) - 22.dp, y = maxHeight * (at.second / 1000f) - 22.dp),
                 )
             }
         }
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text("Glides", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Note("Glides")
             GLIDES.mapNotNull { byId[it] }.forEach { lesson -> SoundToken(token(lesson), lesson.title, going(vm, lesson), onClick = { vm.open(lesson) }) }
         }
     }
 
-    Heading("Consonants, by where they are made")
-    // A lesson that has no place here yet still gets one, at the end.
-    val placed = VOWELS.keys + GLIDES + CONSONANTS.flatMap { it.second }
-    val groups = CONSONANTS + listOf("More" to vm.lessons.map { it.id }.filterNot { it in placed })
-    groups.filter { (_, ids) -> ids.any { it in byId } }.chunked(2).forEach { pair ->
-        Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-            pair.forEach { (name, ids) ->
-                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text(name, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        ids.mapNotNull { byId[it] }.forEach { lesson -> SoundToken(token(lesson), lesson.title, going(vm, lesson), onClick = { vm.open(lesson) }) }
+    Card(padding = PaddingValues(16.dp)) {
+        Over("Consonants")
+        // A lesson that has no place here yet still gets one, at the end.
+        val placed = VOWELS.keys + GLIDES + CONSONANTS.flatMap { it.second }
+        val groups = CONSONANTS + listOf("More" to vm.lessons.map { it.id }.filterNot { it in placed })
+        groups.filter { (_, ids) -> ids.any { it in byId } }.chunked(2).forEach { pair ->
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                pair.forEach { (name, ids) ->
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Note(name)
+                        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            ids.mapNotNull { byId[it] }.forEach { lesson -> SoundToken(token(lesson), lesson.title, going(vm, lesson), onClick = { vm.open(lesson) }) }
+                        }
                     }
                 }
+                if (pair.size == 1) Spacer(Modifier.weight(1f))
             }
-            if (pair.size == 1) Spacer(Modifier.weight(1f))
         }
     }
-    Text(
-        "Filled is learned, yellow is today's, a red or dotted ring needs work, grey is not tried yet. Tap a sound for its lesson.",
-        style = MaterialTheme.typography.bodySmall,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-    )
 }
 
 @Composable
 private fun LessonList(vm: PracticeViewModel) {
-    vm.lessons.forEachIndexed { i, lesson ->
-        val first = lesson.group != vm.lessons.getOrNull(i - 1)?.group
-        if (lesson.group.isNotEmpty() && first) Heading(lesson.group, Modifier.padding(top = 6.dp))
-        val best = vm.practice.drills[lesson.id]
-        val learned = vm.practice.learned(lesson)
-        Column {
-            if (!first) HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-            Row(
-                Modifier.fillMaxWidth().heightIn(min = 56.dp).clickable { vm.open(lesson) }.padding(vertical = 8.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(14.dp),
-            ) {
-                SoundToken(token(lesson), lesson.title, going(vm, lesson), onClick = { vm.open(lesson) }, modifier = Modifier.width(56.dp))
-                Column(Modifier.weight(1f)) {
-                    Text(lesson.title, style = MaterialTheme.typography.bodyLarge)
-                    Text(
-                        when {
-                            best == null -> "Not tried yet"
-                            learned -> "Learned. Best: $best of ${lesson.items.size}"
-                            else -> "Best so far: $best of ${lesson.items.size}"
-                        },
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
+    // The lessons under the name of their group, each group on a card of its own.
+    val groups = mutableListOf<Pair<String, MutableList<Lesson>>>()
+    for (lesson in vm.lessons) {
+        if (groups.lastOrNull()?.first == lesson.group) groups.last().second += lesson else groups += lesson.group to mutableListOf(lesson)
+    }
+    for ((group, lessons) in groups) {
+        if (group.isNotEmpty()) Over(group, Modifier.padding(top = 6.dp))
+        Card(padding = PaddingValues(horizontal = 16.dp, vertical = 4.dp), gap = 0.dp) {
+            lessons.forEachIndexed { i, lesson ->
+                val best = vm.practice.drills[lesson.id]
+                val how = going(vm, lesson)
+                if (i > 0) Rule()
+                Row(
+                    Modifier.fillMaxWidth().heightIn(min = 64.dp).clickable(role = Role.Button) { vm.open(lesson) }.padding(vertical = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    SoundToken(token(lesson), lesson.title, how, onClick = null)
+                    Column(Modifier.weight(1f)) {
+                        Text(lesson.title, style = MaterialTheme.typography.titleMedium)
+                        Note(
+                            when {
+                                best == null -> "Not tried yet"
+                                vm.practice.learned(lesson) -> "Learned. Best: $best of ${lesson.items.size}"
+                                else -> "Best so far: $best of ${lesson.items.size}"
+                            },
+                        )
+                    }
+                    if (how == Going.TODAY) {
+                        Text(
+                            "Today",
+                            style = MaterialTheme.typography.labelMedium,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.onPrimary,
+                            modifier = Modifier.clip(RoundedCornerShape(8.dp)).background(MaterialTheme.colorScheme.primary).padding(horizontal = 8.dp, vertical = 4.dp),
+                        )
+                    }
+                    Icon(CoachIcons.Chevron, contentDescription = null, modifier = Modifier.size(20.dp))
                 }
-                if (learned) Icon(Icons.Rounded.Check, contentDescription = "Learned", tint = MaterialTheme.colorScheme.primary)
             }
         }
     }
@@ -256,47 +269,39 @@ private fun LessonPage(vm: PracticeViewModel, lesson: Lesson) {
     BackRow(if (vm.guided) "Today's session" else "Sounds", onBack = { vm.back() })
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
         Glyph(lesson.badge.removeSuffix("…"))
-        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Text(lesson.title, style = MaterialTheme.typography.headlineSmall, color = MaterialTheme.colorScheme.primary)
+        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(lesson.title, style = MaterialTheme.typography.headlineSmall)
             if (!lesson.single) Text("/${lesson.sound}/", fontFamily = Gentium, fontSize = 17.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            vm.practice.drills[lesson.id]?.let {
+                Note(if (vm.practice.learned(lesson)) "Learned. Best: $it of ${lesson.items.size}." else "Best so far: $it of ${lesson.items.size}.")
+            }
+            vm.practice.listens[lesson.id]?.let { Note("Best by ear: $it of ${Listening.QUESTIONS}.") }
         }
     }
-    Panel {
-        Heading("How it's made")
+    Card {
+        Over("How it's made")
         Text(lesson.made, style = MaterialTheme.typography.bodyLarge)
     }
-    Heading("The usual slip")
-    Text(lesson.slip, style = MaterialTheme.typography.bodyLarge)
+    Card {
+        Over("The usual slip", color = palette.wrong)
+        Text(lesson.slip, style = MaterialTheme.typography.bodyLarge)
+    }
 
-    Heading("Hear it in words")
-    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        lesson.words.forEach { word -> WordChip(word.text) { vm.listen(slow = false, text = word.text) } }
+    Over("Hear it in words", Modifier.padding(top = 4.dp))
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        lesson.words.forEach { word -> Chip(word.text, { vm.listen(slow = false, text = word.text) }, icon = CoachIcons.Speaker, ground = palette.card) }
     }
     if (lesson.pairs.isNotEmpty()) {
-        Heading("Pairs it tells apart")
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            lesson.pairs.forEach { (with, without) -> WordChip("${with.text} or ${without.text}") { vm.listen(slow = true, text = "${with.text}, ${without.text}") } }
+        Over("Pairs it tells apart", Modifier.padding(top = 4.dp))
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            lesson.pairs.forEach { (with, without) ->
+                Chip("${with.text} or ${without.text}", { vm.listen(slow = true, text = "${with.text}, ${without.text}") }, icon = CoachIcons.Speaker, ground = palette.card)
+            }
         }
     }
 
-    Choice(
-        "Hands-free drill",
-        "Each word is said, then the app listens by itself and moves on when it came out right.",
-        vm.settings.handsFree, vm.settings::handsFree,
-    )
-
-    val notes = listOfNotNull(
-        vm.practice.listens[lesson.id]?.let { "Best by ear: $it of ${Listening.QUESTIONS}." },
-        vm.practice.drills[lesson.id]?.let { if (vm.practice.learned(lesson)) "Learned. Best: $it of ${lesson.items.size}." else "Best so far: $it of ${lesson.items.size}." },
-    )
-    notes.forEach { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
-}
-
-/** A word to tap and hear, set as the words to be said are. */
-@Composable
-private fun WordChip(text: String, onClick: () -> Unit) {
-    OutlinedButton(onClick = onClick, border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)) {
-        Text(text, fontFamily = Gentium, fontSize = 18.sp, fontWeight = FontWeight.Normal, color = MaterialTheme.colorScheme.onSurface)
+    Card(padding = PaddingValues(horizontal = 20.dp, vertical = 14.dp)) {
+        Choice("Hands-free drill", "Each word is said, then the app listens by itself and moves on when it came out right.", vm.settings.handsFree, vm.settings::handsFree)
     }
 }
 
@@ -305,57 +310,42 @@ private fun WordChip(text: String, onClick: () -> Unit) {
 internal fun LessonBottom(vm: PracticeViewModel, lesson: Lesson) {
     BottomBar {
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
-            if (lesson.pairs.isNotEmpty()) {
-                OutlinedButton(onClick = vm::startListening, modifier = Modifier.weight(1f).height(52.dp)) {
-                    Icon(CoachIcons.Ear, contentDescription = null, modifier = Modifier.size(20.dp))
-                    Spacer(Modifier.width(8.dp))
-                    Text("By ear first")
-                }
-            }
-            Button(onClick = vm::startDrill, modifier = Modifier.weight(1f).height(52.dp)) {
-                Icon(CoachIcons.Mic, contentDescription = null, modifier = Modifier.size(20.dp))
-                Spacer(Modifier.width(8.dp))
-                Text("Start the drill")
-            }
+            if (lesson.pairs.isNotEmpty()) Press("By ear first", vm::startListening, Modifier.weight(1f), Weight.QUIET, icon = CoachIcons.Ear)
+            Press("Start the drill", vm::startDrill, Modifier.weight(1f), icon = CoachIcons.Mic)
         }
     }
 }
 
-/** One item of a drill: the word or pair to say, then how its sound came out. */
+/** One item of a drill: the word or pair to say, alone in the middle of the page, then how its sound came out. */
 @Composable
-private fun DrillStep(vm: PracticeViewModel, run: DrillRun) {
+private fun ColumnScope.DrillStep(vm: PracticeViewModel, run: DrillRun) {
     val item = run.item ?: return
     val count = run.items.size
+    val done = vm.stage is Stage.Done
     BackRow(run.lesson.title, onBack = { vm.back() }, trailing = "${run.at + 1} of $count")
-    LinearProgressIndicator(progress = { run.at / count.toFloat() }, modifier = Modifier.fillMaxWidth())
+    ProgressLine(run.at / count.toFloat())
 
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text(
-            if (item.isPair) "Say both, one after the other" else "Say the word",
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-        Text(item.text, style = MaterialTheme.typography.displaySmall, color = MaterialTheme.colorScheme.onSurface)
+    if (!done) Room()
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Over(if (item.isPair) "Say both, one after the other" else "Say the word")
+        Text(item.text, style = if (item.text.length > 10) MaterialTheme.typography.displaySmall else MaterialTheme.typography.displayLarge)
         NativeSounds(run.lesson, item)
-        if (vm.stage == Stage.Idle) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                ListenButtons(onListen = { vm.listen(slow = false) }, onSlowly = { vm.listen(slow = true) })
-            }
-        }
     }
-
     when (vm.stage) {
-        Stage.Idle -> Unit
-        Stage.Recording -> HeardBox(vm.live, "Listening. Tap the button to stop when you've finished.")
+        Stage.Idle -> Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            ListenButtons(onListen = { vm.listen(slow = false) }, onSlowly = { vm.listen(slow = true) })
+        }
+        Stage.Recording -> HeardBox(vm.live, null)
         Stage.Analysing -> HeardBox(vm.live, null)
         is Stage.Done -> run.result?.let { StepResult(run, it) }
     }
+    if (!done) Room()
 }
 
-/** The item's native sounds, the ones the drill judges under the highlighter. */
+/** The item's native sounds, the ones the drill judges picked out in green. */
 @Composable
 private fun NativeSounds(lesson: Lesson, item: DrillItem) {
-    val judged = SpanStyle(background = palette.highlighter, color = palette.onHighlighter, fontWeight = FontWeight.Bold)
+    val judged = SpanStyle(background = palette.voiceTint, color = palette.onVoiceTint, fontWeight = FontWeight.Bold)
     Text(
         buildAnnotatedString {
             append("/")
@@ -366,44 +356,55 @@ private fun NativeSounds(lesson: Lesson, item: DrillItem) {
             append("/")
         },
         fontFamily = Gentium,
-        fontSize = 22.sp,
-        color = MaterialTheme.colorScheme.primary,
+        fontSize = 24.sp,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
     )
 }
 
 @Composable
 private fun StepResult(run: DrillRun, result: DrillResult) {
-    Text(saidLabel(result.said), style = MaterialTheme.typography.headlineMedium, color = saidColor(result.said))
-    Text(
-        when (result.said) {
-            Said.UNHEARD -> "I didn't hear anything. Try again a little closer to the phone."
-            Said.NATIVE -> when {
-                run.item?.isPair == true -> "The two words came out different, each with its own sound."
-                run.lesson.single -> "That was a native /${run.lesson.sound}/."
-                else -> "Those sounds came out native."
+    Card {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+            when (result.said) {
+                Said.NATIVE -> Badge(CoachIcons.Check, palette.voiceTint, palette.onVoiceTint)
+                Said.CLOSE -> Badge(CoachIcons.Ear, palette.closeTint, palette.close)
+                Said.OFF -> Badge(CoachIcons.Close, palette.wrongTint, palette.wrong)
+                Said.UNHEARD -> Badge(CoachIcons.Mic, palette.fill, palette.missing)
             }
-            else -> result.judged.filter { it.verdict != Verdict.OK }.joinToString(" ") {
-                if (it.heard == null) "/${it.expected}/ wasn't heard." else "I heard /${it.heard}/ where /${it.expected}/ belongs."
-            }.ifEmpty { "A vowel that isn't in the word was heard among the consonants." }
-        },
-        style = MaterialTheme.typography.bodyLarge,
-    )
-    if (result.said != Said.UNHEARD) {
-        Marked(result.assessment.words)
-        Text(
-            when {
-                run.item?.isPair == true -> "Only the sound the two words differ in counts here."
-                run.lesson.single -> "Only the /${run.lesson.sound}/ counts here."
-                else -> "Only the sounds picked out above count here."
-            } + " Everything I heard: /" + result.assessment.heard.joinToString("") + "/",
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
+            Column(Modifier.weight(1f)) {
+                Text(saidLabel(result.said), style = MaterialTheme.typography.titleLarge)
+                Text(
+                    when (result.said) {
+                        Said.UNHEARD -> "I didn't hear anything. Try again a little closer to the phone."
+                        Said.NATIVE -> when {
+                            run.item?.isPair == true -> "The two words came out different, each with its own sound."
+                            run.lesson.single -> "That was a native /${run.lesson.sound}/."
+                            else -> "Those sounds came out native."
+                        }
+                        else -> result.judged.filter { it.verdict != Verdict.OK }.joinToString(" ") {
+                            if (it.heard == null) "/${it.expected}/ wasn't heard." else "I heard /${it.heard}/ where /${it.expected}/ belongs."
+                        }.ifEmpty { "A vowel that isn't in the word was heard among the consonants." }
+                    },
+                    style = MaterialTheme.typography.bodyMedium,
+                )
+            }
+        }
+        if (result.said != Said.UNHEARD) {
+            Rule()
+            Marked(result.assessment.words)
+            Note(
+                when {
+                    run.item?.isPair == true -> "Only the sound the two words differ in counts here."
+                    run.lesson.single -> "Only the /${run.lesson.sound}/ counts here."
+                    else -> "Only the sounds picked out above count here."
+                } + " Everything I heard: /" + result.assessment.heard.joinToString("") + "/",
+            )
+        }
     }
     if (result.said == Said.CLOSE || result.said == Said.OFF) {
-        Panel {
-            Heading("How it's made")
-            Text(run.lesson.made, style = MaterialTheme.typography.bodyMedium)
+        Card {
+            Over("How it's made")
+            Text(run.lesson.made, style = MaterialTheme.typography.bodyLarge)
         }
     }
 }
@@ -414,7 +415,7 @@ private fun DrillEnd(vm: PracticeViewModel, run: DrillRun) {
     val count = run.items.size
     val learned = Drills.learned(run.native, count)
     BackRow(run.lesson.title, onBack = { vm.back() })
-    Text("${run.native} of $count native", style = MaterialTheme.typography.displaySmall, color = if (learned) MaterialTheme.colorScheme.primary else palette.close)
+    Text("${run.native} of $count native", style = MaterialTheme.typography.displaySmall, color = if (learned) palette.voice else palette.close)
     Text(
         when {
             // A short drill is practice for the day; only the whole one says whether the lesson is learned.
@@ -424,13 +425,13 @@ private fun DrillEnd(vm: PracticeViewModel, run: DrillRun) {
         },
         style = MaterialTheme.typography.bodyLarge,
     )
-    Outlined {
+    Card(padding = PaddingValues(horizontal = 20.dp, vertical = 10.dp), gap = 0.dp) {
         run.items.forEachIndexed { i, item ->
             val said = run.results[i]?.said ?: Said.UNHEARD
-            Row(verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.heightIn(min = 38.dp), verticalAlignment = Alignment.CenterVertically) {
                 Dot(saidColor(said))
-                Text(item.text, fontFamily = Gentium, fontSize = 19.sp, modifier = Modifier.weight(1f))
-                Text(saidLabel(said), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(item.text, style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
+                Note(saidLabel(said))
             }
         }
     }
@@ -449,32 +450,44 @@ internal fun DrillEndBottom(vm: PracticeViewModel) {
 
 /** One question of a listening round: a word is played, and the learner picks which of the pair it was. */
 @Composable
-private fun ListenStep(vm: PracticeViewModel, run: ListenRun) {
+private fun ColumnScope.ListenStep(vm: PracticeViewModel, run: ListenRun) {
     val question = run.question ?: return
     val answer = run.answer
     val count = run.questions.size
     BackRow(run.lesson.title, onBack = { vm.back() }, trailing = "${run.at + 1} of $count")
-    LinearProgressIndicator(progress = { run.at / count.toFloat() }, modifier = Modifier.fillMaxWidth())
+    ProgressLine(run.at / count.toFloat())
 
-    Text("Which word did you hear?", style = MaterialTheme.typography.headlineSmall, color = MaterialTheme.colorScheme.primary)
-    Row(verticalAlignment = Alignment.CenterVertically) { ListenButtons(onListen = vm::sayQuestion, onSlowly = { vm.listen(slow = true, text = question.said.text) }, listen = "Play it again") }
+    Room()
+    Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        Text("Which word did you hear?", style = MaterialTheme.typography.headlineMedium, textAlign = TextAlign.Center)
+        Box(
+            Modifier.size(72.dp).clip(CircleShape).background(MaterialTheme.colorScheme.primary)
+                .clickable(role = Role.Button, onClick = vm::sayQuestion).semantics { contentDescription = "Play the word" },
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(CoachIcons.Speaker, contentDescription = null, tint = MaterialTheme.colorScheme.onPrimary, modifier = Modifier.size(30.dp))
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Chip("Play it again", vm::sayQuestion)
+            Chip("Slowly", { vm.listen(slow = true, text = question.said.text) })
+        }
+    }
 
-    Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
+    Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth().padding(top = 8.dp)) {
         question.options.forEach { option ->
-            // Once answered, the word that was played is filled in, and a wrong pick is marked in red.
+            // Once answered, the word that was played turns green, and a wrong pick red, each saying which it is.
             val played = answer != null && option == question.said
             val wrong = answer != null && option == answer && option != question.said
-            OutlinedButton(
-                onClick = { vm.answer(option) },
-                modifier = Modifier.weight(1f).height(72.dp),
-                shape = RoundedCornerShape(16.dp),
-                border = BorderStroke(if (wrong) 2.5.dp else 1.5.dp, if (wrong) palette.wrong else MaterialTheme.colorScheme.outline),
-                colors = androidx.compose.material3.ButtonDefaults.outlinedButtonColors(
-                    containerColor = if (played) MaterialTheme.colorScheme.primary else Color.Transparent,
-                    contentColor = if (played) MaterialTheme.colorScheme.onPrimary else if (wrong) palette.wrong else MaterialTheme.colorScheme.onSurface,
-                ),
+            val ink = if (played) palette.onVoiceTint else if (wrong) palette.wrong else MaterialTheme.colorScheme.onSurface
+            Column(
+                Modifier.weight(1f).heightIn(min = 104.dp).clip(RoundedCornerShape(20.dp))
+                    .background(if (played) palette.voiceTint else if (wrong) palette.wrongTint else palette.card)
+                    .clickable(role = Role.Button) { vm.answer(option) }.padding(12.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterVertically),
             ) {
-                Text(option.text, fontFamily = Gentium, fontSize = 26.sp, fontWeight = FontWeight.Normal)
+                Text(option.text, style = MaterialTheme.typography.headlineMedium, color = ink)
+                if (played || wrong) Mark(if (played) CoachIcons.Check else CoachIcons.Close, if (played) "This was played" else "Your pick", ink)
             }
         }
     }
@@ -483,8 +496,20 @@ private fun ListenStep(vm: PracticeViewModel, run: ListenRun) {
         Text(
             if (right) "Right." else "It was \"${question.said.text}\".",
             style = MaterialTheme.typography.titleMedium,
-            color = if (right) MaterialTheme.colorScheme.primary else palette.wrong,
+            color = if (right) palette.voice else palette.wrong,
+            textAlign = TextAlign.Center,
+            modifier = Modifier.fillMaxWidth(),
         )
+    }
+    Room()
+}
+
+/** A small sign with a few words beside it. */
+@Composable
+private fun Mark(icon: ImageVector, text: String, ink: Color) {
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+        Icon(icon, contentDescription = null, tint = ink, modifier = Modifier.size(14.dp))
+        Text(text, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold, color = ink)
     }
 }
 
@@ -494,24 +519,20 @@ private fun ListenEnd(vm: PracticeViewModel, run: ListenRun) {
     val count = run.questions.size
     val passed = Listening.passed(run.right, count)
     BackRow(run.lesson.title, onBack = { vm.back() })
-    Text("${run.right} of $count right", style = MaterialTheme.typography.displaySmall, color = if (passed) MaterialTheme.colorScheme.primary else palette.close)
+    Text("${run.right} of $count right", style = MaterialTheme.typography.displaySmall, color = if (passed) palette.voice else palette.close)
     Text(
         if (passed) "You can hear the difference. Now make it: start the drill."
         else "The two still sound alike to you some of the time, and a sound you can't hear is hard to make. " +
             "Play the pairs slowly on the lesson's page, then try the round again.",
         style = MaterialTheme.typography.bodyLarge,
     )
-    Outlined {
+    Card(padding = PaddingValues(horizontal = 20.dp, vertical = 10.dp), gap = 0.dp) {
         run.questions.forEachIndexed { i, question ->
             val right = run.answers[i] == question.said
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Dot(if (right) MaterialTheme.colorScheme.primary else palette.wrong)
-                Text(question.said.text, fontFamily = Gentium, fontSize = 19.sp, modifier = Modifier.weight(1f))
-                Text(
-                    if (right) "heard right" else "taken for \"${run.answers[i]?.text}\"",
-                    style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
+            Row(Modifier.heightIn(min = 38.dp), verticalAlignment = Alignment.CenterVertically) {
+                Dot(if (right) palette.voice else palette.wrong)
+                Text(question.said.text, style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
+                Note(if (right) "heard right" else "taken for \"${run.answers[i]?.text}\"")
             }
         }
     }
@@ -548,7 +569,7 @@ private fun saidLabel(said: Said): String = when (said) {
 
 @Composable
 private fun saidColor(said: Said): Color = when (said) {
-    Said.NATIVE -> MaterialTheme.colorScheme.primary
+    Said.NATIVE -> palette.voice
     Said.CLOSE -> palette.close
     Said.OFF -> palette.wrong
     Said.UNHEARD -> palette.missing

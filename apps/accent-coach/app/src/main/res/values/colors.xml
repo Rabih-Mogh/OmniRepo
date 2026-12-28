@@ -1,3 +1,4 @@
 <resources>
-    <color name="paper">#FFFFFFFF</color>
+    <!-- The window before the first frame: warm paper. -->
+    <color name="paper">#FFF5F3EE</color>
 </resources>

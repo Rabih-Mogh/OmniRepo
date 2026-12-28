@@ -11,106 +11,167 @@ import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.ExperimentalTextApi
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontVariation
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import app.accentcoach.R
 import app.accentcoach.core.Verdict
 
-// Ink on paper, with a highlighter for the sound being worked on and a red pen for the slips.
-private val Ink = Color(0xFF1B2A6B)
-private val InkText = Color(0xFF1A2250)
-private val Graphite = Color(0xFF56607F)
-private val Desk = Color(0xFFEEF1F8)
-private val Night = Color(0xFF0E1433)
+// Paper, ink, and one green that always means the voice: the microphone, what was clear, what is learned.
+private val Paper = Color(0xFFF5F3EE)
+private val Ink = Color(0xFF15181B)
+private val Graphite = Color(0xFF596066)
+private val Fill = Color(0xFFE9E5DC)
+private val Line = Color(0xFFE2DED5)
+private val Voice = Color(0xFF0C7F45)
+private val Slip = Color(0xFFBC2E18)
+
+private val NightPaper = Color(0xFF0F1211)
+private val NightCard = Color(0xFF1A1E1C)
+private val NightInk = Color(0xFFF1F3F0)
+private val NightGraphite = Color(0xFFA6ADA8)
+private val NightFill = Color(0xFF272C29)
+private val NightLine = Color(0xFF353C38)
+private val NightVoice = Color(0xFF4FD98C)
+private val NightSlip = Color(0xFFFF8A70)
 
 private val Light = lightColorScheme(
     primary = Ink,
     onPrimary = Color(0xFFFFFFFF),
-    primaryContainer = Desk,
-    onPrimaryContainer = InkText,
+    primaryContainer = Fill,
+    onPrimaryContainer = Ink,
     secondary = Ink,
     onSecondary = Color(0xFFFFFFFF),
-    secondaryContainer = Color(0xFFE3E7F2),
+    secondaryContainer = Fill,
     onSecondaryContainer = Ink,
-    tertiary = Color(0xFFC2301C),
-    background = Color(0xFFFFFFFF),
-    onBackground = InkText,
-    surface = Color(0xFFFFFFFF),
-    onSurface = InkText,
-    surfaceVariant = Desk,
+    tertiary = Voice,
+    onTertiary = Color(0xFFFFFFFF),
+    background = Paper,
+    onBackground = Ink,
+    surface = Paper,
+    onSurface = Ink,
+    surfaceVariant = Fill,
     onSurfaceVariant = Graphite,
     surfaceContainerLowest = Color(0xFFFFFFFF),
-    surfaceContainerLow = Color(0xFFF7F8FC),
-    surfaceContainer = Desk,
-    surfaceContainerHigh = Color(0xFFE9EDF5),
-    surfaceContainerHighest = Color(0xFFE3E7F2),
-    outline = Color(0xFF9AA3BD),
-    outlineVariant = Color(0xFFD5DAE8),
-    error = Color(0xFFC2301C),
+    surfaceContainerLow = Color(0xFFFFFFFF),
+    surfaceContainer = Fill,
+    surfaceContainerHigh = Color(0xFFFFFFFF),
+    surfaceContainerHighest = Fill,
+    outline = Color(0xFF6A7077),
+    outlineVariant = Line,
+    error = Slip,
 )
 
 private val Dark = darkColorScheme(
-    primary = Color(0xFFDCE3FF),
-    onPrimary = Night,
-    primaryContainer = Color(0xFF1B2452),
-    onPrimaryContainer = Color(0xFFE9EDFB),
-    secondary = Color(0xFFDCE3FF),
-    onSecondary = Night,
-    secondaryContainer = Color(0xFF262F5E),
-    onSecondaryContainer = Color(0xFFE9EDFB),
-    tertiary = Color(0xFFFF8A70),
-    background = Night,
-    onBackground = Color(0xFFE9EDFB),
-    surface = Night,
-    onSurface = Color(0xFFE9EDFB),
-    surfaceVariant = Color(0xFF1B2452),
-    onSurfaceVariant = Color(0xFFA9B2D3),
-    surfaceContainerLowest = Color(0xFF0B1029),
-    surfaceContainerLow = Color(0xFF131A40),
-    surfaceContainer = Color(0xFF182048),
-    surfaceContainerHigh = Color(0xFF1E2756),
-    surfaceContainerHighest = Color(0xFF262F5E),
-    outline = Color(0xFF6B76A8),
-    outlineVariant = Color(0xFF2F3A70),
-    error = Color(0xFFFF8A70),
+    primary = NightInk,
+    onPrimary = NightPaper,
+    primaryContainer = NightFill,
+    onPrimaryContainer = NightInk,
+    secondary = NightInk,
+    onSecondary = NightPaper,
+    secondaryContainer = NightFill,
+    onSecondaryContainer = NightInk,
+    tertiary = NightVoice,
+    onTertiary = NightPaper,
+    background = NightPaper,
+    onBackground = NightInk,
+    surface = NightPaper,
+    onSurface = NightInk,
+    surfaceVariant = NightFill,
+    onSurfaceVariant = NightGraphite,
+    surfaceContainerLowest = NightCard,
+    surfaceContainerLow = NightCard,
+    surfaceContainer = NightFill,
+    surfaceContainerHigh = NightCard,
+    surfaceContainerHighest = NightFill,
+    outline = Color(0xFF858D88),
+    outlineVariant = NightLine,
+    error = NightSlip,
 )
 
 /**
- * The colours the Material scheme has no place for: the [highlighter] over the sound
- * being worked on and what is written on it, the colour of each mark on what was said,
- * and the record button while it is recording.
+ * The colours the Material scheme has no place for. A [card] lies on the paper and a
+ * [fill] is the quiet ground of a control, on which the chosen one of a few is [raised]; [voice] is the learner's voice and what came
+ * out well, with a tint of it to write on; each mark on what was said has its colour and
+ * a tint; and the [hero] is the dark card that holds the day's one thing to do.
  */
 data class Palette(
-    val highlighter: Color,
-    val onHighlighter: Color,
+    val card: Color,
+    val fill: Color,
+    val raised: Color,
+    val line: Color,
+    val voice: Color,
+    val onVoice: Color,
+    val voiceTint: Color,
+    val onVoiceTint: Color,
     val native: Color,
     val close: Color,
+    val closeTint: Color,
     val wrong: Color,
+    val wrongTint: Color,
     val missing: Color,
     val recording: Color,
+    val hero: Color,
+    val onHero: Color,
+    val onHeroQuiet: Color,
+    val heroFill: Color,
+    val heroAccent: Color,
+    val heroButton: Color,
+    val onHeroButton: Color,
 )
 
 private val LightPalette = Palette(
-    highlighter = Color(0xFFFFE14D),
-    onHighlighter = Ink,
+    card = Color(0xFFFFFFFF),
+    fill = Fill,
+    raised = Color(0xFFFFFFFF),
+    line = Line,
+    voice = Voice,
+    onVoice = Color(0xFFFFFFFF),
+    voiceTint = Color(0xFFD8EEDF),
+    onVoiceTint = Color(0xFF0A5A32),
     native = Ink,
-    close = Color(0xFFA86200),
-    wrong = Color(0xFFC2301C),
-    missing = Color(0xFF7B839B),
-    recording = Color(0xFFC2301C),
+    close = Color(0xFF9A5B00),
+    closeTint = Color(0xFFFAEBCF),
+    wrong = Slip,
+    wrongTint = Color(0xFFFBE3DC),
+    missing = Color(0xFF6A7077),
+    recording = Color(0xFFD93A26),
+    hero = Ink,
+    onHero = Color(0xFFFFFFFF),
+    onHeroQuiet = Color(0xFFB4BBB7),
+    heroFill = Color(0xFF272C2F),
+    heroAccent = Color(0xFF5FE39C),
+    heroButton = Color(0xFFFFFFFF),
+    onHeroButton = Ink,
 )
 
 private val DarkPalette = Palette(
-    highlighter = Color(0xFFFFE14D),
-    onHighlighter = Night,
-    native = Color(0xFFE9EDFB),
+    card = NightCard,
+    fill = NightFill,
+    raised = Color(0xFF454D48),
+    line = NightLine,
+    voice = NightVoice,
+    onVoice = NightPaper,
+    voiceTint = Color(0xFF163324),
+    onVoiceTint = Color(0xFF8FEBB6),
+    native = NightInk,
     close = Color(0xFFFFB84D),
-    wrong = Color(0xFFFF8A70),
-    missing = Color(0xFF7C86AE),
-    recording = Color(0xFFE0503A),
+    closeTint = Color(0xFF38290F),
+    wrong = NightSlip,
+    wrongTint = Color(0xFF3B1E18),
+    missing = Color(0xFF858D88),
+    recording = Color(0xFFE5503A),
+    hero = Color(0xFF15291E),
+    onHero = Color(0xFFFFFFFF),
+    onHeroQuiet = Color(0xFFB4BBB7),
+    heroFill = Color(0xFF1F3A2B),
+    heroAccent = Color(0xFF5FE39C),
+    heroButton = Color(0xFFFFFFFF),
+    onHeroButton = Ink,
 )
 
 val LocalPalette = staticCompositionLocalOf { LightPalette }
@@ -119,44 +180,45 @@ val LocalPalette = staticCompositionLocalOf { LightPalette }
 val palette: Palette
     @Composable @ReadOnlyComposable get() = LocalPalette.current
 
-/** Gentium Book Plus, made for phonetic writing: every sound, word to be said and heading is set in it. */
+/** Gentium Book Plus, made for phonetic writing: sounds are set in it, and nothing else. */
 val Gentium = FontFamily(
     Font(R.font.gentium_book_plus_regular, FontWeight.Normal),
     Font(R.font.gentium_book_plus_bold, FontWeight.Bold),
 )
 
-/** Atkinson Hyperlegible Next, drawn so that look-alike letters differ: everything else that is read or tapped. */
+/** Atkinson Hyperlegible Next, drawn so that look-alike letters differ: every word that is read or tapped. */
 @OptIn(ExperimentalTextApi::class)
 private val Atkinson = FontFamily(
-    listOf(FontWeight.Normal, FontWeight.Medium, FontWeight.SemiBold, FontWeight.Bold).map { weight ->
+    listOf(FontWeight.Normal, FontWeight.Medium, FontWeight.SemiBold, FontWeight.Bold, FontWeight.ExtraBold).map { weight ->
         Font(R.font.atkinson_hyperlegible_next, weight, variationSettings = FontVariation.Settings(FontVariation.weight(weight.weight)))
     },
 )
 
-private val Type = Typography().run {
-    copy(
-        displayLarge = displayLarge.copy(fontFamily = Gentium, fontWeight = FontWeight.Bold),
-        displayMedium = displayMedium.copy(fontFamily = Gentium, fontWeight = FontWeight.Bold),
-        displaySmall = displaySmall.copy(fontFamily = Gentium, fontWeight = FontWeight.Bold),
-        headlineLarge = headlineLarge.copy(fontFamily = Gentium, fontWeight = FontWeight.Bold),
-        headlineMedium = headlineMedium.copy(fontFamily = Gentium, fontWeight = FontWeight.Bold),
-        headlineSmall = headlineSmall.copy(fontFamily = Gentium, fontWeight = FontWeight.Bold),
-        titleLarge = titleLarge.copy(fontFamily = Atkinson, fontWeight = FontWeight.Bold),
-        titleMedium = titleMedium.copy(fontFamily = Atkinson, fontWeight = FontWeight.Bold),
-        titleSmall = titleSmall.copy(fontFamily = Atkinson, fontWeight = FontWeight.Bold),
-        // Material spaces its letters out for Roboto; this face is wide enough set as drawn.
-        bodyLarge = bodyLarge.copy(fontFamily = Atkinson, letterSpacing = 0.sp),
-        bodyMedium = bodyMedium.copy(fontFamily = Atkinson, letterSpacing = 0.sp),
-        bodySmall = bodySmall.copy(fontFamily = Atkinson, letterSpacing = 0.sp),
-        labelLarge = labelLarge.copy(fontFamily = Atkinson, fontWeight = FontWeight.Bold, letterSpacing = 0.sp),
-        labelMedium = labelMedium.copy(fontFamily = Atkinson, letterSpacing = 0.sp),
-        labelSmall = labelSmall.copy(fontFamily = Atkinson, letterSpacing = 0.sp),
-    )
-}
+private fun type(size: Int, line: Int, weight: FontWeight = FontWeight.Normal, spacing: Double = 0.0) =
+    TextStyle(fontFamily = Atkinson, fontSize = size.sp, lineHeight = line.sp, fontWeight = weight, letterSpacing = spacing.em)
+
+/** One face in a few sizes: the word to say largest, then a figure, a page's name, a sentence, and so on down to a label. */
+private val Type = Typography(
+    displayLarge = type(56, 60, FontWeight.ExtraBold, -0.02),
+    displayMedium = type(48, 52, FontWeight.ExtraBold, -0.02),
+    displaySmall = type(36, 42, FontWeight.ExtraBold, -0.01),
+    headlineLarge = type(32, 38, FontWeight.ExtraBold, -0.01),
+    headlineMedium = type(28, 36, FontWeight.Bold),
+    headlineSmall = type(24, 30, FontWeight.ExtraBold),
+    titleLarge = type(20, 26, FontWeight.Bold),
+    titleMedium = type(17, 24, FontWeight.Bold),
+    titleSmall = type(15, 20, FontWeight.Bold),
+    bodyLarge = type(16, 24),
+    bodyMedium = type(15, 22),
+    bodySmall = type(14, 20),
+    labelLarge = type(16, 20, FontWeight.Bold),
+    labelMedium = type(13, 18, FontWeight.SemiBold),
+    labelSmall = type(12, 16, FontWeight.Bold, 0.08),
+)
 
 /**
  * How each verdict is coloured wherever phonemes are shown. A native sound is plain
- * ink: only the slips are marked, each also by its shape (see [mark]).
+ * ink: only the slips are marked, each also by its shape.
  */
 @Composable
 @ReadOnlyComposable

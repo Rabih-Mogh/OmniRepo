@@ -43,6 +43,27 @@ object CoachIcons {
 
     val Close = icon("Close", "M6 6l12 12M18 6L6 18")
 
+    val Play = icon("Play", filled = "M8 5.5v13l10.5-6.5z")
+
+    val Back = icon("Back", "M19 12H5M11 6l-6 6 6 6")
+
+    /** Leads on to another page. */
+    val Chevron = icon("Open", "M9 6l6 6-6 6")
+
+    val ChevronLeft = icon("Previous", "M15 6l-6 6 6 6")
+
+    val Check = icon("Done", "M5 12.5l4.5 4.5L19 7.5")
+
+    val Plus = icon("Add", "M12 5v14M5 12h14")
+
+    val Trash = icon("Remove", "M5 7h14M10 7V4.5h4V7M7 7l1 12.5h8L17 7")
+
+    /** The settings: two sliders. */
+    val Settings = icon("Settings", "M4 7h9M17 7h3M4 17h3M11 17h9", "M13 7a2 2 0 1 0 4 0a2 2 0 1 0 -4 0", "M7 17a2 2 0 1 0 4 0a2 2 0 1 0 -4 0")
+
+    /** Hearing the native voice. */
+    val Speaker = icon("Listen", "M4 9.5v5h3.5L12 18V6L7.5 9.5z", "M15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11")
+
     private fun icon(name: String, vararg lines: String, filled: String? = null): ImageVector =
         ImageVector.Builder(name, 24.dp, 24.dp, 24f, 24f).apply {
             for (line in lines) {

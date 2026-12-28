@@ -1,25 +1,15 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- One colour, for Android 13+ themed icons: the highlighter in outline, and the sound. -->
+<!-- One colour, for Android 13+ themed icons: the sound alone, as on the icon in colour. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="108dp"
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
-    <group
-        android:pivotX="54"
-        android:pivotY="54"
-        android:rotation="-6">
-        <path
-            android:pathData="M39,29 h30 a6,6 0 0 1 6,6 v38 a6,6 0 0 1 -6,6 h-30 a6,6 0 0 1 -6,-6 v-38 a6,6 0 0 1 6,-6 Z"
-            android:strokeColor="#FFFFFFFF"
-            android:strokeLineJoin="round"
-            android:strokeWidth="3.4" />
-        <path
-            android:fillColor="#FFFFFFFF"
-            android:fillType="evenOdd"
-            android:pathData="M45,54 a9,14.5 0 1,0 18,0 a9,14.5 0 1,0 -18,0 Z M49.6,54 a4.4,11.5 0 1,0 8.8,0 a4.4,11.5 0 1,0 -8.8,0 Z" />
-        <path
-            android:fillColor="#FFFFFFFF"
-            android:pathData="M47.5,52.5 h13 v3 h-13 Z" />
-    </group>
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:fillType="evenOdd"
+        android:pathData="M40.5,54 a13.5,22 0 1,0 27,0 a13.5,22 0 1,0 -27,0 Z M47,54 a7,17.8 0 1,0 14,0 a7,17.8 0 1,0 -14,0 Z" />
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M44.5,51.8 h19 v4.4 h-19 Z" />
 </vector>

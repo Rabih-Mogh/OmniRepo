@@ -1,25 +1,16 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- A sound, TH as it is written, marked with a highlighter. -->
+<!-- A sound, TH as it is written, in the green the app keeps for the voice. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="108dp"
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
-    <group
-        android:pivotX="54"
-        android:pivotY="54"
-        android:rotation="-6">
-        <!-- The highlighter -->
-        <path
-            android:fillColor="#FFFFE14D"
-            android:pathData="M39,29 h30 a6,6 0 0 1 6,6 v38 a6,6 0 0 1 -6,6 h-30 a6,6 0 0 1 -6,-6 v-38 a6,6 0 0 1 6,-6 Z" />
-        <!-- The sound: thicker at its sides than at its top and bottom, as a pen writes it -->
-        <path
-            android:fillColor="#FF1B2A6B"
-            android:fillType="evenOdd"
-            android:pathData="M43.5,54 a10.5,17 0 1,0 21,0 a10.5,17 0 1,0 -21,0 Z M48.6,54 a5.4,13.8 0 1,0 10.8,0 a5.4,13.8 0 1,0 -10.8,0 Z" />
-        <path
-            android:fillColor="#FF1B2A6B"
-            android:pathData="M46.5,52.3 h15 v3.4 h-15 Z" />
-    </group>
+    <!-- Thicker at its sides than at its top and bottom, as a pen writes it; it stays inside the middle 66 that every launcher shows. -->
+    <path
+        android:fillColor="#FF5FE39C"
+        android:fillType="evenOdd"
+        android:pathData="M40.5,54 a13.5,22 0 1,0 27,0 a13.5,22 0 1,0 -27,0 Z M47,54 a7,17.8 0 1,0 14,0 a7,17.8 0 1,0 -14,0 Z" />
+    <path
+        android:fillColor="#FF5FE39C"
+        android:pathData="M44.5,51.8 h19 v4.4 h-19 Z" />
 </vector>

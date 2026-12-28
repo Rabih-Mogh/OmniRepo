@@ -114,7 +114,7 @@ object Talks {
             "Pace. You spoke at ${"%.1f".format(d.rate)} syllables a second, where four to five is usual. Run the words of a phrase together."
         d.pausesAMinute >= MANY_PAUSES ->
             "Longer runs. You stopped ${d.pauses} times in mid-phrase. Finish the phrase you are on before you stop to think."
-        else -> "Nothing stood out. Next time pick a harder setting, or say more each turn."
+        else -> "Nothing stood out. Next time pick a harder scene, or say more each turn."
     }
 
     private const val UNCLEAR = 3

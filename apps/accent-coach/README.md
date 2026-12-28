@@ -40,16 +40,16 @@ from their end, and keeps a streak of the days you practised.
 Reading aloud is not talking. The **Talk** page asks you something, you answer in
 your own words, and it asks again; the phone's voice says each question and the app
 listens when it has finished. A turn ends when you have been quiet for a couple of
-seconds or tap the button. There are six settings (anything, your day, explaining your
+seconds or tap the button. There are six scenes (anything, your day, explaining your
 work, a job interview, speaking up in a meeting, telling a story), and each day's
 session ends on one, two answers being enough to tick it.
 
-- **By yourself** (no key). The first question is the setting's and the ones after it
+- **By yourself** (no key). The first question is the scene's and the ones after it
   are general ("Why is that?", "Can you give me an example?"). What is measured is how
   it flowed: syllables a second and the stops in the middle of what you were saying.
   Nothing leaves the phone.
-- **With a partner** (a Gemini key of your own, pasted on the Progress page; it is
-  free). Each thing you say is sent to one of Google's Gemini models with what was said
+- **With a partner** (a Gemini key of your own, pasted in Settings on the Progress
+  page; it is free). Each thing you say is sent to one of Google's Gemini models with what was said
   before it. It answers what you actually said, and sends back your words as it heard
   them, every filler you used, a more natural way of putting it where there was one,
   and the words it couldn't make out. The phone also holds its own hearing of the same
@@ -73,7 +73,7 @@ TH. Those are a matter of accent.
 
 **Accent notes** are off to begin with. Off, only what made the speech unclear is
 marked and given a tip, and the day's sound is the one that has been least clear. On
-(the switch is under any result and on the Progress page), the sounds that weren't
+(the switch is under any result and in Settings on the Progress page), the sounds that weren't
 native are marked too, the result also says how native it was, and the day's sound is
 the least native one. The lessons' drills judge their sound against the native one
 either way: that is what a lesson is for.
@@ -92,8 +92,8 @@ The app opens on **Today**, the first of the five pages in the bar at the bottom
   in five); with none, the next lesson not yet learned; with all learned, the next one
   round. Yesterday's lesson isn't taken again while there is another. Its steps are the
   lesson's listening round, its drill, two sentences full of the sound, and talking
-  without a script (see Talk). **Start the session** goes to the first step not yet
-  done, and tapping a step goes to that one. A step is ticked once done, from the
+  without a script (see Talk). **Start** goes to the first step not yet done, and reads
+  **Continue** once one is, and tapping a step goes to that one. A step is ticked once done, from the
   session or from anywhere else in the app. The plan is made once a day.
 - **As long as there is time for.** The session comes in three lengths, picked on the
   spot: **2 min** is the first five words of the drill and the talk, which is
@@ -131,9 +131,10 @@ unless you pick somewhere to send it.
 
 The **Sounds** page teaches before it tests. It has 29 lessons, shown as a **map** of
 the mouth (the vowels on the vowel chart, by where the tongue is; the consonants by where
-they are made) or as a **list**. On the map a sound is filled once learned, yellow when
-it is today's, ringed in red or dotted amber where it has been coming out badly, and grey
-before it is tried. The lessons are in three groups:
+they are made) or as a **list**. On the map a sound is in ink when it is today's, green
+once learned, ringed in red where another sound is heard in its place, dotted amber where
+it is slightly off, ringed in ink once tried and faint before that; a key above the map
+says so. The lessons are in three groups:
 
 - **Consonants:** the two THs, the American R, L, V, W, P, CH, J, SH, Z, NG, H and the
   American T in *water*.
@@ -209,8 +210,8 @@ ring. Tapping it goes to **Progress**, which has a card with:
 - how many days in a row have counted, up to today, or up to yesterday while today's five
   aren't done yet;
 - today's recordings as a ring that closes at five;
-- the last seven days as dots: filled for a day that counted, tinted for one with some
-  practice.
+- the last seven days as circles: green and ticked for a day that counted, tinted with
+  its count for one with some practice.
 
 The days, the drills' and listening rounds' results, how each sound has come out and the
 day's session are kept in a small file on the phone (`files/progress.json`). They aren't
@@ -219,9 +220,10 @@ backed up, and uninstalling the app clears them.
 ### Progress, the reminder and hands-free drills
 
 **Progress**, the last page in the bar, has the streak card, a bar for each of the last
-eight weeks as tall as that week's sentences and words were clear on average, and how
-the app coaches: the session's length, accent notes, hands-free drills, the Gemini key
-for Talk and the reminder.
+eight weeks as tall as that week's sentences and words were clear on average, and the
+way to **Settings**, a page of its own: the session's length, the reminder, accent
+notes, hands-free drills, the Gemini key for Talk, and the app's version with the check
+for updates.
 
 - **Daily reminder.** At the time picked (8:00, 13:00, 19:00 or 21:00), a notification
   on a day that isn't done yet, saying how many recordings are left. On a day that is
@@ -237,21 +239,30 @@ for Talk and the reminder.
 
 ### Look
 
-- **Ink on paper, with a highlighter.** Ink blue on white; the sound being worked on is
-  under a yellow highlighter wherever it appears; slips are in red pen. At night the
-  paper is deep ink and the rest follows the phone's dark theme.
-- **Typefaces.** Sounds, the words to be said and headings are in Gentium Book Plus,
-  which was made for phonetic writing. Everything else is in Atkinson Hyperlegible
-  Next, drawn so that look-alike letters differ. Both are bundled (`res/font/`) under
-  the SIL Open Font License, whose text is in `assets/licenses/`.
-- **One page at a time.** A lesson, a drill, a word, or anything being recorded or
-  just scored takes the whole screen; the record button and a result's buttons stay
-  at the bottom, within reach.
-- **Motion** answers something you did, and only in four places: the highlighter is
-  drawn across a sound when its lesson opens; a result's words land one after
-  another; a ring spreads from the record button as far as your voice is loud; the
-  day's ring moves on with each recording. With the phone set to remove animations
-  they don't move.
+- **Paper, ink and one green.** Warm off-white paper with white cards on it, near-black
+  ink for words and for the button that moves on, and one green, kept for your voice:
+  the record button, the sounds heard as you speak, what came out well. A slip is red
+  and a sound slightly off is amber, each with its own underline or ring as well, so
+  that neither is told by colour alone. Each page has one dark card or one ink button
+  for the thing to do next, and nothing else as loud. At night the paper is near-black
+  and the green is lighter. The launcher icon is the same two colours: a green θ, the
+  sound of the first lesson, on ink.
+- **Typefaces.** Words and everything to tap are in Atkinson Hyperlegible Next, drawn
+  so that look-alike letters differ, large and heavy where it is the word to say or a
+  result. Sounds, and only sounds, are in Gentium Book Plus, which was made for
+  phonetic writing. Both are bundled (`res/font/`) under the SIL Open Font License,
+  whose text is in `assets/licenses/`.
+- **One page at a time.** A lesson, a drill, a word, a talk, the settings, or anything
+  being recorded or just scored takes the whole screen. The word or sentence to say
+  stands alone in the middle of it; the record button and a result's buttons stay at
+  the bottom, within reach.
+- **Sizes.** Buttons are 56 dp high, the smaller ones 44 dp and the record button
+  88 dp. Text to read is 14 sp or larger; the labels on tiles and the small capitals
+  over a card are 12 to 13 sp.
+- **Motion** answers something you did, and only in three places: a result's words
+  land one after another; a ring spreads from the record button as far as your voice
+  is loud; the day's ring moves on with each recording. With the phone set to remove
+  animations they don't move.
 
 ### The speech model
 
@@ -349,7 +360,7 @@ accent-coach/
 │   ├── remind/  The daily reminder
 │   ├── data/    Sentence, lesson and symbol loading from assets/; the dictionary;
 │   │            the progress and words files
-│   └── ui/      Setup, today, read, sounds, my words and streak; the theme and icons
+│   └── ui/      Setup, today, talk, read, sounds, my words, progress and settings; the theme, icons and shared pieces
 ├── tools/
 │   ├── sentences.txt       The practice sentences, by focus sound
 │   ├── lessons.txt         The sound lessons and the words of their drills

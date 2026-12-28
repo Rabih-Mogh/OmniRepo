@@ -1,11 +1,11 @@
 package app.accentcoach.ui
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -15,14 +15,9 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Check
-import androidx.compose.material3.Button
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -49,45 +44,76 @@ import app.accentcoach.core.Sessions
 import app.accentcoach.core.SoundReport
 import app.accentcoach.core.Talks
 
-/** The Today page: the day's sound and its session, and how each sound has been coming out. */
+/** The Today page: the day's sound and the one button that starts its session, the session's steps, and the sounds going worst. */
 @Composable
 fun Today(vm: PracticeViewModel) {
     val session = vm.session
     val lesson = vm.sessionLesson
-    if (session != null && lesson != null) SessionBlock(vm, session, lesson)
-    YourSounds(vm)
+    if (session != null && lesson != null) {
+        SessionCard(vm, session, lesson)
+        Steps(vm, session, lesson)
+    }
+    WeakestSounds(vm)
 }
 
+/** The day's one thing to do, on the only dark card of the page: the sound, why it was picked, how long there is, and Start. */
 @Composable
-private fun SessionBlock(vm: PracticeViewModel, session: Session, lesson: Lesson) {
-    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-        Glyph(lesson.badge.removeSuffix("…"))
-        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Text("Today's sound", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Text(lesson.title, style = MaterialTheme.typography.headlineSmall, color = MaterialTheme.colorScheme.primary)
-            Text(why(vm, session, lesson), style = MaterialTheme.typography.bodyMedium)
-        }
-    }
-
-    Column {
+private fun SessionCard(vm: PracticeViewModel, session: Session, lesson: Lesson) {
+    val marks = palette
+    val done = session.steps.count { it in session.done }
+    Card(color = marks.hero, padding = PaddingValues(start = 20.dp, end = 20.dp, top = 18.dp, bottom = 20.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Heading("Today's session", Modifier.weight(1f))
+            Over("Today's sound", Modifier.weight(1f), color = marks.onHeroQuiet)
             Text(
-                "${session.steps.count { it in session.done }} of ${session.steps.size} done",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                if (done == 0) "${session.steps.size} steps" else "$done of ${session.steps.size} done",
+                style = MaterialTheme.typography.labelMedium,
+                color = marks.onHeroQuiet,
             )
         }
-        // As long as there is time for today: the short one is enough to make the day count.
-        Box(Modifier.padding(vertical = 8.dp)) {
-            Segmented(Sessions.SIZES.map { it to "$it min" }, session.minutes, vm::size)
+        // The sound opens its lesson: how it is made, and its words to hear.
+        Row(
+            Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).clickable(onClickLabel = "Read how the sound is made", role = Role.Button, onClick = vm::openSessionLesson),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(16.dp),
+        ) {
+            Glyph(lesson.badge.removeSuffix("…"), ground = marks.heroFill, ink = marks.heroAccent)
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(lesson.title, style = MaterialTheme.typography.headlineSmall, color = marks.onHero)
+                Text(why(vm, session, lesson), style = MaterialTheme.typography.bodySmall, color = marks.onHeroQuiet)
+            }
+            Icon(CoachIcons.Chevron, contentDescription = null, tint = marks.onHero, modifier = Modifier.size(20.dp))
         }
-        // The step to do next is the first one not yet done.
-        val next = session.steps.firstOrNull { it !in session.done }
+        when {
+            session.finished -> Text(
+                "Done for today. Come back tomorrow for the next one, or carry on with anything here.",
+                style = MaterialTheme.typography.titleMedium,
+                color = marks.onHero,
+            )
+            // As long as there is time for today: the short one is enough to make the day count.
+            done == 0 -> Segmented(Sessions.SIZES.map { it to "$it min" }, session.minutes, vm::size, onHero = true)
+            else -> Box(Modifier.fillMaxWidth().height(6.dp).clip(RoundedCornerShape(3.dp)).background(marks.heroFill)) {
+                Box(Modifier.fillMaxWidth(done / session.steps.size.toFloat()).height(6.dp).clip(RoundedCornerShape(3.dp)).background(marks.heroAccent))
+            }
+        }
+        if (!session.finished) {
+            // The step to do next is the first one not yet done.
+            val next = session.steps.first { it !in session.done }
+            Press(
+                if (done == 0) "Start · ${session.minutes} min" else "Continue · step ${session.steps.indexOf(next) + 1} of ${session.steps.size}",
+                { vm.start(next) }, Modifier.fillMaxWidth(), Weight.HERO,
+            )
+        }
+    }
+}
+
+/** The session's steps in order. Any of them can be opened; the next one is in bold. */
+@Composable
+private fun Steps(vm: PracticeViewModel, session: Session, lesson: Lesson) {
+    val next = session.steps.firstOrNull { it !in session.done }
+    Card(padding = PaddingValues(horizontal = 16.dp, vertical = 4.dp), gap = 0.dp) {
         session.steps.forEachIndexed { i, step ->
             val done = step in session.done
             val (title, note) = step(vm, session, lesson, step)
-            if (i > 0) HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
             Row(
                 Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable(role = Role.Button) { vm.start(step) }.padding(vertical = 6.dp),
                 verticalAlignment = Alignment.CenterVertically,
@@ -103,55 +129,35 @@ private fun SessionBlock(vm: PracticeViewModel, session: Session, lesson: Lesson
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f),
                 )
-                Text(if (done) "Done" else note, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Note(if (done) "Done" else note)
             }
         }
     }
-
-    if (session.finished) {
-        Text(
-            "Session done. Come back tomorrow for the next one, or carry on with anything here.",
-            style = MaterialTheme.typography.bodyMedium,
-            fontWeight = FontWeight.Bold,
-        )
-    } else {
-        val next = session.steps.first { it !in session.done }
-        Button(onClick = { vm.start(next) }, modifier = Modifier.fillMaxWidth().height(52.dp)) {
-            Text(if (session.done.isEmpty()) "Start the session" else "Continue the session")
-        }
-    }
-    TextButton(onClick = vm::openSessionLesson) { Text("Read how the sound is made") }
 }
 
-/** A step's place in the session: ticked once done, yellow when it is the next, a plain ring before that. */
+/** A step's place in the session: a green tick once done, ink when it is the next, quiet before that. */
 @Composable
 private fun StepMark(number: Int, done: Boolean, next: Boolean) {
     val scheme = MaterialTheme.colorScheme
     Box(
-        Modifier.size(28.dp).clip(CircleShape)
-            .background(if (done) scheme.primary else if (next) palette.highlighter else scheme.surface)
-            .then(if (done || next) Modifier else Modifier.border(1.5.dp, scheme.outline, CircleShape)),
+        Modifier.size(28.dp).clip(CircleShape).background(if (done) palette.voice else if (next) scheme.primary else palette.fill),
         contentAlignment = Alignment.Center,
     ) {
         if (done) {
-            Icon(Icons.Rounded.Check, contentDescription = null, tint = scheme.onPrimary, modifier = Modifier.size(18.dp))
+            Icon(CoachIcons.Check, contentDescription = null, tint = palette.onVoice, modifier = Modifier.size(16.dp))
         } else {
-            Text(
-                "$number",
-                style = MaterialTheme.typography.labelMedium,
-                fontWeight = if (next) FontWeight.Bold else FontWeight.Normal,
-                color = if (next) palette.onHighlighter else scheme.onSurfaceVariant,
-            )
+            Text("$number", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold, color = if (next) scheme.onPrimary else scheme.onSurfaceVariant)
         }
     }
 }
 
-/** Why the session is on its lesson, in a sentence. */
+/** Why the session is on its lesson, in a line or two. */
 private fun why(vm: PracticeViewModel, session: Session, lesson: Lesson): String = when (session.why) {
     Session.Why.WEAK -> {
         val report = vm.sounds.firstOrNull { lesson.teaches(it.sound) }
         if (report == null) "A sound that has been giving you trouble."
-        else "The sound that has been coming out worst: ${measure(vm)} ${report.good} times in the last ${report.tries}" + slip(report).let { if (it.isEmpty()) "." else ", and $it." }
+        else "${measure(vm).replaceFirstChar { it.uppercase() }} in ${report.good} of your last ${report.tries} tries." +
+            slip(report).let { if (it.isEmpty()) "" else " ${it.replaceFirstChar { c -> c.uppercase() }}." }
     }
     Session.Why.NEXT -> "The next lesson you haven't learned yet."
     Session.Why.AGAIN -> "Every lesson is learned, so this one comes round again."
@@ -162,10 +168,10 @@ private fun measure(vm: PracticeViewModel) = if (vm.settings.accent) "native" el
 
 /** A step's name and what it asks for. */
 private fun step(vm: PracticeViewModel, session: Session, lesson: Lesson, step: String): Pair<String, String> = when (step) {
-    Session.LISTEN -> "Tell it apart by ear" to "${Listening.QUESTIONS} words"
-    Session.DRILL -> "Say it: the drill" to "${if (session.shortDrill) Sessions.SHORT_DRILL else lesson.items.size} to say"
+    Session.LISTEN -> "Hear the difference" to "${Listening.QUESTIONS} words"
+    Session.DRILL -> "Say it" to "${if (session.shortDrill) Sessions.SHORT_DRILL else lesson.items.size} words"
     Session.WORD -> "Your word: ${session.word}" to ""
-    Session.TALK -> "Talk without a script" to "${Talks.ENOUGH} answers"
+    Session.TALK -> "Talk freely" to "${Talks.ENOUGH} answers"
     else -> (vm.sentences.firstOrNull { Session.sentence(it.id) == step }?.text ?: "A sentence") to ""
 }
 
@@ -176,60 +182,65 @@ private fun slip(report: SoundReport): String = when (report.slip) {
     else -> "you often say /${report.slip}/"
 }
 
-/** Every sound that has come up often enough, the ones going worst first: how many of its last tries were native. */
+/** The sounds that have come up often enough, the ones going worst first: how many of each one's last tries came out well. */
 @Composable
-private fun YourSounds(vm: PracticeViewModel) {
+private fun WeakestSounds(vm: PracticeViewModel) {
     var all by rememberSaveable { mutableStateOf(false) }
     val reports = vm.sounds
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        Heading("Your sounds, weakest first", Modifier.weight(1f))
-        TextButton(onClick = { vm.show(Page.SOUNDS) }) { Text("See the map") }
-    }
-    if (reports.isEmpty()) {
-        Text(
-            "Once a sound has come up five times in what you record, it is listed here with how often it came out well and what you say instead. The session above is picked from the ones going worst.",
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-        return
-    }
-    Column {
-    (if (all) reports else reports.take(SHOWN)).forEach { report ->
-        val lesson = vm.lessonFor(report.sound)
-        val colour = when {
-            !report.weak -> MaterialTheme.colorScheme.primary
-            report.share >= 0.5f -> palette.close
-            else -> palette.wrong
-        }
-        val open = { lesson?.let(vm::openLesson) ?: Unit }
-        Row(
-            Modifier
-                .fillMaxWidth()
-                .heightIn(min = 44.dp)
-                .then(if (lesson != null) Modifier.clickable(onClick = open) else Modifier)
-                .clearAndSetSemantics {
-                    contentDescription = "${lesson?.title ?: report.sound}: ${measure(vm)} ${report.good} of the last ${report.tries}" +
-                        slip(report).let { if (it.isEmpty() || !report.weak) "" else ", $it" }
-                    if (lesson != null) {
-                        role = Role.Button
-                        onClick { open(); true }
-                    }
-                },
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            Text(report.sound, fontFamily = Gentium, fontSize = 22.sp, color = MaterialTheme.colorScheme.primary, modifier = Modifier.width(34.dp))
-            Box(Modifier.weight(1f).height(8.dp).clip(RoundedCornerShape(4.dp)).background(MaterialTheme.colorScheme.surfaceContainerHighest)) {
-                Box(Modifier.fillMaxWidth(report.share.coerceIn(0.02f, 1f)).height(8.dp).clip(RoundedCornerShape(4.dp)).background(colour))
+    Card(padding = PaddingValues(start = 20.dp, end = 20.dp, top = 8.dp, bottom = 12.dp), gap = 0.dp) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Heading("Weakest sounds", Modifier.weight(1f))
+            Row(
+                Modifier.heightIn(min = 44.dp).clip(RoundedCornerShape(12.dp)).clickable(role = Role.Button) { vm.show(Page.SOUNDS) }.padding(start = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                Text("All sounds", style = MaterialTheme.typography.titleSmall)
+                Icon(CoachIcons.Chevron, contentDescription = null, modifier = Modifier.size(18.dp))
             }
-            Text("${report.good} of ${report.tries}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.width(56.dp))
         }
-    }
-    }
-    if (reports.size > SHOWN) {
-        TextButton(onClick = { all = !all }) { Text(if (all) "Show fewer" else "Show all ${reports.size}") }
+        if (reports.isEmpty()) {
+            Note("Once a sound has come up five times in what you record, it is listed here with how often it came out well. The day's sound is picked from the ones going worst.", Modifier.padding(bottom = 8.dp))
+            return@Card
+        }
+        (if (all) reports else reports.take(SHOWN)).forEach { report ->
+            val lesson = vm.lessonFor(report.sound)
+            val colour = when {
+                !report.weak -> palette.voice
+                report.share >= 0.5f -> palette.close
+                else -> palette.wrong
+            }
+            val open = { lesson?.let(vm::openLesson) ?: Unit }
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = 44.dp)
+                    .then(if (lesson != null) Modifier.clickable(onClick = open) else Modifier)
+                    .clearAndSetSemantics {
+                        contentDescription = "${lesson?.title ?: report.sound}: ${measure(vm)} ${report.good} of the last ${report.tries}" +
+                            slip(report).let { if (it.isEmpty() || !report.weak) "" else ", $it" }
+                        if (lesson != null) {
+                            role = Role.Button
+                            onClick { open(); true }
+                        }
+                    },
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                Text(report.sound, fontFamily = Gentium, fontSize = 22.sp, color = MaterialTheme.colorScheme.onSurface, modifier = Modifier.width(34.dp))
+                Box(Modifier.weight(1f).height(8.dp).clip(RoundedCornerShape(4.dp)).background(palette.fill)) {
+                    Box(Modifier.fillMaxWidth(report.share.coerceIn(0.02f, 1f)).height(8.dp).clip(RoundedCornerShape(4.dp)).background(colour))
+                }
+                Note("${report.good} of ${report.tries}", Modifier.width(56.dp))
+            }
+        }
+        if (reports.size > SHOWN) {
+            Row(Modifier.heightIn(min = 44.dp).clickable(role = Role.Button) { all = !all }, verticalAlignment = Alignment.CenterVertically) {
+                Text(if (all) "Show fewer" else "Show all ${reports.size}", style = MaterialTheme.typography.titleSmall)
+            }
+        }
     }
 }
 
 /** How many sounds are listed before "Show all". */
-private const val SHOWN = 5
+private const val SHOWN = 3
