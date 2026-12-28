@@ -1,0 +1,52 @@
+# Safeguard for Windows is written on a computer that can't run it. This builds it on
+# Windows, runs the tests there, and then installs it on the throwaway machine and tries
+# what can only be tried on Windows: the service, the hosts file, safe search, the lock.
+name: Safeguard for Windows
+
+on:
+  push:
+    paths:
+      - 'apps/safeguard-windows/**'
+      - '.github/workflows/safeguard-windows.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        shell: pwsh
+        working-directory: apps/safeguard-windows
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Tests
+        run: dotnet run --project tests
+
+      - name: Build
+        run: dotnet build windows -c Release
+
+      - name: Install it, try it, remove it
+        run: ./tests/on-windows.ps1 -Exe windows/bin/Release/Safeguard.exe
+
+      - name: What it wrote down
+        if: always()
+        run: |
+          foreach ($file in 'C:\ProgramData\Safeguard\service.log', "$env:TEMP\safeguard-install.log", "$env:TEMP\safeguard.log", "$env:LOCALAPPDATA\Safeguard\watch.log") {
+            if (Test-Path $file) { "---- $file"; Get-Content $file -Tail 80 }
+          }
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: Safeguard
+          path: apps/safeguard-windows/windows/bin/Release/Safeguard.exe
+          retention-days: 14

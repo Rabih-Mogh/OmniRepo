@@ -1,0 +1,49 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!--
+    The program itself: one file for Windows 10, built on the .NET Framework 4.8 that Windows 10
+    already has, so there is nothing to install beside it. It builds on any computer with the
+    .NET SDK: dotnet build windows -c Release
+  -->
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net48</TargetFramework>
+    <Nullable>enable</Nullable>
+    <LangVersion>latest</LangVersion>
+    <RootNamespace>Safeguard.Windows</RootNamespace>
+    <AssemblyName>Safeguard</AssemblyName>
+    <Version>0.1.0</Version>
+    <Product>Safeguard</Product>
+    <AssemblyTitle>Safeguard</AssemblyTitle>
+    <Description>Time limits, blocked apps, websites and words, and safe search for this PC</Description>
+    <Company>Safeguard</Company>
+    <Copyright></Copyright>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <StartupObject>Safeguard.Windows.Program</StartupObject>
+    <PlatformTarget>AnyCPU</PlatformTarget>
+    <Prefer32Bit>false</Prefer32Bit>
+    <GenerateAssemblyConfigurationAttribute>false</GenerateAssemblyConfigurationAttribute>
+    <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
+    <AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>
+    <DebugType>none</DebugType>
+    <!-- No file beside the program: Windows 10 runs it on the .NET it has without being told which. -->
+    <GenerateSupportedRuntime>false</GenerateSupportedRuntime>
+    <Deterministic>true</Deterministic>
+    <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="../core/**/*.cs" LinkBase="core" />
+    <Compile Include="../engine/**/*.cs" LinkBase="engine" />
+    <EmbeddedResource Include="../web/**/*" LinkBase="web" LogicalName="web/%(RecursiveDir)%(Filename)%(Extension)" />
+  </ItemGroup>
+  <ItemGroup>
+    <Reference Include="System.Net.Http" />
+    <Reference Include="System.ServiceProcess" />
+    <Reference Include="System.Security" />
+    <Reference Include="System.Windows.Forms" />
+    <Reference Include="System.Drawing" />
+    <Reference Include="UIAutomationClient" />
+    <Reference Include="UIAutomationTypes" />
+    <Reference Include="WindowsBase" />
+    <Reference Include="Microsoft.CSharp" />
+  </ItemGroup>
+</Project>
