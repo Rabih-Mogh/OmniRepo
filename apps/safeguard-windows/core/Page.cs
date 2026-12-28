@@ -38,68 +38,6 @@ namespace Safeguard.Core
 
         /// <summary>Whether <paramref name="host"/> is <paramref name="site"/> or sits under it, as m.example.com does under example.com.</summary>
         public static bool On(string host, string site) => host == site || host.EndsWith("." + site, StringComparison.Ordinal);
-
-        /// <summary>
-        /// Whether <paramref name="text"/> says <paramref name="word"/>, whatever the capitals. An
-        /// English word has to stand alone, so "bet" isn't found in "better". Other scripts join
-        /// words to their neighbours (Arabic writes "the" onto the word), so there the word is
-        /// looked for anywhere.
-        /// </summary>
-        public static bool Mentions(string? text, string word)
-        {
-            var w = word.Trim().ToLowerInvariant();
-            if (w.Length == 0 || text == null) return false;
-            var t = text.ToLowerInvariant();
-            if (!w.All(c => c < 128)) return t.IndexOf(w, StringComparison.Ordinal) >= 0;
-            var at = t.IndexOf(w, StringComparison.Ordinal);
-            while (at >= 0)
-            {
-                var before = at == 0 || !char.IsLetterOrDigit(t[at - 1]);
-                var after = at + w.Length == t.Length || !char.IsLetterOrDigit(t[at + w.Length]);
-                if (before && after) return true;
-                at = t.IndexOf(w, at + 1, StringComparison.Ordinal);
-            }
-            return false;
-        }
-    }
-
-    /// <summary>
-    /// Short videos that follow one another at a scroll: YouTube's Shorts, Instagram's and
-    /// Facebook's reels, TikTok. One of them, opened from a link someone sent, is a video like
-    /// any other. What is limited is going on from it to the next and the next, which is the
-    /// scrolling the feed is built to keep going.
-    /// </summary>
-    public static class Feed
-    {
-        // On the web each short video has an address of its own.
-        private static readonly Regex[] Pages =
-        {
-            new Regex(@"(?:^|\.)youtube\.com/shorts/([\w-]+)", RegexOptions.CultureInvariant),
-            new Regex(@"(?:^|\.)instagram\.com/(?:[\w.]+/)?reels?/([\w-]+)", RegexOptions.CultureInvariant),
-            new Regex(@"(?:^|\.)facebook\.com/(?:reel|share/r)/([\w-]+)", RegexOptions.CultureInvariant),
-            new Regex(@"(?:^|\.)tiktok\.com/@[\w.-]+/video/(\d+)", RegexOptions.CultureInvariant),
-        };
-
-        /// <summary>
-        /// The short video a browser is showing, told by its address: something that is the
-        /// same for as long as it is the same video and differs for the next. Null when the
-        /// address isn't that of a short video.
-        /// </summary>
-        public static string? Video(string? address)
-        {
-            if (address == null) return null;
-            var plain = address.Trim().ToLowerInvariant();
-            var scheme = plain.IndexOf("://", StringComparison.Ordinal);
-            if (scheme >= 0) plain = plain.Substring(scheme + 3);
-            var end = plain.IndexOfAny(new[] { '?', '#' });
-            if (end >= 0) plain = plain.Substring(0, end);
-            foreach (var page in Pages)
-            {
-                var m = page.Match(plain);
-                if (m.Success) return m.Value.TrimStart('.');
-            }
-            return null;
-        }
     }
 
     /// <summary>Comparing a sentence typed by hand with the one it was to be.</summary>

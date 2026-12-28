@@ -15,10 +15,9 @@ using Safeguard.Guard;
 namespace Safeguard.Windows
 {
     /// <summary>
-    /// The part that runs as the system, from when the PC starts: it keeps the rules and the
-    /// waits, serves the settings pages, writes the blocked websites into the hosts file,
-    /// answers the PC's lookups when safe search is on, ends blocked programs, and keeps a
-    /// watcher running on the desktop of whoever is signed in.
+    /// The part that runs as the system, from when the PC starts, and the only part there is:
+    /// it keeps the rules and the waits, serves the settings pages, writes the blocked
+    /// websites into the hosts file, and answers the PC's lookups through the filter.
     /// </summary>
     internal sealed class Service : ServiceBase
     {
@@ -39,9 +38,6 @@ namespace Safeguard.Windows
         private volatile string[] closed = new string[0];
         private Names? written;
         private long writtenAt = -1;
-        private uint? session;
-        private long watcherStarted = -1;
-        private long began;
         private bool? guarded;
         private readonly bool asService;
 
@@ -106,7 +102,6 @@ namespace Safeguard.Windows
             if (!owned) log.Write("the folder for what is kept could not be given to the administrators; it stays with whoever made it");
             pc = new Pc(log);
             engine = new Engine(pc, Files.Version);
-            began = pc.Uptime();
             dns = new Dns(log, name => closed.Any(site => Page.On(name, site)));
             Serve();
             Tidy();
@@ -174,75 +169,27 @@ namespace Safeguard.Windows
         {
             engine.Tick();
             var rules = engine.Rules;
-            if (n % 2 == 0)
-            {
-                session = Win.ActiveSession();
-                engine.Session(session != null);
-            }
-            if (n % 3 == 1) Watcher();
-            if (n % 2 == 1) Sweep(rules);
+            if (engine.TakeLock()) LockPc();
             if (n % 5 == 0)
             {
                 Sites();
                 dns.Apply(rules.SafeSearch);
+                Browsers.Apply(rules.SafeSearch, log);
             }
             if (n % 10 == 2) Guard(rules.Locked);
         }
 
-        // A watcher on the desktop of whoever is signed in, started again whenever it has gone quiet:
-        // well before the quiet is long enough for the rules to take it that nothing is watching.
-        private void Watcher()
+        // Asked for on the pages, to see what is hidden: the PC is locked, and signing in again is what shows it.
+        private void LockPc()
         {
-            if (!asService || session == null || engine.Heard(5_000)) return;
-            var now = pc.Uptime();
-            // One that is already there, started when its user signed in, is given a moment to say so.
-            if (now - began < 6_000 || (watcherStarted >= 0 && now - watcherStarted < 15_000)) return;
-            watcherStarted = now;
+            if (!asService) return;
             try
             {
-                Win.StartAsUser(session.Value, "\"" + Files.Own + "\" watch");
-                log.Write("watcher started in session " + session.Value);
+                var session = Win.ActiveSession();
+                if (session == null) { log.Write("lock: nobody is signed in"); return; }
+                Win.StartAsUser(session.Value, "\"" + Path.Combine(Environment.SystemDirectory, "rundll32.exe") + "\" user32.dll,LockWorkStation");
             }
-            catch (Exception e) { log.Write("watcher: " + e.Message); }
-        }
-
-        /// <summary>The programs that are running, each with what it calls itself and whether it is to be left alone.</summary>
-        public static List<Running> Programs()
-        {
-            var running = new List<Running>();
-            foreach (var process in Process.GetProcesses())
-            {
-                using (process)
-                {
-                    try
-                    {
-                        var id = process.Id;
-                        if (id <= 4) continue;
-                        Win.ProcessIdToSessionId((uint)id, out var where);
-                        var path = Win.PathOf((uint)id);
-                        var spared = where == 0 || Win.PartOfWindows(path);
-                        var app = path != null ? Win.NameOf(path) : process.ProcessName.ToLowerInvariant();
-                        running.Add(new Running(id, app, spared ? "" : Win.LabelOf(path)) { Spared = spared });
-                    }
-                    catch (Exception) { }
-                }
-            }
-            return running;
-        }
-
-        // Blocked programs are ended wherever they run, whether or not they are in front.
-        private void Sweep(Rules rules)
-        {
-            if (rules.Apps.IsEmpty && rules.Limits.All(l => l.Apps.IsEmpty)) return;
-            foreach (var one in engine.Sweep(Programs()))
-            {
-                try
-                {
-                    using (var process = Process.GetProcessById(one.Pid)) process.Kill();
-                    log.Write("ended a blocked program");
-                }
-                catch (Exception) { }
-            }
+            catch (Exception e) { log.Write("lock: " + e.Message); }
         }
 
         // The blocked websites, in the hosts file for every program and in memory for the lookups answered here.
@@ -317,11 +264,6 @@ namespace Safeguard.Windows
                             log.Write("guard: set to start with Windows again");
                         }
                 }
-                using (var run = Registry.LocalMachine.OpenSubKey(Install.RunKey, true))
-                {
-                    var wanted = "\"" + Files.Own + "\" watch";
-                    if (run != null && (run.GetValue(Id) as string) != wanted) run.SetValue(Id, wanted, RegistryValueKind.String);
-                }
             }
             catch (Exception e) { log.Write("guard: " + e.Message); }
         }
@@ -340,6 +282,8 @@ namespace Safeguard.Windows
             stopping = true;
             try { engine.Flush(); } catch (Exception) { }
             try { dns.Close(shutdown); } catch (Exception) { }
+            // Stopped by hand, the browsers get their own settings back; shutting down, they are the same when the PC starts again.
+            if (!shutdown) try { Browsers.Release(log); } catch (Exception) { }
             try { site?.Dispose(); } catch (Exception) { }
             if (!shutdown) try { loop?.Join(3000); } catch (Exception) { }
             try { pc.Dispose(); } catch (Exception) { }

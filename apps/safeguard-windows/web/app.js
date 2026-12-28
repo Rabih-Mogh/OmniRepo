@@ -9,15 +9,15 @@
   var state = null;      // what the service last said
   var fetchedAt = 0;     // when it said it, to count waits down from
   var lost = false;      // the service isn't answering
-  var lang = "en";
+  var own = /^ar/i.test(navigator.language || "") ? "ar" : "en";   // the browser's language, until one is chosen
+  var lang = own;
   var note = null;       // a line about what the last thing asked for came to
   var shownKey = "";     // what the page on screen was drawn from
   var pointerDown = false;
   var drafts = {};       // what is being typed on a page, kept across redraws
-  var addedNow = { site: [], keyword: [], app: [] };
+  var addedNow = { site: [] };
   var route = "";
   var removal = null;    // the taking-off in hand: its ticket and when its hold ends
-  var picker = null;     // the open apps to choose from, while they are being chosen
   var confirmLock = false;
   var keepNote = false;
   // The entry being taken off or kept for good. It is held here and never put in the
@@ -81,19 +81,10 @@
 
   function describe(change) {
     var k = change.kind, v = change.value;
-    if (k === "drop" || k === "forever") {
-      var which = change.list === "keyword" ? "keyword" : change.list;
-      if (v == null) return t("change_" + k + "_a" + (which === "app" ? "n" : "") + "_" + which);
-      return t("change_" + k + "_" + which, v);
-    }
-    if (k === "limit") return t("change_put_limit", change.limit.name);
-    if (k === "dropLimit") {
-      var l = state.limits.filter(function (x) { return x.id === change.id; })[0];
-      return t("change_drop_limit", l ? l.name : change.id);
-    }
+    if (k === "drop") return v == null ? t("change_drop_a_site") : t("change_drop_site", v);
+    if (k === "forever") return v == null ? t("change_forever_a_site") : t("change_forever_site", v);
     if (k === "wait") return t("change_wait", period(change.hours));
     if (k === "safe") return t("change_safe_off");
-    if (k === "feed") return change.swipes == null ? t("change_feed_off") : t("change_feed", change.swipes);
     if (k === "work") return change.hours == null ? t("change_work_off") : t("change_work", hoursText(change.hours));
     if (k === "unlock") return t("change_unlock");
     return k;
@@ -205,7 +196,7 @@
       state = s;
       fetchedAt = Date.now();
       lost = false;
-      lang = s.lang || s.culture || "en";
+      lang = s.lang || own;
       draw(force);
     }).catch(function () {
       lost = key != null;
@@ -246,15 +237,10 @@
     out.push(h("div", { class: "top" },
       h("div", { class: "brand" }, icon("shield"), h("span", { text: t("app") }))));
 
-    var band;
-    if (!s.watching) band = h("section", { class: "band offline" }, icon("shieldoff", "sign"),
-      h("div", { class: "grow" }, h("h2", { text: t("state_off_title") }), h("p", { text: t("state_off_body") })));
-    else {
-      band = h("section", { class: "band" + (s.locked ? " locked" : "") }, icon(s.locked ? "lock" : "shield", "sign"),
-        h("div", { class: "grow" },
-          h("h2", { text: t(s.locked ? "state_locked_title" : "state_open_title") }),
-          h("p", { text: s.locked ? (s.bound ? t("state_bound_body") : t("state_locked_body", period(s.waitHours))) : t("state_open_body") })));
-    }
+    var band = h("section", { class: "band" + (s.locked ? " locked" : "") }, icon(s.locked ? "lock" : "shield", "sign"),
+      h("div", { class: "grow" },
+        h("h2", { text: t(s.locked ? "state_locked_title" : "state_open_title") }),
+        h("p", { text: s.locked ? (s.bound ? t("state_bound_body") : t("state_locked_body", period(s.waitHours))) : t("state_open_body") })));
     if (s.pending.length > 0) {
       var soonest = s.pending.slice().sort(function (a, b) { return a.left - b.left; })[0];
       band.querySelector(".grow").appendChild(h("a", { class: "chip", href: "#/waiting" }, icon("hourglass"),
@@ -264,39 +250,21 @@
     out.push(noteLine());
     if (s.working) out.push(h("p", { class: "note", text: t("work_now", s.workingUntil || "") }));
 
-    out.push(h("div", { class: "label", text: t("today_title") }));
-    var rows = s.limits.map(function (l) {
-      var sub, bar = null;
-      if (l.state === "hours") sub = l.until ? t("limit_closed_until", l.until) : t("limit_closed_always");
-      else if (l.minutes == null) sub = t("limit_no_allowance");
-      else {
-        var used = Math.min(l.minutes, Math.floor(l.usedSeconds / 60));
-        sub = t("limit_spent", used, l.minutes);
-        bar = h("div", { class: "bar" + (l.state === "spent" ? " full" : "") }, h("i"));
-        bar.firstChild.style.width = (l.minutes === 0 ? 100 : Math.min(100, (l.usedSeconds / 60 / l.minutes) * 100)) + "%";
-      }
-      return h("a", { class: "row", href: "#/limit/" + encodeURIComponent(l.id) },
-        h("div", { class: "grow" },
-          h("div", { class: "name", text: l.name }),
-          h("div", { class: "sub num", text: sub }),
-          bar,
-          l.waiting ? h("div", { class: "sub wait", text: t("limit_waiting") }) : null),
-        icon("chevron", "chev"));
-    });
-    rows.push(h("a", { class: "row", href: "#/limit/new" }, h("div", { class: "grow" }, h("div", { class: "name", text: t("limits_change") })), icon("chevron", "chev")));
-    out.push(h("section", { class: "panel flush" }, rows));
-
+    // The two things it keeps out.
     out.push(h("div", { class: "label", text: t("blocked_title") }));
-    out.push(h("div", { class: "tiles" },
-      tile("app", "apps", "tile_apps"), tile("site", "globe", "tile_sites"), tile("keyword", "words", "tile_words")));
+    var how = s.safeState ? s.safeState.state : (s.safe.on ? "unknown" : "off");
+    var safeSub = !s.safe.on ? t("off") : s.safe.leaving != null ? t("safe_leaving", left(s.safe.leaving)) : t("safe_short_" + how);
+    var trouble = s.safe.on && (how === "unreachable" || how === "taken" || how === "notset");
+    var filter = link("#/safe", "shield", t("safe_title"), safeSub);
+    if (trouble) filter.querySelector(".sub").className = "sub wait";
+    out.push(h("section", { class: "panel flush" },
+      filter,
+      link("#/list/site", "globe", t("sites_title"), plural(s.lists.site.count, "sites_count"))));
 
     out.push(h("div", { class: "label", text: t("more_title") }));
-    var safeSub = s.safe.on ? (s.safe.leaving != null ? t("safe_leaving", left(s.safe.leaving)) : t("on")) : t("off");
     out.push(h("section", { class: "panel flush" },
-      link("#/safe", "search", t("safe_title"), safeSub),
-      link("#/feed", "video", t("feed_title"), s.feed.limit == null ? t("feed_off") : t("feed_used", s.feed.used, s.feed.limit)),
-      link("#/work", "work", t("work_title"), s.work ? hoursText(s.work) : t("work_none")),
       link("#/locking", "lock", t("lock_page"), (s.locked ? t("lock_on_title") : t("lock_off_title")) + " · " + period(s.waitHours)),
+      link("#/work", "work", t("work_title"), s.work ? hoursText(s.work) : t("work_none")),
       s.pending.length > 0 ? link("#/waiting", "hourglass", t("waiting_title"), plural(s.pending.length, "waiting_count")) : null));
 
     out.push(h("footer", null,
@@ -307,23 +275,16 @@
     return out;
   }
 
-  function tile(list, glyph, label) {
-    return h("a", { class: "tile", href: "#/list/" + list }, icon(glyph),
-      h("b", { class: "num", text: String(state.lists[list].count) }), h("span", { text: t(label) }));
-  }
-
   function link(href, glyph, name, sub) {
     return h("a", { class: "row", href: href }, icon(glyph, "icon"),
       h("div", { class: "grow" }, h("div", { class: "name", text: name }), h("div", { class: "sub num", text: sub })),
       icon("chevron", "chev"));
   }
 
-  // ---- The three blocked lists ----
+  // ---- The blocked websites ----
 
   var LISTS = {
-    app: { title: "apps_title", about: "apps_about", detail: "apps_detail", hint: "apps_hint" },
     site: { title: "sites_title", about: "sites_about", hint: "sites_hint" },
-    keyword: { title: "keywords_title", about: "keywords_about", hint: "keywords_hint" },
   };
 
   function listPage(list) {
@@ -347,7 +308,6 @@
           draft.text = "";
           if (o.result === "done") addedNow[list].push({ value: value, at: Date.now() });
         }
-        picker = null;
         return settle(o, true);
       });
     }
@@ -360,7 +320,6 @@
       }),
       h("button", { class: "btn fill", type: "submit", text: t("add") })));
     if (draft.error) out.push(h("p", { class: "error", text: draft.error }));
-    if (list === "app") out.push(openApps(function (p) { addEntry(p.label || p.app); }));
     out.push(noteLine());
 
     if (s.items == null) {
@@ -376,10 +335,7 @@
         h("p", { text: t("hidden_body") }),
         state.showAsked ? h("p", { class: "note wait", text: t("show_locking") }) : null,
         h("div", { class: "btns" }, h("button", { class: "btn", text: t("show"), onclick: function () {
-          api("POST", "show").then(function (o) {
-            note = o.result === "unwatched" ? { text: t("show_unwatched") } : null;
-            return refresh(true);
-          });
+          api("POST", "show").then(function () { note = null; return refresh(true); });
         } }))));
       else out.push(h("section", { class: "panel" }, h("p", { class: "about", text: t("none_yet") })));
       return out;
@@ -423,30 +379,6 @@
   }
 
   // The apps that are open, to choose one from.
-  function openApps(onpick) {
-    var out = [h("div", { class: "btns" }, h("button", { class: "btn small", type: "button", text: t("apps_choose"), onclick: function () {
-      picker = { programs: null };
-      draw(true);
-      // The first asking tells the watcher to send them; the second brings them.
-      api("GET", "programs").then(function () {
-        setTimeout(function () {
-          api("GET", "programs").then(function (r) { if (picker) { picker.programs = r.programs; draw(true); } });
-        }, 2500);
-      });
-    } }))];
-    if (picker) {
-      if (picker.programs == null) out.push(h("p", { class: "note", text: "…" }));
-      else if (picker.programs.length === 0) out.push(h("p", { class: "note", text: t("apps_none_open") }));
-      else out.push(h("section", { class: "panel flush" }, picker.programs.map(function (p) {
-        return h("button", { class: "row", type: "button", onclick: function () { onpick(p); } },
-          h("div", { class: "grow" }, h("div", { class: "name", text: p.label || p.app }), h("div", { class: "sub", dir: "ltr", text: p.app })));
-      })));
-    }
-    return out;
-  }
-
-  // ---- Taking an entry off, slowly ----
-
   function removalPage(list, value) {
     var out = [top(t("removal_page"), "#/list/" + list)];
     var phrase = lang === "ar" ? state.phraseAr : state.phraseEn;
@@ -614,90 +546,7 @@
     return out;
   }
 
-  // ---- A limit ----
-
-  function limitPage(id) {
-    var existing = state.limits.filter(function (l) { return l.id === id; })[0];
-    var isNew = id === "new" || !existing;
-    var d = drafts["limit-" + id];
-    if (!d) {
-      d = drafts["limit-" + id] = existing
-        ? { name: existing.name, apps: existing.apps.slice(), sites: existing.sites.join(", "), allowance: existing.minutes != null,
-            minutes: existing.minutes == null ? 30 : existing.minutes, closed: existing.hours != null,
-            from: existing.hours ? existing.hours.from : 540, to: existing.hours ? existing.hours.to : 1020, days: existing.hours ? existing.hours.days : 62,
-            app: "", error: null }
-        : { name: "", apps: [], sites: "", allowance: true, minutes: 30, closed: false, from: 540, to: 1020, days: 62, app: "", error: null };
-    }
-
-    function addApp(name) {
-      name = (name || "").trim().toLowerCase().replace(/\.exe$/, "");
-      if (name && d.apps.indexOf(name) < 0) d.apps.push(name);
-      d.app = "";
-      picker = null;
-      draw(true);
-    }
-
-    function save() {
-      var sites = d.sites.split(/[\s,،]+/).filter(Boolean);
-      var bad = sites.filter(function (x) { return !/^(https?:\/\/)?([^\s\/.@]+\.)+[^\s\/.@]+(\/\S*)?$/i.test(x); });
-      if (!d.name.trim()) { d.error = t("invalid"); draw(true); return; }
-      if (bad.length > 0) { d.error = t("sites_error") + " " + bad.join(t("comma")); draw(true); return; }
-      d.error = null;
-      var limit = {
-        id: isNew ? "l" + Date.now().toString(36) : id, name: d.name.trim(), apps: d.apps, sites: sites,
-        minutes: d.allowance ? Math.max(0, Math.min(1440, Math.round(Number(d.minutes) || 0))) : null,
-        hours: d.closed ? { from: d.from, to: d.to, days: d.days } : null,
-      };
-      ask({ kind: "limit", limit: limit }, true).then(function (o) {
-        if (o.result === "done" || o.result === "nothing") { drafts["limit-" + id] = null; note = { text: t("limit_saved") }; go("#/"); }
-      });
-    }
-
-    var out = [top(isNew ? t("limit_new") : existing.name)];
-    out.push(h("section", { class: "panel form" },
-      h("label", { class: "title", for: "limit-name", text: t("limit_name") }),
-      h("div", { class: "field" }, h("input", { type: "text", id: "limit-name", value: d.name, autocomplete: "off", dir: "auto", oninput: function (e) { d.name = e.target.value; } })),
-
-      h("label", { class: "title", for: "limit-sites", text: t("limit_sites") }),
-      h("p", { class: "hint", text: t("limit_sites_about") }),
-      h("div", { class: "field" }, h("input", { type: "text", id: "limit-sites", value: d.sites, autocomplete: "off", spellcheck: "false", dir: "ltr", placeholder: "example.com", oninput: function (e) { d.sites = e.target.value; } })),
-
-      h("label", { class: "title", for: "limit-app", text: t("limit_apps") }),
-      d.apps.length === 0 ? h("p", { class: "hint", text: t("limit_apps_none") }) : h("div", { class: "tags" }, d.apps.map(function (a) {
-        return h("span", { class: "tag", dir: "ltr" }, a, h("button", { type: "button", "aria-label": t("take_off") + " " + a, text: "×", onclick: function () {
-          d.apps = d.apps.filter(function (x) { return x !== a; });
-          draw(true);
-        } }));
-      })),
-      h("form", { class: "field", onsubmit: function (e) { e.preventDefault(); addApp(d.app); } },
-        h("input", { type: "text", id: "limit-app", value: d.app, autocomplete: "off", spellcheck: "false", dir: "ltr", placeholder: t("limit_apps_hint"), oninput: function (e) { d.app = e.target.value; } }),
-        h("button", { class: "btn", type: "submit", text: t("add") })),
-      openApps(function (p) { addApp(p.app); }),
-
-      h("div", { class: "inline" },
-        h("label", { class: "title", for: "limit-allowance", text: t("limit_allowance") }),
-        toggle("limit-allowance", d.allowance, function (e) { d.allowance = e.target.checked; draw(true); }, t("limit_allowance"))),
-      d.allowance ? h("div", { class: "inline" },
-        h("input", { type: "number", id: "limit-minutes", min: "0", max: "1440", value: String(d.minutes), "aria-label": t("limit_minutes"), oninput: function (e) { d.minutes = e.target.value; } }),
-        h("span", { class: "hint", text: t("limit_minutes") })) : null,
-
-      h("div", { class: "inline" },
-        h("label", { class: "title", for: "limit-closed", text: t("limit_closed") }),
-        toggle("limit-closed", d.closed, function (e) { d.closed = e.target.checked; draw(true); }, t("limit_closed"))),
-      d.closed ? hoursFields("limit", d) : null));
-
-    if (d.error) out.push(h("p", { class: "error", text: d.error }));
-    out.push(noteLine());
-    out.push(h("p", { class: "note", text: t("limit_locked_note", period(state.waitHours)) }));
-    out.push(h("div", { class: "btns" },
-      h("button", { class: "btn fill", text: t("save"), onclick: save }),
-      isNew ? null : h("button", { class: "btn quiet", text: t("limit_delete"), onclick: function () {
-        ask({ kind: "dropLimit", id: id }).then(function (o) { if (o.result === "done") { drafts["limit-" + id] = null; note = null; go("#/"); } });
-      } })));
-    return out;
-  }
-
-  // From, to and the days: shared by a limit's closed hours and the working hours.
+  // From, to and the days of the working hours.
   function hoursFields(name, d) {
     return [
       h("div", { class: "inline" },
@@ -730,27 +579,6 @@
       h("p", { text: t("safe_state_" + how) }),
       s.safeState && s.safeState.detail ? h("p", { class: "about", dir: "ltr", text: s.safeState.detail }) : null));
     out.push(h("p", { class: "about", text: t("safe_notes") }));
-    return out;
-  }
-
-  function feedPage() {
-    var s = state, out = [top(t("feed_title")), h("p", { class: "about", text: t("feed_about") })];
-    var waiting = s.pending.filter(function (p) { return p.change.kind === "feed"; })[0];
-    var limited = s.feed.limit != null;
-    out.push(h("section", { class: "panel flush" }, h("div", { class: "row static" },
-      h("div", { class: "grow" },
-        h("label", { class: "name", for: "feed-on", text: t("feed_switch") }),
-        h("div", { class: "sub num", text: limited ? t("feed_used", s.feed.used, s.feed.limit) : t("feed_switch_about", period(s.waitHours)) })),
-      toggle("feed-on", limited, function (e) { ask({ kind: "feed", swipes: e.target.checked ? 20 : null }); }, t("feed_switch")))));
-    if (limited) out.push(h("section", { class: "panel" },
-      h("p", { class: "about", text: t("feed_per_day") + " · " + t("feed_switch_about", period(s.waitHours)) }),
-      stops("feed", [0, 5, 10, 20, 30, 50], s.feed.limit, String, function (v) { ask({ kind: "feed", swipes: v }); })));
-    if (waiting) out.push(h("div", { class: "btns" },
-      h("span", { class: "note wait num", text: describe(waiting.change) + " · " + t("waiting_in", left(waiting.left, waiting.held)) }),
-      h("button", { class: "btn small", text: t("withdraw"), onclick: function () { withdraw(waiting.token); } })));
-    else out.push(noteLine());
-    out.push(h("div", { class: "label", text: t("feed_where") }));
-    out.push(h("section", { class: "panel" }, h("p", { text: t("feed_where_web") }), h("p", { class: "about", text: t("feed_where_not") })));
     return out;
   }
 
@@ -793,11 +621,9 @@
       case "list": if (LISTS[parts[1]]) return listPage(parts[1]); break;
       case "remove": if (target) return removalPage(target.list, target.value); break;
       case "forever": if (target) return foreverPage(target.list, target.value); break;
-      case "limit": if (parts[1]) return limitPage(parts[1]); break;
       case "waiting": return waitingPage();
       case "locking": return lockingPage();
       case "safe": return safePage();
-      case "feed": return feedPage();
       case "work": return workPage();
     }
     return home();
@@ -817,12 +643,10 @@
       route = now;
       if (!keepNote) note = null;
       keepNote = false;
-      picker = null;
       confirmLock = false;
       if (route !== "/remove") { removal = null; drafts.removal = null; }
       if (route !== "/forever") drafts.forever = null;
       if (route !== "/remove" && route !== "/forever") target = null;
-      if (route.indexOf("/limit/") !== 0) Object.keys(drafts).forEach(function (k) { if (k.indexOf("limit-") === 0) drafts[k] = null; });
       if (route !== "/work") drafts.work = null;
       force = true;
       window.scrollTo(0, 0);

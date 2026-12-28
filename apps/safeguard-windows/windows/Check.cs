@@ -6,7 +6,6 @@ using System.Net.Sockets;
 using System.Security.Cryptography;
 using System.ServiceProcess;
 using System.Text;
-using System.Windows.Automation;
 using Safeguard.Guard;
 
 namespace Safeguard.Windows
@@ -39,22 +38,6 @@ namespace Safeguard.Windows
                 var door = Door.Read();
                 return door == null ? "not served" : door.Address;
             });
-            Try("signed-in session", () => Win.ActiveSession()?.ToString() ?? "none found (only the service itself can tell, so this says nothing when run by a person)");
-            Try("running programs", () =>
-            {
-                var programs = Service.Programs();
-                var mine = programs.FirstOrDefault(p => p.Pid == System.Diagnostics.Process.GetCurrentProcess().Id);
-                if (mine == null || !mine.Spared) throw new InvalidOperationException("this program was not found among them, or would not be spared");
-                var others = programs.Where(p => !p.Spared).ToList();
-                return programs.Count + ", of which " + others.Count + " could be closed, such as " +
-                    string.Join(", ", others.Take(5).Select(p => p.App + (p.Label.Length > 0 ? " (" + p.Label + ")" : "")));
-            });
-            Try("window in front", () =>
-            {
-                var front = InFront.Look();
-                return front.App.Length == 0 ? "none" : front.App + " \"" + front.Label + "\"";
-            });
-            Try("reading other programs' windows", () => "desktop is \"" + AutomationElement.RootElement.Current.Name + "\"");
             Try("keeping things sealed", () =>
             {
                 var salt = Encoding.ASCII.GetBytes("check");

@@ -27,7 +27,7 @@ namespace Safeguard.Guard
             var minutes = m.IntOrNull("minutes");
             return new Limit(m.Str("id"), m.Str("name"))
             {
-                Apps = Names.From(m.Strings("apps").Select(Judge.Program).Where(a => a.Length > 0)),
+                Apps = Names.From(m.Strings("apps").Select(a => a.Trim().ToLowerInvariant()).Where(a => a.Length > 0)),
                 Sites = Names.From(m.Strings("sites").Select(s => Page.Site(s)).Where(s => s != null).Select(s => s!)),
                 MinutesPerDay = minutes == null ? (int?)null : Clamp(minutes.Value, 0, 1440),
                 Hours = ReadHours(m.Get("hours")),

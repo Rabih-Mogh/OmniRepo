@@ -11,10 +11,10 @@
     <LangVersion>latest</LangVersion>
     <RootNamespace>Safeguard.Windows</RootNamespace>
     <AssemblyName>Safeguard</AssemblyName>
-    <Version>0.1.0</Version>
+    <Version>0.2.0</Version>
     <Product>Safeguard</Product>
     <AssemblyTitle>Safeguard</AssemblyTitle>
-    <Description>Time limits, blocked apps, websites and words, and safe search for this PC</Description>
+    <Description>Keeps adult content and the websites you list out of this PC</Description>
     <Company>Safeguard</Company>
     <Copyright></Copyright>
     <ApplicationManifest>app.manifest</ApplicationManifest>
@@ -41,9 +41,6 @@
     <Reference Include="System.Security" />
     <Reference Include="System.Windows.Forms" />
     <Reference Include="System.Drawing" />
-    <Reference Include="UIAutomationClient" />
-    <Reference Include="UIAutomationTypes" />
-    <Reference Include="WindowsBase" />
     <Reference Include="Microsoft.CSharp" />
   </ItemGroup>
 </Project>

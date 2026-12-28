@@ -1,10 +1,18 @@
 // Every word the pages show, in English and Arabic. {0}, {1} stand for what is filled in.
 window.STRINGS = {
   en: {
+    sites_count_one: "{0} website",
+    sites_count_other: "{0} websites",
+    safe_short_working: "Working",
+    safe_short_starting: "Starting",
+    safe_short_unreachable: "The filter isn't answering",
+    safe_short_taken: "Can't start",
+    safe_short_notset: "Being set up",
+    safe_short_unknown: "On",
     app: "Safeguard",
     back: "Back",
     none_yet: "None yet",
-    add: "Add", save: "Save", cancel: "Cancel", ok: "OK", done: "Done", close: "Close",
+    add: "Add", save: "Save", cancel: "Cancel", done: "Done", 
     show: "Show", hide: "Hide", undo: "Undo", keep: "Keep", withdraw: "Withdraw", take_off: "Take off",
     on: "On", off: "Off",
     comma: ", ",
@@ -17,48 +25,45 @@ window.STRINGS = {
     lost_title: "Safeguard isn't answering",
     lost_body: "Its service may be restarting. This page will carry on by itself when it is back. If it doesn't, open Safeguard again from the Start menu.",
 
-    state_off_title: "Not watching",
-    state_off_body: "The part that sees which window is in front isn't running. Safeguard starts it again by itself; if this stays, sign out of Windows and in again.",
-    state_locked_title: "Watching and locked",
+    
+    state_locked_title: "Locked",
     state_locked_body: "Loosening anything takes {0}",
-    state_bound_body: "Something is blocked for good, so it stays locked",
-    state_open_title: "Watching, not locked",
+    state_bound_body: "A website is blocked for good, so it stays locked",
+    state_open_title: "Not locked",
     state_open_body: "It can still be stopped or removed from this PC",
     waiting_count_one: "{0} change waiting",
     waiting_count_other: "{0} changes waiting",
     waiting_next: "next in {0}",
 
-    today_title: "Today",
-    limits_change: "Add a limit",
-    limit_spent: "{0} of {1} min",
-    limit_no_allowance: "No daily allowance",
-    limit_closed_until: "Closed until {0}",
-    limit_closed_always: "Closed at all hours",
-    limit_waiting: "A change is waiting",
+    
+
+    
+
+    
+
     blocked_title: "Blocked",
-    tile_apps: "Apps", tile_sites: "Websites", tile_words: "Words",
+
     more_title: "More",
 
     hidden_title: "Hidden",
     hidden_body: "What you block is kept out of sight like a password. To see the entries, or to take one off, Safeguard locks this PC: sign in again the way you always do and they are shown here for five minutes. You can add more without it.",
-    show_locking: "The PC is locking. Sign in again and come back to this page.",
-    show_unwatched: "The PC can't be locked right now, because the part that watches isn't running.",
+    show_locking: "The PC is locking. Sign in again and come back to this page. If it doesn't lock by itself, press the Windows key and L.",
+
     shown_for: "In sight for {0} more",
     added_now: "Added just now",
 
-    apps_title: "Blocked apps",
-    apps_about: "These are closed whenever they are opened.",
-    apps_detail: "An app is told by the name of its file or the name its maker gave it, so “TikTok” also covers “TikTok Live Studio”. Parts of Windows itself are never closed. Choose from the apps that are open now, or type a name.",
-    apps_hint: "App name",
-    apps_choose: "Choose from open apps",
-    apps_none_open: "The watcher hasn't sent the open apps yet. Try again in a few seconds.",
+    
+
+    
+
+    
     sites_title: "Blocked websites",
-    sites_about: "Closed in Chrome and Edge with everything under them: example.com also covers m.example.com. For every other program they are closed under the names they most often go by.",
+    sites_about: "Closed for every browser and program on this PC. While the filter is on, everything under a website is closed with it: example.com also covers m.example.com. While it is off, a website is closed under the names it most often goes by: example.com, www, m and mobile.",
     sites_hint: "example.com",
     sites_error: "That isn't a website address.",
-    keywords_title: "Blocked words",
-    keywords_about: "A page in Chrome or Edge that shows one of these in its address or its title is closed.",
-    keywords_hint: "Word or phrase",
+
+    
+
     removal_note: "Taking one off takes {0}, and it stays blocked until then.",
     leaving_in: "Comes off in {0}",
     forever_in: "For good in {0}",
@@ -87,7 +92,7 @@ window.STRINGS = {
     forever_wrong: "That isn't it. Type the entry as it is written.",
 
     queued: "This takes effect in {0}. Until then it is listed under Waiting, and you can withdraw it.",
-    work_held: "Not during working hours. Rules can be loosened again from {0}.",
+    work_held: "Not during working hours. This can be asked again from {0}.",
     nothing_changed: "Nothing to change.",
     invalid: "That can't be saved as it is.",
 
@@ -99,89 +104,87 @@ window.STRINGS = {
     left_held: "a moment, once working hours end",
     change_unlock: "Unlock Safeguard",
     change_drop_site: "Stop blocking {0}",
-    change_drop_keyword: "Stop blocking the word “{0}”",
-    change_drop_app: "Stop blocking the app {0}",
+
+    
     change_drop_a_site: "Stop blocking a website",
-    change_drop_a_keyword: "Stop blocking a word",
-    change_drop_an_app: "Stop blocking an app",
+
+    
     change_forever_site: "Block {0} for good",
-    change_forever_keyword: "Block the word “{0}” for good",
-    change_forever_app: "Block the app {0} for good",
+
+    
     change_forever_a_site: "Block a website for good",
-    change_forever_a_keyword: "Block a word for good",
-    change_forever_an_app: "Block an app for good",
-    change_drop_limit: "Remove the limit on {0}",
-    change_put_limit: "Loosen the limit on {0}",
+
+    
+
+    
     change_wait: "Shorten the waiting period to {0}",
-    change_safe_off: "Switch safe search off",
-    change_feed_off: "Lift the limit on scrolling short videos",
-    change_feed: "Raise the scroll limit to {0} a day",
+    change_safe_off: "Switch the filter off",
+
+    
     change_work_off: "Drop the working hours",
     change_work: "Change the working hours to {0}",
 
     lock_page: "Locking",
     lock_off_title: "Unlocked",
-    lock_off_body: "Unlocked, Safeguard can be removed from Windows' list of apps, and ending its watcher lets what has a limit through. Loosening a rule waits out the waiting period all the same. Lock it to close those ways out too.",
+    lock_off_body: "Unlocked, Safeguard can be removed from Windows' list of apps and its service stopped. Taking a website off or switching the filter off waits out the waiting period all the same. Lock it to close those ways out too.",
     lock: "Lock",
     lock_confirm_title: "Lock Safeguard?",
-    lock_confirm_body: "From then on Safeguard refuses to be stopped or removed, and keeps what has a limit closed if its watcher is ended. Unlocking takes {0} from when you ask.",
+    lock_confirm_body: "From then on Safeguard refuses to be stopped or removed. Unlocking takes {0} from when you ask.",
     lock_on_title: "Locked",
-    lock_on_body: "Safeguard refuses to be stopped or removed. Adding to the lists is immediate. Taking anything off, loosening a limit or unlocking takes {0} from when you ask.",
-    lock_bound_body: "Something is blocked for good, so Safeguard stays locked and can't be unlocked. Adding to the lists is immediate. Taking anything else off or loosening a limit takes {0} from when you ask.",
+    lock_on_body: "Safeguard refuses to be stopped or removed. Adding a website is immediate. Taking one off, switching the filter off or unlocking takes {0} from when you ask.",
+    lock_bound_body: "A website is blocked for good, so Safeguard stays locked and can't be unlocked. Adding a website is immediate. Taking another off or switching the filter off takes {0} from when you ask.",
     unlock_ask: "Ask to unlock",
     unlock_in: "Unlocks in {0}",
     wait_title: "Waiting period",
-    wait_about: "How long it takes to take an app, a website or a word off a blocked list, to loosen a limit or to unlock. A longer period starts at once; a shorter one waits out the period you have now.",
+    wait_about: "How long it takes to take a website off the list, to switch the filter off or to unlock. A longer period starts at once; a shorter one waits out the period you have now.",
     wait_shorter: "Becomes {0} in {1}",
     hours_one: "{0} hour", hours_other: "{0} hours", days_one: "{0} day", days_other: "{0} days", week: "1 week",
 
-    limit_new: "New limit",
-    limit_name: "Name",
-    limit_apps: "Apps",
-    limit_apps_none: "No apps chosen",
-    limit_apps_hint: "The name of the app's file, like steam",
-    limit_sites: "Websites",
-    limit_sites_about: "Counted and closed in Chrome and Edge. Separate them with commas.",
-    limit_allowance: "Daily allowance",
-    limit_minutes: "Minutes a day",
-    limit_closed: "Closed hours",
+    
+
+    
+
+    
+
+    
+
+    
     limit_from: "From", limit_to: "To",
-    limit_locked_note: "Saving anything looser than now takes {0}.",
-    limit_delete: "Delete this limit",
+
+    
     limit_saved: "Saved.",
 
-    safe_title: "Safe search",
-    safe_switch: "Keep safe search on",
+    safe_title: "Adult content filter",
+    safe_switch: "Keep the filter on",
     safe_switch_about: "Switching it off takes {0}",
     safe_leaving: "Switches off in {0}",
-    safe_about: "Search engines give safe results to a PC that looks them up through a filter. Safeguard carries this PC's lookups to the filter itself, over an encrypted connection, for every browser and program.",
+    safe_about: "Every name this PC looks up goes through a filter that refuses adult websites and makes Google, Bing and YouTube give safe results. Safeguard carries the lookups to the filter itself, over an encrypted connection, for every browser and program.",
     safe_state_title: "On this PC",
-    safe_state_off: "Off. Nothing forces searches to be safe.",
+    safe_state_off: "Off. Nothing is filtered.",
     safe_state_starting: "The filter hasn't answered yet, so lookups still go the usual way. It is tried again every few seconds.",
-    safe_state_working: "Working. Safe results are forced on Google, Bing and YouTube.",
+    safe_state_working: "Working. Adult websites are refused, and safe results are forced on Google, Bing and YouTube.",
     safe_state_unreachable: "The filter has stopped answering. Nothing can be looked up for up to a minute; after that lookups go the usual way, unfiltered, until it answers again.",
-    safe_state_taken: "Another program is already answering lookups on this PC, so safe search can't start.",
+    safe_state_taken: "Another program is already answering lookups on this PC, so the filter can't start.",
     safe_state_notset: "A network connection isn't pointed at Safeguard yet. It is put right within a minute.",
     safe_state_unknown: "Can't be told right now.",
-    safe_notes: "The filter is CleanBrowsing's Family Filter. It also blocks adult websites and some mixed ones, Reddit among them, and it sees the names of the websites this PC looks up. On a network that blocks it, searches are not made safe. A browser set to use a secure DNS of its own goes round it.",
+    safe_notes: "The filter is CleanBrowsing's Family Filter. It also refuses some mixed websites, Reddit among them, and it sees the names of the websites this PC looks up. On a network that blocks it, nothing is filtered. While it is on, Chrome, Edge, Brave and Firefox are told not to use a secure DNS of their own, which Firefox takes up when it next starts. A VPN or a proxy goes round it.",
 
-    feed_title: "Short videos",
-    feed_off: "Scrolling isn't limited",
-    feed_used: "Scrolled on today: {0} of {1}",
-    feed_about: "A short video you open, from a link someone sent you say, plays as usual. Going on from it to the next one is what is counted, so many times a day. After that, going on closes the tab.",
-    feed_switch: "Limit scrolling",
-    feed_switch_about: "Raising or lifting the limit takes {0}",
-    feed_per_day: "Times a day",
-    feed_where: "Where it counts",
-    feed_where_web: "YouTube Shorts, Instagram and Facebook reels and TikTok videos, in Chrome and Edge",
-    feed_where_not: "Not in apps of their own. Give those a time limit, or block them.",
+    
+
+    
+
+    
+
+    
+
+    
 
     work_title: "Working hours",
     work_switch: "Nothing loosens in working hours",
     work_none: "No working hours",
     work_span: "{0}, {1} to {2}",
     work_all_day: "{0}, all day",
-    work_about: "During them no rule can be loosened, or even asked to be, and a wait that runs out is held until they end. Shortening them waits like any other loosening.",
+    work_about: "During them nothing can be loosened, or even asked to be, and a wait that runs out is held until they end. Shortening them waits like any other loosening.",
     work_now: "It is working hours now, until {0}.",
 
     version: "Version {0}",
@@ -189,10 +192,17 @@ window.STRINGS = {
   },
 
   ar: {
+    sites_count_ar: ["لا مواقع", "موقع واحد", "موقعان", "{0} مواقع", "{0} موقعاً", "{0} موقع"],
+    safe_short_working: "يعمل",
+    safe_short_starting: "يبدأ",
+    safe_short_unreachable: "المرشِّح لا يجيب",
+    safe_short_taken: "تعذّر بدؤه",
+    safe_short_notset: "قيد الضبط",
+    safe_short_unknown: "مشغَّل",
     app: "الحارس",
     back: "رجوع",
     none_yet: "لا شيء بعد",
-    add: "إضافة", save: "حفظ", cancel: "إلغاء", ok: "حسناً", done: "تم", close: "إغلاق",
+    add: "إضافة", save: "حفظ", cancel: "إلغاء", done: "تم", 
     show: "إظهار", hide: "إخفاء", undo: "تراجع", keep: "إبقاء", withdraw: "سحب الطلب", take_off: "حذف",
     on: "مشغَّل", off: "متوقف",
     comma: "، ",
@@ -205,47 +215,44 @@ window.STRINGS = {
     lost_title: "«الحارس» لا يجيب",
     lost_body: "ربما تُعاد تشغيل خدمته. ستتابع هذه الصفحة وحدها حين تعود. وإن لم تفعل فافتح «الحارس» مجدداً من قائمة ابدأ.",
 
-    state_off_title: "لا يراقب",
-    state_off_body: "الجزء الذي يرى النافذة الظاهرة أمامك لا يعمل. «الحارس» يعيد تشغيله تلقائياً؛ وإن بقي هذا فسجّل الخروج من ويندوز ثم ادخل مجدداً.",
-    state_locked_title: "يراقب وهو مقفل",
+    
+    state_locked_title: "مقفل",
     state_locked_body: "أي تخفيف يستغرق {0}",
-    state_bound_body: "فيه حظر نهائي، فيبقى مقفلاً",
-    state_open_title: "يراقب وهو غير مقفل",
+    state_bound_body: "فيه موقع محظور نهائياً، فيبقى مقفلاً",
+    state_open_title: "غير مقفل",
     state_open_body: "ما زال يمكن إيقافه أو إزالته من هذا الحاسوب",
     waiting_count_ar: ["لا تغييرات تنتظر", "تغيير واحد ينتظر", "تغييران ينتظران", "{0} تغييرات تنتظر", "{0} تغييراً ينتظر", "{0} تغيير ينتظر"],
     waiting_next: "أقربها بعد {0}",
 
-    today_title: "اليوم",
-    limits_change: "إضافة حدّ",
-    limit_spent: "{0} من {1} د",
-    limit_no_allowance: "بلا حصة يومية",
-    limit_closed_until: "مغلق حتى {0}",
-    limit_closed_always: "مغلق في كل الأوقات",
-    limit_waiting: "هناك تغيير ينتظر",
+    
+
+    
+
+    
+
     blocked_title: "المحظور",
-    tile_apps: "تطبيقات", tile_sites: "مواقع", tile_words: "كلمات",
+
     more_title: "المزيد",
 
     hidden_title: "مخفية",
     hidden_body: "ما تحظره يبقى مخفياً ككلمة المرور. لرؤية العناصر أو حذف أحدها يقفل «الحارس» هذا الحاسوب: سجّل الدخول من جديد كما تفعل دائماً فتظهر هنا خمس دقائق. يمكنك إضافة المزيد من دون ذلك.",
-    show_locking: "الحاسوب يُقفل الآن. سجّل الدخول من جديد ثم عد إلى هذه الصفحة.",
-    show_unwatched: "لا يمكن قفل الحاسوب الآن، لأن الجزء الذي يراقب لا يعمل.",
+    show_locking: "الحاسوب يُقفل الآن. سجّل الدخول من جديد ثم عد إلى هذه الصفحة. وإن لم يُقفل تلقائياً فاضغط مفتاح ويندوز مع L.",
+
     shown_for: "ظاهرة لمدة {0} أخرى",
     added_now: "أُضيف للتو",
 
-    apps_title: "التطبيقات المحظورة",
-    apps_about: "تُغلق كلما فُتحت.",
-    apps_detail: "يُعرف التطبيق باسم ملفه أو بالاسم الذي أعطاه إياه صانعه، فـ«TikTok» يشمل «TikTok Live Studio» أيضاً. أجزاء ويندوز نفسه لا تُغلق أبداً. اختر من التطبيقات المفتوحة الآن، أو اكتب اسماً.",
-    apps_hint: "اسم التطبيق",
-    apps_choose: "اختيار من التطبيقات المفتوحة",
-    apps_none_open: "لم يرسل المراقب التطبيقات المفتوحة بعد. حاول مجدداً بعد ثوانٍ.",
+    
+
+    
+
+    
     sites_title: "المواقع المحظورة",
-    sites_about: "تُغلق في Chrome و Edge مع كل ما يتبعها: example.com يشمل m.example.com أيضاً. وفي بقية البرامج تُغلق بالأسماء التي تُعرف بها غالباً.",
+    sites_about: "تُغلق في كل متصفح وبرنامج على هذا الحاسوب. ما دام المرشِّح مشغَّلاً يُغلق مع الموقع كل ما يتبعه: example.com يشمل m.example.com أيضاً. وإذا كان متوقفاً أُغلق الموقع بالأسماء التي يُعرف بها غالباً: example.com و www و m و mobile.",
     sites_hint: "example.com",
     sites_error: "هذا ليس عنوان موقع.",
-    keywords_title: "الكلمات المحظورة",
-    keywords_about: "تُغلق الصفحة في Chrome أو Edge إذا ظهرت إحدى هذه الكلمات في عنوانها أو في اسمها.",
-    keywords_hint: "كلمة أو عبارة",
+
+    
+
     removal_note: "حذف عنصر يستغرق {0}، ويبقى محظوراً إلى ذلك الحين.",
     leaving_in: "يُحذف بعد {0}",
     forever_in: "يصبح نهائياً بعد {0}",
@@ -274,7 +281,7 @@ window.STRINGS = {
     forever_wrong: "ليس هذا. اكتب العنصر كما هو.",
 
     queued: "يسري هذا بعد {0}. تجده إلى ذلك الحين تحت «قيد الانتظار»، ويمكنك سحبه.",
-    work_held: "ليس في ساعات العمل. يمكن تخفيف القواعد مجدداً من {0}.",
+    work_held: "ليس في ساعات العمل. يمكن طلب ذلك من جديد ابتداءً من {0}.",
     nothing_changed: "لا شيء يتغير.",
     invalid: "لا يمكن حفظ هذا كما هو.",
 
@@ -286,91 +293,89 @@ window.STRINGS = {
     left_held: "انتهاء ساعات العمل",
     change_unlock: "فتح قفل «الحارس»",
     change_drop_site: "إيقاف حظر {0}",
-    change_drop_keyword: "إيقاف حظر الكلمة «{0}»",
-    change_drop_app: "إيقاف حظر التطبيق {0}",
+
+    
     change_drop_a_site: "إيقاف حظر موقع",
-    change_drop_a_keyword: "إيقاف حظر كلمة",
-    change_drop_an_app: "إيقاف حظر تطبيق",
+
+    
     change_forever_site: "حظر {0} نهائياً",
-    change_forever_keyword: "حظر الكلمة «{0}» نهائياً",
-    change_forever_app: "حظر التطبيق {0} نهائياً",
+
+    
     change_forever_a_site: "حظر موقع نهائياً",
-    change_forever_a_keyword: "حظر كلمة نهائياً",
-    change_forever_an_app: "حظر تطبيق نهائياً",
-    change_drop_limit: "إزالة الحدّ عن {0}",
-    change_put_limit: "تخفيف الحدّ على {0}",
+
+    
+
+    
     change_wait: "تقصير مدة الانتظار إلى {0}",
-    change_safe_off: "إيقاف البحث الآمن",
-    change_feed_off: "إلغاء حدّ تمرير الفيديوهات القصيرة",
-    change_feed: "رفع حدّ التمرير إلى {0} في اليوم",
+    change_safe_off: "إيقاف المرشِّح",
+
+    
     change_work_off: "إلغاء ساعات العمل",
     change_work: "تغيير ساعات العمل إلى {0}",
 
     lock_page: "القفل",
     lock_off_title: "غير مقفل",
-    lock_off_body: "وهو غير مقفل يمكن إزالة «الحارس» من قائمة التطبيقات في ويندوز، وإنهاء مراقبه يُفلت ما عليه حدّ. أما تخفيف أي قاعدة فينتظر مدة الانتظار في كل حال. اقفله لتغلق هذين المنفذين أيضاً.",
+    lock_off_body: "وهو غير مقفل يمكن إزالة «الحارس» من قائمة التطبيقات في ويندوز وإيقاف خدمته. أما حذف موقع أو إيقاف المرشِّح فينتظر مدة الانتظار في كل حال. اقفله لتغلق هذين المنفذين أيضاً.",
     lock: "قفل",
     lock_confirm_title: "قفل «الحارس»؟",
-    lock_confirm_body: "بعد القفل يرفض «الحارس» أن يُوقف أو يُزال، ويُبقي ما عليه حدّ مغلقاً إذا أُنهي مراقبه. وفتح القفل يستغرق {0} من وقت طلبك.",
+    lock_confirm_body: "منذ ذلك الحين يرفض «الحارس» أن يُوقف أو يُزال. فتح القفل يستغرق {0} من وقت طلبك.",
     lock_on_title: "مقفل",
-    lock_on_body: "يرفض «الحارس» أن يُوقف أو يُزال. الإضافة إلى القوائم تسري فوراً. أما حذف شيء منها أو تخفيف حدّ أو فتح القفل فيستغرق {0} من وقت طلبك.",
-    lock_bound_body: "فيه حظر نهائي، فيبقى «الحارس» مقفلاً ولا يمكن فتح قفله. الإضافة إلى القوائم تسري فوراً. أما حذف أي شيء آخر منها أو تخفيف حدّ فيستغرق {0} من وقت طلبك.",
+    lock_on_body: "يرفض «الحارس» أن يُوقف أو يُزال. إضافة موقع تسري فوراً. أما حذف موقع أو إيقاف المرشِّح أو فتح القفل فيستغرق {0} من وقت طلبك.",
+    lock_bound_body: "فيه موقع محظور نهائياً، فيبقى «الحارس» مقفلاً ولا يمكن فتح قفله. إضافة موقع تسري فوراً. أما حذف موقع آخر أو إيقاف المرشِّح فيستغرق {0} من وقت طلبك.",
     unlock_ask: "طلب فتح القفل",
     unlock_in: "يُفتح القفل بعد {0}",
     wait_title: "مدة الانتظار",
-    wait_about: "المدة التي يستغرقها حذف تطبيق أو موقع أو كلمة من قائمة محظورة، أو تخفيف حدّ، أو فتح القفل. المدة الأطول تبدأ فوراً، والأقصر تنتظر انقضاء مدتك الحالية.",
+    wait_about: "المدة التي يستغرقها حذف موقع من القائمة أو إيقاف المرشِّح أو فتح القفل. المدة الأطول تبدأ فوراً، والأقصر تنتظر انقضاء المدة الحالية.",
     wait_shorter: "تصبح {0} بعد {1}",
     hours_ar: ["{0} ساعة", "ساعة واحدة", "ساعتين", "{0} ساعات", "{0} ساعة", "{0} ساعة"],
     days_ar: ["{0} يوم", "يوماً واحداً", "يومين", "{0} أيام", "{0} يوماً", "{0} يوم"],
     week: "أسبوعاً واحداً",
 
-    limit_new: "حدّ جديد",
-    limit_name: "الاسم",
-    limit_apps: "التطبيقات",
-    limit_apps_none: "لم تُختر تطبيقات",
-    limit_apps_hint: "اسم ملف التطبيق، مثل steam",
-    limit_sites: "المواقع",
-    limit_sites_about: "تُحسب وتُغلق في Chrome و Edge. افصل بينها بفواصل.",
-    limit_allowance: "الحصة اليومية",
-    limit_minutes: "دقائق في اليوم",
-    limit_closed: "ساعات الإغلاق",
+    
+
+    
+
+    
+
+    
+
+    
     limit_from: "من", limit_to: "إلى",
-    limit_locked_note: "حفظ أي شيء أخفّ من الحالي يستغرق {0}.",
-    limit_delete: "حذف هذا الحدّ",
+
+    
     limit_saved: "حُفظ.",
 
-    safe_title: "البحث الآمن",
-    safe_switch: "إبقاء البحث الآمن مشغَّلاً",
+    safe_title: "مرشِّح المحتوى الإباحي",
+    safe_switch: "إبقاء المرشِّح مشغَّلاً",
     safe_switch_about: "إيقافه يستغرق {0}",
     safe_leaving: "يتوقف بعد {0}",
-    safe_about: "محركات البحث تعطي نتائج آمنة للحاسوب الذي يصل إليها عبر مرشِّح. «الحارس» يحمل طلبات هذا الحاسوب إلى المرشِّح بنفسه، عبر اتصال مشفَّر، لكل متصفح وبرنامج.",
+    safe_about: "كل اسم يطلبه هذا الحاسوب يمرّ عبر مرشِّح يرفض المواقع الإباحية ويجعل Google وBing وYouTube تعطي نتائج آمنة. «الحارس» يحمل الطلبات إلى المرشِّح بنفسه، عبر اتصال مشفَّر، لكل متصفح وبرنامج.",
     safe_state_title: "في هذا الحاسوب",
-    safe_state_off: "متوقف. لا شيء يفرض أن يكون البحث آمناً.",
+    safe_state_off: "متوقف. لا شيء يُرشَّح.",
     safe_state_starting: "لم يُجب المرشِّح بعد، فطلبات الأسماء تسير كالمعتاد. تُعاد المحاولة كل بضع ثوانٍ.",
-    safe_state_working: "يعمل. النتائج الآمنة مفروضة في Google وBing وYouTube.",
+    safe_state_working: "يعمل. المواقع الإباحية مرفوضة، والنتائج الآمنة مفروضة في Google وBing وYouTube.",
     safe_state_unreachable: "توقف المرشِّح عن الإجابة. لا يمكن الوصول إلى أي موقع لمدة تصل إلى دقيقة، ثم تسير الطلبات كالمعتاد بلا ترشيح إلى أن يجيب من جديد.",
-    safe_state_taken: "برنامج آخر يجيب عن طلبات الأسماء في هذا الحاسوب، فلا يمكن بدء البحث الآمن.",
+    safe_state_taken: "برنامج آخر يجيب عن طلبات الأسماء في هذا الحاسوب، فلا يمكن بدء المرشِّح.",
     safe_state_notset: "أحد اتصالات الشبكة لم يُوجَّه إلى «الحارس» بعد. يُصحَّح ذلك خلال دقيقة.",
     safe_state_unknown: "لا يمكن معرفته الآن.",
-    safe_notes: "المرشِّح هو «Family Filter» من CleanBrowsing. يحظر كذلك المواقع الإباحية وبعض المواقع المختلطة، ومنها Reddit، ويرى أسماء المواقع التي يطلبها هذا الحاسوب. وفي شبكة تحجبه لا يُفرض البحث الآمن. والمتصفح المضبوط على DNS آمن خاص به يتجاوزه.",
+    safe_notes: "المرشِّح هو «Family Filter» من CleanBrowsing. يرفض كذلك بعض المواقع المختلطة، ومنها Reddit، ويرى أسماء المواقع التي يطلبها هذا الحاسوب. وفي شبكة تحجبه لا يُرشَّح شيء. وما دام مشغَّلاً يُطلب من Chrome وEdge وBrave وFirefox ألا تستخدم DNS آمناً خاصاً بها، ويأخذ Firefox بذلك عند تشغيله التالي. أما الـVPN أو الوسيط (proxy) فيتجاوزه.",
 
-    feed_title: "الفيديوهات القصيرة",
-    feed_off: "التمرير غير محدود",
-    feed_used: "التمرير اليوم: {0} من {1}",
-    feed_about: "الفيديو القصير الذي تفتحه، من رابط أرسله إليك أحد مثلاً، يُعرض كالمعتاد. أما الانتقال منه إلى الذي يليه فهو ما يُحسب، بعدد محدد في اليوم. وبعد ذلك يُغلق التبويب عند الانتقال.",
-    feed_switch: "تحديد التمرير",
-    feed_switch_about: "رفع الحدّ أو إلغاؤه يستغرق {0}",
-    feed_per_day: "عدد المرات في اليوم",
-    feed_where: "أين يُحسب",
-    feed_where_web: "YouTube Shorts ومقاطع Instagram و Facebook وفيديوهات TikTok، في Chrome و Edge",
-    feed_where_not: "لا يشمل تطبيقاتها المستقلة. ضع لها حدّ وقت أو احظرها.",
+    
+
+    
+
+    
+
+    
+
+    
 
     work_title: "ساعات العمل",
     work_switch: "لا تخفيف في ساعات العمل",
     work_none: "بلا ساعات عمل",
     work_span: "{0}، من {1} إلى {2}",
     work_all_day: "{0}، طوال اليوم",
-    work_about: "خلالها لا يمكن تخفيف أي قاعدة ولا حتى طلب ذلك، والانتظار الذي ينتهي فيها يُؤجَّل إلى نهايتها. تقصيرها ينتظر كأي تخفيف آخر.",
+    work_about: "في أثنائها لا يمكن تخفيف شيء، ولا حتى طلب ذلك، والانتظار الذي ينتهي فيها يُمسَك إلى أن تنتهي. وتقصيرها ينتظر كأي تخفيف آخر.",
     work_now: "الآن ساعات عمل، حتى {0}.",
 
     version: "الإصدار {0}",

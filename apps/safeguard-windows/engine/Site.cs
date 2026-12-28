@@ -131,9 +131,6 @@ namespace Safeguard.Guard
                         var state = engine.State();
                         state["safeState"] = Safe?.Invoke();
                         return state;
-                    case "programs":
-                        engine.WantPrograms();
-                        return Json.Obj(("programs", engine.Programs()));
                     default: return null;
                 }
             }
@@ -154,7 +151,6 @@ namespace Safeguard.Guard
                 case "show": return engine.AskToShow().ToJson();
                 case "hide": engine.Hide(); return new Outcome("done").ToJson();
                 case "lang": engine.SetLanguage(body.Str("lang")); return new Outcome("done").ToJson();
-                case "report": return Report(body);
                 case "restart":
                     var restart = Restart;
                     if (restart == null) return new Outcome("nothing").ToJson();
@@ -163,37 +159,6 @@ namespace Safeguard.Guard
                     return new Outcome("done").ToJson();
                 default: return null;
             }
-        }
-
-        private object Report(Dictionary<string, object?> body)
-        {
-            var front = new Front
-            {
-                App = Judge.Program(body.Str("app")),
-                Label = body.Str("label"),
-                Browser = body.Bool("browser"),
-                Address = body.Get("address") as string,
-                Title = body.Str("title"),
-            };
-            // Its own pages are never closed, whatever a list or a limit is called.
-            if (front.Browser && Own(front.Address)) front = new Front { App = front.App, Label = front.Label };
-            List<Running>? running = null;
-            if (body.Get("programs") is List<object?> list)
-                running = list.Select(p => p.Map()).Select(p => new Running(p.Int("pid"), Judge.Program(p.Str("app")), p.Str("label")) { Spared = p.Bool("spared") }).ToList();
-            var reply = engine.Report(front, body.Long("window"), body.Get("culture") as string, running);
-            return Json.Obj(
-                ("act", reply.Act), ("cover", reply.Cover?.ToJson()), ("lock", reply.Lock), ("programs", reply.Programs), ("version", reply.Version));
-        }
-
-        private bool Own(string? address)
-        {
-            if (address == null) return false;
-            var a = address.Trim();
-            foreach (var scheme in new[] { "http://", "https://" })
-                if (a.StartsWith(scheme, StringComparison.OrdinalIgnoreCase)) { a = a.Substring(scheme.Length); break; }
-            foreach (var host in new[] { "127.0.0.1:" + port, "localhost:" + port })
-                if (a == host || a.StartsWith(host + "/", StringComparison.Ordinal) || a.StartsWith(host + "#", StringComparison.Ordinal) || a.StartsWith(host + "?", StringComparison.Ordinal)) return true;
-            return false;
         }
 
         private static string Kind(string name) =>

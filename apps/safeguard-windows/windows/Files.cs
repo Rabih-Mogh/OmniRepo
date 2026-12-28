@@ -33,7 +33,6 @@ namespace Safeguard.Windows
         /// <summary>There while Safeguard is locked, for the uninstaller to see when the service can't be asked.</summary>
         public static string LockedMark => Path.Combine(Data, "locked");
         public static string ServiceLog => Path.Combine(Data, "service.log");
-        public static string WatchLog => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), Name, "watch.log");
 
         public static string HostsFile => Path.Combine(Environment.SystemDirectory, "drivers", "etc", "hosts");
 

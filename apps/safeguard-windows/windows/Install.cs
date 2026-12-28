@@ -17,7 +17,6 @@ namespace Safeguard.Windows
     /// <summary>Putting Safeguard on the PC, and taking it off again when it isn't locked.</summary>
     internal static class Install
     {
-        public const string RunKey = @"SOFTWARE\Microsoft\Windows\CurrentVersion\Run";
         private const string UninstallKey = @"SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\" + Service.Id;
 
         private static bool Arabic => CultureInfo.CurrentUICulture.TwoLetterISOLanguageName == "ar";
@@ -112,12 +111,10 @@ namespace Safeguard.Windows
                 {
                     var made = Command.Run("sc.exe", "create " + Service.Id + " binPath= \"\\\"" + Files.Exe + "\\\" service\" start= auto DisplayName= \"Safeguard\"");
                     if (made.Code != 0) throw new InvalidOperationException("the service could not be made: " + made.Output);
-                    Command.Run("sc.exe", "description " + Service.Id + " \"Time limits, blocked apps, websites and words, and safe search for this PC.\"");
+                    Command.Run("sc.exe", "description " + Service.Id + " \"Keeps adult content and the websites you list out of this PC.\"");
                     Command.Run("sc.exe", "failure " + Service.Id + " reset= 86400 actions= restart/2000/restart/2000/restart/5000");
                 }
 
-                using (var run = Registry.LocalMachine.CreateSubKey(RunKey))
-                    run.SetValue(Service.Id, "\"" + Files.Exe + "\" watch", RegistryValueKind.String);
                 using (var entry = Registry.LocalMachine.CreateSubKey(UninstallKey))
                 {
                     entry.SetValue("DisplayName", "Safeguard");
@@ -175,7 +172,7 @@ namespace Safeguard.Windows
                     "«الحارس» مقفل، فلا يمكن إزالته.\n\nافتح «الحارس» واطلب فتح القفل من صفحة القفل، ثم أزله بعد انقضاء مدة الانتظار."), quiet, true);
                 return 2;
             }
-            if (!quiet && !Ask(Say("Remove Safeguard from this PC? Its limits and lists go with it.", "إزالة «الحارس» من هذا الحاسوب؟ ستزول معه الحدود والقوائم."))) return 3;
+            if (!quiet && !Ask(Say("Remove Safeguard from this PC? The filter and the list of blocked websites go with it.", "إزالة «الحارس» من هذا الحاسوب؟ سيزول معه المرشّح وقائمة المواقع المحظورة."))) return 3;
             try
             {
                 var service = Registered();
@@ -206,9 +203,9 @@ namespace Safeguard.Windows
                 // What the service changed on the PC, put back in case it didn't get to.
                 try { Adapters.Release(log); } catch (Exception e) { log.Write("adapters: " + e.Message); }
                 Service.WriteHosts(new string[0], log);
+                try { Browsers.Release(log); } catch (Exception e) { log.Write("browsers: " + e.Message); }
                 Command.Run("ipconfig.exe", "/flushdns");
 
-                using (var run = Registry.LocalMachine.OpenSubKey(RunKey, true)) run?.DeleteValue(Service.Id, false);
                 Registry.LocalMachine.DeleteSubKeyTree(UninstallKey, false);
                 Shortcut(false, log);
                 try { Directory.Delete(Files.Data, true); } catch (Exception e) { log.Write("data: " + e.Message); }

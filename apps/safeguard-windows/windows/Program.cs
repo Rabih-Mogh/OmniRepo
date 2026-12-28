@@ -13,10 +13,8 @@ namespace Safeguard.Windows
     /// One file that is everything, by how it is started:
     ///   Safeguard.exe             opens the settings, installing first if this copy isn't installed
     ///   Safeguard.exe service     the part that runs as the system (Windows starts it)
-    ///   Safeguard.exe watch       the part on the desktop (the service starts it)
     ///   Safeguard.exe install     installs or updates; add --quiet for no windows
     ///   Safeguard.exe uninstall   removes it, unless it is locked
-    ///   Safeguard.exe look [seconds] [file]    writes what the watcher sees, and changes nothing
     ///   Safeguard.exe check [file]             writes what it finds on this PC, and changes nothing
     /// </summary>
     internal static class Program
@@ -35,17 +33,10 @@ namespace Safeguard.Windows
                     case "service":
                         ServiceBase.Run(new Service());
                         return 0;
-                    case "watch":
-                        return Watcher.Run();
                     case "install":
                         return quiet || Install.Elevated ? Install.Run(quiet) : Elevated(mode);
                     case "uninstall":
                         return quiet || Install.Elevated ? Install.Remove(quiet) : Elevated(mode);
-                    case "look":
-                    {
-                        var seconds = args.Length > 1 && int.TryParse(args[1], out var n) ? n : 30;
-                        using (var output = Output(args.Length > 2 ? args[2] : null)) return Watcher.Look(seconds, output);
-                    }
                     case "check":
                         using (var output = Output(args.Length > 1 ? args[1] : null)) return Check.Run(output);
                     case "version":
@@ -54,7 +45,7 @@ namespace Safeguard.Windows
                     case "":
                         return Open();
                     default:
-                        Install.Tell("Safeguard.exe [install | uninstall | look | check | version]", quiet);
+                        Install.Tell("Safeguard.exe [install | uninstall | check | version]", quiet);
                         return 64;
                 }
             }
@@ -74,8 +65,8 @@ namespace Safeguard.Windows
                 var question = Install.Installed
                     ? Install.Say("Put this copy of Safeguard in place of the one installed?", "استبدال نسخة «الحارس» المثبَّتة بهذه النسخة؟")
                     : Install.Say(
-                        "Install Safeguard on this PC?\n\nIt runs from when the PC starts, for everyone who uses it, and keeps time limits, blocked apps, websites and words, and safe search. Windows will ask for an administrator.",
-                        "تثبيت «الحارس» على هذا الحاسوب؟\n\nيعمل منذ تشغيل الحاسوب لكل من يستخدمه، ويحفظ حدود الوقت والتطبيقات والمواقع والكلمات المحظورة والبحث الآمن. سيطلب Windows صلاحية مسؤول.");
+                        "Install Safeguard on this PC?\n\nIt runs from when the PC starts, for everyone who uses it. It keeps adult content out of every browser, starting at once, and blocks the websites you list. Windows will ask for an administrator.",
+                        "تثبيت «الحارس» على هذا الحاسوب؟\n\nيعمل منذ تشغيل الحاسوب لكل من يستخدمه. يمنع المحتوى الإباحي في كل المتصفحات فور تثبيته، ويحظر المواقع التي تحددها. سيطلب Windows صلاحية مسؤول.");
                 if (!Install.Ask(question)) return Install.Installed ? Install.OpenPages() : 3;
                 var done = Elevated("install");
                 if (done != 0) return done;

@@ -76,6 +76,7 @@ namespace Safeguard.Guard
         private readonly Dictionary<string, (byte[] Answer, long Until)> cache = new Dictionary<string, (byte[], long)>();
         private readonly List<IDisposable> listening = new List<IDisposable>();
         private volatile bool closed;
+        public const string Canary = "use-application-dns.net";
         private long lastGood = -1;
         private long lastBad = -1;
 
@@ -99,6 +100,9 @@ namespace Safeguard.Guard
                 // The filter's own name is answered from memory, or it could never be reached to be asked.
                 return Reply(query, q, 0, q.Type == Question.A ? SafeSearch.DohAddresses.Select(a => IPAddress.Parse(a).GetAddressBytes()).ToList() : null, 300);
             }
+            // Firefox asks for this name before it takes its lookups to a name server of its own
+            // choosing, past this one, and doesn't when the answer is that there is no such name.
+            if (q.Name == Canary) return Reply(query, q, 3, null, 0);
             if (blocked(q.Name))
             {
                 var nowhere = q.Type == Question.A ? new List<byte[]> { new byte[4] } : q.Type == Question.Aaaa ? new List<byte[]> { new byte[16] } : null;

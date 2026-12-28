@@ -39,120 +39,57 @@ namespace Safeguard.Tests
         private readonly FakeHost pc = new FakeHost();
         private Engine New() => new Engine(pc, "1.0");
 
-        private static Front Chrome(string address, string title = "") =>
-            new Front { App = "chrome", Label = "Google Chrome", Browser = true, Address = address, Title = title };
-        private static readonly Front Desk = new Front { App = "explorer", Label = "Windows Explorer" };
+        private static Change Add(string site) => new Change.Add(Listed.Site, site);
 
-        private static Change Add(Listed l, string v) => new Change.Add(l, v);
-
-        // The watcher's second-by-second reports for a while.
-        private Reply Watch(Engine e, Front front, double seconds, long window = 1)
-        {
-            var reply = e.Report(front, window, "en-US", null);
-            for (var i = 0; i < (int)seconds; i++) { pc.Pass(1); reply = e.Report(front, window, "en-US", null); }
-            return reply;
-        }
-
-        [Test("a first run starts with the three limits and the working hours, free to set for an hour")]
+        [Test("a first run starts with the filter on, nothing blocked and the working hours; switching the filter off waits from the first minute")]
         public void FirstRun()
         {
             var e = New();
-            Check.Equal(3, e.Rules.Limits.Count);
+            Check.True(e.Rules.SafeSearch);
+            Check.Equal(0, e.Rules.Limits.Count);
+            Check.True(e.Rules.Sites.IsEmpty);
             Check.Equal(Presets.Working, e.Rules.Work);
             Check.True(pc.Kept != null, "kept at once");
-            Check.Equal("done", e.Ask(new Change.DropLimit("facebook")).Result);
-            pc.Pass(2 * 3600);
-            Check.Equal("queued", e.Ask(new Change.DropLimit("instagram")).Result);
-        }
-
-        [Test("time in front counts against the limit, and the page is closed once the day's minutes are used up")]
-        public void CountsAndCloses()
-        {
-            var e = New();
-            Check.Equal("none", Watch(e, Chrome("youtube.com/watch?v=1"), 29 * 60).Act);
-            Check.Equal("none", Watch(e, Desk, 600).Act);
-            var closed = Watch(e, Chrome("youtube.com/watch?v=1"), 61);
-            Check.Equal("page", closed.Act);
-            Check.Equal("Tomorrow", closed.Cover!.When);
-            var limit = e.State().Get("limits").List().Select(l => l.Map()).First(l => l.Str("id") == "youtube");
-            Check.Equal("spent", limit.Str("state"));
-            // The next day it is open again.
+            var off = e.Ask(new Change.Safe(false));
+            Check.Equal("queued", off.Result);
+            Check.Equal(24 * 3_600_000L, off.Left);
+            Check.True(e.Rules.SafeSearch, "and it stays on until then");
             pc.Pass(24 * 3600);
-            Check.Equal("none", Watch(e, Chrome("youtube.com"), 5).Act);
+            e.Tick();
+            Check.False(e.Rules.SafeSearch);
+            Check.Equal("done", e.Ask(new Change.Safe(true)).Result, "switching it on is at once");
         }
 
-        [Test("a gap between reports, as when the PC slept, isn't counted")]
-        public void GapsDontCount()
+        [Test("only what a PC is asked to keep is taken: websites, the filter, the lock, the wait and the working hours")]
+        public void OnlyThese()
         {
             var e = New();
-            Watch(e, Chrome("youtube.com"), 10);
-            pc.Pass(3600);
-            Watch(e, Chrome("youtube.com"), 10);
-            var used = e.State().Get("limits").List().Select(l => l.Map()).First(l => l.Str("id") == "youtube").Long("usedSeconds");
-            Check.True(used >= 20 && used <= 26, "used " + used);
-        }
-
-        [Test("in its closed hours a limited website is closed, and the screen says when it opens")]
-        public void ClosedHours()
-        {
-            pc.Now = new DateTime(2026, 11, 23, 10, 0, 0);
-            var e = New();
-            var reply = e.Report(Chrome("www.facebook.com/"), 1, "ar-SA", null);
-            Check.Equal("page", reply.Act);
-            Check.Equal("17:00", reply.Cover!.When);
-            Check.True(reply.Cover.Rtl, "the watcher's language is Arabic");
-            e.SetLanguage("en");
-            Check.False(e.Report(Chrome("www.facebook.com/"), 1, "ar-SA", null).Cover!.Rtl, "the language chosen on the pages wins");
-        }
-
-        [Test("a blocked program is to be ended, and a blocked website's tab closed")]
-        public void BlockedThings()
-        {
-            var e = New();
-            e.Ask(Add(Listed.App, "TikTok"));
-            e.Ask(Add(Listed.Site, "https://www.Reddit.com/r/all"));
+            Check.Equal("invalid", e.Ask(new Change.Add(Listed.Keyword, "casino")).Result);
+            Check.Equal("invalid", e.Ask(new Change.Add(Listed.App, "TikTok")).Result);
+            Check.Equal("invalid", e.Ask(new Change.PutLimit(new Limit("games", "Games") { MinutesPerDay = 30 })).Result);
+            Check.Equal("invalid", e.Ask(new Change.Feed(5)).Result);
+            Check.Equal("invalid", e.BeginRemoval(Listed.Keyword, "casino").Result);
+            Check.Equal("invalid", e.Forever(Listed.App, "TikTok", "TikTok").Result);
+            Check.Equal("done", e.Ask(Add("https://www.Reddit.com/r/all")).Result);
             Check.Equal(Names.Of("reddit.com"), e.Rules.Sites);
-            Check.Equal("kill", e.Report(new Front { App = "tiktok", Label = "TikTok" }, 1, null, null).Act);
-            Check.Equal("page", e.Report(Chrome("old.reddit.com"), 1, null, null).Act);
-            Check.Equal("invalid", e.Ask(Add(Listed.Site, "not a site")).Result);
+            Check.Equal(Names.Of("reddit.com"), e.ClosedSites());
+            Check.Equal("invalid", e.Ask(Add("   ")).Result);
+            Check.Equal("done", e.Ask(new Change.Wait(48)).Result);
+            Check.Equal("done", e.Ask(new Change.Lock()).Result);
+            Check.True(e.Rules.Keywords.IsEmpty && e.Rules.Apps.IsEmpty && e.Rules.Limits.Count == 0 && e.Rules.FeedSwipes == null);
         }
 
-        [Test("a short video opened is a video like any other; scrolling on is counted and then closed")]
-        public void ShortVideos()
-        {
-            var e = New();
-            e.Ask(new Change.Feed(2));
-            Check.Equal("none", e.Report(Chrome("youtube.com/shorts/a"), 1, null, null).Act);
-            Check.Equal(0, e.State().Get("feed").Map().Int("used"), "opening one isn't counted");
-            Check.Equal("none", e.Report(Chrome("youtube.com/shorts/a?x=1"), 1, null, null).Act);
-            Check.Equal("none", e.Report(Chrome("youtube.com/shorts/b"), 1, null, null).Act);
-            // Another program in front for a moment, then back: not a scroll.
-            e.Report(Desk, 2, null, null);
-            Check.Equal("none", e.Report(Chrome("youtube.com/shorts/b"), 1, null, null).Act);
-            Check.Equal("none", e.Report(Chrome("youtube.com/shorts/c"), 1, null, null).Act);
-            Check.Equal(2, e.State().Get("feed").Map().Int("used"));
-            var closed = e.Report(Chrome("youtube.com/shorts/d"), 1, null, null);
-            Check.Equal("page", closed.Act);
-            Check.Equal("Tomorrow", closed.Cover!.When);
-            Check.Equal("page", e.Report(Chrome("youtube.com/shorts/d"), 1, null, null).Act, "it stays closed while it is still there");
-            // Leaving and opening one from a link still plays; going on from it doesn't.
-            e.Report(Chrome("youtube.com/"), 1, null, null);
-            Check.Equal("none", e.Report(Chrome("instagram.com/reel/x/"), 1, null, null).Act);
-            Check.Equal("page", e.Report(Chrome("instagram.com/reel/y/"), 1, null, null).Act);
-            Check.Equal(2, e.State().Get("feed").Map().Int("used"));
-        }
-
-        [Test("taking an entry off needs the list in sight, the sentence typed and thirty seconds gone by, and then it waits")]
+        [Test("taking a website off needs the list in sight, the sentence typed and thirty seconds gone by, and then it waits")]
         public void SlowRemoval()
         {
             var e = New();
-            e.Ask(Add(Listed.Keyword, "casino"));
+            e.Ask(Add("casino.example"));
             pc.Pass(600);
             e.Tick();
-            Check.Equal("invalid", e.Ask(new Change.Drop(Listed.Keyword, "casino")).Result, "not by the quick way");
-            Check.Equal("hidden", e.BeginRemoval(Listed.Keyword, "casino").Result);
+            Check.Equal("invalid", e.Ask(new Change.Drop(Listed.Site, "casino.example")).Result, "not by the quick way");
+            Check.Equal("hidden", e.BeginRemoval(Listed.Site, "casino.example").Result);
             Show(e);
-            var begun = e.BeginRemoval(Listed.Keyword, "casino");
+            var begun = e.BeginRemoval(Listed.Site, "casino.example");
             Check.Equal("ticket", begun.Result);
             Check.Equal(30, begun.Seconds);
             Check.Equal("early", e.ConfirmRemoval(begun.Ticket!, Words.PhraseEn).Result);
@@ -162,28 +99,27 @@ namespace Safeguard.Tests
             Check.Equal("queued", asked.Result);
             Check.Equal(24 * 3_600_000L, asked.Left);
             Check.Equal("expired", e.ConfirmRemoval(begun.Ticket!, Words.PhraseEn).Result, "a ticket is good once");
-            Check.Equal(Names.Of("casino"), e.Rules.Keywords);
+            Check.Equal(Names.Of("casino.example"), e.ClosedSites());
             pc.Pass(24 * 3600);
             e.Tick();
-            Check.True(e.Rules.Keywords.IsEmpty);
+            Check.True(e.ClosedSites().IsEmpty);
         }
 
-        [Test("an entry added a moment ago comes off at once, hidden or not")]
+        [Test("a website added a moment ago comes off at once, hidden or not")]
         public void Slip()
         {
             var e = New();
-            e.Ask(Add(Listed.Keyword, "the"));
+            e.Ask(Add("the.example"));
             pc.Pass(60);
-            Check.Equal("done", e.BeginRemoval(Listed.Keyword, "the").Result);
-            Check.True(e.Rules.Keywords.IsEmpty);
+            Check.Equal("done", e.BeginRemoval(Listed.Site, "the.example").Result);
+            Check.True(e.Rules.Sites.IsEmpty);
         }
 
         private void Show(Engine e)
         {
-            e.Report(Desk, 1, null, null);
             Check.Equal("locking", e.AskToShow().Result);
-            Check.True(e.Report(Desk, 1, null, null).Lock, "the watcher is told to lock the PC");
-            Check.False(e.Report(Desk, 1, null, null).Lock, "once");
+            Check.True(e.TakeLock(), "the PC is to be locked");
+            Check.False(e.TakeLock(), "once");
             e.SignedIn();
         }
 
@@ -191,16 +127,16 @@ namespace Safeguard.Tests
         public void Hidden()
         {
             var e = New();
-            e.Ask(Add(Listed.Site, "reddit.com"));
+            e.Ask(Add("reddit.com"));
             pc.Pass(600);
             e.Tick();
             var list = e.State().Get("lists").Map().Get("site").Map();
             Check.Equal(1, list.Int("count"));
             Check.Null(list.Get("items"));
             Check.False(pc.Kept!.Contains("\"shown\""), "being in sight is never kept");
-            Check.Equal("unwatched", e.AskToShow().Result, "with no watcher there is nothing to lock the PC");
             e.SignedIn();
             Check.False(e.State().Bool("shown"), "signing in unasked shows nothing");
+            Check.False(e.TakeLock(), "and nothing locks the PC unasked");
             Show(e);
             var items = e.State().Get("lists").Map().Get("site").Map().Get("items").List();
             Check.Equal("reddit.com", items.Single().Map().Str("value"));
@@ -208,11 +144,11 @@ namespace Safeguard.Tests
             Check.Null(e.State().Get("lists").Map().Get("site").Map().Get("items"), "and out of sight again after five minutes");
         }
 
-        [Test("a waiting removal doesn't say which entry while the lists are hidden")]
+        [Test("a waiting removal doesn't say which website while the list is hidden")]
         public void WaitingIsDiscreet()
         {
             var e = New();
-            e.Ask(Add(Listed.Site, "reddit.com"));
+            e.Ask(Add("reddit.com"));
             pc.Pass(600);
             Show(e);
             var t = e.BeginRemoval(Listed.Site, "reddit.com");
@@ -227,14 +163,15 @@ namespace Safeguard.Tests
             Check.Equal(0, e.State().Get("pending").List().Count);
         }
 
-        [Test("blocking for good needs the entry typed out, and warms up for 72 hours")]
+        [Test("blocking for good needs the website typed out, and warms up for 72 hours")]
         public void ForGood()
         {
             var e = New();
-            e.Ask(Add(Listed.App, "TikTok"));
+            e.Ask(Add("tiktok.com"));
+            Check.Equal("hidden", e.Forever(Listed.Site, "tiktok.com", "tiktok.com").Result);
             Show(e);
-            Check.Equal("wrong", e.Forever(Listed.App, "TikTok", "tik").Result);
-            var asked = e.Forever(Listed.App, "TikTok", "tiktok");
+            Check.Equal("wrong", e.Forever(Listed.Site, "tiktok.com", "tiktok").Result);
+            var asked = e.Forever(Listed.Site, "tiktok.com", "TikTok.com");
             Check.Equal("queued", asked.Result);
             Check.Equal(72 * 3_600_000L, asked.Left);
             pc.Pass(72 * 3600);
@@ -250,10 +187,12 @@ namespace Safeguard.Tests
             var e = New();
             pc.Pass(2 * 3600);
             pc.Now = new DateTime(2026, 11, 24, 10, 0, 0);
-            var held = e.Ask(new Change.Wait(1));
+            var held = e.Ask(new Change.Safe(false));
             Check.Equal("held", held.Result);
             Check.Equal("17:00", held.Until);
+            Check.Equal("held", e.Ask(new Change.Wait(1)).Result);
             Check.Equal("done", e.Ask(new Change.Wait(48)).Result, "tightening is taken up at any hour");
+            Check.Equal("done", e.Ask(Add("reddit.com")).Result);
             Check.True(e.State().Bool("working"));
         }
 
@@ -283,93 +222,37 @@ namespace Safeguard.Tests
             Check.True(after.Rules.Locked);
         }
 
-        [Test("a state file that can't be read starts over instead of stopping the service")]
+        [Test("a state file that can't be read starts over, with the filter on, instead of stopping the service")]
         public void BrokenFile()
         {
             pc.Kept = "{ not json";
-            Check.Equal(3, New().Rules.Limits.Count);
+            Check.True(New().Rules.SafeSearch);
         }
 
-        [Test("blocked programs are ended wherever they run, but never what is part of Windows")]
-        public void Sweep()
-        {
-            var e = New();
-            e.Ask(Add(Listed.App, "Host"));
-            var running = new[]
-            {
-                new Running(10, "gamehost", "Game Host"),
-                new Running(11, "svchost", "Host Process for Windows Services") { Spared = true },
-                new Running(12, "chrome", "Google Chrome"),
-            };
-            Check.Same(new[] { 10 }, e.Sweep(running).Select(r => r.Pid));
-        }
-
-        [Test("locked, with nobody watching, what has a limit stays closed; unlocked, it doesn't")]
-        public void Unwatched()
-        {
-            var e = New();
-            e.Ask(new Change.PutLimit(new Limit("games", "Games") { Apps = Names.Of("steam"), MinutesPerDay = 60 }));
-            e.Ask(Add(Listed.Site, "reddit.com"));
-            var steam = new[] { new Running(20, "steam", "Steam") };
-            e.Session(true);
-            pc.Pass(60);
-            Check.False(e.Unwatched, "unlocked");
-            Check.Equal(0, e.Sweep(steam).Count);
-            Check.Equal(Names.Of("reddit.com"), e.ClosedSites());
-
-            e.Ask(new Change.Lock());
-            Check.True(e.Unwatched);
-            Check.Same(new[] { 20 }, e.Sweep(steam).Select(r => r.Pid));
-            Check.True(e.ClosedSites().Has("youtube.com"));
-            // The watcher is back.
-            e.Report(Desk, 1, null, null);
-            Check.False(e.Unwatched);
-            Check.Equal(0, e.Sweep(steam).Count);
-            Check.Equal(Names.Of("reddit.com"), e.ClosedSites());
-            // Nobody signed in: nothing ought to be watching.
-            pc.Pass(60);
-            e.Session(false);
-            Check.False(e.Unwatched);
-        }
-
-        [Test("a PC that slept is not taken to be unwatched until the watcher has had its time to speak again")]
-        public void WokenUp()
-        {
-            var e = New();
-            e.Ask(new Change.PutLimit(new Limit("games", "Games") { Apps = Names.Of("steam"), MinutesPerDay = 60 }));
-            e.Ask(new Change.Lock());
-            var steam = new[] { new Running(20, "steam", "Steam") };
-            e.Session(true);
-            // Watched and ticking, second by second.
-            for (var i = 0; i < 5; i++) { pc.Pass(1); e.Tick(); e.Report(Desk, 1, null, null); }
-            Check.False(e.Unwatched);
-            Check.True(e.Heard(5_000));
-            // Asleep for an hour: the service's next tick comes before the watcher's next word.
-            pc.Pass(3600);
-            e.Tick();
-            Check.False(e.Heard(5_000), "the watcher has not spoken since");
-            Check.False(e.Unwatched, "just woken");
-            Check.Equal(0, e.Sweep(steam).Count);
-            // It wakes too and speaks: watched as before.
-            pc.Pass(1); e.Tick(); e.Report(Desk, 1, null, null);
-            Check.False(e.Unwatched);
-            // Had it stayed quiet for its whole time, with the service ticking on, nothing would be watching.
-            for (var i = 0; i < 25; i++) { pc.Pass(1); e.Tick(); }
-            Check.True(e.Unwatched, "quiet for 25 s after waking");
-            Check.Same(new[] { 20 }, e.Sweep(steam).Select(r => r.Pid));
-        }
-
-        [Test("the day's use is kept once a minute, and a change at once")]
+        [Test("a wait that has only moved on is kept once a minute, and a change at once")]
         public void Keeping()
         {
             var e = New();
+            e.Ask(new Change.Lock());
+            Check.Equal("queued", e.Ask(new Change.Unlock()).Result);
             var before = pc.Keeps;
-            for (var i = 0; i < 30; i++) { pc.Pass(1); e.Report(Chrome("youtube.com"), 1, null, null); e.Tick(); }
+            for (var i = 0; i < 30; i++) { pc.Pass(1); e.Tick(); }
             Check.Equal(before, pc.Keeps);
-            for (var i = 0; i < 40; i++) { pc.Pass(1); e.Report(Chrome("youtube.com"), 1, null, null); e.Tick(); }
+            for (var i = 0; i < 40; i++) { pc.Pass(1); e.Tick(); }
             Check.Equal(before + 1, pc.Keeps);
-            e.Ask(Add(Listed.Keyword, "casino"));
+            e.Ask(Add("casino.example"));
             Check.Equal(before + 2, pc.Keeps);
+        }
+
+        [Test("the pages are told about the two things kept, and nothing of what a PC isn't asked to keep")]
+        public void StateShape()
+        {
+            var e = New();
+            var state = e.State();
+            Check.True(state.Get("safe").Map().Bool("on"));
+            Check.Equal(0, state.Get("lists").Map().Get("site").Map().Int("count"));
+            foreach (var gone in new[] { "limits", "feed", "watching", "culture" }) Check.False(state.ContainsKey(gone), gone);
+            Check.Same(new[] { "site" }, state.Get("lists").Map().Keys);
         }
     }
 
@@ -532,6 +415,15 @@ namespace Safeguard.Tests
             Check.Null(r.Answer(new byte[] { 1, 2, 3 }));
         }
 
+        [Test("the name Firefox asks about before using a name server of its own is answered as not there, without asking anyone")]
+        public void Canary()
+        {
+            var r = new Resolver(_ => false, q => throw new Failed("asked the filter"));
+            var answer = r.Answer(Ask(Resolver.Canary))!;
+            Check.Equal(3, answer[3] & 15, "no such name");
+            Check.Equal(0, (int)answer[7]);
+        }
+
         [Test("the filter's own name is answered from memory, or it could never be reached")]
         public void OwnName()
         {
@@ -651,32 +543,20 @@ namespace Safeguard.Tests
             Check.Equal(HttpStatusCode.Forbidden, Send(HttpMethod.Post, "/api/ask", "{}", origin: "https://evil.example").StatusCode);
         }
 
-        [Test("its own pages are never closed, whatever word is blocked, and a page elsewhere with that word still is")]
-        public void OwnPages()
-        {
-            Send(HttpMethod.Post, "/api/ask", "{\"change\":{\"kind\":\"add\",\"list\":\"keyword\",\"value\":\"limit\"}}");
-            var port = at.Substring(at.LastIndexOf(':') + 1);
-            string Act(string address) => Read(Send(HttpMethod.Post, "/api/report",
-                Json.Write(Json.Obj(("app", "chrome"), ("label", "Google Chrome"), ("browser", true), ("address", address), ("title", "Safeguard limit"), ("window", 1))))).Str("act");
-            Check.Equal("none", Act("127.0.0.1:" + port + "/#/limit/youtube"));
-            Check.Equal("none", Act("http://localhost:" + port + "/#/limit/youtube"));
-            Check.Equal("page", Act("127.0.0.1:" + port + "0/#/limit/youtube"), "another port is another website");
-            Check.Equal("page", Act("example.com/limit"));
-        }
-
-        [Test("a change asked for on the pages is taken up, and the watcher's report is answered")]
-        public void AskAndReport()
+        [Test("a change asked for on the pages is taken up, and what a PC isn't asked to keep is turned away")]
+        public void AskOnThePages()
         {
             var asked = Read(Send(HttpMethod.Post, "/api/ask", "{\"change\":{\"kind\":\"add\",\"list\":\"site\",\"value\":\"Reddit.com\"}}"));
             Check.Equal("done", asked.Str("result"));
             Check.Equal(Names.Of("reddit.com"), engine.Rules.Sites);
-            var reply = Read(Send(HttpMethod.Post, "/api/report", "{\"app\":\"chrome.exe\",\"label\":\"Google Chrome\",\"browser\":true,\"address\":\"old.reddit.com/r\",\"title\":\"x\",\"window\":5,\"culture\":\"en-GB\"}"));
-            Check.Equal("page", reply.Str("act"));
-            Check.True(reply.Get("cover").Map().Str("reason").Contains("reddit.com"));
+            Check.Equal("invalid", Read(Send(HttpMethod.Post, "/api/ask", "{\"change\":{\"kind\":\"add\",\"list\":\"keyword\",\"value\":\"casino\"}}")).Str("result"));
+            Check.Equal(HttpStatusCode.NotFound, Send(HttpMethod.Post, "/api/report", "{}").StatusCode, "there is no watcher to report");
+            Check.Equal(HttpStatusCode.NotFound, Send(HttpMethod.Get, "/api/programs").StatusCode);
             Check.Equal(HttpStatusCode.BadRequest, Send(HttpMethod.Post, "/api/ask", "{ not json").StatusCode);
             // Taking it off is not for the quick way, once the moment in which it was a slip has passed.
             pc.Pass(600);
             Check.Equal("invalid", Read(Send(HttpMethod.Post, "/api/ask", "{\"change\":{\"kind\":\"drop\",\"list\":\"site\",\"value\":\"reddit.com\"}}")).Str("result"));
+            Check.True(Read(Send(HttpMethod.Get, "/api/state")).Get("safe").Map().Bool("on"));
         }
     }
 }
