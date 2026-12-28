@@ -61,10 +61,11 @@ How it works and its limits:
 
 **The look.** Quiet grey surfaces and one green accent, light when the phone is in light mode and dark in dark mode. The ringing screen is always dark, and the full-screen notice always black. The icon is a mosque's dome seen from above, green on near-black, with a one-colour version for themed icons.
 
-**Pages.** A bar at the bottom has the three pages: **Today**, **Alarm** and **Settings**. The app opens on Today. Back goes from a settings page to the Settings list, from the year's page to Today, from any page to Today, and then leaves the app. One page gives way to the next with a short fade.
+**Pages.** A bar at the bottom has the four pages: **Today**, **Alarm**, **Qibla** and **Settings**. The app opens on Today. Back goes from a settings page to the Settings list, from the year's page to Today, from any page to Today, and then leaves the app. One page gives way to the next with a short fade.
 
 - **Today** answers one thing first: which prayer it is and how long it has left. The date and the Hijri date are at the top with tonight's moon beside them, then the page's one filled card, then the day's times, then the moon.
 - **Alarm** has the next alarm on its filled card, the last one, and the settings for the alarm, its sound and its mission, each folded up to a line that says what is set.
+- **Qibla** finds the direction of the Kaaba from where you are, with the phone's compass or, on a phone without one, by the sun and the moon. See [The qibla](#the-qibla).
 - **Settings** is a list in which each row says what is set and opens a page of its own: **Location**, **Calculation**, **Notifications** (how far ahead the reminders come, how long a notice stays, and the lock screen's notification), **Times on the strip**, **Widgets** and **About these times**. The version and the check for updates are under the list.
 
 **What can stop an alarm.** On Today and Alarm, each setting that can keep the alarm or a notice from showing has a warning with a button that opens the right system page. Two or more of them fold into one line that says how many there are, so they don't push the prayer off the first screen; **Fix** opens the line to show them.
@@ -280,6 +281,16 @@ None of this adds a library: the widgets and notifications use what Android has 
 
 **Asked by another app.** Rakaat names each prayer it counts by the time it was said, and asks Prayer Times for that and doesn't work the times out by a place and a method of its own. `content://app.fajralarm.times/at/<epoch millis>` answers with one row where a prayer's time holds that moment, by the settings and the place as they are when it is asked: `prayer`, the name of the time (`FAJR`, `DUHA`, `DHUHR`, `ASR`, `MAGHRIB`, `ISHA`, `LAST_THIRD`), and `start` and `end` in epoch milliseconds, the time running from the first up to and not including the second. Any moment can be asked about, a day months back as well as today. A prayer's time here is the whole of it: a point chosen inside Asr's or Isha's time, the end of the preferred time say, doesn't end it, since a prayer said after that point is still Asr or Isha; only the choice that takes midnight as the end of Isha's time itself does. In the last third of the night, where Isha's time and the night prayer's both hold the moment, Isha is given. There is no row from sunrise to Duha, in the ten minutes kept clear before Dhuhr, after an Isha that ends at midnight until the last third, with no place set, or for an address that isn't one of these, and nothing is thrown. The times give away roughly where the phone is, so only an app signed with the same certificate as Prayer Times is answered, and any other gets no row; the app checks that itself and doesn't declare a permission for it, which an app installed before Prayer Times would never be given. Nothing can be written through it. Not tried between two apps on a phone yet.
 
+## The qibla
+
+The **Qibla** page has a dial. The direction the top of the phone points is at the dial's top, under a fixed mark. North, east, south and west are lettered inside a ring of ticks five degrees apart. The qibla is a filled marker on the rim, with a needle from the middle towards it. The sun and the moon sit on the rim where they are in the sky, while they are above the horizon. Under the dial the page gives the qibla in figures: its degrees from true north, the nearest of the eight points of the compass, and the distance to the Kaaba.
+
+**With the phone's compass** the dial turns as the phone does. Hold the phone flat and turn: the page says **Turn right 62°** or **Turn left 38°**, and when the top of the phone is within three degrees of the qibla it says **Facing the qibla**, the dial takes the accent colour and the phone gives one short buzz. Once facing it, the phone stays so until it is more than six degrees off, so a hand that shakes a little doesn't flicker it. Held upright, where its top points at the sky, the phone goes by the way its back faces. The sun and the moon on the rim are a check: if the sun on the dial is not in line with the sun in the sky, the compass is off. When the phone says its magnet is unsure, the page asks for the phone to be moved in a figure of eight, away from metal. The compass is read only while the page is showing.
+
+**Without a compass**, which many low-priced phones lack, or when **Sun and moon** is chosen on the switch over the dial, the dial is drawn with the qibla at its top and doesn't turn. The page says how far the sun is to the right or the left of the qibla, or the moon when the sun is down. Lay the phone flat and turn with it until the sun on the dial is in line with the sun in the sky; the top of the phone then points to the qibla. When neither is up the page says so.
+
+**How it is worked out.** The qibla is the direction of the shortest way over the globe to the Kaaba (21.4225° N, 39.8262° E), counted from true north. The phone's compass goes by magnetic north, so its reading is turned by the difference between the two for the place, which Android's model of the earth's field gives. The sun's and the moon's places come from the same low-precision formulas as the times and the moon's phase: the sun to about a hundredth of a degree, the moon to about half a degree. The location is the one set for the times. The tests check the qibla against values worked a second way for Beirut, London, New York, Jakarta, Cape Town and Medina, the sun against the day's own sunrise, sunset and noon, and the moon against an eclipse of the sun and one of the moon.
+
 ## Dar al-Fatwa, Lebanon
 
 The **Dar al-Fatwa, Lebanon** method follows Lebanon's official Sunni timetable, and is the one the app starts with. It is worked out from the sun for your own coordinates, with nothing downloaded, so it holds for any place in Lebanon and works offline.
@@ -298,7 +309,7 @@ The **Dar al-Fatwa, Lebanon** method follows Lebanon's official Sunni timetable,
 
 ```
 fajr-alarm/
-├── core/   Pure Kotlin/JVM: prayer-time astronomy, alarm planning, the year's rows, sink check logic (unit-tested)
+├── core/   Pure Kotlin/JVM: prayer-time astronomy, alarm planning, the year's rows, the qibla and the sky, sink check logic (unit-tested)
 └── app/    Android app (Kotlin, Jetpack Compose, Material 3)
     ├── alarm/  AlarmScheduler (AlarmManager.setAlarmClock), receivers, ringing service
     ├── data/   SharedPreferences settings, one-shot location, the times another app can ask for

@@ -510,4 +510,45 @@
     <string name="year_daylight">النهار %1$s</string>
     <string name="year_fast">من الفجر إلى المغرب %1$s</string>
     <string name="year_hint">انقر يوماً، أو اضغط مطوّلاً واسحب، لترى أوقاته.</string>
+
+    <!-- The Qibla page -->
+    <string name="tab_qibla">القبلة</string>
+    <string name="qibla_no_location">اتجاه القبلة يتبع مكانك. حدّد موقعك لمعرفته.</string>
+    <string name="qibla_by_compass">البوصلة</string>
+    <string name="qibla_by_sky">الشمس والقمر</string>
+    <string name="qibla_waiting">جارٍ تحديد الشمال…</string>
+    <string name="qibla_facing">أنت مستقبل القبلة</string>
+    <string name="qibla_turn_right">استدر يمينًا %1$d°</string>
+    <string name="qibla_turn_left">استدر يسارًا %1$d°</string>
+    <string name="qibla_compass_how">أمسك الهاتف مستويًا واستدر حتى تصير العلامة في الأعلى.</string>
+    <string name="qibla_compass_check">الشمس والقمر على القرص حيث هما في السماء، للتحقق.</string>
+    <string name="qibla_compass_weak">البوصلة غير دقيقة. حرّك الهاتف على شكل الرقم 8 بعيدًا عن المعادن.</string>
+    <string name="qibla_no_compass">لا بوصلة في هذا الهاتف، فالقرص يعتمد على الشمس والقمر.</string>
+    <string name="qibla_sun_right">الشمس على يمين القبلة بمقدار %1$d°</string>
+    <string name="qibla_sun_left">الشمس على يسار القبلة بمقدار %1$d°</string>
+    <string name="qibla_sun_ahead">الشمس في اتجاه القبلة</string>
+    <string name="qibla_moon_right">القمر على يمين القبلة بمقدار %1$d°</string>
+    <string name="qibla_moon_left">القمر على يسار القبلة بمقدار %1$d°</string>
+    <string name="qibla_moon_ahead">القمر في اتجاه القبلة</string>
+    <string name="qibla_sky_how_sun">ضع الهاتف مستويًا واستدر به حتى تصير الشمس على القرص في اتجاه الشمس في السماء. عندئذ يشير أعلى الهاتف إلى القبلة.</string>
+    <string name="qibla_sky_how_moon">ضع الهاتف مستويًا واستدر به حتى يصير القمر على القرص في اتجاه القمر في السماء. عندئذ يشير أعلى الهاتف إلى القبلة.</string>
+    <string name="qibla_sky_none">الشمس والقمر غير ظاهرين الآن</string>
+    <string name="qibla_sky_none_how">القبلة في أعلى القرص والشمال حيث يقع منها. حاول مرة أخرى بعد طلوع الشمس أو القمر.</string>
+    <string name="qibla_bearing">%1$d° من الشمال، نحو %2$s</string>
+    <string name="qibla_distance">%1$s كم إلى الكعبة</string>
+    <string name="qibla_dial">قرص القبلة. %1$s</string>
+    <string name="compass_north">ش</string>
+    <string name="compass_east">ق</string>
+    <string name="compass_south">ج</string>
+    <string name="compass_west">غ</string>
+    <string-array name="qibla_points">
+        <item>الشمال</item>
+        <item>الشمال الشرقي</item>
+        <item>الشرق</item>
+        <item>الجنوب الشرقي</item>
+        <item>الجنوب</item>
+        <item>الجنوب الغربي</item>
+        <item>الغرب</item>
+        <item>الشمال الغربي</item>
+    </string-array>
 </resources>

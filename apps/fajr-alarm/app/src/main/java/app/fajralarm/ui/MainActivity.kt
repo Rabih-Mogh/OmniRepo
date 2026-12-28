@@ -179,10 +179,11 @@ class MainActivity : ComponentActivity() {
     }
 }
 
-/** The three pages on the bar at the bottom, in its order. The app opens on the first. */
+/** The four pages on the bar at the bottom, in its order. The app opens on the first. */
 private enum class Tab(@StringRes val label: Int) {
     TODAY(R.string.today),
     ALARM(R.string.section_alarm),
+    QIBLA(R.string.tab_qibla),
     SETTINGS(R.string.tab_settings),
 }
 
@@ -258,7 +259,7 @@ private fun SettingsScreen() {
     }
 
 
-    // Three pages on a bar at the bottom. Settings is a list, and each row of it opens a page of its own.
+    // Four pages on a bar at the bottom. Settings is a list, and each row of it opens a page of its own.
     var tab by rememberSaveable { mutableStateOf(Tab.TODAY) }
     var sub by rememberSaveable { mutableStateOf<SettingsPage?>(null) }
     // The year's page is opened from today's and stands in its place until it is left.
@@ -289,6 +290,7 @@ private fun SettingsScreen() {
                             when (item) {
                                 Tab.TODAY -> Icon(painterResource(R.drawable.ic_prayer_dhuhr), contentDescription = null)
                                 Tab.ALARM -> Icon(painterResource(R.drawable.ic_alert_alarm), contentDescription = null)
+                                Tab.QIBLA -> Icon(painterResource(R.drawable.ic_qibla), contentDescription = null)
                                 Tab.SETTINGS -> Icon(Icons.Rounded.Settings, contentDescription = null)
                             }
                         },
@@ -342,6 +344,11 @@ private fun SettingsScreen() {
                         // Something was set or changed, not just taken off: it will need to be allowed to notify.
                         if (alerts.any { (time, alert) -> settings.alerts[time] != alert }) askForNotifications()
                         update(settings.copy(alerts = alerts))
+                    }
+
+                    shownTab == Tab.QIBLA -> QiblaPage(settings, resumeTick) {
+                        tab = Tab.SETTINGS
+                        sub = SettingsPage.LOCATION
                     }
 
                     // The alarm that wakes you for Fajr. Its settings are folded up to a line that says what is set.

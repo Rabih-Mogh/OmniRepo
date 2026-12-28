@@ -494,4 +494,45 @@
     <string name="year_daylight">Daylight %1$s</string>
     <string name="year_fast">Fajr to Maghrib %1$s</string>
     <string name="year_hint">Tap a day, or hold and drag, to see its times.</string>
+
+    <!-- The Qibla page -->
+    <string name="tab_qibla">Qibla</string>
+    <string name="qibla_no_location">The qibla depends on where you are. Set your location to find it.</string>
+    <string name="qibla_by_compass">Compass</string>
+    <string name="qibla_by_sky">Sun and moon</string>
+    <string name="qibla_waiting">Finding north…</string>
+    <string name="qibla_facing">Facing the qibla</string>
+    <string name="qibla_turn_right">Turn right %1$d°</string>
+    <string name="qibla_turn_left">Turn left %1$d°</string>
+    <string name="qibla_compass_how">Hold the phone flat and turn until the marker is at the top.</string>
+    <string name="qibla_compass_check">The sun and the moon are on the dial where they are in the sky, as a check.</string>
+    <string name="qibla_compass_weak">The compass is unsure. Move the phone in a figure of eight, away from metal.</string>
+    <string name="qibla_no_compass">This phone has no compass, so the dial goes by the sun and the moon.</string>
+    <string name="qibla_sun_right">The sun is %1$d° to the right of the qibla</string>
+    <string name="qibla_sun_left">The sun is %1$d° to the left of the qibla</string>
+    <string name="qibla_sun_ahead">The sun is in line with the qibla</string>
+    <string name="qibla_moon_right">The moon is %1$d° to the right of the qibla</string>
+    <string name="qibla_moon_left">The moon is %1$d° to the left of the qibla</string>
+    <string name="qibla_moon_ahead">The moon is in line with the qibla</string>
+    <string name="qibla_sky_how_sun">Lay the phone flat and turn with it until the sun on the dial is in line with the sun in the sky. The top of the phone then points to the qibla.</string>
+    <string name="qibla_sky_how_moon">Lay the phone flat and turn with it until the moon on the dial is in line with the moon in the sky. The top of the phone then points to the qibla.</string>
+    <string name="qibla_sky_none">Neither the sun nor the moon is up</string>
+    <string name="qibla_sky_none_how">The dial has the qibla at its top and north where it lies from it. Try again when the sun or the moon has risen.</string>
+    <string name="qibla_bearing">%1$d° from north, towards the %2$s</string>
+    <string name="qibla_distance">%1$s km to the Kaaba</string>
+    <string name="qibla_dial">The qibla dial. %1$s</string>
+    <string name="compass_north">N</string>
+    <string name="compass_east">E</string>
+    <string name="compass_south">S</string>
+    <string name="compass_west">W</string>
+    <string-array name="qibla_points">
+        <item>north</item>
+        <item>north-east</item>
+        <item>east</item>
+        <item>south-east</item>
+        <item>south</item>
+        <item>south-west</item>
+        <item>west</item>
+        <item>north-west</item>
+    </string-array>
 </resources>
