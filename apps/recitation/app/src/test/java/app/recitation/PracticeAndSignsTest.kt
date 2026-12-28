@@ -7,6 +7,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasScrollAction
@@ -19,6 +20,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import app.recitation.core.Drill
@@ -105,6 +107,11 @@ class PracticeAndSignsTest {
         }
         compose.onAllNodesWithTag("pause-sign", useUnmergedTree = true).onFirst().assertExists()
         compose.onNode(hasContentDescription("الوصل أولى", substring = true), useUnmergedTree = true).assertExists()
+        // In proportion with the words: about the size the mushaf's font draws it beside letters of 27sp, not half as large again.
+        val drawn = ArrayList<TextLayoutResult>()
+        compose.onAllNodesWithTag("pause-sign", useUnmergedTree = true).onFirst().fetchSemanticsNode().config[SemanticsActions.GetTextLayoutResult].action!!(drawn)
+        val size = drawn.single().layoutInput.style.fontSize.value
+        assertTrue("the sign is written at ${size}sp", size in 27f..27f * 1.25f)
     }
 
     @Test

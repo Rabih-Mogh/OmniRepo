@@ -2340,8 +2340,12 @@ private val NARROWEST = 5.dp
 val TEXT_SCALES = 0.7f..2.0f
 
 /** The font a script is drawn in, and how large, so that the scripts come out about the same size on the page. */
-/** How much larger than the word's letters its signs for pausing are written, beside it. */
-private const val PAUSE_SIGN_SCALE = 1.7f
+/**
+ * How much larger than the mushaf's font draws them a word's signs for pausing are written, beside it: a touch,
+ * for standing alone in their own colour. Any larger and they are out of proportion with the words, and reach
+ * the row above.
+ */
+private const val PAUSE_SIGN_SCALE = 1.15f
 
 private class Hand(val script: Script, val font: FontFamily, val size: TextUnit, val line: TextUnit)
 

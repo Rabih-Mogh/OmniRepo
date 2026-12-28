@@ -77,16 +77,15 @@ val OTHER_SIGNS = listOf(
 )
 
 /**
- * A word's signs for pausing, written after it in their own colour and large enough to be
- * read: on the word itself they are no larger than a vowel sign, and are easily missed.
+ * A word's signs for pausing, written after it in their own colour, where they are not
+ * lost among the word's vowel signs, at about the size the mushaf writes them.
  */
 @Composable
 internal fun PauseSign(signs: String, size: TextUnit, line: TextUnit, color: Color, modifier: Modifier = Modifier) {
     val says = signs.mapNotNull { pauseSign(it) }.map { it.name + ": " + stringResource(it.says) }.joinToString(" · ")
     Text(
         SEAT + signs,
-        // It takes room across, after the word, and none down: larger than the word's letters, it would otherwise
-        // push the rows of the verse apart.
+        // It takes room across, after the word, and none down, so that a word with a sign is no taller than one without.
         modifier.padding(start = 3.dp).layout { measurable, constraints ->
             val placed = measurable.measure(constraints.copy(minHeight = 0, maxHeight = Constraints.Infinity))
             layout(placed.width, 0) { placed.place(0, 0) }

@@ -713,9 +713,11 @@ the heavy letters that are always heavy (خ ص ض غ ط ق ظ), and the few one-
   follow: مـ (must stop), لا (don't), ج (either), صلى (going on is better), قلى (stopping
   is better), the three dots of two places of which one is stopped at, and the س of a
   silence. In the text they are no larger than a vowel sign and were easily missed, so
-  the page takes them off the word and writes them after it, larger and in the app's
-  colour (`ui/MushafSigns.kt`; not in the IndoPak script, whose font has signs of its
-  own). **All the rules** ends with what each of them says, and with the other signs a
+  the page takes them off the word and writes them after it in the app's colour, at
+  about the size the mushaf writes them (a touch over the font's own, `PAUSE_SIGN_SCALE`;
+  until 1.158 they were 1.7 times the letters' size, out of proportion with the words
+  and reaching into the row above) (`ui/MushafSigns.kt`; not in the IndoPak script, whose
+  font has signs of its own). **All the rules** ends with what each of them says, and with the other signs a
   reader meets: the sajdah, the quarter of a hizb, the small م of iqlab, the madd sign,
   the small ا و ي, the two small circles of letters not said, tanween stacked or
   offset, a ن with or without its sukun, and the dots of imalah, ishmam and tashil.
