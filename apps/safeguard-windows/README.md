@@ -8,10 +8,12 @@ waits a day, and once locked the program can't be stopped or removed.
 It leaves out what the phone app does besides: there are no time limits, no blocked
 programs or words, and nothing counts short videos.
 
-> **Not yet run on Windows.** This was written and tested on a Mac. The rules, the waits,
+> **Hardly run on Windows.** This was written and tested on a Mac. The rules, the waits,
 > the settings pages and the part that answers the PC's lookups are tested there and pass.
-> The parts that touch Windows itself (the service and the installer) compile without a
-> warning and have never run on a PC. [What has and hasn't been tried](#what-has-and-hasnt-been-tried)
+> Of the parts that touch Windows itself, installing, the service starting and the filter
+> coming to work have happened once, on a Windows machine in the cloud; blocking a website,
+> removing it and the lock have not been seen to work anywhere, and none of it has run on
+> a Windows 10 PC. [What has and hasn't been tried](#what-has-and-hasnt-been-tried)
 > says exactly which is which. Try it first on a PC where a restart in safe mode is no
 > trouble, and don't lock it until it has worked unlocked for a few days.
 
@@ -185,10 +187,18 @@ is not proof against the administrator of the PC, and on your own PC that is you
 - The settings pages, looked at in a browser against a made-up PC, in English and
   Arabic, with the hidden list shown.
 
-**Never run on a PC** (everything in `windows/`): installing and removing; the service
-starting with Windows; writing the hosts file; pointing the adapters and putting them
-back; the browsers' policies; locking the PC to show the list; everything the lock does.
-It compiles for .NET Framework 4.8 with no warnings.
+**Seen once on a Windows machine** (Windows Server 2025 in a GitHub job, version 0.2.0):
+installing ended well; the service was running; the program was in Program Files; a new
+install had the filter on, nothing blocked and was not locked; the pages were served and
+answered nothing without the key; the filter came to work by itself and both of the
+machine's adapters were pointed at `127.0.0.1` and `::1`. There the job's own script
+broke on a mistake of its own, so nothing after that was tried in that run.
+
+**Not seen to work anywhere**: lookups being answered through the filter on Windows;
+the browsers' policies; writing the hosts file; removing it and putting the adapters
+back; locking the PC to show the list; everything the lock does; the service starting
+with Windows after a restart. And nothing at all on a Windows 10 PC. It compiles for
+.NET Framework 4.8 with no warnings.
 
 An earlier, wider version of this program (with time limits and a part that watched the
 screen) was read through once by a second pair of eyes for what would go wrong on
@@ -197,15 +207,15 @@ out of threads, another program's network settings being undone, the filter bein
 for through a proxy, removal leaving its folder behind. The browsers' policies and the
 locking of the PC were written after that reading and have had none.
 
-That earlier version was also built and tested once on a Windows machine
-(`.github/workflows/safeguard-windows.yml`). The tests and the build passed there; the
-step that installs it and tries it failed, and why was not found out, because the log
-could only be read signed in. The script now leaves what it finds on the run as notes
-anyone can read. The job installs it, waits for the filter, checks that Google is
-answered with its safe-search address and an adult website refused, blocks a website,
-removes it and checks everything is as it was, installs it again, locks it and tries to
-stop it (`tests/on-windows.ps1`). That machine is Windows Server, not Windows 10, and
-nobody is signed in on it, so locking the PC to show the list is not tried there.
+The Windows job (`.github/workflows/safeguard-windows.yml`) runs the tests and the build
+on a Windows machine, where both pass, and then `tests/on-windows.ps1`: it installs the
+program, waits for the filter, checks that Google is answered with its safe-search
+address and an adult website refused, blocks a website, removes the program and checks
+everything is as it was, installs it again, locks it and tries to stop it. What it finds
+is left on the run as notes anyone can read. The two mistakes that run showed, one in
+the script and one in what `check` asks of itself, are put right and not yet run again.
+That machine is Windows Server, not Windows 10, and nobody is signed in on it, so
+locking the PC to show the list is not tried there.
 
 On a first run on a PC,
 

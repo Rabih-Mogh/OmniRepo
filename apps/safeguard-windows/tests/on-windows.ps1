@@ -25,14 +25,17 @@ function Finish($code) {
   Note 'notice' 'Safeguard on Windows: what was tried' ($script:said -join "`n")
   exit $code
 }
+# A step that breaks is written down and counted, and the script goes on with the next
+# line, so that one run says as much as it can.
 trap {
-  Say "STOPPED  $($_.Exception.Message)  ($($_.InvocationInfo.PositionMessage -replace '\s+', ' '))"
-  Note 'error' 'Safeguard on Windows: stopped' $_.Exception.Message
-  Finish 1
+  Say "BROKE   $($_.Exception.Message)  ($($_.InvocationInfo.PositionMessage -replace '\s+', ' '))"
+  Note 'error' 'Safeguard on Windows: broke' "$($_.Exception.Message)  (line $($_.InvocationInfo.ScriptLineNumber))"
+  $script:failed++
+  continue
 }
 
 function Step($what) { Say ''; Say "== $what" }
-function Expect($what, [bool]$holds) {
+function Expect($what, $holds) {
   if ($holds) { Say "ok      $what" }
   else { Say "FAILED  $what"; Note 'error' 'Safeguard on Windows: failed' $what; $script:failed++ }
 }
@@ -91,7 +94,7 @@ $working = Until { (Api Get state).safeState.state -eq 'working' } 60
 Say "the filter: $((Api Get state).safeState | ConvertTo-Json -Compress)"
 Expect 'it comes to work by itself' $working
 DnsSettings | ForEach-Object { Say "  $_" }
-Expect 'an adapter looks names up on this PC' ((DnsSettings) -match '127\.0\.0\.1')
+Expect 'an adapter looks names up on this PC' (@(DnsSettings | Where-Object { $_ -match '127\.0\.0\.1' }).Count -gt 0)
 Clear-DnsClientCache
 $google = Addresses 'www.google.com'
 Say "www.google.com is at $($google -join ', ')"

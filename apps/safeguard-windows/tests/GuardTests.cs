@@ -463,7 +463,7 @@ namespace Safeguard.Tests
                     stream.Write(new[] { (byte)(q.Length >> 8), (byte)q.Length }, 0, 2);
                     stream.Write(q, 0, q.Length);
                     var head = new byte[2];
-                    stream.Read(head, 0, 2);
+                    stream.ReadExactly(head, 0, 2);
                     Check.True(((head[0] << 8) | head[1]) > 2000, "whole, over the other way");
                 }
             }

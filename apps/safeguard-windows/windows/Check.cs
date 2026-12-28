@@ -67,7 +67,7 @@ namespace Safeguard.Windows
             Try("answering lookups here", () =>
             {
                 using (var filter = new Filter())
-                using (var resolver = new Resolver(name => name == "blocked.example", filter.Ask))
+                using (var resolver = new Resolver(name => Safeguard.Core.Page.On(name, "blocked.example"), filter.Ask))
                 {
                     var port = 20000 + new Random().Next(20000);
                     resolver.Listen(new IPEndPoint(IPAddress.Loopback, port));
