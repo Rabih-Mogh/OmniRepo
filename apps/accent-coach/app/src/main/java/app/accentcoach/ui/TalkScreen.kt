@@ -180,6 +180,14 @@ private fun TalkEnd(vm: PracticeViewModel, run: TalkRun) {
         }
     }
     if (run.solo) Note("With a Gemini key in Settings, on the Progress page, your words, fillers and phrasing are checked as well.")
+    // An answer the partner never answered has no words written down: its fillers and phrasing weren't looked at.
+    val unanswered = run.turns.count { it.spoke && it.said.isBlank() }
+    if (!run.solo && unanswered > 0) {
+        Note(
+            if (unanswered == d.turns) "The partner didn't answer this time, so only your pace and stops were measured."
+            else "The partner didn't answer $unanswered of your ${d.turns} answers, so the fillers and phrasings are from the others only.",
+        )
+    }
 }
 
 /** How long was spent speaking, as it is said: "48 seconds", "2 min 05". */

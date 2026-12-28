@@ -248,6 +248,14 @@ class ScreensTest {
             compose.onNodeWithText("Daily session").assertIsDisplayed()
             compose.onNodeWithText("2 min").performScrollTo().performClick()
             assertEquals(2, vm.session!!.minutes)
+
+            // The key can be checked where it is typed, and what Google said stands under it.
+            compose.onNodeWithText("Check the key").performScrollTo().performClick()
+            compose.onNodeWithText("There is no key to check.").assertIsDisplayed()
+            captureScreenRoboImage("build/screens/settings-key-refused.png")
+            vm.put("checked", vm.settings.geminiKey to "Google accepts the key. The partner will be gemini-2.5-flash.")
+            compose.waitForIdle()
+            compose.onNodeWithText("Google accepts the key. The partner will be gemini-2.5-flash.").assertIsDisplayed()
             assertEquals(2, vm.session!!.steps.size)
 
             // A reminder is asked of Android for the time picked, and taken away again with Off.
@@ -284,6 +292,18 @@ class ScreensTest {
             compose.onNodeWithText("Why is that?").assertIsDisplayed()
             compose.onNodeWithText("4.0 syllables a second, with no stops.").assertIsDisplayed()
             captureScreenRoboImage("build/screens/talk-answer.png")
+
+            // A turn the partner didn't answer still comes, with why it was measured on the phone under the question.
+            val why = "Google's address couldn't be found. The phone is offline, or something on it is blocking generativelanguage.googleapis.com. " +
+                "This answer was measured on the phone only, and the next question is a general one."
+            vm.put("talk", vm.talk!!.copy(solo = false, error = why))
+            compose.waitForIdle()
+            compose.onNodeWithText(why).assertIsDisplayed()
+            compose.onNodeWithText("Why is that?").assertIsDisplayed()
+            compose.onNodeWithText("4.0 syllables a second, with no stops.").assertIsDisplayed()
+            captureScreenRoboImage("build/screens/talk-trouble.png")
+            vm.put("talk", vm.talk!!.copy(solo = true, error = null))
+            compose.waitForIdle()
 
             compose.onNodeWithText("Finish and see how it went").performClick()
             compose.onNodeWithText("3 seconds").assertIsDisplayed()

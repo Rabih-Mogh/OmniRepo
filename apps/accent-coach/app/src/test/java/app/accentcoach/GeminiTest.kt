@@ -118,4 +118,34 @@ class GeminiTest {
         assertNull(Gemini.heard(answer("""{"heard": "hello"}""")))
         assertTrue(Gemini.heard(answer("""{"heard": "", "reply": "Could you say that again?"}"""))!!.said.isEmpty())
     }
+
+    @Test
+    fun whatWentWrongIsSaidByNameSoThatItCanBeToldFromAWrongKey() {
+        assertTrue(Gemini.explain(Gemini.Refused(Gemini.Why.KEY, "x")).startsWith("Google didn't accept the key."))
+        assertTrue(Gemini.explain(Gemini.Refused(Gemini.Why.QUOTA, "x")).startsWith("The key's free allowance is used up"))
+        assertTrue("Google said: models/m is not found" in Gemini.explain(Gemini.Refused(Gemini.Why.MISSING, "models/m is not found")))
+        assertTrue("It said: The model is overloaded." in Gemini.explain(Gemini.Refused(Gemini.Why.OTHER, "The model is overloaded.")))
+        assertTrue(Gemini.explain(java.net.SocketTimeoutException("timeout")).startsWith("Google took longer than"))
+        assertTrue("blocking generativelanguage.googleapis.com" in Gemini.explain(java.net.UnknownHostException("generativelanguage.googleapis.com")))
+        assertTrue(Gemini.explain(java.net.ConnectException("refused")).startsWith("The phone couldn't connect"))
+        assertTrue("IllegalArgumentException: Unexpected char" in Gemini.explain(IllegalArgumentException("Unexpected char 0x0a in header")))
+    }
+
+    @Test
+    fun aServerThatNeverAnswersIsGivenUpOnInsteadOfWaitedForForEver() {
+        val before = Gemini.patience
+        Gemini.patience = 300
+        // Nothing is queued to answer with, so the server takes the request and then says nothing.
+        val silent = ServerSocket(0, 10, InetAddress.getByName("127.0.0.1"))
+        val held = ArrayList<java.net.Socket>()
+        thread(isDaemon = true) { runCatching { while (true) held += silent.accept() } }
+        Gemini.base = "http://127.0.0.1:${silent.localPort}/v1beta/"
+        try {
+            assertThrows(java.net.SocketTimeoutException::class.java) { Gemini.turn("k", "m", "s", emptyList(), ByteArray(1)) }
+        } finally {
+            Gemini.patience = before
+            held.forEach { it.close() }
+            silent.close()
+        }
+    }
 }

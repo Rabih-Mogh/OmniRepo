@@ -187,6 +187,8 @@ class PracticeViewModel(app: Application) : AndroidViewModel(app) {
         private set
     /** The partner's models that answer with the key in use, the one that answered last first. */
     private var talkModels: List<String>? = null
+    /** The key those models were listed for: another key gets its own list. */
+    private var talkModelsKey: String? = null
     /** The open word being built up from its end, once that has been started. */
     var build by mutableStateOf<BuildRun?>(null)
         private set
@@ -457,47 +459,85 @@ class PracticeViewModel(app: Application) : AndroidViewModel(app) {
             val heard = withContext(Dispatchers.Default) { rec.recognizeLong(spoken) }
             live = heard.map { it.symbol }
             val flow = withContext(Dispatchers.Default) { Fluency.free(heard, Loudness.of(spoken, SAMPLE_RATE)) }
+            // What the phone can do by itself: the next question a general one, and the flow measured.
+            val alone = TalkTurn("", Talks.FOLLOW_UPS[run.spoken % Talks.FOLLOW_UPS.size], flow = flow)
+            var why: String? = null
             val turn = when {
                 heard.isEmpty() -> TalkTurn("", "I didn't hear anything. Could you say that again?", spoke = false)
-                run.solo -> TalkTurn("", Talks.FOLLOW_UPS[run.spoken % Talks.FOLLOW_UPS.size], flow = flow)
-                else -> {
+                run.solo -> alone
+                else -> try {
                     val answer = withContext(Dispatchers.IO) { ask(run, Wav.write(spoken)) }
                     val slurred = withContext(Dispatchers.IO) { slurred(answer.said, heard) }
                     TalkTurn(answer.said, answer.reply, answer.fillers, answer.better, answer.unclear, flow, slurred, spoke = answer.said.isNotBlank())
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    // The partner not answering doesn't end the conversation: this turn is measured here, and it says why.
+                    why = Gemini.explain(e) + " This answer was measured on the phone only, and the next question is a general one."
+                    alone
                 }
             }
-            talk = run.copy(turns = run.turns + turn, error = null)
+            talk = run.copy(turns = run.turns + turn, error = why)
             if (turn.spoke) progress.recorded()
             stage = Stage.Idle
             sayThenListen(turn.reply)
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            talk = run.copy(
-                error = when {
-                    e is Gemini.Refused && e.why == Gemini.Why.KEY -> "Google didn't accept the key. Check it on the Progress page."
-                    e is Gemini.Refused && e.why == Gemini.Why.QUOTA -> "The key's free allowance is used up for now. Try again later."
-                    e is Gemini.Refused -> "The partner couldn't answer: ${e.said}"
-                    else -> "No answer from Google. Check the connection and say it again."
-                },
-            )
+            talk = run.copy(error = "The recording couldn't be measured (${e.javaClass.simpleName}: ${e.message?.take(120)}). Say it again.")
             stage = Stage.Idle
+        }
+    }
+
+    /** The key that was last checked, and what the check found. */
+    private var checked by mutableStateOf<Pair<String, String>?>(null)
+
+    /** What checking the key found, to show under it; null before it has been checked, and again once the key is changed. */
+    val keyCheck: String? get() = checked?.takeIf { it.first == settings.geminiKey }?.second
+
+    /** Asks Google whether it accepts the key, without sending anything else, and says what it answered. */
+    fun checkKey() {
+        val key = settings.geminiKey
+        if (key.isBlank()) {
+            checked = key to "There is no key to check."
+            return
+        }
+        checked = key to "Asking Google…"
+        viewModelScope.launch {
+            val found = try {
+                val models = withContext(Dispatchers.IO) { Gemini.models(key) }
+                talkModels = models
+                talkModelsKey = key
+                "Google accepts the key. The partner will be ${models.first()}."
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Gemini.explain(e)
+            }
+            checked = key to found
         }
     }
 
     /** Asks the partner what it made of [wav], trying the key's models in turn until one answers. */
     private fun ask(run: TalkRun, wav: ByteArray): Gemini.Heard {
         val key = settings.geminiKey
-        val models = talkModels ?: Gemini.models(key).also { talkModels = it }
+        val models = talkModels?.takeIf { talkModelsKey == key } ?: Gemini.models(key).also {
+            talkModels = it
+            talkModelsKey = key
+        }
         val before = listOf(Gemini.Line(true, run.scene.opener)) +
             run.turns.filter { it.spoke }.flatMap { listOf(Gemini.Line(false, it.said), Gemini.Line(true, it.reply)) }
-        var last: Gemini.Refused? = null
-        for (model in models) {
+        var last: Exception? = null
+        // Three at most: each wait can be a long one, and the conversation carries on without the partner anyway.
+        for (model in models.take(3)) {
             try {
                 return Gemini.turn(key, model, Talks.system(run.scene), before, wav).also { talkModels = listOf(model) + (models - model) }
             } catch (e: Gemini.Refused) {
                 // A key that isn't accepted is the same for every model; anything else may be this model's alone.
                 if (e.why == Gemini.Why.KEY) throw e
+                last = e
+            } catch (e: java.net.SocketTimeoutException) {
+                // A model that takes too long may be a busy or a slow one: a lighter one may answer in time.
                 last = e
             }
         }

@@ -115,6 +115,15 @@ fun SettingsPage(vm: PracticeViewModel, onBack: () -> Unit) {
     Over("Talk partner", Modifier.padding(top = 6.dp))
     Card {
         Field(vm.settings.geminiKey, vm.settings::geminiKey, "Gemini API key", Modifier.fillMaxWidth())
+        Row { Chip("Check the key", vm::checkKey) }
+        // What Google said to the key: asked and waiting, accepted, or why not.
+        vm.keyCheck?.let { said ->
+            when {
+                said.startsWith("Asking") -> Note(said)
+                said.startsWith("Google accepts") -> Fine(said)
+                else -> Trouble(said)
+            }
+        }
         Note(
             "Optional. Open aistudio.google.com/api-keys, sign in, make a key and paste it here; it is free. " +
                 "With a key, a partner on the Talk page answers what you say and checks your words, fillers and phrasing. " +

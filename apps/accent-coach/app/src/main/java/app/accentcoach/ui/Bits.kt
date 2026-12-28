@@ -416,13 +416,20 @@ internal fun Dot(color: Color, width: Dp = 10.dp) {
 
 /** Something that went wrong, said plainly on a ground of its own so that it isn't taken for a mark on a sound. */
 @Composable
-internal fun Trouble(text: String) {
+internal fun Trouble(text: String) = Told(text, palette.wrongTint, CoachIcons.Close, palette.wrong)
+
+/** A line saying that something asked for went well, as [Trouble] says that it didn't. */
+@Composable
+internal fun Fine(text: String) = Told(text, palette.voiceTint, CoachIcons.Check, palette.voice)
+
+/** A message on a tint with its mark beside the first line, however many lines it runs to. */
+@Composable
+private fun Told(text: String, ground: Color, icon: ImageVector, tint: Color) {
     Row(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(palette.wrongTint).padding(horizontal = 16.dp, vertical = 12.dp),
-        verticalAlignment = Alignment.CenterVertically,
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(ground).padding(horizontal = 16.dp, vertical = 12.dp),
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Icon(CoachIcons.Close, contentDescription = null, tint = palette.wrong, modifier = Modifier.size(20.dp))
+        Icon(icon, contentDescription = null, tint = tint, modifier = Modifier.padding(top = 1.dp).size(20.dp))
         Text(text, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurface, modifier = Modifier.weight(1f))
     }
 }

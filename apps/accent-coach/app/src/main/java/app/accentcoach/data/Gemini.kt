@@ -35,9 +35,12 @@ object Gemini {
 
     private const val LIMIT = 2_000_000
 
+    /** How long Google gets to answer a recording, in milliseconds, before the next model is tried. Tests shorten it. */
+    internal var patience = 45_000
+
     /** The models to try with [key], best first: the preferred ones Google lists for it, or all of them should none be listed. */
     fun models(key: String): List<String> {
-        val reply = send(base + "models?pageSize=1000", null, key, 30_000)
+        val reply = send(base + "models?pageSize=1000", null, key, patience / 2)
         if (reply.first !in 200..299) throw refusal(reply)
         val listed = try {
             JSONObject(reply.second).optJSONArray("models")?.let { all -> (0 until all.length()).mapNotNull { all.optJSONObject(it)?.optString("name")?.removePrefix("models/") } }
@@ -62,7 +65,7 @@ object Gemini {
             .put("systemInstruction", JSONObject().put("parts", JSONArray().put(JSONObject().put("text", system))))
             .put("contents", contents)
             .put("generationConfig", JSONObject().put("responseMimeType", "application/json"))
-        val reply = send(base + "models/$model:generateContent", body.toString(), key, 90_000)
+        val reply = send(base + "models/$model:generateContent", body.toString(), key, patience)
         if (reply.first !in 200..299) throw refusal(reply)
         return heard(reply.second) ?: throw Refused(Why.OTHER, "The partner's answer couldn't be read.")
     }
@@ -84,7 +87,7 @@ object Gemini {
     private fun send(url: String, json: String?, key: String, patience: Int): Pair<Int, String> {
         val conn = URL(url).openConnection() as HttpURLConnection
         try {
-            conn.connectTimeout = 20_000
+            conn.connectTimeout = 15_000
             conn.readTimeout = patience
             conn.useCaches = false
             conn.setRequestProperty("x-goog-api-key", key)
@@ -101,6 +104,24 @@ object Gemini {
         } finally {
             conn.disconnect()
         }
+    }
+
+    /**
+     * Why the partner didn't answer, in words that say what to do about it: what Google
+     * said when it answered with a refusal, and otherwise what went wrong on the way
+     * there, by name, so that it can be told apart from a wrong key or a used-up allowance.
+     */
+    fun explain(e: Exception): String = when {
+        e is Refused && e.why == Why.KEY -> "Google didn't accept the key. Check it in the app's settings."
+        e is Refused && e.why == Why.QUOTA -> "The key's free allowance is used up for now. Try again in a while."
+        e is Refused && e.why == Why.MISSING -> "None of the models this app asks for is offered to this key. Google said: ${e.said}"
+        e is Refused -> "Google answered, but not with a reply. It said: ${e.said}"
+        e is java.net.SocketTimeoutException -> "Google took longer than ${patience / 1000} seconds to answer, so the wait was given up."
+        e is java.net.UnknownHostException -> "Google's address couldn't be found. The phone is offline, or something on it is blocking generativelanguage.googleapis.com."
+        e is java.net.ConnectException || e is java.net.NoRouteToHostException -> "The phone couldn't connect to Google. Check the connection."
+        e is javax.net.ssl.SSLException -> "A secure connection to Google couldn't be made (${e.message?.take(120)})."
+        e is IOException -> "The connection to Google broke off (${e.javaClass.simpleName}: ${e.message?.take(120)})."
+        else -> "Something went wrong before Google could answer (${e.javaClass.simpleName}: ${e.message?.take(120)})."
     }
 
     private fun refusal(reply: Pair<Int, String>): Refused {

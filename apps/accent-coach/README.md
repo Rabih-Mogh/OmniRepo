@@ -54,7 +54,12 @@ session ends on one, two answers being enough to tick it.
   them, every filler you used, a more natural way of putting it where there was one,
   and the words it couldn't make out. The phone also holds its own hearing of the same
   recording against the dictionary's sounds for those words, and notes the ones with
-  two or more sounds missing or changed.
+  two or more sounds missing or changed. A turn the partner doesn't answer isn't
+  lost: it is measured on the phone as it would be by yourself, the next question is
+  a general one, and the reason is written under the question (the key refused, the
+  free allowance used up, no answer in time, Google's address not found). **Check
+  the key**, under the key in Settings, asks Google whether it accepts the key and
+  says which model the partner will be, or why not.
 - **Afterwards** you see how long you spoke, your pace, your stops, your fillers one
   by one, **one** thing to work on next time, the words that were hard to make out
   (each goes into My words with a tap), and up to two phrasings as a fluent speaker
@@ -303,10 +308,12 @@ Comparison happens in `core/`:
 
 ## Limits
 
-- **The partner has not been tried with a real key.** The requests to Google are
-  written from its documentation and tested against a stand-in server only. Whether
-  each of the free models takes a recording is not known: one that refuses is passed
-  over for the next. A reply takes a few seconds; it is turn by turn, not a live call.
+- **The partner has not yet answered on a phone.** The one time it was tried with a
+  real key it gave no answer, and the app then didn't say why; it now does. The requests
+  to Google match its documentation as read on 2026-12-28 and are tested against a
+  stand-in server only. A model that refuses, or takes longer than 45 seconds, is passed
+  over for the next, three at most. A reply takes a few seconds; it is turn by turn, not
+  a live call.
 - **What the partner reports is its own judgement:** the fillers, the better phrasing
   and the unclear words are as good as the model is. The phone's own check of the words
   needs seven in ten of them to be in the dictionary, plurals and past tenses included,
