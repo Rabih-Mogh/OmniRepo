@@ -5,9 +5,11 @@ import androidx.activity.SystemBarStyle
 import androidx.activity.compose.BackHandler
 import androidx.activity.enableEdgeToEdge
 import androidx.annotation.StringRes
+import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -79,6 +81,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -513,6 +516,38 @@ private fun Counting(view: Live.View, onFinish: () -> Unit) {
         noted -> Said(null, Words.miss(context, view.short), tones.signal, tones.onSignal, under = stringResource(R.string.in_rakaa, view.shortRakaa))
         else -> null
     }
+    // What is said, in the type it is said in.
+    val words: @Composable (Said, Color) -> Unit = { it, ink ->
+        if (it.over != null) Text(it.over, style = MaterialTheme.typography.titleMedium, color = ink)
+        if (it.under != null) {
+            Missed(it.text, it.under, ink)
+        } else if (it.large) {
+            Fitted(it.text, MaterialTheme.typography.displayMedium, ink, Modifier.fillMaxWidth())
+        } else {
+            Text(it.text, style = MaterialTheme.typography.headlineLarge, color = ink)
+        }
+    }
+    // The line that runs out as a position in doubt becomes sure, the one the camera
+    // page runs before Ready. It keeps its place when nothing is in doubt, so what is
+    // under it doesn't move.
+    val sure: @Composable (Color) -> Unit = { ink ->
+        Box(
+            Modifier.fillMaxWidth().height(SURE_LINE)
+                .background(if (doubt != null) ink.copy(alpha = 0.16f) else Color.Transparent)
+                .clearAndSetSemantics { },
+        ) {
+            if (doubt != null) Box(Modifier.fillMaxWidth(view.sure.coerceIn(0f, 1f)).fillMaxHeight().background(ink))
+        }
+    }
+    val finish: @Composable (Modifier, Color) -> Unit = { place, ink ->
+        OutlinedButton(
+            onClick = onFinish,
+            modifier = place.height(48.dp),
+            shape = MaterialTheme.shapes.medium,
+            border = BorderStroke(2.dp, ink),
+            colors = ButtonDefaults.outlinedButtonColors(contentColor = ink),
+        ) { Text(stringResource(R.string.finish), style = MaterialTheme.typography.labelLarge) }
+    }
     // Along the top, beside the camera's picture and as tall as it: how long the prayer has
     // taken so far, or what has to be said in its place, and the way out. It is always
     // there, so the number under it doesn't move when something is said.
@@ -526,14 +561,7 @@ private fun Counting(view: Live.View, onFinish: () -> Unit) {
                     .height(TILE_TALL),
             ) {
                 if (said != null) {
-                    if (said.over != null) Text(said.over, style = MaterialTheme.typography.titleMedium, color = ink)
-                    if (said.under != null) {
-                        Missed(said.text, said.under, ink)
-                    } else if (said.large) {
-                        Fitted(said.text, MaterialTheme.typography.displayMedium, ink, Modifier.fillMaxWidth())
-                    } else {
-                        Text(said.text, style = MaterialTheme.typography.headlineLarge, color = ink)
-                    }
+                    words(said, ink)
                 } else {
                     Text(
                         view.elapsedMs?.let { Words.clock(context, it) }.orEmpty(),
@@ -543,13 +571,7 @@ private fun Counting(view: Live.View, onFinish: () -> Unit) {
                 }
                 Spacer(Modifier.weight(1f))
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    OutlinedButton(
-                        onClick = onFinish,
-                        modifier = Modifier.height(48.dp).widthIn(min = 132.dp),
-                        shape = MaterialTheme.shapes.medium,
-                        border = BorderStroke(2.dp, ink),
-                        colors = ButtonDefaults.outlinedButtonColors(contentColor = ink),
-                    ) { Text(stringResource(R.string.finish), style = MaterialTheme.typography.labelLarge) }
+                    finish(Modifier.widthIn(min = 132.dp), ink)
                     // The clock gives up its place to what is said and goes on beside the button.
                     val clock = view.elapsedMs
                     if (said != null && clock != null) {
@@ -558,16 +580,19 @@ private fun Counting(view: Live.View, onFinish: () -> Unit) {
                     }
                 }
             }
-            // The line that runs out as a position in doubt becomes sure, the one the camera
-            // page runs before Ready. It keeps its place when nothing is in doubt, so the
-            // row under it doesn't move.
-            Box(
-                Modifier.fillMaxWidth().height(SURE_LINE)
-                    .background(if (doubt != null) ink.copy(alpha = 0.16f) else Color.Transparent)
-                    .clearAndSetSemantics { },
-            ) {
-                if (doubt != null) Box(Modifier.fillMaxWidth(view.sure.coerceIn(0f, 1f)).fillMaxHeight().background(ink))
+            sure(ink)
+        }
+    }
+    // On its side, what is said has the room over the figures, between the number and the
+    // camera's picture, and nothing else is in it: it is always there too, as tall
+    // whether or not anything is said.
+    val plate: @Composable (Modifier) -> Unit = { inner ->
+        val ink = said?.ink ?: tones.onField
+        Column(Modifier.fillMaxWidth().background(said?.ground ?: Color.Transparent).then(inner)) {
+            Column(Modifier.padding(horizontal = 20.dp, vertical = TILE_EDGE).height(PLATE_TALL), verticalArrangement = Arrangement.Center) {
+                if (said != null) words(said, ink)
             }
+            sure(ink)
         }
     }
 
@@ -575,11 +600,38 @@ private fun Counting(view: Live.View, onFinish: () -> Unit) {
         Modifier.fillMaxSize().background(tones.field).windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal)),
     ) {
         if (maxWidth > maxHeight) {
-            // On its side: the row and its numbers take the height, everything else stands beside them.
+            // On its side: the number of the rakaa you are in has the whole height at one
+            // side, the figures and the name of the part the middle, and the camera's
+            // picture, the clock and the way out are one column at the other edge.
+            val rakaa = turn(view).rakaa
+            val faint = lerp(tones.field, tones.onField, 0.26f)
             Row(Modifier.fillMaxSize()) {
-                Steps(view, unseen, Modifier.weight(1f).fillMaxHeight().statusBarsPadding().navigationBarsPadding().padding(horizontal = 16.dp, vertical = 12.dp))
-                Column(Modifier.weight(0.85f).fillMaxHeight()) {
-                    band(Modifier.statusBarsPadding())
+                Crossfade(
+                    targetState = rakaa,
+                    modifier = Modifier.weight(0.8f).fillMaxHeight().statusBarsPadding().navigationBarsPadding()
+                        .padding(horizontal = 12.dp, vertical = 16.dp).clearAndSetSemantics { },
+                    animationSpec = tween(durationMillis = 420),
+                    label = "rakaa",
+                ) { number ->
+                    if (number > 0) Numeral(Words.number(context, number), if (unseen) faint else tones.onField, Modifier.fillMaxSize())
+                }
+                Column(Modifier.weight(1f).fillMaxHeight()) {
+                    plate(Modifier.statusBarsPadding())
+                    Steps(view, unseen, Modifier.fillMaxWidth().weight(1f).padding(horizontal = 16.dp).padding(top = 6.dp), numbered = false)
+                    Spacer(Modifier.navigationBarsPadding().height(12.dp))
+                }
+                Column(
+                    Modifier.width(TILE_WIDE + TILE_EDGE * 2).fillMaxHeight().statusBarsPadding().navigationBarsPadding().padding(horizontal = TILE_EDGE),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    // The camera's picture stands here, put there by the page.
+                    Spacer(Modifier.height(TILE_EDGE + TILE_TALL + 8.dp))
+                    view.elapsedMs?.let {
+                        Fitted(Words.clock(context, it), MaterialTheme.typography.displayMedium, tones.onField, Modifier.fillMaxWidth(), center = true)
+                    }
+                    Spacer(Modifier.weight(1f))
+                    finish(Modifier.fillMaxWidth(), tones.onField)
+                    Spacer(Modifier.height(TILE_EDGE))
                 }
             }
         } else {
@@ -643,6 +695,9 @@ private fun Fitted(text: String, style: TextStyle, color: Color, modifier: Modif
         )
     }
 }
+
+/** How tall the room for what is said is with the phone on its side, over the figures. */
+private val PLATE_TALL = 108.dp
 
 /** How thick the line under the panel is that runs out as a position in doubt becomes sure. */
 private val SURE_LINE = 10.dp
@@ -752,7 +807,7 @@ internal fun turn(view: Live.View): Turn {
  * @param unseen whether the camera has lost the body: the numbers go faint, so that shows from afar too
  */
 @Composable
-private fun Steps(view: Live.View, unseen: Boolean, modifier: Modifier = Modifier) {
+private fun Steps(view: Live.View, unseen: Boolean, modifier: Modifier = Modifier, numbered: Boolean = true) {
     val tones = LocalTones.current
     val context = LocalContext.current
     val turn = turn(view)
@@ -762,8 +817,9 @@ private fun Steps(view: Live.View, unseen: Boolean, modifier: Modifier = Modifie
     // How far the pictures have come to showing the part that stands next in the row.
     val nearing = turn.after?.takeIf { view.reading == it.sign.posture() }?.let { view.sure } ?: 0f
     BoxWithConstraints(modifier) {
-        // The figures keep the height they had under the number; on a low screen they share it.
-        val figures = if (maxHeight * 0.5f < 196.dp) maxHeight * 0.5f else 196.dp
+        // The figures keep the height they had under the number; on a low screen they share
+        // it. Where the number stands beside the row and not over it, they have it all.
+        val figures = if (!numbered) Dp.Unspecified else if (maxHeight * 0.5f < 196.dp) maxHeight * 0.5f else 196.dp
         Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
             Carousel(
                 before = turn.before?.let { Slide(it.sign, it.mark, it.opens) },
@@ -771,7 +827,7 @@ private fun Steps(view: Live.View, unseen: Boolean, modifier: Modifier = Modifie
                 after = turn.after?.let { Slide(it.sign, it.mark, it.opens) },
                 turn = turn.key,
                 modifier = Modifier.fillMaxWidth().weight(1f).clearAndSetSemantics { contentDescription = spoken },
-                rakaa = turn.rakaa,
+                rakaa = if (numbered) turn.rakaa else 0,
                 label = { Words.number(context, it) },
                 figures = figures,
                 dim = unseen,

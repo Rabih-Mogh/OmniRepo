@@ -495,6 +495,27 @@ internal fun Carousel(
 }
 
 /**
+ * A number as large as its room allows, in the middle of it: as tall as the room, or as
+ * wide as most of it, whichever comes first. Drawn as the numbers over the row are.
+ */
+@Composable
+internal fun Numeral(text: String, color: Color, modifier: Modifier = Modifier) {
+    val face = LocalFontFamilyResolver.current.resolve(Readex, FontWeight.Bold).value as? android.graphics.Typeface
+    Canvas(modifier) {
+        if (face == null || text.isEmpty()) return@Canvas
+        val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply { typeface = face }
+        val ink = android.graphics.Rect()
+        paint.textSize = 1000f
+        paint.getTextBounds(text, 0, text.length, ink)
+        if (ink.width() <= 0 || ink.height() <= 0) return@Canvas
+        paint.textSize = 1000f * min(size.height / ink.height(), size.width * 0.84f / ink.width())
+        paint.getTextBounds(text, 0, text.length, ink)
+        paint.color = color.toArgb()
+        drawContext.canvas.nativeCanvas.drawText(text, (size.width - ink.width()) / 2f - ink.left, (size.height + ink.height()) / 2f - ink.bottom, paint)
+    }
+}
+
+/**
  * Where the phone goes: stood up in front of the prayer, about waist high, its screen
  * toward it, far enough back to take in the whole body. Drawn as a sign would show it,
  * from the side, with what the camera takes in as two dashed lines. Runs the other way

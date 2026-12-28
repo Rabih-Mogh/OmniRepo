@@ -507,13 +507,64 @@ class SessionScreenTest {
             Live.View(
                 counting = true, count = 3, posture = Posture.PROSTRATING, seeing = true,
                 takbir = true, steps = Steps(ruku = true, sujud = 2, sat = false, stood = true, rose = true),
-                shortRakaa = 1, short = listOf(Check.SUJUD_2),
+                shortRakaa = 1, short = listOf(Check.SUJUD_2), elapsedMs = 127_000,
             ),
             "en-counting-steps-land",
         )
+        // What was missed is said over the figures, and the clock and the way out stand under the camera's picture.
         compose.onNodeWithText("in rakaa 1").assertIsDisplayed()
         compose.onNodeWithText("One sujud only").assertIsDisplayed()
-        compose.onNodeWithText("Finish").assertIsDisplayed()
+        compose.onNodeWithText("2:07").assertIsDisplayed()
+        compose.onNodeWithText("Second sujud").assertIsDisplayed()
+        compose.onNodeWithText("Finish").performClick()
+        assertEquals(1, finished)
+        // The number stands beside the row, once, and is still what a screen reader is told of the row.
+        compose.onNodeWithContentDescription("Rakaa 3").assertIsDisplayed()
+    }
+
+    @Test
+    @Config(qualifiers = "en-rUS-w891dp-h411dp-land-420dpi")
+    fun onItsSideAPositionNotBelievedYetIsAskedOverTheFigures() {
+        show(
+            Live.View(counting = true, count = 1, takbir = true, seeing = true, steps = Steps(stood = true), elapsedMs = 69_000, reading = Posture.BOWING, sure = 0.45f),
+            "en-count-reading-land",
+        )
+        compose.onNodeWithText("Bowing?").assertIsDisplayed()
+        compose.onNodeWithText("Standing").assertIsDisplayed()
+        compose.onNodeWithText("1:09").assertIsDisplayed()
+    }
+
+    @Test
+    @Config(qualifiers = "en-rUS-w891dp-h411dp-land-420dpi")
+    fun onItsSideThePrayerEndedStaysOnTheScreen() {
+        show(
+            Live.View(
+                counting = true, count = 4, posture = Posture.SITTING, seeing = true, endedMs = 380_000, ended = 1,
+                takbir = true, tashahhud = true, salam = true, finished = Steps(ruku = true, sujud = 2, sat = true, stood = true, rose = true),
+            ),
+            "en-counting-ended-land",
+        )
+        compose.onNodeWithContentDescription("Rakaa 4").assertIsDisplayed()
+        compose.onNodeWithText("Prayer ended").assertIsDisplayed()
+        compose.onNodeWithText("6 min 20 s").assertIsDisplayed()
+        compose.onNodeWithText("Salam").assertIsDisplayed()
+    }
+
+    @Test
+    @Config(qualifiers = "ar-rLB-w891dp-h411dp-land-420dpi")
+    fun onItsSideInArabic() {
+        show(
+            Live.View(
+                counting = true, count = 3, posture = Posture.STANDING, seeing = true,
+                takbir = true, finished = Steps(ruku = true, sujud = 2, sat = false, stood = true, rose = true),
+                shortRakaa = 2, short = listOf(Check.SIT), elapsedMs = 305_000,
+            ),
+            "ar-counting-land",
+        )
+        compose.onNodeWithText("٥:٠٥").assertIsDisplayed()
+        compose.onNodeWithText("في الركعة ٢").assertIsDisplayed()
+        compose.onNodeWithText("بلا جلوس بين السجدتين").assertIsDisplayed()
+        compose.onNodeWithContentDescription("الركعة ٣").assertIsDisplayed()
     }
 
     @Test

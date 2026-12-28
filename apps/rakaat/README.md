@@ -52,6 +52,13 @@ and watched from every side, not on video of a person; see
   two rakaat meet there are two numbers with the line between them, the one you are in
   large and the other small, and as the row steps on the old number leaves with its
   figures and the new one grows into the middle.
+  **With the phone on its side** the page is three parts across: the number of the rakaa
+  you are in at one side, as tall as the screen; the figures and the name of the part in
+  the middle, with what is said, a part missed, a position in doubt or the prayer ended,
+  in the room over them; and the camera's picture, the clock and Finish as one column at
+  the other edge. There the number stands beside the row and not over it, so it is one
+  number, of the rakaa of the figure in the middle, and where two rakaat meet the line
+  on the floor is what parts them.
   Along the top, in the corner, is **the camera's own picture**, small, with your body
   drawn over it as it is read, so you can see what the camera sees of you; it is the same
   view the page before filled, moved, and is shown as a mirror with the front camera.
@@ -571,6 +578,9 @@ Tested on the JVM, with no phone:
   camera's picture, the four steps of showing the positions, and the Reading page;
 - what was missed said first and which rakaa under it, as one thing for a screen reader,
   on one line and on two, in English and Arabic and with the phone on its side;
+- the counting page on its side: the one number beside the row, the clock and Finish
+  under the camera's picture, and a part missed, a position in doubt and the prayer
+  ended said over the figures, in English and Arabic;
 - the page for getting into view: the room for sujud hatched only along the edge stood
   too near, what the count goes by said once all is ready and not before, the Reading
   page a press from the camera and Back from it the camera again, and the panel beside
