@@ -81,6 +81,20 @@ class StoreTest {
     }
 
     @Test
+    fun theLipsAndTheMatAreWatchedUntilSwitchedOffAndThatIsRemembered() {
+        Store.open(context)
+        assertTrue(Store.lips.value)
+        assertTrue(Store.mat.value)
+        Store.watchLips(context, false)
+        Store.useMat(context, false)
+        Store.open(context)
+        assertFalse(Store.lips.value)
+        assertFalse(Store.mat.value)
+        Store.watchLips(context, true)
+        Store.useMat(context, true)
+    }
+
+    @Test
     fun theCameraChosenIsRemembered() {
         Store.open(context)
         assertTrue(Store.front.value)

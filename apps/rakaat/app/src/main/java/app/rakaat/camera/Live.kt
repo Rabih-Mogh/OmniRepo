@@ -2,11 +2,17 @@ package app.rakaat.camera
 
 import app.rakaat.core.Check
 import app.rakaat.core.Followed
+import app.rakaat.core.Grey
 import app.rakaat.core.Hint
 import app.rakaat.core.Lesson
+import app.rakaat.core.Lips
+import app.rakaat.core.MatWatch
+import app.rakaat.core.Mats
+import app.rakaat.core.Point
 import app.rakaat.core.Pose
 import app.rakaat.core.Posture
 import app.rakaat.core.Session
+import app.rakaat.core.Sight
 import app.rakaat.core.Steps
 import app.rakaat.core.Tape
 import app.rakaat.core.Taught
@@ -14,6 +20,8 @@ import app.rakaat.core.body
 import app.rakaat.core.Limits
 import app.rakaat.core.shortfalls
 import app.rakaat.data.Prayer
+import app.rakaat.data.Store
+import kotlin.math.abs
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -71,6 +79,15 @@ object Live {
         val shown: Int = 0,
         /** Whether positions are read by what was shown from where the phone stands. */
         val taught: Boolean = false,
+        /** Whether the lips are seen moving, standing or sitting. */
+        val speaking: Boolean = false,
+        /** The prayer mat's four corners, going round, in the pixels of the picture it was made out in. Null until it has been. */
+        val mat: List<Point>? = null,
+        /** That picture's width and height. */
+        val matWide: Float = 0f,
+        val matTall: Float = 0f,
+        /** Whether the position shown was told by the mat's head end being covered, the body not being read. */
+        val byMat: Boolean = false,
     )
 
     private val _view = MutableStateFlow(View())
@@ -89,6 +106,17 @@ object Live {
     private var clockAt = 0L
     private var firstAt = -1L
 
+    /** The face as it was a moment ago, to tell whether the lips have moved since. */
+    private val lips = Lips()
+
+    /** The mat, once made out, how the phone was leant then, and how often and when it was last looked for. */
+    private var watch: MatWatch? = null
+    private var wide = 0f
+    private var tall = 0f
+    private var leant: Float? = null
+    private var looks = 0
+    private var lookedAt = 0L
+
     /** What was shown is let go, as when the app is closed. */
     @Synchronized
     internal fun forget() {
@@ -100,6 +128,10 @@ object Live {
     fun begin(careful: Boolean = false) {
         session = Session(careful, taught)
         firstAt = -1
+        lips.reset()
+        watch = null
+        looks = 0
+        lookedAt = 0
         _view.value = View(taught = taught != null)
     }
 
@@ -123,16 +155,25 @@ object Live {
         _view.value = _view.value.copy(teaching = false, step = null, held = 0f, stuck = false)
     }
 
-    /** The next picture: when it was taken, in milliseconds since the phone started, and what was made of it. */
+    /**
+     * The next picture: when it was taken, in milliseconds since the phone started, what
+     * was made of it, and the picture itself for as long as this takes, for the lips and
+     * the mat to be looked at in it.
+     */
     @Synchronized
-    fun see(at: Long, pose: Pose?) {
+    fun see(at: Long, pose: Pose?, scene: Scene? = null) {
         val session = session ?: return
         if (firstAt < 0) {
             firstAt = at
             clockAt = System.currentTimeMillis()
         }
-        Trace.write(at, pose)
-        session.see(at, pose)
+        val moving = if (scene != null && Store.lips.value) lips.next(at, scene.face()) else null
+        val grey = if (scene != null && Store.mat.value) look(at, pose, scene, session) else null
+        val sight = Sight(moving, grey?.let { watch?.covered(it) })
+        Trace.write(at, pose, sight)
+        session.see(at, pose, sight)
+        // Standing, the head end of the mat lies bare: that is what it is held against later.
+        if (grey != null && session.tracker?.read == Posture.STANDING) watch?.rest(grey)
         taught = session.taught
         val lesson = session.lesson
         // The prayer being made, from its takbir on.
@@ -171,7 +212,38 @@ object Live {
             stuck = lesson?.stuck == true,
             shown = session.shown,
             taught = session.taught != null,
+            speaking = session.speaking,
+            mat = watch?.mat?.corners,
+            matWide = wide,
+            matTall = tall,
+            byMat = tracker?.byMat == true,
         )
+    }
+
+    /**
+     * Looks for the mat while the body stands ready on it, a few times and no more, and
+     * lets go of one found when the phone has been leant another way since. Gives the
+     * picture made small when there is a mat to hold it against.
+     */
+    private fun look(at: Long, pose: Pose?, scene: Scene, session: Session): Grey? {
+        val lift = pose?.lift
+        val before = leant
+        if (watch != null && lift != null && before != null && abs(lift - before) > MOVED) {
+            watch = null
+            looks = 0
+        }
+        if (watch == null && pose != null && session.poised && session.hint == Hint.GOOD && looks < LOOKS && at - lookedAt >= LOOK_MS) {
+            looks++
+            lookedAt = at
+            Mats.find(scene.grey(FINDING), pose)?.let {
+                watch = MatWatch(it, pose.width, pose.height)
+                wide = pose.width
+                tall = pose.height
+                leant = lift
+                Trace.mark(Tape.Mark.MAT, it.corners)
+            }
+        }
+        return if (watch != null) scene.grey(WATCHING) else null
     }
 
     /** The prayers that have ended with their salam so far, so they can be kept before Finish. */
@@ -185,6 +257,17 @@ object Live {
         this.session = null
         return session.finish().map(::prayer)
     }
+
+    /** How wide the picture is made for the mat to be looked for in it, and for its head end to be watched. */
+    private const val FINDING = 180
+    private const val WATCHING = 96
+
+    /** How often the mat is looked for from one place, and how long apart. */
+    private const val LOOKS = 4
+    private const val LOOK_MS = 1_000L
+
+    /** The phone has been moved when it leans this many degrees another way. */
+    private const val MOVED = 4f
 
     private fun prayer(followed: Followed) = Prayer(
         startedAt = clockAt + (followed.from - firstAt),

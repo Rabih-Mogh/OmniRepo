@@ -78,6 +78,8 @@ data class Rakaa(
     val roseMs: Long? = null,
     val satMs: Long? = null,
     val restMs: Long? = null,
+    val spokeMs: Long? = null,
+    val restSpokeMs: Long? = null,
 ) {
     companion object {
         /** In [sujud]: a sujud that was made and not measured. */

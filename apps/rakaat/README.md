@@ -32,8 +32,10 @@ and watched from every side, not on video of a person; see
   front of the phone starts at its own takbir and is counted on its own. When a prayer
   has ended and nobody has been in view for a minute and a half, the counting ends by
   itself and that prayer is shown to be looked back at; the prayers are kept either way.
-- **A screen read like a sign**: while you pray it is one blue field holding the count in
-  white, as large as the screen allows. Under it, on one floor line, are three figures:
+- **A screen read like a sign**: while you pray it is one blue field. On one floor line
+  are three figures, and over them, in white and as large as the screen allows, the
+  number of the rakaa you are in, from 1: it is 1 from the takbir on, not 0 until the
+  first rakaa is over. The three figures are
   the part of the prayer you are in, large and in the middle with its name under it, the
   part before it small on one side, and the part that comes next small and faint on the
   other. As you move on, the row steps along by one. A part is one of nine: the takbir
@@ -46,6 +48,10 @@ and watched from every side, not on video of a person; see
   Where the last figure of one rakaa and the first of the next stand side by side, an
   upright line on the floor parts them, nearly as tall as the middle figure, and goes
   along with the two as the row moves; a tashahhud stays on the side of the rakaa it ends.
+  The number goes along too: each rakaa's number stands over its own figures, so where
+  two rakaat meet there are two numbers with the line between them, the one you are in
+  large and the other small, and as the row steps on the old number leaves with its
+  figures and the new one grows into the middle.
   Along the top, in the corner, is **the camera's own picture**, small, with your body
   drawn over it as it is read, so you can see what the camera sees of you; it is the same
   view the page before filled, moved, and is shown as a mirror with the front camera.
@@ -53,7 +59,7 @@ and watched from every side, not on video of a person; see
   needs your attention and used for nothing else: that strip beside the picture turns
   amber and says so when it can't see you or a part was missed, and white when the prayer
   has ended, with how long it took; the clock then goes on beside the button. The strip
-  is always there, so the count under it doesn't move when something is said.
+  is always there, so the number under it doesn't move when something is said.
 - **Tells you what was missed**: when a rakaa ends short of a part, the strip says which
   rakaa and what: "No ruku", "One sujud only", "No sitting between", and, in a prayer
   that goes on to a third rakaa, "No first tashahhud"; a part passed over is amber where
@@ -122,18 +128,35 @@ and watched from every side, not on video of a person; see
 - **Says what it is reading**: while a new position is seen and not yet believed, the
   bottom of the camera's small picture says so with a question mark, "Bowing?", over a
   line that fills as it becomes sure. When the line is full the figures below step on.
+- **Watches your lips**, with the phone in front of you: in the standing and in the
+  tashahhud, where something is recited, a line under the part's name says **Lips
+  moving** while they are seen to. A bow seen only faintly is believed a second and a
+  half later while the lips are still moving, since nobody bows in the middle of the
+  Fatiha. When the prayer is looked back at, each standing and each tashahhud says for
+  how long the lips were seen moving, where they were. For this the camera's pictures
+  are read at twice the fineness, which is a little slower. It cannot hear, and it does
+  not know what is recited. See [What it can't do](#what-it-cant-do).
+- **Knows your prayer mat**: while you stand ready the mat under you is looked for, and
+  once it is made out its outline is drawn on the camera's picture. Its head end is where
+  the head and the hands come down, and only in sujud: so when the body can't be read,
+  or is read as no position at all with the hips down, and the head end is covered, that
+  is a sujud. The outline fills in while that is what the count is going by. Not with the phone behind
+  you, where the body hides the head end.
 - **Reading**, a page behind the button of that name under **Start counting** on the list
-  of earlier prayers, has three things for when the count goes wrong:
+  of earlier prayers, has five things for when the count goes wrong:
   - **Careful reading**: every position has to last 0.7 seconds, and a larger model of
     9 MB is downloaded once and used in place of the small one. Slower, and off unless
     you turn it on.
+  - **Watch the lips** and **Use the prayer mat**: both on unless you turn them off.
+    With the lips off the camera's pictures are read at the usual fineness again.
   - **Teach it this spot**: stand, bow, prostrate and sit once in front of the phone,
     each held for a second and a half and answered with a tone. From then on the
     positions are told by how near the body is to the four it was shown from that very
     place, with no guess at depth at all. It lasts until the phone is moved or the app
     is closed. **Skip** leaves it.
   - **Record the next prayer**: keeps the joints the models found in each picture of the
-    next counting, as numbers and with no picture, in a file that **Share** sends, so
+    next counting, with how much the lips moved and how much of the mat's head end was
+    covered, as numbers and with no picture, in a file that **Share** sends, so
     the reading can be played back on a computer and the rules corrected against a real
     prayer. See [Recording what the models saw](#recording-what-the-models-saw).
 - **Earlier prayers** are listed on their own page, the last sixty of them, with the
@@ -243,6 +266,36 @@ phone that can't give its lean or its lens is taken to stand at hip height.
   the way. "Wasn't read" covers the body not being found and its joints being read as no
   position at all. Such a sujud counts toward the rakaa and is marked as made and not
   measured; nothing is said about how long it was held.
+- **The prayer mat** is looked for while you stand ready on it, up to four times a
+  second apart, in a small grey copy of the picture. The floor is the one thing in the
+  picture whose shape is known: from the phone's lean and its lens every pixel below
+  the horizon is a place on the floor, so the floor round your feet is drawn out as from
+  straight above, where a mat's sides are straight, parallel and square to one another
+  whatever the camera made of them. A mat is a rectangle there whose four sides all
+  step the same way, lighter than the floor or darker than it, of a mat's size against
+  your height, with you standing near one end. Once it is found, the far 30% of its
+  length is watched at 96 places: how they look while you stand is how the head end
+  looks bare, and when 45% or more of them no longer look so, allowing for the whole
+  picture having grown lighter or darker, the head end is covered. That alone changes
+  nothing. Only when the body can't be read, or is read as no position at all with its
+  hips down, in a prayer that has begun, is a covered head end taken as a sujud: a
+  shadow on the mat doesn't turn a half-read bow into one. The body last read
+  stands in for the one that isn't, so such a sujud is timed and nothing else of it is
+  measured. A mat found is let go when the phone leans 4° another way, and looked for
+  again. With the phone behind you it is found and drawn but not used.
+- **The lips** are read without a model of the face. The two eyes and the two corners
+  of the mouth, which BlazePose gives with the joints, say where the face is; it is cut
+  out of the picture 40 by 44 grey levels and held against the face a little over a
+  tenth of a second before, shifted by up to two of its pixels until the eyes and the
+  brow lie on one another, so a head that moves doesn't count as lips that do. What is
+  measured is how much the fifth of the mouth's pixels that changed most changed,
+  against the same for the upper face: about 1 for a still face, and 1.7 or more is
+  lips moving. The lips are speaking when four tenths of the readings of the last second
+  and a half say so, and have stopped when under 15% do. The face has to be upright,
+  turned no further than half way to the side, and its eyes eight pixels or more above
+  its mouth, which is why the pictures are read at 1280 by 960 while the lips are
+  watched. The time the lips moved is added up in each standing and in each sitting
+  after a rakaa, with gaps between pictures counted to half a second at most.
 - A position that is read only now and then, with gaps of under a third of a second
   where it is read as nothing, is still taken up: the gaps don't start the wait again.
 - If only **one sujud** of a rakaa was made and you stood straight up from the sitting,
@@ -335,6 +388,20 @@ models are Apache 2.0, as is LiteRT.
 - The estimate needs the phone's lean and its lens. On a phone that gives neither it is
   good only from about waist height, and can be 20° out from the floor or from head
   height.
+- **The lips are seen, not heard.** That they move says nothing of what is recited, and
+  lips that are still are not noted as a fault: a quiet recitation with the lips hardly
+  parting, a beard or a moustache over the mouth, a dim room or a face turned down all
+  read as still. From two or three steps away a mouth is a few pixels of the picture
+  even at the finer reading, so this is the least sure thing the app reads. It works
+  only with the phone in front of you, and from the side or behind nothing is said. No
+  ruku, sujud or rakaa is counted or left out because of the lips; they only make a
+  faintly seen bow wait a little longer.
+- **The mat has to stand out from the floor**: a mat much the colour of the floor under
+  it, one lying on a patterned carpet, one whose sides run out of the picture, or two
+  lying side by side may not be made out, and then nothing is drawn and the count goes
+  on as it did without one. A shadow or somebody walking across the head end covers it
+  too, which is why a covered head end is only gone by when the body itself can't be
+  read. It needs the phone's lean; a phone that doesn't give it is taken to look level.
 - **Low and close in front of you is the weakest place** for the phone. Without the
   phone's lean and the camera's guess at depth, a ruku that stops well short of level
   looks almost like standing from there, and is listed as not seen.
@@ -460,6 +527,28 @@ Tested on the JVM, with no phone:
 - the screens in English and Arabic, light and dark, upright and on its side, with a
   picture of each saved to `app/build/screens`: among them the question under the
   camera's picture, the four steps of showing the positions, and the Reading page;
+- the number over the figures: 1 from the takbir on, each rakaa's number over its own
+  figures either side of the line, in English and Arabic digits;
+- the lips on a face made by rule, not a photograph: still, shaking, lit differently
+  from one picture to the next and with the mouth held open all read as not speaking,
+  and lips parting and closing as speaking, at 5, 8, 15 and 30 pictures a second; the
+  time they moved kept for each standing and tashahhud; a faint bow waiting while they
+  move; the line on the screen and the lines when a prayer is looked back at;
+- the mat on floors drawn by rule, not photographs: found to within 6% of its length
+  from the front, the side, between the two and behind, darker and lighter than the
+  floor, with a band round its edge, on tiles, with noise, and with the feet off its
+  middle; nothing found on a plain floor, a tiled floor, a rug too large and a runner
+  too long; its head end read as bare when the whole picture grows lighter or darker
+  and as covered when something lies on it. In a wider run of 210 placings, tried once
+  and not kept as a test, 189 were right and the 21 wrong ones all had the camera
+  behind the person, where the mat isn't used. A mat whose head end reaches the edge
+  of the picture is not found;
+- a sujud the body's joints didn't give, taken from the mat's head end being covered,
+  and a covered head end changing nothing while the body is read, in a slow half bow
+  read as no position, before the prayer has begun, or when only a little of it is
+  covered; and through the app's own count,
+  a mat under the feet found, drawn where it lies, written on the recording, and its
+  head end read as bare and then as covered;
 - a recording kept when the counting ran half a minute and dropped when it didn't, the
   newest five kept, and the switch going off once one is;
 - the app opening on the camera once it may use it and on the page that says what it is
@@ -494,6 +583,15 @@ be read less cleanly, sujud most of all, and a head seen from behind hardly at a
 the salam may not be seen from there. Expect the limits in `core/.../Posture.kt`,
 `Tracker.kt` and `Rakaa.kt` (`Limits`) to need adjusting after the first real prayers.
 
+**The lips and the mat have not been tried on a real face or a real room.** The face the
+lips are tested on is drawn by rule and the limits (1.7, four tenths, 45%) are set
+against it, so on a phone they are a first guess: lips may be said to move when they
+don't, or the other way round, and a mat may not be found or be found where there is
+none. The person on the mat in the tests is a dark box, with no shadow, and the room has
+no furniture. How much slower the pictures are read at twice the fineness on the Galaxy A05 has
+not been measured. Both can be switched off on the Reading page, and a recording now
+carries the two numbers for every picture, so one real prayer shows how they did.
+
 **Standing read as ruku** was reported from a phone, and what is described above under
 [How it counts](#how-it-counts) is the answer to it reasoned from the code: no recording
 of that prayer exists, so that the guess at depth was the cause is a diagnosis and not a
@@ -506,8 +604,10 @@ what will settle it.
 ## Recording what the models saw
 
 To find out why a part was missed or misread, the app can keep what the models made of
-each picture during a counting: the time and the places of the joints, with what was
-tapped (Teach it this spot, Skip) and whether Careful reading was on. No picture is kept.
+each picture during a counting: the time and the places of the joints, how much the lips
+moved against the rest of the face, how much of the mat's head end was covered, where
+the mat was found, what was tapped (Teach it this spot, Skip) and whether Careful
+reading was on. No picture is kept, and nothing of the face but that one number.
 
 1. Open **Earlier prayers**, then **Reading**, and turn on **Record the next prayer**.
 2. Pray in front of the phone as usual and tap **Finish**.
@@ -526,9 +626,11 @@ cd apps/rakaat
 ./gradlew :core:replay -Pfile=/path/to/rakaat-….rkt
 ```
 
-It prints the prayer second by second: where you stood ready, each position taken up,
-the takbir, each rakaa as it was counted and the salam, then how many pictures a second
-were read and what the count came out as. Several files go in one `-Pfile=`, with commas
+It prints the prayer second by second: where you stood ready, where the mat was found,
+each position taken up and whether it was the mat that told it, the lips starting and
+stopping, the takbir, each rakaa as it was counted and the salam, then how many pictures
+a second were read, in what share of them the lips could be read and the mat was looked
+at, and what the count came out as. Recordings made by earlier versions play as before. Several files go in one `-Pfile=`, with commas
 between.
 
 To keep a recording as a test, put it in `core/src/test/resources/recordings/` with a

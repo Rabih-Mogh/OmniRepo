@@ -167,17 +167,19 @@ internal fun ReviewScreen(prayer: Prayer, onBack: () -> Unit, onDelete: () -> Un
                 prayer.rakaat.forEachIndexed { index, rakaa ->
                     Heading(stringResource(R.string.rakaa_number, index + 1), if (rakaa.ms > 0) Words.length(context, rakaa.ms) else null)
                     Spacer(Modifier.height(6.dp))
+                    // How long the lips were seen moving, where they were read and did.
+                    fun lips(ms: Long?) = ms?.takeIf { it >= 1000 }?.let { context.getString(R.string.lips_moved_for, Words.length(context, it)) }
                     if (index == 0) whole(Check.TAKBIR)?.let { Line(it) }
                     val notes = rakaa.notes()
                     // The ruku's own line comes before how it was made.
                     val how = setOf(Check.BACK, Check.KNEES, Check.HEAD, Check.HANDS)
-                    notes.filter { it.check == Check.QIYAM }.forEach { Line(it) }
+                    notes.filter { it.check == Check.QIYAM }.forEach { Line(it, lips(rakaa.spokeMs)) }
                     notes.filter { it.check == Check.RUKU || it.check == Check.PAUSE }.forEach { Line(it) }
                     notes.filter { it.check in how }.forEach { Line(it) }
                     notes.filter { it.check != Check.QIYAM && it.check != Check.RUKU && it.check != Check.PAUSE && it.check !in how }.forEach { Line(it) }
-                    if (index == 1) whole(Check.TASHAHHUD_1)?.let { Line(it) }
+                    if (index == 1) whole(Check.TASHAHHUD_1)?.let { Line(it, lips(rakaa.restSpokeMs).takeUnless { _ -> it.fault }) }
                     if (index == prayer.rakaat.lastIndex) {
-                        whole(Check.TASHAHHUD_2)?.let { Line(it) }
+                        whole(Check.TASHAHHUD_2)?.let { Line(it, lips(rakaa.restSpokeMs).takeUnless { _ -> it.fault }) }
                         whole(Check.SALAM)?.let { Line(it) }
                     }
                 }
@@ -262,7 +264,7 @@ private fun Check.sign(): Sign? = when (this) {
  * Something to note has its pictogram on an amber plate and its finding set heavier.
  */
 @Composable
-private fun Line(note: Note) {
+private fun Line(note: Note, more: String? = null) {
     val context = LocalContext.current
     val tones = LocalTones.current
     val ink = MaterialTheme.colorScheme.onBackground
@@ -288,6 +290,7 @@ private fun Line(note: Note) {
                 fontWeight = if (note.fault) FontWeight.SemiBold else FontWeight.Normal,
                 color = ink,
             )
+            if (more != null) Text(more, style = MaterialTheme.typography.bodyMedium, color = quiet)
         }
         Spacer(Modifier.width(12.dp))
         Box(Modifier.padding(top = 2.dp)) { RankTag(note.check.rank) }

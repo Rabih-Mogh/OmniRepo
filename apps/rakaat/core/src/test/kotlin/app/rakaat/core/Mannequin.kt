@@ -327,10 +327,13 @@ class Film(
         return Stance.of(pose.body()!!, pose.spread() ?: 0f, pose.toward(), pose.level, pose.focal ?: (Session.LENS * Mannequin.HEIGHT))!!
     }
 
-    /** Shows the film to a tracker that began from the mannequin standing, with the positions as [taught] when they were. */
-    fun play(finish: Boolean = true, taught: Taught? = null, careful: Boolean = false): Tracker {
+    /**
+     * Shows the film to a tracker that began from the mannequin standing, with the positions
+     * as [taught] when they were, and with what else each picture showed, by its time, as [sight].
+     */
+    fun play(finish: Boolean = true, taught: Taught? = null, careful: Boolean = false, sight: (Long) -> Sight = { Sight.NONE }): Tracker {
         val tracker = Tracker(stance().copy(taught = taught), careful = careful)
-        frames.forEach { (at, pose) -> tracker.feed(at, pose?.upright()?.body()) }
+        frames.forEach { (at, pose) -> tracker.feed(at, pose?.upright()?.body(), sight(at)) }
         if (finish) tracker.finish()
         return tracker
     }

@@ -89,6 +89,8 @@ object Codec {
         .putOpt("roseMs", rakaa.roseMs)
         .putOpt("satMs", rakaa.satMs)
         .putOpt("rest", rakaa.restMs)
+        .putOpt("spoke", rakaa.spokeMs)
+        .putOpt("restSpoke", rakaa.restSpokeMs)
         .apply {
             rakaa.ruku?.let { ruku ->
                 put(
@@ -132,6 +134,8 @@ object Codec {
             roseMs = time("roseMs"),
             satMs = time("satMs"),
             restMs = time("rest"),
+            spokeMs = time("spoke"),
+            restSpokeMs = time("restSpoke"),
         )
     }
 }

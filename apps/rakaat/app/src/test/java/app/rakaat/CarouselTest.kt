@@ -101,6 +101,22 @@ class CarouselTest {
     }
 
     @Test
+    fun `the number is the rakaa the body is in, from 1`() {
+        // Before anything of the first rakaa has been seen, and all through it.
+        assertEquals(1, turn(view(0, Posture.STANDING)).rakaa)
+        assertEquals(1, turn(view(0, Posture.STANDING, Steps(stood = true))).rakaa)
+        assertEquals(1, turn(view(0, Posture.PROSTRATING, Steps(ruku = true, sujud = 1, stood = true, rose = true))).rakaa)
+        // Its second sujud and the sitting after it are still the first; the standing that follows is the second.
+        assertEquals(1, turn(view(1, Posture.PROSTRATING, whole)).rakaa)
+        assertEquals(1, turn(view(1, Posture.SITTING, finished = whole)).rakaa)
+        assertEquals(2, turn(view(1, Posture.STANDING, Steps(stood = true), finished = whole)).rakaa)
+        // The tashahhud and the salam belong to the rakaa they end.
+        assertEquals(2, turn(view(2, Posture.SITTING, finished = whole, tashahhud = true)).rakaa)
+        assertEquals(4, turn(view(4, Posture.SITTING, finished = whole, tashahhud = true, salam = true)).rakaa)
+        assertEquals(3, turn(view(2, Posture.STANDING, Steps(stood = true), finished = whole, tashahhud = true)).rakaa)
+    }
+
+    @Test
     fun `a standing that follows another rakaa is parted from it, and the first one from nothing`() {
         fun opens(view: Live.View) = turn(view).let { listOf(it.before?.opens, it.now.opens, it.after?.opens) }
         // After the takbir: nothing to part.

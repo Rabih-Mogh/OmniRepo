@@ -122,6 +122,9 @@
     <string name="seen">Seen</string>
     <string name="stood_for">Stood for %1$s</string>
     <string name="sat_for">Sat for %1$s</string>
+    <string name="lips_moved_for">Lips seen moving for %1$s</string>
+    <string name="lips_moving">Lips moving</string>
+    <string name="mat_drawing">The prayer mat as it was made out</string>
 
     <string name="check_ruku">Ruku</string>
     <string name="check_back">Back</string>
@@ -168,6 +171,10 @@
     <string name="careful_body">Reads each picture with a larger model and waits longer before it believes a change. Slower, and surer.</string>
     <string name="careful_fetching">Fetching the larger model, 9 MB: %1$s%%</string>
     <string name="careful_failed">The larger model couldn\'t be fetched. Until it is, pictures are read with the usual one.</string>
+    <string name="lips_title">Watch the lips</string>
+    <string name="lips_body">Reads the camera\'s pictures finer, to tell when your lips move in the standing and the tashahhud. From the front only, and a little slower.</string>
+    <string name="mat_title">Use the prayer mat</string>
+    <string name="mat_body">Looks for the mat you stand on, and takes its head end being covered as a sujud when your body can\'t be read. Not with the phone behind you.</string>
     <string name="teach_title">Teach it this spot</string>
     <string name="teach_body">Stand, bow, prostrate and sit once, so it knows how each looks from where the phone is. Kept until the phone is moved or the app is closed.</string>
     <string name="teach_start">Start</string>

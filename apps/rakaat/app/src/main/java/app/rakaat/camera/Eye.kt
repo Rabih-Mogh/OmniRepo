@@ -31,7 +31,9 @@ import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import app.rakaat.core.Grey
 import app.rakaat.core.Joint
+import app.rakaat.core.Lips
 import app.rakaat.core.Point
 import app.rakaat.core.Pose
 import app.rakaat.data.Store
@@ -51,11 +53,12 @@ import kotlin.math.sqrt
  * them have to be on the phone already (see Model); without them nobody is ever found.
  *
  * @param front the front camera; the back one if not, or if the phone hasn't the one asked for
- * @param onPose called off the main thread with the time of each picture and the body in it,
- *   or null where none was found
+ * @param onPose called off the main thread with the time of each picture, the body in it,
+ *   or null where none was found, and the picture itself to take more out of, which is
+ *   only good until the call returns
  */
 @Composable
-fun Eye(front: Boolean, modifier: Modifier = Modifier, onPose: (at: Long, pose: Pose?) -> Unit) {
+fun Eye(front: Boolean, modifier: Modifier = Modifier, onPose: (at: Long, pose: Pose?, scene: Scene?) -> Unit) {
     val context = LocalContext.current
     val owner = LocalLifecycleOwner.current
     val report by rememberUpdatedState(onPose)
@@ -70,8 +73,10 @@ fun Eye(front: Boolean, modifier: Modifier = Modifier, onPose: (at: Long, pose: 
     val careful by Store.careful.collectAsStateWithLifecycle()
     val full by Model.careful.collectAsStateWithLifecycle()
     val larger = careful && full == Model.State.Ready
+    // The lips are a few pixels of the picture, so reading them asks for a finer one.
+    val fine by Store.lips.collectAsStateWithLifecycle()
 
-    DisposableEffect(front, owner, larger) {
+    DisposableEffect(front, owner, larger, fine) {
         val worker = Executors.newSingleThreadExecutor()
         // How the phone is leant and how wide its camera sees, which is what lets a bow
         // toward the camera be measured from wherever the phone stands.
@@ -89,7 +94,9 @@ fun Eye(front: Boolean, modifier: Modifier = Modifier, onPose: (at: Long, pose: 
         // drawn over the view lands where the body is.
         val shape = ResolutionSelector.Builder()
             .setAspectRatioStrategy(AspectRatioStrategy.RATIO_4_3_FALLBACK_AUTO_STRATEGY)
-            .setResolutionStrategy(ResolutionStrategy(Size(640, 480), ResolutionStrategy.FALLBACK_RULE_CLOSEST_HIGHER_THEN_LOWER))
+            .setResolutionStrategy(
+                ResolutionStrategy(if (fine) Size(1280, 960) else Size(640, 480), ResolutionStrategy.FALLBACK_RULE_CLOSEST_HIGHER_THEN_LOWER),
+            )
             .build()
         val analysis = ImageAnalysis.Builder()
             .setResolutionSelector(shape)
@@ -100,6 +107,7 @@ fun Eye(front: Boolean, modifier: Modifier = Modifier, onPose: (at: Long, pose: 
             // Follows the phone being turned, which doesn't start the screen again.
             view.display?.rotation?.let { if (analysis.targetRotation != it) analysis.targetRotation = it }
             val at = SystemClock.elapsedRealtime()
+            var scene: Scene? = null
             val found = try {
                 val turn = picture.imageInfo.rotationDegrees
                 val plane = picture.planes[0]
@@ -130,16 +138,27 @@ fun Eye(front: Boolean, modifier: Modifier = Modifier, onPose: (at: Long, pose: 
                 // The screen's side looks up as far as the phone leans back; the other side looks down by as much.
                 val lift = lean.degrees?.let { if (facesUser) it else -it }
                 val focal = lens?.focal(upright.width.toFloat(), upright.height.toFloat())
-                reader?.read(upright, at)?.pose(upright.width.toFloat(), upright.height.toFloat(), lift, focal)
+                val joints = reader?.read(upright, at)
+                scene = object : Scene {
+                    override fun face(): FloatArray? = joints?.face(upright)
+                    override fun grey(wide: Int): Grey {
+                        val tall = (wide * upright.height / upright.width).coerceAtLeast(1)
+                        return Grey(wide, tall, upright.small(wide, tall))
+                    }
+                }
+                joints?.pose(upright.width.toFloat(), upright.height.toFloat(), lift, focal)
             } catch (e: Exception) {
                 // A picture that can't be read is a picture with nobody in it. Said in the
                 // phone's log the first time and now and then after, so it can be found out.
                 if (failures++ % 200 == 0) Log.w("Rakaat", "A picture couldn't be read", e)
                 null
+            }
+            // The picture is still in hand while what was made of it is taken in.
+            try {
+                report(at, found, scene)
             } finally {
                 picture.close()
             }
-            report(at, found)
         }
 
         val cameras = ProcessCameraProvider.getInstance(context)
@@ -249,6 +268,37 @@ private class Lens(private val length: Float, private val long: Float, private v
             null
         }
     }
+}
+
+/** What can still be taken out of the picture a body was read from, while that picture is in hand. */
+interface Scene {
+    /** The face as [Lips] reads it, or null where it can't be made out well enough for that. */
+    fun face(): FloatArray?
+
+    /** The whole picture made small and grey, [wide] across. */
+    fun grey(wide: Int): Grey
+}
+
+/**
+ * The face cut out of [picture] for the lips to be read from: both eyes and both corners
+ * of the mouth have to be read, the face upright in the picture and turned no further
+ * than half way to the side, and large enough for a mouth to be more than a pixel or two.
+ */
+private fun List<Landmark>.face(picture: Picture): FloatArray? {
+    val leftEye = this[2]
+    val rightEye = this[5]
+    val leftMouth = this[9]
+    val rightMouth = this[10]
+    if (listOf(leftEye, rightEye, leftMouth, rightMouth).any { it.presence < 0.5f || it.visibility < 0.5f }) return null
+    val eyeX = (leftEye.x + rightEye.x) / 2
+    val eyeY = (leftEye.y + rightEye.y) / 2
+    val mouthX = (leftMouth.x + rightMouth.x) / 2
+    val mouthY = (leftMouth.y + rightMouth.y) / 2
+    val length = sqrt((eyeX - mouthX) * (eyeX - mouthX) + (eyeY - mouthY) * (eyeY - mouthY))
+    if (length < 8f || (mouthY - eyeY) / length < 0.7f) return null
+    val apart = sqrt((leftEye.x - rightEye.x) * (leftEye.x - rightEye.x) + (leftEye.y - rightEye.y) * (leftEye.y - rightEye.y))
+    if (apart / length !in 0.5f..1.8f) return null
+    return picture.face(eyeX, eyeY, mouthX, mouthY, Lips.WIDE, Lips.TALL, Lips.ACROSS, Lips.ABOVE, Lips.DOWN)
 }
 
 /**

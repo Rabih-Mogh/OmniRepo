@@ -64,6 +64,8 @@ internal fun ReadingScreen(onBack: () -> Unit, onTeach: () -> Unit) {
     val context = LocalContext.current
     val careful by Store.careful.collectAsStateWithLifecycle()
     val record by Store.record.collectAsStateWithLifecycle()
+    val lips by Store.lips.collectAsStateWithLifecycle()
+    val mat by Store.mat.collectAsStateWithLifecycle()
     val larger by Model.careful.collectAsStateWithLifecycle()
     // Read once as the page opens: none is made while it is.
     val last = remember { Trace.recordings(context).firstOrNull() }
@@ -79,6 +81,10 @@ internal fun ReadingScreen(onBack: () -> Unit, onTeach: () -> Unit) {
         },
         onTeach = onTeach,
         onRecord = { Store.recordNext(context, it) },
+        lips = lips,
+        mat = mat,
+        onLips = { Store.watchLips(context, it) },
+        onMat = { Store.useMat(context, it) },
         onShare = { last?.let { share(context, it.file) } },
         onBack = onBack,
     )
@@ -102,6 +108,7 @@ private fun share(context: Context, file: File) {
  * @param larger where the larger model is: on the phone, on its way, or not fetched
  * @param taught whether the positions have been shown and are in use
  * @param last the last recording kept: when it began, in words, and how long it ran where that is known
+ * @param lips whether the lips are watched, and [mat] whether the prayer mat is looked for
  */
 @Composable
 internal fun ReadingContent(
@@ -115,6 +122,10 @@ internal fun ReadingContent(
     onRecord: (Boolean) -> Unit,
     onShare: () -> Unit,
     onBack: () -> Unit,
+    lips: Boolean = true,
+    mat: Boolean = true,
+    onLips: (Boolean) -> Unit = {},
+    onMat: (Boolean) -> Unit = {},
 ) {
     val context = LocalContext.current
     val tones = LocalTones.current
@@ -151,6 +162,12 @@ internal fun ReadingContent(
                         else -> null
                     },
                 ) { Toggle(careful, onCareful, carefulTitle) }
+
+                val lipsTitle = stringResource(R.string.lips_title)
+                Setting(title = lipsTitle, body = stringResource(R.string.lips_body)) { Toggle(lips, onLips, lipsTitle) }
+
+                val matTitle = stringResource(R.string.mat_title)
+                Setting(title = matTitle, body = stringResource(R.string.mat_body)) { Toggle(mat, onMat, matTitle) }
 
                 Setting(
                     title = stringResource(R.string.teach_title),

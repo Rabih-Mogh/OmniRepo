@@ -8,6 +8,7 @@ import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import app.rakaat.camera.Trace
@@ -48,6 +49,8 @@ class ReadingTest {
 
     private var careful: Boolean? = null
     private var record: Boolean? = null
+    private var lips: Boolean? = null
+    private var mat: Boolean? = null
     private var taught = 0
     private var shared = 0
     private var back = 0
@@ -67,6 +70,8 @@ class ReadingTest {
         taught: Boolean = false,
         record: Boolean = false,
         last: Pair<String, Long?>? = null,
+        lips: Boolean = true,
+        mat: Boolean = true,
     ) {
         compose.setContent {
             RakaatTheme {
@@ -77,6 +82,10 @@ class ReadingTest {
                     onRecord = { this.record = it },
                     onShare = { shared++ },
                     onBack = { back++ },
+                    lips = lips,
+                    mat = mat,
+                    onLips = { this.lips = it },
+                    onMat = { this.mat = it },
                 )
             }
         }
@@ -91,15 +100,22 @@ class ReadingTest {
         compose.onNodeWithText("Reading").assertIsDisplayed()
         compose.onNodeWithText("Reads each picture with a larger model and waits longer before it believes a change. Slower, and surer.").assertIsDisplayed()
         compose.onNodeWithText("Keeps where your joints were read, as numbers, so the reading can be put right. No picture is kept.").assertIsDisplayed()
-        compose.onNodeWithText("None yet.").assertIsDisplayed()
+        compose.onNodeWithText("None yet.").performScrollTo().assertIsDisplayed()
         // With no recording there is nothing to share.
         compose.onAllNodesWithText("Share").assertCountEquals(0)
 
-        compose.onNodeWithContentDescription("Careful reading").performClick()
+        compose.onNodeWithContentDescription("Careful reading").performScrollTo().performClick()
         assertEquals(true, careful)
-        compose.onNodeWithContentDescription("Record the next prayer").performClick()
+        // The lips and the mat are watched unless that is switched off.
+        compose.onNodeWithText("Reads the camera's pictures finer, to tell when your lips move in the standing and the tashahhud. From the front only, and a little slower.").assertIsDisplayed()
+        compose.onNodeWithText("Looks for the mat you stand on, and takes its head end being covered as a sujud when your body can't be read. Not with the phone behind you.").assertIsDisplayed()
+        compose.onNodeWithContentDescription("Watch the lips").performClick()
+        assertEquals(false, lips)
+        compose.onNodeWithContentDescription("Use the prayer mat").performClick()
+        assertEquals(false, mat)
+        compose.onNodeWithContentDescription("Record the next prayer").performScrollTo().performClick()
         assertEquals(true, record)
-        compose.onNodeWithText("Start").performClick()
+        compose.onNodeWithText("Start").performScrollTo().performClick()
         assertEquals(1, taught)
         compose.onNodeWithContentDescription("Back").performClick()
         assertEquals(1, back)
@@ -111,16 +127,20 @@ class ReadingTest {
         show(
             "en-reading-set",
             careful = true, larger = Model.State.Downloading(0.42f), taught = true, record = true,
-            last = "Today, 6:11 PM" to 380_000L,
+            last = "Today, 6:11 PM" to 380_000L, lips = false, mat = false,
         )
         compose.onNodeWithText("Fetching the larger model, 9 MB: 42%").assertIsDisplayed()
         compose.onNodeWithText("Shown. In use until the phone is moved.").assertIsDisplayed()
         compose.onNodeWithText("Again").assertIsDisplayed()
-        compose.onNodeWithText("Today, 6:11 PM, 6 min 20 s").assertIsDisplayed()
-        compose.onNodeWithText("Share").performClick()
+        compose.onNodeWithText("Today, 6:11 PM, 6 min 20 s").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("Share").performScrollTo().performClick()
         assertEquals(1, shared)
-        compose.onNodeWithContentDescription("Careful reading").performClick()
+        compose.onNodeWithContentDescription("Careful reading").performScrollTo().performClick()
         assertEquals(false, careful)
+        compose.onNodeWithContentDescription("Watch the lips").performClick()
+        assertEquals(true, lips)
+        compose.onNodeWithContentDescription("Use the prayer mat").performClick()
+        assertEquals(true, mat)
     }
 
     @Test
@@ -136,7 +156,9 @@ class ReadingTest {
         show("ar-reading", careful = true, larger = Model.State.Ready, last = "اليوم، 6:11 م" to null)
         compose.onNodeWithText("القراءة").assertIsDisplayed()
         compose.onNodeWithText("علِّمه هذا الموضع").assertIsDisplayed()
-        compose.onNodeWithText("مشاركة").assertIsDisplayed()
+        compose.onNodeWithText("راقِب الشفتين").assertIsDisplayed()
+        compose.onNodeWithText("استعِن بسجادة الصلاة").assertIsDisplayed()
+        compose.onNodeWithText("مشاركة").performScrollTo().assertIsDisplayed()
     }
 
     /** A body standing, as the camera would give it. */

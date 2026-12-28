@@ -74,8 +74,11 @@ class Session(private val careful: Boolean = false, taught: Taught? = null) {
     private var now = 0L
     private var seenAt = 0L
 
-    /** The next picture: when it was taken, in milliseconds, and what was made of it. */
-    fun see(at: Long, pose: Pose?) {
+    /** Whether the lips are seen moving in the prayer being made. */
+    val speaking: Boolean get() = tracker?.takeIf { it.active }?.speaking == true
+
+    /** The next picture: when it was taken, in milliseconds, what was made of it, and what else it showed. */
+    fun see(at: Long, pose: Pose?, sight: Sight = Sight.NONE) {
         // Everything is read from the picture as a level camera would have taken it.
         val seen = pose?.upright()
         val body = seen?.body()
@@ -87,7 +90,7 @@ class Session(private val careful: Boolean = false, taught: Taught? = null) {
             return
         }
         tracker?.let {
-            it.feed(at, body)
+            it.feed(at, body, sight)
             if (it.salamAt != null) {
                 close(it)
                 // The next prayer is waited for from where this one ended, sitting.

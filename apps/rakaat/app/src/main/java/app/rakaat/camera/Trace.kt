@@ -1,7 +1,9 @@
 package app.rakaat.camera
 
 import android.content.Context
+import app.rakaat.core.Point
 import app.rakaat.core.Pose
+import app.rakaat.core.Sight
 import app.rakaat.core.Tape
 import app.rakaat.core.Taught
 import app.rakaat.data.Store
@@ -61,12 +63,15 @@ object Trace {
         }
     }
 
-    /** The next picture: when it was taken and what was made of it, or null when nobody was found. */
+    /**
+     * The next picture: when it was taken, what was made of it, or null when nobody was
+     * found, and what else was seen in it: the lips and the mat, as a number each.
+     */
     @Synchronized
-    fun write(at: Long, pose: Pose?) {
+    fun write(at: Long, pose: Pose?, sight: Sight = Sight.NONE) {
         val out = out ?: return
         try {
-            Tape.write(out, at, pose)
+            Tape.write(out, at, pose, sight)
             if (firstAt < 0) firstAt = at
             lastAt = at
         } catch (_: Exception) {
@@ -76,10 +81,10 @@ object Trace {
 
     /** Something asked of the count, so that it is asked again when the recording is played back. */
     @Synchronized
-    fun mark(mark: Tape.Mark) {
+    fun mark(mark: Tape.Mark, mat: List<Point>? = null) {
         val out = out ?: return
         try {
-            Tape.mark(out, if (firstAt < 0) 0 else lastAt, mark)
+            Tape.mark(out, if (firstAt < 0) 0 else lastAt, mark, mat = mat)
         } catch (_: Exception) {
             drop()
         }

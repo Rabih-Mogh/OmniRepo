@@ -53,7 +53,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
@@ -63,6 +65,7 @@ import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -251,6 +254,7 @@ internal fun SessionContent(
             },
         ) {
             camera()
+            MatOverlay(view, mirrored, tones.onField)
             BodyOverlay(view.pose, mirrored, tones.onField)
             // What the pictures are showing that isn't believed yet, as a question, with
             // the line over it running out as it is: a position is checked before the
@@ -402,41 +406,18 @@ private fun Showing(step: Lesson.Step, held: Float, stuck: Boolean, modifier: Mo
 
 /**
  * The count, made to be read from where the prayer is, two or three steps away. The
- * number is as large as the screen allows. Under it the prayer is its parts as
- * pictograms on a floor. Whatever has to be said is a panel across the top in large
- * type: amber for what needs looking at, white when the prayer has ended.
+ * prayer is its parts as pictograms on a floor, and over them the number of the rakaa
+ * they belong to, from 1, as large as the screen allows. Whatever has to be said is a
+ * panel across the top in large type: amber for what needs looking at, white when the
+ * prayer has ended.
  */
 @Composable
 private fun Counting(view: Live.View, onFinish: () -> Unit) {
     val tones = LocalTones.current
     val context = LocalContext.current
 
-    // The number swells for a moment as it goes up.
-    val swell = remember { Animatable(1f) }
-    LaunchedEffect(view.count) {
-        if (view.count > 0) {
-            swell.snapTo(1.12f)
-            swell.animateTo(1f, spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessLow))
-        }
-    }
-
     val ended = view.endedMs
     val unseen = !view.seeing && ended == null
-    val spoken = pluralStringResource(R.plurals.rakaat, view.count, view.count)
-    val shown = Words.number(context, view.count)
-    val number: @Composable (Modifier) -> Unit = { modifier ->
-        BigNumber(
-            shown,
-            // Faint while the camera has lost the body, so that shows from afar too.
-            if (unseen) lerp(tones.field, tones.onField, 0.26f) else tones.onField,
-            modifier
-                .graphicsLayer {
-                    scaleX = swell.value
-                    scaleY = swell.value
-                }
-                .clearAndSetSemantics { contentDescription = spoken },
-        )
-    }
     // One thing said at most: the prayer just ended, the body out of sight, or what the last rakaa was short of.
     val said: Said? = when {
         ended != null -> Said(stringResource(R.string.ended_title), Words.length(context, ended), tones.onField, tones.field)
@@ -490,19 +471,17 @@ private fun Counting(view: Live.View, onFinish: () -> Unit) {
         Modifier.fillMaxSize().background(tones.field).windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal)),
     ) {
         if (maxWidth > maxHeight) {
-            // On its side: the number takes the height, everything else stands beside it.
+            // On its side: the row and its numbers take the height, everything else stands beside them.
             Row(Modifier.fillMaxSize()) {
-                number(Modifier.weight(1f).fillMaxHeight().statusBarsPadding().navigationBarsPadding().padding(20.dp))
+                Steps(view, unseen, Modifier.weight(1f).fillMaxHeight().statusBarsPadding().navigationBarsPadding().padding(horizontal = 16.dp, vertical = 12.dp))
                 Column(Modifier.weight(0.85f).fillMaxHeight()) {
                     band(Modifier.statusBarsPadding())
-                    Steps(view, Modifier.fillMaxWidth().weight(1f).navigationBarsPadding().padding(horizontal = 16.dp).padding(top = 4.dp, bottom = 12.dp))
                 }
             }
         } else {
             Column(Modifier.fillMaxSize()) {
                 band(Modifier.statusBarsPadding())
-                number(Modifier.weight(1f).fillMaxWidth().padding(horizontal = 24.dp, vertical = 14.dp))
-                Steps(view, Modifier.fillMaxWidth().height(232.dp).padding(horizontal = 16.dp))
+                Steps(view, unseen, Modifier.fillMaxWidth().weight(1f).padding(horizontal = 16.dp).padding(top = 6.dp))
                 Spacer(Modifier.navigationBarsPadding().height(20.dp))
             }
         }
@@ -526,9 +505,10 @@ internal data class Stage(val sign: Sign, @StringRes val name: Int, val mark: Ma
 
 /**
  * Where the prayer is: the part the body is in, the one before it and the one that comes
- * next, where that is known. [key] is different for every part of every rakaa.
+ * next, where that is known. [key] is different for every part of every rakaa, and
+ * [rakaa] is the number of the rakaa the part the body is in belongs to, from 1.
  */
-internal data class Turn(val before: Stage?, val now: Stage, val after: Stage?, val key: Any)
+internal data class Turn(val before: Stage?, val now: Stage, val after: Stage?, val key: Any, val rakaa: Int = 1)
 
 /**
  * Where the prayer is, from what has been seen of it.
@@ -598,27 +578,75 @@ internal fun turn(view: Live.View): Turn {
         steps.ruku -> Triple(ruku, itidal, first)
         else -> Triple(tail(), qiyam.copy(opens = last != null), ruku)
     }
-    return Turn(before, now, after, key = Triple(rakaa, now.name, view.salam))
+    // Counted from 1: before anything of the first rakaa has been seen it is still the first.
+    return Turn(before, now, after, key = Triple(rakaa, now.name, view.salam), rakaa = rakaa.coerceAtLeast(1))
 }
 
 /**
  * Where the prayer is, as a row of three pictograms that moves along as the body does,
- * with the name of the part it is in under the middle one.
+ * with the name of the part it is in under the middle one and, over the row, the number
+ * of the rakaa each part belongs to.
+ *
+ * @param unseen whether the camera has lost the body: the numbers go faint, so that shows from afar too
  */
 @Composable
-private fun Steps(view: Live.View, modifier: Modifier = Modifier) {
+private fun Steps(view: Live.View, unseen: Boolean, modifier: Modifier = Modifier) {
     val tones = LocalTones.current
+    val context = LocalContext.current
     val turn = turn(view)
-    Column(modifier, horizontalAlignment = Alignment.CenterHorizontally) {
-        Carousel(
-            before = turn.before?.let { Slide(it.sign, it.mark, it.opens) },
-            now = Slide(turn.now.sign, turn.now.mark, turn.now.opens),
-            after = turn.after?.let { Slide(it.sign, it.mark, it.opens) },
-            turn = turn.key,
-            modifier = Modifier.fillMaxWidth().weight(1f).clearAndSetSemantics { },
-        )
-        Spacer(Modifier.height(8.dp))
-        Text(stringResource(turn.now.name), style = MaterialTheme.typography.titleLarge, color = tones.onField, maxLines = 1)
+    val spoken = stringResource(R.string.rakaa_number, turn.rakaa)
+    BoxWithConstraints(modifier) {
+        // The figures keep the height they had under the number; on a low screen they share it.
+        val figures = if (maxHeight * 0.5f < 196.dp) maxHeight * 0.5f else 196.dp
+        Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally) {
+            Carousel(
+                before = turn.before?.let { Slide(it.sign, it.mark, it.opens) },
+                now = Slide(turn.now.sign, turn.now.mark, turn.now.opens),
+                after = turn.after?.let { Slide(it.sign, it.mark, it.opens) },
+                turn = turn.key,
+                modifier = Modifier.fillMaxWidth().weight(1f).clearAndSetSemantics { contentDescription = spoken },
+                rakaa = turn.rakaa,
+                label = { Words.number(context, it) },
+                figures = figures,
+                dim = unseen,
+            )
+            Spacer(Modifier.height(8.dp))
+            Text(stringResource(turn.now.name), style = MaterialTheme.typography.titleLarge, color = tones.onField, maxLines = 1)
+            // Under it, while the lips are seen moving in a part where something is recited.
+            // The line keeps its place when it has nothing to say, so the row over it doesn't move.
+            Text(
+                if (view.speaking && view.endedMs == null) stringResource(R.string.lips_moving) else "",
+                style = MaterialTheme.typography.bodyLarge,
+                color = tones.onFieldQuiet,
+                maxLines = 1,
+            )
+        }
+    }
+}
+
+/**
+ * The prayer mat as it was made out, drawn over the camera's view where it lies: its
+ * outline, and filled in while its head end being covered is what says the body is down.
+ */
+@Composable
+private fun MatOverlay(view: Live.View, mirrored: Boolean, color: Color) {
+    val corners = view.mat ?: return
+    if (corners.size != 4 || view.matWide <= 0f || view.matTall <= 0f) return
+    val spoken = stringResource(R.string.mat_drawing)
+    Canvas(Modifier.fillMaxSize().semantics { contentDescription = spoken }) {
+        val scale = max(size.width / view.matWide, size.height / view.matTall)
+        val left = (size.width - view.matWide * scale) / 2
+        val top = (size.height - view.matTall * scale) / 2
+        val outline = Path().apply {
+            corners.forEachIndexed { index, point ->
+                val x = left + point.x * scale
+                val at = Offset(if (mirrored) size.width - x else x, top + point.y * scale)
+                if (index == 0) moveTo(at.x, at.y) else lineTo(at.x, at.y)
+            }
+            close()
+        }
+        if (view.byMat) drawPath(outline, color.copy(alpha = 0.35f))
+        drawPath(outline, color.copy(alpha = 0.8f), style = Stroke(max(size.minDimension / 110f, 1.5.dp.toPx()), join = StrokeJoin.Round))
     }
 }
 

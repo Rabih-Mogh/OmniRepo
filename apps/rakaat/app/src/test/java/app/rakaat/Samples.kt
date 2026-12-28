@@ -90,14 +90,15 @@ object Samples {
      * Three rakaat seen from the front, where the back is an estimate and nothing else of
      * the ruku is read: the first bowed short of level, the second with no ruku and no
      * sitting after it for the first tashahhud, the third with one sujud. Finish was
-     * tapped before the salam.
+     * tapped before the salam. The lips were read in the first and the third, and seen
+     * moving in the first standing and the last sitting.
      */
     fun fromTheFront(startedAt: Long): Prayer {
         fun seen(tilt: Float) = Ruku(tilt = tilt, knee = null, head = null, reach = null, holdMs = 2100, figure = null, about = true)
         val rakaat = listOf(
-            Rakaa(seen(38f), rose = true, sujud = listOf(2400, 2100), sat = true, ms = 62_000, stoodMs = 27_000, roseMs = 1400, satMs = 1000, restMs = 0),
+            Rakaa(seen(38f), rose = true, sujud = listOf(2400, 2100), sat = true, ms = 62_000, stoodMs = 27_000, roseMs = 1400, satMs = 1000, restMs = 0, spokeMs = 21_000, restSpokeMs = 0),
             Rakaa(null, rose = false, sujud = listOf(2000, 1900), sat = true, ms = 41_000, stoodMs = 25_000, satMs = 1200, restMs = 800),
-            Rakaa(seen(6f), rose = true, sujud = listOf(2200), sat = false, ms = 48_000, stoodMs = 26_000, roseMs = 300, restMs = 24_000),
+            Rakaa(seen(6f), rose = true, sujud = listOf(2200), sat = false, ms = 48_000, stoodMs = 26_000, roseMs = 300, restMs = 24_000, spokeMs = 400, restSpokeMs = 18_000),
         )
         return Prayer(startedAt, 4 * 60_000L + 5_000, rakaat, takbir = true, salam = false, course = course(rakaat, sits = 75))
     }

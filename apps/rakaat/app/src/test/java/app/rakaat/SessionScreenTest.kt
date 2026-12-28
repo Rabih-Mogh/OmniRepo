@@ -16,6 +16,11 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import app.rakaat.camera.Live
+import app.rakaat.camera.Scene
+import app.rakaat.camera.Trace
+import app.rakaat.core.Tape
+import app.rakaat.core.Grey
+import app.rakaat.data.Store
 import app.rakaat.core.Joint
 import app.rakaat.core.Lesson
 import app.rakaat.core.Pose
@@ -30,6 +35,9 @@ import app.rakaat.ui.RakaatTheme
 import app.rakaat.ui.SessionContent
 import com.github.takahirom.roborazzi.captureScreenRoboImage
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -242,6 +250,17 @@ class SessionScreenTest {
     }
 
     @Test
+    @Config(qualifiers = "ar-w411dp-h891dp-420dpi")
+    fun theNumbersStandOverTheirOwnRakaaInArabicToo() {
+        val whole = Steps(ruku = true, sujud = 2, sat = true, stood = true, rose = true)
+        show(
+            Live.View(counting = true, count = 1, posture = Posture.STANDING, seeing = true, takbir = true, steps = Steps(stood = true), finished = whole, elapsedMs = 64_000),
+            "ar-counting-parted",
+        )
+        compose.onNodeWithContentDescription("الركعة ٢").assertIsDisplayed()
+    }
+
+    @Test
     @Config(qualifiers = "en-rUS-w411dp-h891dp-420dpi")
     fun aRakaaIsPartedFromTheOneBeforeIt() {
         val whole = Steps(ruku = true, sujud = 2, sat = true, stood = true, rose = true)
@@ -286,7 +305,7 @@ class SessionScreenTest {
             ),
             "en-counting",
         )
-        compose.onNodeWithContentDescription("2 rakaat").assertIsDisplayed()
+        compose.onNodeWithContentDescription("Rakaa 3").assertIsDisplayed()
         // How long the prayer has taken so far, as a clock counts it.
         compose.onNodeWithText("4:07").assertIsDisplayed()
         compose.onNodeWithText("Ruku").assertIsDisplayed()
@@ -356,7 +375,7 @@ class SessionScreenTest {
             Live.View(counting = true, count = 0, posture = Posture.STANDING, seeing = true, takbir = true, steps = Steps(stood = true), elapsedMs = 12_000),
             "en-counting-takbir",
         )
-        compose.onNodeWithContentDescription("0 rakaat").assertIsDisplayed()
+        compose.onNodeWithContentDescription("Rakaa 1").assertIsDisplayed()
         compose.onNodeWithText("Standing").assertIsDisplayed()
     }
 
@@ -397,7 +416,7 @@ class SessionScreenTest {
             ),
             "en-counting-ended",
         )
-        compose.onNodeWithContentDescription("4 rakaat").assertIsDisplayed()
+        compose.onNodeWithContentDescription("Rakaa 4").assertIsDisplayed()
         compose.onNodeWithText("Prayer ended").assertIsDisplayed()
         compose.onNodeWithText("6 min 20 s").assertIsDisplayed()
         compose.onNodeWithText("Salam").assertIsDisplayed()
@@ -423,7 +442,7 @@ class SessionScreenTest {
     @Config(qualifiers = "en-rUS-w411dp-h891dp-420dpi")
     fun beforeTheFirstRakaaAndWithTheBodyOutOfSight() {
         show(Live.View(counting = true, count = 0, posture = Posture.STANDING, seeing = false), "en-counting-unseen")
-        compose.onNodeWithContentDescription("0 rakaat").assertIsDisplayed()
+        compose.onNodeWithContentDescription("Rakaa 1").assertIsDisplayed()
         compose.onNodeWithText("Can't see you").assertIsDisplayed()
     }
 
@@ -431,14 +450,14 @@ class SessionScreenTest {
     @Config(qualifiers = "en-rUS-w411dp-h891dp-420dpi")
     fun twoFiguresStillFit() {
         show(Live.View(counting = true, count = 11, posture = Posture.SITTING, seeing = true), "en-counting-eleven")
-        compose.onNodeWithContentDescription("11 rakaat").assertIsDisplayed()
+        compose.onNodeWithContentDescription("Rakaa 11").assertIsDisplayed()
     }
 
     @Test
     @Config(qualifiers = "en-rUS-w891dp-h411dp-land-420dpi")
     fun theCountWithThePhoneOnItsSide() {
         show(Live.View(counting = true, count = 3, posture = Posture.PROSTRATING, seeing = true), "en-counting-land")
-        compose.onNodeWithContentDescription("3 rakaat").assertIsDisplayed()
+        compose.onNodeWithContentDescription("Rakaa 3").assertIsDisplayed()
         compose.onNodeWithText("Finish").assertIsDisplayed()
     }
 
@@ -452,7 +471,7 @@ class SessionScreenTest {
             ),
             "ar-counting",
         )
-        compose.onNodeWithContentDescription("ركعة واحدة").assertIsDisplayed()
+        compose.onNodeWithContentDescription("الركعة ٢").assertIsDisplayed()
         compose.onNodeWithText("إنهاء").assertIsDisplayed()
     }
 
@@ -531,6 +550,190 @@ class SessionScreenTest {
     fun theDownloadWithThePhoneOnItsSide() {
         download(Model.State.Downloading(0.8f), "en-model-land")
         compose.onNodeWithText("80%").assertIsDisplayed()
+    }
+
+    @Test
+    @Config(qualifiers = "en-rUS-w411dp-h891dp-420dpi")
+    fun lipsSeenMovingAreSaidUnderThePartsName() {
+        show(
+            Live.View(counting = true, takbir = true, seeing = true, steps = Steps(stood = true), elapsedMs = 9_000, speaking = true),
+            "en-count-lips",
+        )
+        compose.onNodeWithText("Standing").assertIsDisplayed()
+        compose.onNodeWithText("Lips moving").assertIsDisplayed()
+    }
+
+    @Test
+    @Config(qualifiers = "en-rUS-w411dp-h891dp-420dpi")
+    fun lipsNotSeenMovingSayNothing() {
+        show(Live.View(counting = true, takbir = true, seeing = true, steps = Steps(stood = true), elapsedMs = 9_000), "en-count-lips-still")
+        compose.onAllNodesWithText("Lips moving").assertCountEquals(0)
+    }
+
+    @Test
+    @Config(qualifiers = "ar-rLB-w411dp-h891dp-420dpi")
+    fun lipsSeenMovingInArabic() {
+        show(
+            Live.View(counting = true, count = 2, posture = Posture.SITTING, tashahhud = true, seeing = true, takbir = true, elapsedMs = 190_000, speaking = true),
+            "ar-count-lips",
+        )
+        compose.onNodeWithText("الشفتان تتحرّكان").assertIsDisplayed()
+    }
+
+    /** A mat lying on the floor of the picture, the body standing on its far end. */
+    private val mat = listOf(Point(190f, 500f), Point(290f, 500f), Point(330f, 628f), Point(150f, 628f))
+
+    @Test
+    @Config(qualifiers = "en-rUS-w411dp-h891dp-420dpi")
+    fun theMatMadeOutIsDrawnWhereItLiesWhileWaitingForTheTakbir() {
+        show(
+            Live.View(hint = Hint.GOOD, ready = 1f, poised = true, seeing = true, pose = standing, mat = mat, matWide = 480f, matTall = 640f),
+            "en-framing-mat",
+        )
+        compose.onNodeWithContentDescription("The prayer mat as it was made out").assertIsDisplayed()
+    }
+
+    @Test
+    @Config(qualifiers = "en-rUS-w411dp-h891dp-420dpi")
+    fun aSujudToldByTheMatFillsItInTheCamerasPicture() {
+        show(
+            Live.View(
+                counting = true, count = 0, posture = Posture.PROSTRATING, seeing = true, takbir = true,
+                steps = Steps(ruku = true, stood = true, rose = true, sujud = 1), elapsedMs = 41_000,
+                mat = mat, matWide = 480f, matTall = 640f, byMat = true,
+            ),
+            "en-count-mat",
+        )
+        compose.onNodeWithContentDescription("The prayer mat as it was made out").assertIsDisplayed()
+        compose.onNodeWithText("First sujud").assertIsDisplayed()
+    }
+
+    @Test
+    fun noMatIsDrawnUntilOneIsMadeOut() {
+        show(Live.View(hint = Hint.GOOD, ready = 1f, poised = true, seeing = true, pose = standing), "en-framing-no-mat")
+        compose.onAllNodes(androidx.compose.ui.test.hasContentDescription("The prayer mat as it was made out")).assertCountEquals(0)
+    }
+
+    /** A picture with nothing in it to make a face or a mat out of, that counts how often it is looked at. */
+    private class Blank : Scene {
+        var faces = 0
+        var greys = mutableListOf<Int>()
+        override fun face(): FloatArray? {
+            faces++
+            return null
+        }
+
+        override fun grey(wide: Int): Grey {
+            greys += wide
+            return Grey(wide, wide * 4 / 3, ByteArray(wide * (wide * 4 / 3)) { 120 })
+        }
+    }
+
+    @Test
+    fun thePictureIsLookedAtForLipsAndAMatOnlyWhileTheyAreSwitchedOn() {
+        val context: android.content.Context = androidx.test.core.app.ApplicationProvider.getApplicationContext()
+        Store.open(context)
+        try {
+            Store.watchLips(context, true)
+            Store.useMat(context, true)
+            Live.begin()
+            val on = Blank()
+            for (i in 0 until 300) Live.see(i * 33L, standing, on)
+            // The lips are looked for in every picture. The mat is looked for a few times
+            // at most, in a larger copy, and with none found nothing more is asked of the picture.
+            assertEquals(300, on.faces)
+            assertEquals(4, on.greys.size)
+            assertTrue(Live.view.value.poised)
+            assertTrue(on.greys.all { it == 180 })
+            assertNull(Live.view.value.mat)
+            assertFalse(Live.view.value.speaking)
+            Live.end()
+
+            Store.watchLips(context, false)
+            Store.useMat(context, false)
+            Live.begin()
+            val off = Blank()
+            for (i in 0 until 150) Live.see(i * 33L, standing, off)
+            assertEquals(0, off.faces)
+            assertTrue(off.greys.isEmpty())
+            Live.end()
+        } finally {
+            Store.watchLips(context, true)
+            Store.useMat(context, true)
+        }
+    }
+
+    /** The standing body further off, so that the floor in front of its feet is in the picture. */
+    private val further: Pose = run {
+        fun move(point: Point) = point.copy(x = 240f + (point.x - 240f) * 0.8f, y = 120f + (point.y - 156f) * 0.8f)
+        Pose(480f, 640f, move(standing.nose), standing.left.mapValues { move(it.value) }, standing.right.mapValues { move(it.value) })
+    }
+
+    /**
+     * The room as a level camera with a phone's lens sees it, 480 by 640: a wall, a light
+     * floor, and a dark mat on it under the body's feet reaching toward the camera. With
+     * [covered], something light lies over the mat's head end.
+     */
+    private class Room(private val covered: Boolean) : Scene {
+        override fun face(): FloatArray? = null
+
+        override fun grey(wide: Int): Grey {
+            val tall = wide * 4 / 3
+            val focal = 0.85f * 640f
+            return Grey(wide, tall, ByteArray(wide * tall) { index ->
+                val x = (index % wide + 0.5f) * 480f / wide
+                val y = (index / wide + 0.5f) * 640f / tall
+                if (y <= 322f) return@ByteArray 110
+                // Where on the floor this pixel looks, in heights of the camera: ahead of it and to its side.
+                val ahead = focal / (y - 320f)
+                val across = (x - 240f) * ahead / focal
+                when {
+                    covered && ahead in 3.93f..4.65f && kotlin.math.abs(across) <= 0.6f -> 215.toByte()
+                    ahead in 3.93f..6.34f && kotlin.math.abs(across) <= 0.72f -> 60
+                    else -> 170.toByte()
+                }
+            })
+        }
+    }
+
+    @Test
+    fun aMatUnderTheFeetIsMadeOutDrawnAndItsHeadEndWatched() {
+        val context: android.content.Context = androidx.test.core.app.ApplicationProvider.getApplicationContext()
+        Store.open(context)
+        Trace.wanted = true
+        try {
+            Trace.begin(context)
+            Live.begin()
+            var at = 0L
+            // Standing ready on it: it is looked for, found, and held against how it lies bare.
+            repeat(150) { Live.see(at, further, Room(covered = false)); at += 33 }
+            val corners = Live.view.value.mat
+            assertNotNull(corners)
+            assertEquals(4, corners!!.size)
+            assertEquals(406f, corners.minOf { it.y }, 14f)
+            assertEquals(458f, corners.maxOf { it.y }, 14f)
+            assertEquals(140f, corners.minOf { it.x }, 14f)
+            assertEquals(340f, corners.maxOf { it.x }, 14f)
+            assertEquals(480f, Live.view.value.matWide)
+            // The body no longer read and the head end under something: that is what goes to the count.
+            repeat(20) { Live.see(at, null, Room(covered = true)); at += 33 }
+            // No prayer has begun, so nothing is made of it.
+            assertFalse(Live.view.value.byMat)
+            Live.end()
+            Trace.end(context)
+
+            val frames = Trace.recordings(context).first().file.inputStream().use { Tape.read(it) }
+            val found = frames.single { it.mark == Tape.Mark.MAT }
+            assertEquals(corners.map { it.x to it.y }, found.mat!!.map { it.x to it.y })
+            val pictures = frames.filter { it.mark == null }
+            val bare = pictures.filter { it.pose != null }.mapNotNull { it.sight.covered }
+            val under = pictures.filter { it.pose == null }.mapNotNull { it.sight.covered }
+            assertTrue(bare.isNotEmpty() && bare.all { it < 0.1f })
+            assertEquals(20, under.size)
+            assertTrue(under.all { it > 0.6f })
+        } finally {
+            Trace.wanted = false
+        }
     }
 
     @Test

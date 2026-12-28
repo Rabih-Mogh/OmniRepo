@@ -15,6 +15,8 @@ object Store {
     private const val FRONT = "front"
     private const val CAREFUL = "careful"
     private const val RECORD = "record"
+    private const val LIPS = "lips"
+    private const val MAT = "mat"
 
     private val _prayers = MutableStateFlow<List<Prayer>>(emptyList())
     val prayers: StateFlow<List<Prayer>> = _prayers.asStateFlow()
@@ -31,6 +33,14 @@ object Store {
     private val _record = MutableStateFlow(false)
     val record: StateFlow<Boolean> = _record.asStateFlow()
 
+    /** Whether the lips are watched, for which the camera's pictures are read finer. */
+    private val _lips = MutableStateFlow(true)
+    val lips: StateFlow<Boolean> = _lips.asStateFlow()
+
+    /** Whether the prayer mat is looked for, so that its head end can say when the body is down on it. */
+    private val _mat = MutableStateFlow(true)
+    val mat: StateFlow<Boolean> = _mat.asStateFlow()
+
     /** Where Prayer Times is asked, which may take a moment when that app has to be woken. */
     internal var worker: Executor = Executors.newSingleThreadExecutor()
 
@@ -43,6 +53,8 @@ object Store {
         _front.value = prefs(context).getBoolean(FRONT, true)
         _careful.value = prefs(context).getBoolean(CAREFUL, false)
         _record.value = prefs(context).getBoolean(RECORD, false)
+        _lips.value = prefs(context).getBoolean(LIPS, true)
+        _mat.value = prefs(context).getBoolean(MAT, true)
         name(context)
     }
 
@@ -84,6 +96,16 @@ object Store {
     fun recordNext(context: Context, record: Boolean) {
         _record.value = record
         prefs(context).edit().putBoolean(RECORD, record).apply()
+    }
+
+    fun watchLips(context: Context, lips: Boolean) {
+        _lips.value = lips
+        prefs(context).edit().putBoolean(LIPS, lips).apply()
+    }
+
+    fun useMat(context: Context, mat: Boolean) {
+        _mat.value = mat
+        prefs(context).edit().putBoolean(MAT, mat).apply()
     }
 
     @Synchronized

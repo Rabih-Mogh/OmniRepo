@@ -48,7 +48,19 @@ class Tracker(val stance: Stance, standing: Boolean = true, takbir: Long? = null
         private set
 
     /** The rakaat counted and finished, with what was measured in each. The one in progress isn't here yet. */
-    val rakaat: List<Rakaa> get() = done.mapIndexed { index, rakaa -> rakaa.copy(restMs = rest(index + 1)) }
+    val rakaat: List<Rakaa>
+        get() = done.mapIndexed { index, rakaa -> rakaa.copy(restMs = rest(index + 1), restSpokeMs = restSpoke(index + 1)) }
+
+    /** Whether the lips are seen moving now, standing or sitting, which is where something is recited that a camera in front can see. */
+    val speaking: Boolean get() = speech.speaking && (posture == Posture.STANDING || posture == Posture.SITTING)
+
+    /** Whether the position the body is in was told by the head end of the mat being covered, the body itself not being read. */
+    var byMat = false
+        private set
+
+    /** What the last picture's body was read as by itself, before anything is believed of it. Null when it had none. */
+    var read: Posture? = null
+        private set
 
     /** What has been seen of the rakaa in progress. */
     val steps: Steps get() = draft.steps()
@@ -84,16 +96,22 @@ class Tracker(val stance: Stance, standing: Boolean = true, takbir: Long? = null
      * How long the body sat after the last sujud of a rakaa, until it stood again or the
      * prayer ended: the sitting of a tashahhud, when it is long enough.
      */
-    private fun rest(rakaa: Int): Long {
+    private fun rest(rakaa: Int): Long = resting(rakaa).sumOf { (minOf(it.end, to) - it.start).coerceAtLeast(0) }
+
+    /** How long the lips were seen moving in that sitting. Null when they couldn't be read in it. */
+    private fun restSpoke(rakaa: Int): Long? = resting(rakaa).takeIf { spans -> spans.any { it.lips } }?.sumOf { it.spokeMs }
+
+    /** The sittings after the last sujud of a rakaa, until the body stood again. */
+    private fun resting(rakaa: Int): List<Span> {
         val last = all.indexOfLast { it.rakaa == rakaa && it.posture == Posture.PROSTRATING }
-        if (last < 0) return 0
-        var ms = 0L
+        if (last < 0) return emptyList()
+        val sittings = mutableListOf<Span>()
         for (at in last + 1 until all.size) {
             val next = all[at]
             if (next.posture == Posture.STANDING) break
-            if (next.posture == Posture.SITTING) ms += (minOf(next.end, to) - next.start).coerceAtLeast(0)
+            if (next.posture == Posture.SITTING) sittings += next
         }
-        return ms
+        return sittings
     }
 
     private val done = mutableListOf<Rakaa>()
@@ -114,16 +132,38 @@ class Tracker(val stance: Stance, standing: Boolean = true, takbir: Long? = null
     private var beganAt: Long? = null
     private val raise = Raise(careful)
     private val turns = Turns()
+    private val speech = Speech()
+
+    /** The last body that was read, which stands in for the body while only the mat says where it is. */
+    private var lastBody: Body? = null
 
     /** When the sitting the body is in began, a moment of something else in the middle of it not counted. */
     private var satSince = 0L
 
-    /** The next picture: when it was taken, in milliseconds, and the body in it, or null when none could be read. */
-    fun feed(at: Long, body: Body?) {
+    /**
+     * The next picture: when it was taken, in milliseconds, the body in it, or null when
+     * none could be read, and what else the picture showed.
+     *
+     * A sujud is what the camera reads worst. So where the body can't be read, or is read
+     * as no position at all with its hips down, and the head end of the mat is covered, it
+     * is a sujud: only the head, the hands and the arms come down there, and only then. The body last read
+     * stands in for the one that isn't, so nothing is measured of such a sujud but its time.
+     */
+    fun feed(at: Long, body: Body?, sight: Sight = Sight.NONE) {
         if (salamAt != null) return
         if (firstAt < 0) firstAt = at
+        speech.see(at, sight.lips)
+        val read = body?.posture(stance)
+        this.read = read
+        // A body that is read has to have its hips down as well: bowing they stay up, whatever lies on the mat.
+        val low = body == null || (stance.ground - body.pelvis.y) / stance.hip < HIPS_DOWN
+        val down = active && (sight.covered ?: 0f) >= COVERED && (body == null || read == Posture.MOVING) && low
+        if (body != null) lastBody = body
+        @Suppress("NAME_SHADOWING")
+        val body = body ?: lastBody?.takeIf { down }
         if (body == null) {
             seeing = false
+            byMat = false
             raise.see(at, false)
             if (at - lastSeen > LOST_MS) {
                 away.clear()
@@ -135,7 +175,11 @@ class Tracker(val stance: Stance, standing: Boolean = true, takbir: Long? = null
         }
         seeing = true
         lastSeen = at
-        val sample = Sample(at, body, body.posture(stance), body.rise(stance))
+        byMat = down
+        val sample = Sample(
+            at, body, if (down) Posture.PROSTRATING else read!!, if (down) 0f else body.rise(stance),
+            speaking = speech.speaking, lips = sight.lips != null,
+        )
         val current = span ?: Span(posture, at).also {
             span = it
             draft.start = at
@@ -198,7 +242,8 @@ class Tracker(val stance: Stance, standing: Boolean = true, takbir: Long? = null
         return when {
             next != Posture.BOWING -> least
             waiting.last().body.bow(stance) >= PLAIN -> least
-            current.posture == Posture.STANDING && current.length < QIYAM_MS -> EARLY_MS
+            // Too soon after standing up for any recitation to be over, or the lips are still moving.
+            current.posture == Posture.STANDING && (current.length < QIYAM_MS || speech.speaking) -> EARLY_MS
             else -> maxOf(BOW_MS, least)
         }
     }
@@ -343,7 +388,18 @@ class Tracker(val stance: Stance, standing: Boolean = true, takbir: Long? = null
         draft = Draft(stood = false, start = lastSeen)
     }
 
-    private class Sample(val at: Long, val body: Body, val posture: Posture, val rise: Float)
+    /**
+     * @param speaking whether the lips were moving at the time
+     * @param lips whether the picture had a face they could be read from
+     */
+    private class Sample(
+        val at: Long,
+        val body: Body,
+        val posture: Posture,
+        val rise: Float,
+        val speaking: Boolean = false,
+        val lips: Boolean = false,
+    )
 
     /**
      * A stretch of time in one position.
@@ -365,9 +421,18 @@ class Tracker(val stance: Stance, standing: Boolean = true, takbir: Long? = null
         /** The pictures of a ruku, kept to be measured when it is over. */
         val bodies = mutableListOf<Body>()
 
+        /** How long the lips were seen moving in it, and whether they could be read in it at all. */
+        var spokeMs = 0L
+            private set
+        var lips = false
+            private set
+
         val length: Long get() = end - start
 
         fun add(sample: Sample, stance: Stance) {
+            // A gap in the pictures isn't counted as speech all the way across.
+            if (sample.speaking && sample.at > end) spokeMs += minOf(sample.at - end, GAP_MS)
+            if (sample.lips) lips = true
             end = sample.at
             if (posture == Posture.BOWING) bodies += sample.body
             // Still means the shoulders stay within a small circle. Its size allows for the
@@ -478,6 +543,7 @@ class Tracker(val stance: Stance, standing: Boolean = true, takbir: Long? = null
                 sat = sat(downs),
                 ms = (last - from).coerceAtLeast(0),
                 stoodMs = before.sumOf { (spans[it].end - maxOf(spans[it].start, from)).coerceAtLeast(0) },
+                spokeMs = before.takeIf { stood -> stood.any { spans[it].lips } }?.sumOf { spans[it].spokeMs },
                 roseMs = if (rose) (bow!! + 1 until firstDown).filter { spans[it].posture == Posture.STANDING }.maxOf { spans[it].hold } else null,
                 satMs = between.maxOfOrNull { spans[it].hold },
             )
@@ -656,6 +722,15 @@ class Tracker(val stance: Stance, standing: Boolean = true, takbir: Long? = null
 
         /** The least a standing lasts before its ruku: no recitation is shorter. */
         const val QIYAM_MS = 4000L
+
+        /** How much of the mat's head end has to be covered for a body that isn't read to be in sujud. */
+        const val COVERED = 0.45f
+
+        /** The hips are down when they are under this share of how high they stood, as in a sujud that is read. */
+        const val HIPS_DOWN = 0.75f
+
+        /** The longest stretch between two pictures that counts as the lips moving all through it. */
+        const val GAP_MS = 500L
 
         /** How long a rise out of sujud has to last to split it in two. */
         const val RISE_MS = 200L

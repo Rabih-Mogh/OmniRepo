@@ -134,6 +134,9 @@
     <string name="seen">رُئي</string>
     <string name="stood_for">قيام %1$s</string>
     <string name="sat_for">جلوس %1$s</string>
+    <string name="lips_moved_for">شوهدت الشفتان تتحرّكان %1$s</string>
+    <string name="lips_moving">الشفتان تتحرّكان</string>
+    <string name="mat_drawing">سجادة الصلاة كما تبيّنت</string>
 
     <string name="check_ruku">الركوع</string>
     <string name="check_back">الظهر</string>
@@ -176,6 +179,10 @@
 
     <!-- How it reads -->
     <string name="reading">القراءة</string>
+    <string name="lips_title">راقِب الشفتين</string>
+    <string name="lips_body">تُقرأ صور الكاميرا بدقّة أعلى، ليُعرف متى تتحرّك شفتاك في القيام والتشهّد. من الأمام فقط، وأبطأ قليلاً.</string>
+    <string name="mat_title">استعِن بسجادة الصلاة</string>
+    <string name="mat_body">يبحث عن السجادة التي تقف عليها، ويَعدّ تغطية رأسها سجوداً حين يتعذّر قراءة جسمك. ليس والهاتف خلفك.</string>
     <string name="careful_title">قراءة متأنّية</string>
     <string name="careful_body">تُقرأ كل صورة بنموذج أكبر، ويُنتظر أطول قبل تصديق أي تغيّر. أبطأ، وأوثق.</string>
     <string name="careful_fetching">يُجلب النموذج الأكبر، 9 ميغابايت: %1$s%%</string>

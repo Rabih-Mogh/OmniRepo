@@ -36,7 +36,9 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.unit.isSpecified
 import androidx.compose.ui.unit.dp
 import app.rakaat.R
 import app.rakaat.core.Figure
@@ -246,8 +248,14 @@ internal enum class Mark { SEEN, MISSED, WAITING }
  */
 internal data class Slide(val sign: Sign, val mark: Mark, val opens: Boolean = false)
 
-/** The carousel as it stands at one moment. [turn] is different for every part of every rakaa. */
-private data class Trio(val before: Slide?, val now: Slide, val after: Slide?, val turn: Any)
+/**
+ * The carousel as it stands at one moment. [turn] is different for every part of every
+ * rakaa, and [rakaa] is the number of the rakaa the part in the middle belongs to.
+ */
+private data class Trio(val before: Slide?, val now: Slide, val after: Slide?, val turn: Any, val rakaa: Int = 0)
+
+/** A part as it stands in the row at one instant: whose rakaa it is, how large, how solid, and whether it is still to come. */
+private class Placed(val rakaa: Int, val weight: Float, val show: Float, val coming: Boolean)
 
 /**
  * The prayer as it is being made, three parts at a time standing on one floor: the part
@@ -265,13 +273,36 @@ private data class Trio(val before: Slide?, val now: Slide, val after: Slide?, v
  * Parts that have no place at that point of the prayer aren't in the row at all: the
  * takbir is only ever before the first standing, and the tashahhud and the salam are only
  * there where they are made.
+ *
+ * Over the row stands the number of the rakaa its parts belong to, counted from 1, as
+ * large as the room over the figures allows. Where two rakaat meet at the line there are
+ * two numbers, each over its own side of it: the one whose part is in the middle large,
+ * the other small, and they go along with their parts as the row moves, changing size as
+ * the parts under them do.
+ *
+ * @param rakaa the number of the rakaa the part in the middle belongs to; 0 draws no number
+ * @param label that number as it is written
+ * @param figures how much of the height, from the floor up, the figures have; the numbers
+ *   have what is over it. Unspecified gives the figures all of it
+ * @param dim whether the numbers are drawn faint, as when the body is out of sight
  */
 @Composable
-internal fun Carousel(before: Slide?, now: Slide, after: Slide?, turn: Any, modifier: Modifier = Modifier) {
+internal fun Carousel(
+    before: Slide?,
+    now: Slide,
+    after: Slide?,
+    turn: Any,
+    modifier: Modifier = Modifier,
+    rakaa: Int = 0,
+    label: (Int) -> String = { it.toString() },
+    figures: Dp = Dp.Unspecified,
+    dim: Boolean = false,
+) {
     val tones = LocalTones.current
     val faint = lerp(tones.field, tones.onField, 0.26f)
     val mirrored = LocalLayoutDirection.current == LayoutDirection.Rtl
-    val asked = Trio(before, now, after, turn)
+    val face = LocalFontFamilyResolver.current.resolve(Readex, FontWeight.Bold).value as? android.graphics.Typeface
+    val asked = Trio(before, now, after, turn, rakaa)
     // What is on show, and what it is moving on from while it does.
     var shown by remember { mutableStateOf(asked) }
     var from by remember { mutableStateOf<Trio?>(null) }
@@ -290,10 +321,18 @@ internal fun Carousel(before: Slide?, now: Slide, after: Slide?, turn: Any, modi
     Canvas(modifier) {
         val line = 3.dp.toPx()
         val floor = size.height - line / 2
+        // What the figures have of the height; the numbers have the rest, over them.
+        val room = if (figures.isSpecified) min(figures.toPx(), size.height) else size.height
         // A torso's length for the part in the middle: the tallest fits the height, and
         // the widest three fit the width.
-        val unit = min((size.height - line) / (3.55f + FLOOR), size.width / 8.4f)
+        val unit = min((room - line) / (3.55f + FLOOR), size.width / 8.4f)
         drawLine(faint, Offset(0f, floor), Offset(size.width, floor), strokeWidth = line)
+
+        // What one pass over the row has put in it, for the numbers that go over it: the
+        // parts, and the line between two rakaat with where it stands, before any mirroring.
+        val placed = mutableListOf<Placed>()
+        var wall = -1f
+        var walled = 0f
 
         fun tone(mark: Mark) = when (mark) {
             Mark.SEEN -> tones.onField
@@ -307,8 +346,9 @@ internal fun Carousel(before: Slide?, now: Slide, after: Slide?, turn: Any, modi
             val low = place.toInt().coerceIn(0, 3)
             return values[low] + (values[low + 1] - values[low]) * (place - low)
         }
-        fun draw(sign: Sign, place: Float, color: Color, show: Float) {
+        fun draw(sign: Sign, place: Float, color: Color, show: Float, rakaa: Int = 0, coming: Boolean = false) {
             if (show <= 0f) return
+            if (rakaa > 0) placed += Placed(rakaa, along(sizes, place), show.coerceIn(0f, 1f), coming)
             val middle = along(middles, place) * size.width
             val scaled = unit * along(sizes, place)
             val (behind, ahead) = sign.reach()
@@ -330,7 +370,9 @@ internal fun Carousel(before: Slide?, now: Slide, after: Slide?, turn: Any, modi
             val (back, front) = opening.sign.reach()
             val right = along(middles, place) * size.width + (ahead - behind) / 2 * unit * along(sizes, place)
             val left = along(middles, place + 1) * size.width - (front - back) / 2 * unit * along(sizes, place + 1)
-            val x = ((right + left) / 2).let { if (mirrored) size.width - it else it }
+            wall = (right + left) / 2
+            walled = show.coerceIn(0f, 1f)
+            val x = wall.let { if (mirrored) size.width - it else it }
             // Much heavier than the floor it stands on, so that it is seen from where the prayer is made.
             val wide = line * 2.5f
             drawLine(
@@ -340,16 +382,66 @@ internal fun Carousel(before: Slide?, now: Slide, after: Slide?, turn: Any, modi
                 strokeWidth = wide, cap = StrokeCap.Round,
             )
         }
+        // The rakaa a part standing before or after the middle one belongs to.
+        fun earlier(trio: Trio) = if (trio.rakaa > 0 && trio.now.opens) trio.rakaa - 1 else trio.rakaa
+        fun later(trio: Trio, after: Slide) = if (trio.rakaa > 0 && after.opens) trio.rakaa + 1 else trio.rakaa
+
+        /**
+         * The numbers over what the last pass drew, and the pass is forgotten. One rakaa in
+         * the row has its number in the middle. Two have the line between them: each number
+         * is in the middle of its own side, as large as its largest part is to the others.
+         */
+        fun numbers() {
+            val above = size.height - room
+            val groups = placed.groupBy { it.rakaa }.toSortedMap()
+            val split = wall
+            val strength = if (groups.size > 1 && split >= 0f) walled else 0f
+            placed.clear()
+            wall = -1f
+            walled = 0f
+            if (above < 24.dp.toPx() || face == null) return
+            val heaviest = groups.values.maxOfOrNull { parts -> parts.maxOf { it.weight } } ?: return
+            val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply { typeface = face }
+            val ink = android.graphics.Rect()
+            val foot = above - 6.dp.toPx()
+            groups.entries.forEachIndexed { index, (rakaa, parts) ->
+                val weight = parts.maxOf { it.weight }
+                val lead = weight >= heaviest
+                // How far it is the rakaa of the part in the middle: 1 there, 0 at the side.
+                val main = ((weight - 0.52f) / 0.48f).coerceIn(0f, 1f)
+                // Its side of the line, or the whole row while the line isn't there.
+                val low = index == 0
+                val from = if (groups.size > 1 && !low) split else 0f
+                val to = if (groups.size > 1 && low) split else size.width
+                val own = (from + to) / 2
+                val middle = if (lead) size.width / 2 + (own - size.width / 2) * strength else own
+                val wide = if (lead) size.width + ((to - from) - size.width) * strength else to - from
+                val text = label(rakaa)
+                paint.textSize = 1000f
+                paint.getTextBounds(text, 0, text.length, ink)
+                if (ink.width() <= 0 || ink.height() <= 0) return@forEachIndexed
+                val tall = (foot - 8.dp.toPx()) * (0.46f + 0.54f * main)
+                paint.textSize = 1000f * min(tall / ink.height(), wide * 0.84f / ink.width())
+                paint.getTextBounds(text, 0, text.length, ink)
+                val quiet = if (dim || parts.all { it.coming }) faint else lerp(tones.field, tones.onField, 0.5f)
+                val shown = parts.maxOf { it.show } * (if (lead) 1f else strength)
+                paint.color = lerp(quiet, if (dim) faint else tones.onField, main).let { it.copy(alpha = it.alpha * shown) }.toArgb()
+                val x = if (mirrored) size.width - middle else middle
+                drawContext.canvas.nativeCanvas.drawText(text, x - ink.width() / 2f - ink.left, foot - ink.bottom, paint)
+            }
+        }
+
         fun still(trio: Trio, show: Float) {
             trio.before?.let {
-                draw(it.sign, 1f, tone(it.mark), show)
+                draw(it.sign, 1f, tone(it.mark), show, earlier(trio))
                 part(it.sign, 1f, trio.now, show)
             }
             trio.after?.let {
-                draw(it.sign, 3f, faint, show)
+                draw(it.sign, 3f, faint, show, later(trio, it), coming = true)
                 part(trio.now.sign, 2f, it, show)
             }
-            draw(trio.now.sign, 2f, tone(trio.now.mark), show)
+            draw(trio.now.sign, 2f, tone(trio.now.mark), show, trio.rakaa)
+            numbers()
         }
 
         val old = from
@@ -358,20 +450,22 @@ internal fun Carousel(before: Slide?, now: Slide, after: Slide?, turn: Any, modi
             old == null || t >= 1f -> still(shown, 1f)
             // One place along: each part goes to the place of the one before it.
             old.now.sign == shown.before?.sign -> {
+                // Three rakaat are never in the row at once, so there is one line at most.
                 old.before?.let {
-                    draw(it.sign, 1f - t, tone(it.mark), 1f - t)
+                    draw(it.sign, 1f - t, tone(it.mark), 1f - t, earlier(old))
                     part(it.sign, 1f - t, old.now, 1f - t)
                 }
-                draw(old.now.sign, 2f - t, lerp(tone(old.now.mark), tone(shown.before!!.mark), t), 1f)
+                draw(old.now.sign, 2f - t, lerp(tone(old.now.mark), tone(shown.before!!.mark), t), 1f, earlier(shown))
                 shown.after?.let {
-                    draw(it.sign, 4f - t, faint, t)
+                    draw(it.sign, 4f - t, faint, t, later(shown, it), coming = true)
                     part(shown.now.sign, 3f - t, it, t)
                 }
                 // What comes to the middle was standing there waiting, unless something else was thought to be next.
                 val expected = old.after?.sign == shown.now.sign
                 if (!expected) old.after?.let { draw(it.sign, 3f, faint, 1f - t) }
-                draw(shown.now.sign, 3f - t, lerp(faint, tone(shown.now.mark), t), if (expected) 1f else t)
+                draw(shown.now.sign, 3f - t, lerp(faint, tone(shown.now.mark), t), if (expected) 1f else t, shown.rakaa)
                 part(old.now.sign, 2f - t, shown.now, if (expected && old.after?.opens == true) 1f else t)
+                numbers()
             }
             // Anything else: the one gives way to the other where it stands.
             else -> {
@@ -445,35 +539,6 @@ internal fun Placement(steps: String, description: String, modifier: Modifier = 
             size = Size(text.size.width + 2 * pad, text.size.height.toFloat()),
         )
         drawText(text, topLeft = Offset(middle - text.size.width / 2, y - text.size.height / 2))
-    }
-}
-
-/**
- * A number drawn as large as its box allows: the ink of its figures touches the box on
- * two sides and is centred on the other two. Text laid out the usual way leaves room
- * above and below for letters a numeral hasn't got, which here would cost a third of the size.
- */
-@Composable
-internal fun BigNumber(text: String, color: Color, modifier: Modifier = Modifier) {
-    // The family's bold cut, as the phone itself would draw it.
-    val face = LocalFontFamilyResolver.current.resolve(Readex, FontWeight.Bold).value as? android.graphics.Typeface
-    Canvas(modifier) {
-        val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
-            typeface = face
-            this.color = color.toArgb()
-            textSize = 1000f
-        }
-        val ink = android.graphics.Rect()
-        paint.getTextBounds(text, 0, text.length, ink)
-        if (ink.width() <= 0 || ink.height() <= 0) return@Canvas
-        paint.textSize = 1000f * min(size.width / ink.width(), size.height / ink.height())
-        paint.getTextBounds(text, 0, text.length, ink)
-        drawContext.canvas.nativeCanvas.drawText(
-            text,
-            (size.width - ink.width()) / 2 - ink.left,
-            (size.height - ink.height()) / 2 - ink.top,
-            paint,
-        )
     }
 }
 

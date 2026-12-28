@@ -13,11 +13,24 @@ import java.io.InputStream
  * a prayer that was read wrongly can be looked into on a computer and kept as a test.
  */
 object Tape {
-    /** "RKT1", which a recording begins with. */
-    const val MAGIC = 0x524B5431
+    /** "RKT2", which a recording begins with. One that begins "RKT1" is from before the lips and the mat were read, and has neither. */
+    const val MAGIC = 0x524B5432
+    private const val BEFORE = 0x524B5431
 
-    /** One thing on the recording: a picture with a body, one without, or something asked. */
-    class Frame(val at: Long, val pose: Pose? = null, val mark: Mark? = null, val taught: Taught? = null)
+    /**
+     * One thing on the recording: a picture with a body, one without, or something asked.
+     *
+     * @param sight what else the picture showed: the lips and the mat's head end
+     * @param mat the mat's corners in the picture, with [Mark.MAT]
+     */
+    class Frame(
+        val at: Long,
+        val pose: Pose? = null,
+        val mark: Mark? = null,
+        val taught: Taught? = null,
+        val sight: Sight = Sight.NONE,
+        val mat: List<Point>? = null,
+    )
 
     /** What can be asked of a count while it is recorded. */
     enum class Mark {
@@ -32,14 +45,19 @@ object Tape {
 
         /** The positions as they were shown before the recording began. Only at the start. */
         TAUGHT,
+
+        /** The prayer mat was found: its four corners in the picture. */
+        MAT,
     }
 
     fun begin(out: DataOutputStream) = out.writeInt(MAGIC)
 
-    /** The next picture: when it was taken and what was made of it, or null when nobody was found. */
-    fun write(out: DataOutputStream, at: Long, pose: Pose?) {
+    /** The next picture: when it was taken, what was made of it, or null when nobody was found, and what else it showed. */
+    fun write(out: DataOutputStream, at: Long, pose: Pose?, sight: Sight = Sight.NONE) {
         out.writeLong(at)
         out.writeByte(if (pose == null) NOBODY else BODY)
+        out.writeFloat(sight.lips ?: Float.NaN)
+        out.writeFloat(sight.covered ?: Float.NaN)
         if (pose == null) return
         out.writeFloat(pose.width)
         out.writeFloat(pose.height)
@@ -49,11 +67,19 @@ object Tape {
         for (side in listOf(pose.left, pose.right)) Joint.entries.forEach { point(out, side[it] ?: Point(0f, 0f, 0f)) }
     }
 
-    /** Something asked of the count at [at]. [taught] goes with [Mark.TAUGHT]. */
-    fun mark(out: DataOutputStream, at: Long, mark: Mark, taught: Taught? = null) {
+    /** Something asked of the count at [at]. [taught] goes with [Mark.TAUGHT] and [mat], four corners, with [Mark.MAT]. */
+    fun mark(out: DataOutputStream, at: Long, mark: Mark, taught: Taught? = null, mat: List<Point>? = null) {
         out.writeLong(at)
         out.writeByte(MARK)
         out.writeInt(mark.ordinal)
+        if (mark == Mark.MAT) {
+            val corners = requireNotNull(mat).also { require(it.size == 4) }
+            corners.forEach {
+                out.writeFloat(it.x)
+                out.writeFloat(it.y)
+            }
+            return
+        }
         if (mark != Mark.TAUGHT) return
         val shown = requireNotNull(taught)
         out.writeFloat(shown.lift ?: Float.NaN)
@@ -71,14 +97,17 @@ object Tape {
      */
     fun read(input: InputStream): List<Frame> {
         val data = DataInputStream(input.buffered())
-        require(data.readInt() == MAGIC) { "Not a recording of a count." }
+        val kind = data.readInt()
+        require(kind == MAGIC || kind == BEFORE) { "Not a recording of a count." }
         val frames = mutableListOf<Frame>()
+        fun sight() = if (kind == BEFORE) Sight.NONE else Sight(data.readFloat().takeUnless { it.isNaN() }, data.readFloat().takeUnless { it.isNaN() })
         try {
             while (true) {
                 val at = data.readLong()
                 when (data.readByte().toInt()) {
-                    NOBODY -> frames += Frame(at)
+                    NOBODY -> frames += Frame(at, sight = sight())
                     BODY -> {
+                        val sight = sight()
                         val width = data.readFloat()
                         val height = data.readFloat()
                         val lift = data.readFloat().takeUnless { it.isNaN() }
@@ -86,10 +115,14 @@ object Tape {
                         val nose = point(data)
                         val left = Joint.entries.associateWith { point(data) }
                         val right = Joint.entries.associateWith { point(data) }
-                        frames += Frame(at, Pose(width, height, nose, left, right, lift, focal))
+                        frames += Frame(at, Pose(width, height, nose, left, right, lift, focal), sight = sight)
                     }
                     MARK -> {
                         val mark = Mark.entries.getOrNull(data.readInt()) ?: break
+                        if (mark == Mark.MAT) {
+                            frames += Frame(at, mark = mark, mat = List(4) { Point(data.readFloat(), data.readFloat()) })
+                            continue
+                        }
                         val taught = if (mark != Mark.TAUGHT) null else {
                             val lift = data.readFloat().takeUnless { it.isNaN() }
                             fun shape() = Shape(
@@ -130,8 +163,18 @@ object Tape {
  * @param lines what happened, in order, each with its time from the first picture
  * @param pictures how many pictures there were, and [read] how many of them had a body
  * @param ms how long the recording runs
+ * @param faces how many pictures had a face the lips could be read from, and [mats] how
+ *   many had the mat's head end in them to be looked at
  */
-class Replay(val prayers: List<Followed>, val lines: List<String>, val pictures: Int, val read: Int, val ms: Long) {
+class Replay(
+    val prayers: List<Followed>,
+    val lines: List<String>,
+    val pictures: Int,
+    val read: Int,
+    val ms: Long,
+    val faces: Int = 0,
+    val mats: Int = 0,
+) {
     /** Pictures a second. */
     val rate: Float get() = if (ms > 0) pictures * 1000f / ms else 0f
 
@@ -165,6 +208,9 @@ fun replay(frames: List<Tape.Frame>): Replay {
     var taught = session.taught != null
     var pictures = 0
     var read = 0
+    var speaking = false
+    var faces = 0
+    var mats = 0
 
     for (frame in frames) {
         when (frame.mark) {
@@ -178,12 +224,18 @@ fun replay(frames: List<Tape.Frame>): Replay {
                 note(frame.at, "showing the positions skipped")
                 continue
             }
+            Tape.Mark.MAT -> {
+                note(frame.at, "the mat is found: " + frame.mat.orEmpty().joinToString(" ") { "(%.0f, %.0f)".format(it.x, it.y) })
+                continue
+            }
             Tape.Mark.CAREFUL, Tape.Mark.TAUGHT -> continue
             null -> Unit
         }
         pictures++
         if (frame.pose != null) read++
-        session.see(frame.at, frame.pose)
+        if (frame.sight.lips != null) faces++
+        if (frame.sight.covered != null) mats++
+        session.see(frame.at, frame.pose, frame.sight)
         val tracker = session.tracker
         val body = frame.pose?.upright()?.body()
         // What the picture showed, set against the stance, for whoever reads this.
@@ -234,7 +286,11 @@ fun replay(frames: List<Tape.Frame>): Replay {
         }
         if (tracker.posture != posture) {
             posture = tracker.posture
-            note(frame.at, "${tracker.posture.name.lowercase()}$seen")
+            note(frame.at, "${tracker.posture.name.lowercase()}${if (tracker.byMat) ", by the mat's head end being covered" else ""}$seen")
+        }
+        if (tracker.speaking != speaking) {
+            speaking = tracker.speaking
+            note(frame.at, if (speaking) "  lips moving" else "  lips still")
         }
         if (tracker.pending != pending) {
             pending = tracker.pending
@@ -248,7 +304,7 @@ fun replay(frames: List<Tape.Frame>): Replay {
     val prayers = session.finish()
     val last = frames.lastOrNull { it.mark == null }?.at ?: first
     if (prayers.size > ended) note(last, "stopped: ${prayers.last().rakaat.size} rakaat in the prayer in progress")
-    return Replay(prayers, lines, pictures, read, last - first)
+    return Replay(prayers, lines, pictures, read, last - first, faces, mats)
 }
 
 /** Counts each recording named again and prints what happened in it. */
@@ -264,6 +320,11 @@ fun main(args: Array<String>) {
         println("%d pictures over %d s, %.1f a second, a body read in %d%% of them".format(
             played.pictures, played.ms / 1000, played.rate, if (played.pictures > 0) played.read * 100 / played.pictures else 0,
         ))
+        if (played.pictures > 0) {
+            println("the lips could be read in %d%% of them, and the mat's head end was looked at in %d%%".format(
+                played.faces * 100 / played.pictures, played.mats * 100 / played.pictures,
+            ))
+        }
         played.lines.forEach(::println)
         println("came out as: ${played.counts.ifEmpty { listOf(0) }.joinToString(", ")} rakaat")
         println()

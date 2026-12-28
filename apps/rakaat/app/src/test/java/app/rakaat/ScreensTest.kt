@@ -141,6 +141,10 @@ class ScreensTest {
             compose.onNodeWithText("About 38°").assertIsDisplayed()
             compose.onNodeWithText("About 38° above level. Bow further.").assertIsDisplayed()
             compose.onAllNodesWithText("Level").assertCountEquals(2)
+            // Where the lips were seen moving for a second or more it is said, under the standing and the last tashahhud.
+            compose.onNodeWithText("Lips seen moving for 21 s").assertIsDisplayed()
+            compose.onNodeWithText("Lips seen moving for 18 s").assertIsDisplayed()
+            compose.onAllNodes(androidx.compose.ui.test.hasText("Lips seen moving", substring = true)).assertCountEquals(2)
             // The knees, the head and the hands aren't spoken of at all.
             for (name in listOf("Knees", "Head", "Hands")) compose.onAllNodesWithText(name).assertCountEquals(0)
             // The two rukus, and the first rakaa's second sujud.

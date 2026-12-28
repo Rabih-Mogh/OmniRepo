@@ -152,6 +152,77 @@ class Picture(private val bytes: ByteArray, sensorWidth: Int, sensorHeight: Int,
             }
         }
     }
+
+    /** How light the pixel at a place in the upright picture is, 0 to 255; outside it, the nearest pixel of the edge. */
+    private fun light(x: Int, y: Int): Int {
+        val at = origin + x.coerceIn(0, width - 1) * stepX + y.coerceIn(0, height - 1) * stepY
+        return ((bytes[at].toInt() and 0xFF) * 77 + (bytes[at + 1].toInt() and 0xFF) * 150 + (bytes[at + 2].toInt() and 0xFF) * 29) shr 8
+    }
+
+    /** The same at a place between pixels, weighed from the four round it. */
+    fun grey(x: Float, y: Float): Float {
+        val x0 = floor(x).toInt()
+        val y0 = floor(y).toInt()
+        val fx = x - x0
+        val fy = y - y0
+        return (light(x0, y0) * (1 - fx) + light(x0 + 1, y0) * fx) * (1 - fy) +
+            (light(x0, y0 + 1) * (1 - fx) + light(x0 + 1, y0 + 1) * fx) * fy
+    }
+
+    /**
+     * The whole picture made small and grey: [wide] by [tall], one byte a pixel, rows from
+     * the top, each the average of what it covers.
+     */
+    fun small(wide: Int, tall: Int): ByteArray {
+        val out = ByteArray(wide * tall)
+        val stepX = width / wide.toFloat()
+        val stepY = height / tall.toFloat()
+        // As many places looked at in each small pixel as it is pixels wide, four each way at most.
+        val taps = ceil(max(stepX, stepY)).toInt().coerceIn(1, 4)
+        for (row in 0 until tall) {
+            for (col in 0 until wide) {
+                var sum = 0
+                for (j in 0 until taps) {
+                    val y = ((row + (j + 0.5f) / taps) * stepY).toInt()
+                    for (i in 0 until taps) sum += light(((col + (i + 0.5f) / taps) * stepX).toInt(), y)
+                }
+                out[row * wide + col] = (sum / (taps * taps)).toByte()
+            }
+        }
+        return out
+    }
+
+    /**
+     * A face cut out of the picture and stood upright: [wide] by [tall] grey levels. The
+     * cut is [across] wide, begins [above] over the line of the eyes and reaches [down]
+     * in all, each in lengths of the line from between the eyes, at ([eyeX], [eyeY]), to
+     * the middle of the mouth, at ([mouthX], [mouthY]).
+     */
+    fun face(
+        eyeX: Float, eyeY: Float, mouthX: Float, mouthY: Float,
+        wide: Int, tall: Int, across: Float, above: Float, down: Float,
+    ): FloatArray {
+        val length = sqrt((eyeX - mouthX) * (eyeX - mouthX) + (eyeY - mouthY) * (eyeY - mouthY)).coerceAtLeast(1e-3f)
+        // One length down the face, and one across it to the picture's right when the face is upright.
+        val downX = (mouthX - eyeX) / length
+        val downY = (mouthY - eyeY) / length
+        val rightX = downY
+        val rightY = -downX
+        val step = across * length / wide
+        // A face larger than its cut is averaged over each of the cut's pixels.
+        val taps = if (step > 1.5f) 2 else 1
+        return FloatArray(wide * tall) { index ->
+            var sum = 0f
+            for (j in 0 until taps) {
+                val along = ((index / wide + (j + 0.5f) / taps) / tall * down - above) * length
+                for (i in 0 until taps) {
+                    val side = ((index % wide + (i + 0.5f) / taps) / wide - 0.5f) * across * length
+                    sum += grey(eyeX + rightX * side + downX * along, eyeY + rightY * side + downY * along)
+                }
+            }
+            sum / (taps * taps)
+        }
+    }
 }
 
 object BlazePose {
