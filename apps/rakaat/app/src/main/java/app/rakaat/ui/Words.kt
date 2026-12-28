@@ -164,6 +164,19 @@ internal object Words {
         Hint.NO_ROOM -> R.string.hint_no_room to R.string.hint_no_room_more
     }
 
+    /**
+     * What the count is going by: the body always, the lips where they are watched, and
+     * the prayer mat once one has been made out. Where a mat is looked for and none has
+     * been, that is said.
+     */
+    fun goingBy(context: Context, lips: Boolean, mat: Boolean, found: Boolean): String = context.getString(
+        when {
+            mat && found -> if (lips) R.string.going_body_lips_mat else R.string.going_body_mat
+            mat -> if (lips) R.string.going_body_lips_no_mat else R.string.going_body_no_mat
+            else -> if (lips) R.string.going_body_lips else R.string.going_body
+        },
+    )
+
     /** A position the pictures are showing that isn't believed yet, as a question. */
     @StringRes
     fun reading(posture: Posture): Int = when (posture) {

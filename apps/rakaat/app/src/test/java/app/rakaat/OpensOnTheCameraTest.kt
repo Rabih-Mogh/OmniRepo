@@ -25,6 +25,7 @@ import app.rakaat.data.Store
 import app.rakaat.ui.App
 import app.rakaat.ui.RakaatTheme
 import com.github.takahirom.roborazzi.captureScreenRoboImage
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -71,7 +72,7 @@ class OpensOnTheCameraTest {
         compose.setContent {
             RakaatTheme {
                 App(
-                    camera = {
+                    camera = { _, _ ->
                         Column(Modifier.fillMaxSize()) {
                             Box(Modifier.fillMaxWidth().weight(0.74f).background(Color(0xFF7B8089)))
                             Box(Modifier.fillMaxWidth().weight(0.26f).background(Color(0xFF5A5F68)))
@@ -162,6 +163,36 @@ class OpensOnTheCameraTest {
         compose.waitForIdle()
         compose.onNodeWithText("Earlier prayers").assertIsDisplayed()
         compose.onAllNodesWithText("Skip").assertCountEquals(0)
+    }
+
+    @Test
+    @Config(qualifiers = "en-rUS-w411dp-h891dp-420dpi")
+    fun howItReadsIsAPressFromTheCameraAndBackIsTheCameraAgain() {
+        allowTheCamera()
+        open()
+        compose.onNodeWithText("Step into view").assertIsDisplayed()
+        val kept = Store.prayers.value
+        compose.onNodeWithText("Reading").performClick()
+        compose.waitForIdle()
+        compose.onNodeWithText("Careful reading").assertIsDisplayed()
+        compose.onNodeWithText("Teach it this spot").assertIsDisplayed()
+        // Nothing was being counted, so nothing was kept by leaving the camera.
+        assertEquals(kept, Store.prayers.value)
+
+        // Back is the camera, where the phone was stood, and not the list.
+        compose.onNodeWithContentDescription("Back").performClick()
+        compose.waitForIdle()
+        compose.onNodeWithText("Step into view").assertIsDisplayed()
+        compose.onAllNodesWithText("Start counting").assertCountEquals(0)
+
+        // Come to from the list, Back from it is still the list.
+        compose.onNodeWithText("Earlier prayers").performClick()
+        compose.waitForIdle()
+        compose.onNodeWithText("Reading").performClick()
+        compose.waitForIdle()
+        compose.onNodeWithContentDescription("Back").performClick()
+        compose.waitForIdle()
+        compose.onNodeWithText("Start counting").assertIsDisplayed()
     }
 
     @Test

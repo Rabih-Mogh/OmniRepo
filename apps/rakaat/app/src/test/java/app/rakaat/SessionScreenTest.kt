@@ -9,6 +9,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -30,6 +32,7 @@ import app.rakaat.core.Point
 import app.rakaat.core.Check
 import app.rakaat.core.Posture
 import app.rakaat.core.Steps
+import app.rakaat.core.hint
 import app.rakaat.pose.Model
 import app.rakaat.ui.ModelContent
 import app.rakaat.ui.RakaatTheme
@@ -61,6 +64,7 @@ class SessionScreenTest {
     private var finished = 0
     private var asked = 0
     private var skipped = 0
+    private var read = 0
 
     /** A body standing facing the camera in a picture 480 by 640, as the camera would give it. */
     private val standing: Pose = run {
@@ -72,6 +76,12 @@ class SessionScreenTest {
             Joint.TOE to Point(240f + out * 36f, 524f, 0.9f),
         )
         Pose(480f, 640f, Point(240f, 156f, 0.9f), side(1f), side(-1f))
+    }
+
+    /** The same body nearer the camera, its feet almost at the foot of the picture: no room there for the sujud. */
+    private val near: Pose = run {
+        fun down(side: Map<Joint, Point>) = side.mapValues { (_, point) -> point.copy(y = point.y + 84f) }
+        Pose(480f, 640f, standing.nose.copy(y = standing.nose.y + 84f), down(standing.left), down(standing.right))
     }
 
     /** The same body sat on its heels. */
@@ -86,7 +96,7 @@ class SessionScreenTest {
         Pose(480f, 640f, Point(240f, 324f, 0.9f), side(1f), side(-1f))
     }
 
-    private fun show(seen: Live.View, picture: String) {
+    private fun show(seen: Live.View, picture: String, lips: Boolean = false, mat: Boolean = false) {
         // While counting the camera's picture is in the corner, with the body drawn over it.
         val body = if (seen.posture == Posture.SITTING || seen.tashahhud) sitting else standing
         val view = if (seen.counting && seen.seeing && seen.pose == null) seen.copy(pose = body) else seen
@@ -106,6 +116,9 @@ class SessionScreenTest {
                     onFinish = { finished++ },
                     onPrayers = { asked++ },
                     onSkip = { skipped++ },
+                    onReading = { read++ },
+                    lips = lips,
+                    mat = mat,
                 )
             }
         }
@@ -116,11 +129,20 @@ class SessionScreenTest {
     @Test
     @Config(qualifiers = "en-rUS-w411dp-h891dp-420dpi")
     fun gettingIntoViewSaysWhatIsInTheWay() {
-        show(Live.View(hint = Hint.NO_ROOM, seeing = true, pose = standing), "en-framing")
+        // The body the picture is drawn from is one the rule itself says has no room.
+        assertEquals(Hint.NO_ROOM, near.hint())
+        show(Live.View(hint = Hint.NO_ROOM, seeing = true, pose = near), "en-framing")
         compose.onNodeWithText("Leave room for sujud").assertIsDisplayed()
-        compose.onNodeWithText("It has to fit in the picture. Move the phone further back.").assertIsDisplayed()
+        compose.onNodeWithText("Move the phone back until you are clear of the hatched part.").assertIsDisplayed()
+        // The room the sujud needs is drawn on the picture.
+        compose.onNodeWithContentDescription("The part of the picture to stand clear of, so that the sujud fits in it").assertIsDisplayed()
+        // What the count goes by is only said once nothing is in the way.
+        compose.onAllNodes(hasText("Going by", substring = true)).assertCountEquals(0)
         compose.onNodeWithContentDescription("Use the other camera").performClick()
         assertEquals(1, flipped)
+        // How it reads is a press away, and ends nothing.
+        compose.onNodeWithText("Reading").performClick()
+        assertEquals(1, read)
         // The way to the prayers counted before, which ends nothing.
         compose.onNodeWithText("Earlier prayers").performClick()
         assertEquals(1, asked)
@@ -217,11 +239,62 @@ class SessionScreenTest {
     }
 
     @Test
+    @Config(qualifiers = "en-rUS-w891dp-h411dp-land-420dpi")
+    fun onItsSideThePanelStandsBesideThePicture() {
+        // The same body in a picture that is wider than it is tall, as the camera gives it on its side.
+        fun turned(point: Point) = point.copy(x = point.x * 0.75f + 140f, y = point.y * 0.75f)
+        val pose = Pose(640f, 480f, turned(standing.nose), standing.left.mapValues { turned(it.value) }, standing.right.mapValues { turned(it.value) })
+        show(Live.View(hint = Hint.GOOD, seeing = true, ready = 1f, poised = true, pose = pose), "en-framing-land", lips = true, mat = true)
+        compose.onNodeWithText("Ready").assertIsDisplayed()
+        compose.onNodeWithText("Raise your hands to begin.").assertIsDisplayed()
+        compose.onNodeWithText("Going by your body and your lips. No mat seen.").assertIsDisplayed()
+        compose.onNodeWithText("Reading").assertIsDisplayed()
+        compose.onNodeWithText("Earlier prayers").assertIsDisplayed()
+    }
+
+    @Test
+    @Config(qualifiers = "en-rUS-w891dp-h411dp-land-420dpi")
+    fun onItsSideWithNobodyInView() {
+        show(Live.View(), "en-framing-nobody-land")
+        compose.onNodeWithText("Step into view").assertIsDisplayed()
+        compose.onNodeWithText("The camera is read on the phone. Nothing is recorded or sent.").assertIsDisplayed()
+    }
+
+    @Test
     @Config(qualifiers = "en-rUS-w411dp-h891dp-420dpi")
     fun allReadyWaitsForTheTakbir() {
         show(Live.View(hint = Hint.GOOD, ready = 1f, poised = true, seeing = true, pose = standing), "en-framing-poised")
         compose.onNodeWithText("Ready").assertIsDisplayed()
-        compose.onNodeWithText("Counting starts when you raise your hands for the takbir.").assertIsDisplayed()
+        compose.onNodeWithText("Raise your hands to begin.").assertIsDisplayed()
+        // With the lips and the mat switched off, the body is all the count goes by.
+        compose.onNodeWithText("Going by your body.").assertIsDisplayed()
+        // The room for sujud is only drawn while it is what is in the way.
+        compose.onAllNodes(hasContentDescription("The part of the picture to stand clear of, so that the sujud fits in it")).assertCountEquals(0)
+    }
+
+    @Test
+    @Config(qualifiers = "en-rUS-w411dp-h891dp-420dpi")
+    fun whatTheCountGoesByIsSaidOnceAllIsReady() {
+        val ready = Live.View(hint = Hint.GOOD, ready = 1f, poised = true, seeing = true, pose = standing)
+        show(ready, "en-framing-going-lips", lips = true)
+        compose.onNodeWithText("Going by your body and your lips.").assertIsDisplayed()
+    }
+
+    @Test
+    @Config(qualifiers = "en-rUS-w411dp-h891dp-420dpi")
+    fun aMatLookedForAndNotSeenIsSaid() {
+        val ready = Live.View(hint = Hint.GOOD, ready = 0.4f, seeing = true, pose = standing)
+        show(ready, "en-framing-going-no-mat", lips = true, mat = true)
+        compose.onNodeWithText("Hold still").assertIsDisplayed()
+        compose.onNodeWithText("Going by your body and your lips. No mat seen.").assertIsDisplayed()
+    }
+
+    @Test
+    @Config(qualifiers = "en-rUS-w411dp-h891dp-420dpi")
+    fun aMatLookedForAndNotSeenWithTheLipsOffIsSaid() {
+        val ready = Live.View(hint = Hint.GOOD, ready = 1f, poised = true, seeing = true, pose = standing)
+        show(ready, "en-framing-going-body-no-mat", mat = true)
+        compose.onNodeWithText("Going by your body. No mat seen.").assertIsDisplayed()
     }
 
     @Test
@@ -327,8 +400,12 @@ class SessionScreenTest {
         )
         // The part the body is in is named under the row, in a word that reads from afar.
         compose.onNodeWithText("Sitting").assertIsDisplayed()
-        compose.onNodeWithText("Rakaa 2").assertIsDisplayed()
+        // What was missed, and under it which rakaa, the two read as one sentence.
         compose.onNodeWithText("No ruku").assertIsDisplayed()
+        compose.onNodeWithText("in rakaa 2").assertIsDisplayed()
+        compose.onNode(hasText("No ruku") and hasText("in rakaa 2")).assertIsDisplayed()
+        // The rakaa is no longer a small line over it.
+        compose.onAllNodesWithText("Rakaa 2").assertCountEquals(0)
     }
 
     @Test
@@ -358,7 +435,7 @@ class SessionScreenTest {
             "ar-counting-missed",
         )
         compose.onNodeWithText("٥:٠٥").assertIsDisplayed()
-        compose.onNodeWithText("الركعة ٣").assertIsDisplayed()
+        compose.onNodeWithText("في الركعة ٣").assertIsDisplayed()
         compose.onNodeWithText("بلا جلوس بين السجدتين").assertIsDisplayed()
     }
 
@@ -403,7 +480,7 @@ class SessionScreenTest {
             ),
             "en-counting-no-tashahhud",
         )
-        compose.onNodeWithText("Rakaa 2").assertIsDisplayed()
+        compose.onNodeWithText("in rakaa 2").assertIsDisplayed()
         compose.onNodeWithText("No first tashahhud").assertIsDisplayed()
     }
 
@@ -434,7 +511,7 @@ class SessionScreenTest {
             ),
             "en-counting-steps-land",
         )
-        compose.onNodeWithText("Rakaa 1").assertIsDisplayed()
+        compose.onNodeWithText("in rakaa 1").assertIsDisplayed()
         compose.onNodeWithText("One sujud only").assertIsDisplayed()
         compose.onNodeWithText("Finish").assertIsDisplayed()
     }
@@ -479,8 +556,10 @@ class SessionScreenTest {
     @Test
     @Config(qualifiers = "ar-rLB-w411dp-h891dp-420dpi")
     fun gettingIntoViewInArabic() {
-        show(Live.View(hint = Hint.NO_ROOM, seeing = true, pose = standing), "ar-framing")
+        show(Live.View(hint = Hint.NO_ROOM, seeing = true, pose = near), "ar-framing")
         compose.onNodeWithText("اترك مساحة للسجود").assertIsDisplayed()
+        compose.onNodeWithText("أبعِد الهاتف حتى تخرج من الجزء المخطَّط.").assertIsDisplayed()
+        compose.onNodeWithText("القراءة").assertIsDisplayed()
     }
 
     @Test
@@ -592,8 +671,11 @@ class SessionScreenTest {
         show(
             Live.View(hint = Hint.GOOD, ready = 1f, poised = true, seeing = true, pose = standing, mat = mat, matWide = 480f, matTall = 640f),
             "en-framing-mat",
+            lips = true,
+            mat = true,
         )
         compose.onNodeWithContentDescription("The prayer mat as it was made out").assertIsDisplayed()
+        compose.onNodeWithText("Going by your body, your lips and the mat.").assertIsDisplayed()
     }
 
     @Test

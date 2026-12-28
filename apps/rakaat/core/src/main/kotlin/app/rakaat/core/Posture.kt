@@ -242,21 +242,51 @@ fun Pose?.hint(): Hint {
     val knee = body.knee180
     if (body.lean > 20f || (knee != null && knee < 150f)) return Hint.NOT_STANDING
 
+    val crowded = pose.crowded() ?: return Hint.NOBODY
+    return if (crowded.none) Hint.GOOD else Hint.NO_ROOM
+}
+
+/**
+ * How much of the picture, in from its edges, the body has to keep clear of for the
+ * sujud to fit in it, in the picture's pixels: the hips no nearer the left and right
+ * edges than [left] and [right], and the feet no nearer the bottom than [below]. Zero
+ * where an edge asks for nothing.
+ */
+data class Room(val left: Float, val right: Float, val below: Float) {
+    /** Whether no edge asks for anything. */
+    val none: Boolean get() = left <= 0f && right <= 0f && below <= 0f
+}
+
+/**
+ * The room this body's sujud needs at the edges it stands too near, and zero at the
+ * ones it already stands clear of: what there is to put right. Null with no body in the
+ * picture.
+ */
+fun Pose.crowded(): Room? {
+    val body = body() ?: return null
+    val room = room() ?: return null
+    val bottom = max(body.ankle.y, max(body.heel.y, body.toe.y))
+    return Room(
+        left = if (body.hip.x >= room.left) 0f else room.left,
+        right = if (width - body.hip.x >= room.right) 0f else room.right,
+        below = if (height - bottom >= room.below) 0f else room.below,
+    )
+}
+
+/** The room this body's sujud needs from where it stands. Null with no body in the picture. */
+fun Pose.room(): Room? {
+    val body = body() ?: return null
     // Sujud reaches about as far forward as the shoulders are high; ruku and sitting take
     // the hips back a little. Seen from the side that is room across the picture. Facing
     // the camera it comes toward it instead, which in the picture is a little way down.
-    val front = ((pose.spread() ?: 0f) / Stance.FRONT).coerceIn(0f, 1f)
+    val front = ((spread() ?: 0f) / Stance.FRONT).coerceIn(0f, 1f)
     val side = sqrt(1f - front * front)
     val reach = body.ankle.y - body.shoulder.y
     val ahead = 0.85f * reach * side
     val behind = 0.3f * reach * side
-    val toRight = pose.width - body.hip.x
-    val toLeft = body.hip.x
-    val across = when (body.facing) {
-        1 -> toRight >= ahead && toLeft >= behind
-        -1 -> toLeft >= ahead && toRight >= behind
-        else -> min(toLeft, toRight) >= ahead
-    }
-    val below = pose.toward() != true || pose.height - bottom >= 0.15f * reach * front
-    return if (across && below) Hint.GOOD else Hint.NO_ROOM
+    return Room(
+        left = if (body.facing == 1) behind else ahead,
+        right = if (body.facing == -1) behind else ahead,
+        below = if (toward() == true) 0.15f * reach * front else 0f,
+    )
 }

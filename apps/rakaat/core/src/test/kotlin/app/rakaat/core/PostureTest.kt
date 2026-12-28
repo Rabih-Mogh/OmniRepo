@@ -95,6 +95,29 @@ class PostureTest {
     }
 
     @Test
+    fun `only the edge stood too near is the one to move away from`() {
+        // With room all round, none.
+        assertTrue(Mannequin.pose(Mannequin.standing).crowded()!!.none)
+        // Facing the right edge from close to it: the right, and nothing of the others.
+        val ahead = Mannequin.pose(Mannequin.standing, feet = 330f).crowded()!!
+        assertTrue(ahead.right > 0f)
+        assertEquals(0f, ahead.left)
+        assertEquals(0f, ahead.below)
+        // The left edge too close behind: the left, and a narrower band than the one in front.
+        val behind = Mannequin.pose(Mannequin.standing, feet = 40f).crowded()!!
+        assertTrue(behind.left > 0f)
+        assertEquals(0f, behind.right)
+        assertTrue(behind.left < ahead.right)
+        // Facing the camera with the feet at the foot of the picture: below, and neither side.
+        val pose = Mannequin.seen(Mannequin.standing, Camera(90f))
+        val low = Pose(pose.width, pose.body()!!.toe.y + 25f, pose.nose, pose.left, pose.right).crowded()!!
+        assertTrue(low.below > 0f)
+        assertEquals(0f, low.left)
+        assertEquals(0f, low.right)
+        assertNull(Pose(480f, 640f, Point(0f, 0f, 0f), emptyMap(), emptyMap()).crowded())
+    }
+
+    @Test
     fun `a stance needs the feet`() {
         assertNotNull(Stance.of(body(Mannequin.standing)))
         val pose = Mannequin.pose(Mannequin.standing)

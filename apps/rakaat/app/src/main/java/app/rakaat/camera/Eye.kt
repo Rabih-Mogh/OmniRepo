@@ -53,12 +53,14 @@ import kotlin.math.sqrt
  * them have to be on the phone already (see Model); without them nobody is ever found.
  *
  * @param front the front camera; the back one if not, or if the phone hasn't the one asked for
+ * @param whole whether the whole picture is shown, with bands where the view's shape isn't
+ *   the picture's; if not, the picture fills the view and what overhangs is cut off
  * @param onPose called off the main thread with the time of each picture, the body in it,
  *   or null where none was found, and the picture itself to take more out of, which is
  *   only good until the call returns
  */
 @Composable
-fun Eye(front: Boolean, modifier: Modifier = Modifier, onPose: (at: Long, pose: Pose?, scene: Scene?) -> Unit) {
+fun Eye(front: Boolean, whole: Boolean = false, modifier: Modifier = Modifier, onPose: (at: Long, pose: Pose?, scene: Scene?) -> Unit) {
     val context = LocalContext.current
     val owner = LocalLifecycleOwner.current
     val report by rememberUpdatedState(onPose)
@@ -198,7 +200,11 @@ fun Eye(front: Boolean, modifier: Modifier = Modifier, onPose: (at: Long, pose: 
         }
     }
 
-    AndroidView(factory = { view }, modifier = modifier)
+    AndroidView(
+        factory = { view },
+        modifier = modifier,
+        update = { it.scaleType = if (whole) PreviewView.ScaleType.FIT_CENTER else PreviewView.ScaleType.FILL_CENTER },
+    )
 }
 
 /**

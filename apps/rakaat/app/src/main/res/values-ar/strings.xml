@@ -64,17 +64,24 @@
     <string name="hint_nobody">قف أمام الكاميرا</string>
     <string name="hint_nobody_more">قف حيث تراك الكاميرا.</string>
     <string name="hint_cut_off">من الرأس إلى القدمين</string>
-    <string name="hint_cut_off_more">ابتعد أو أمِل الهاتف حتى تظهر كاملاً.</string>
+    <string name="hint_cut_off_more">ابتعد أو أمِل الهاتف.</string>
     <string name="hint_too_far">اقترب</string>
-    <string name="hint_too_far_more">تبدو صغيراً في الصورة فلا تُقرأ أوضاعك.</string>
+    <string name="hint_too_far_more">تبدو صغيراً في الصورة فلا تُقرأ.</string>
     <string name="hint_not_standing">قف معتدلاً</string>
     <string name="hint_not_standing_more">تبدأ الصلاة من القيام.</string>
     <string name="hint_no_room">اترك مساحة للسجود</string>
-    <string name="hint_no_room_more">يجب أن يظهر السجود في الصورة. أبعِد الهاتف أكثر.</string>
+    <string name="hint_no_room_more">أبعِد الهاتف حتى تخرج من الجزء المخطَّط.</string>
     <string name="hint_good">اثبت</string>
     <string name="hint_good_more">لحظة للاستعداد.</string>
     <string name="hint_poised">جاهز</string>
-    <string name="hint_poised_more">يبدأ العدّ عند رفع يديك لتكبيرة الإحرام.</string>
+    <string name="hint_poised_more">ارفع يديك لتبدأ.</string>
+    <string name="going_body">يعتمد العدّ على جسمك.</string>
+    <string name="going_body_lips">يعتمد العدّ على جسمك وشفتيك.</string>
+    <string name="going_body_mat">يعتمد العدّ على جسمك والسجادة.</string>
+    <string name="going_body_lips_mat">يعتمد العدّ على جسمك وشفتيك والسجادة.</string>
+    <string name="going_body_no_mat">يعتمد العدّ على جسمك. لم تُرَ سجادة.</string>
+    <string name="going_body_lips_no_mat">يعتمد العدّ على جسمك وشفتيك. لم تُرَ سجادة.</string>
+    <string name="room_drawing">الجزء من الصورة الذي تبتعد عنه ليتّسع للسجود</string>
 
     <!-- The one download before the first prayer -->
     <string name="model_title">تنزيل واحد أولاً</string>
@@ -110,6 +117,7 @@
     <string name="time_moving">الانتقال بينها</string>
     <string name="course_drawing">ارتفاع الجسم خلال الصلاة من أولها إلى آخرها</string>
     <string name="rakaa_number">الركعة %1$d</string>
+    <string name="in_rakaa">في الركعة %1$d</string>
     <string name="ruku_drawing">ركوعك في الركعة %1$d مرسوماً من الجانب</string>
     <string name="degrees">%1$d°</string>
     <string name="about_notes">القياس بالكاميرا من حيث وُضع الهاتف، فالزوايا للاسترشاد. من الأمام تكون زاوية الظهر تقديرية وتبدأ الملاحظة عند ٣٠° عن المستوى. ومن الجانب تُقاس وتبدأ الملاحظة عند ٢٠°، وللركبتين عند ٢٥°. وتُلاحَظ الطمأنينة إذا قلّت عن ثانية في الركوع والسجود، وعن نصف ثانية في القيام بعد الركوع والجلوس بين السجدتين. ولا تُعرف الركبتان والرأس واليدان إلا من الجانب. والجلوس خمس ثوانٍ أو أكثر بعد الركعة يُعدّ تشهّداً. وكل جزء موسوم بأنه ركن أو سنّة على ما عند الشافعية، والتشهّد الأول واجب عند الحنفية والحنابلة.</string>

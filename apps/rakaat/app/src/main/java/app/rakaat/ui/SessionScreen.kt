@@ -23,10 +23,12 @@ import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
@@ -51,15 +53,23 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.geometry.lerp
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -68,6 +78,8 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -81,23 +93,34 @@ import app.rakaat.core.Point
 import app.rakaat.core.Pose
 import app.rakaat.core.Posture
 import app.rakaat.core.body
+import app.rakaat.core.crowded
 import app.rakaat.core.Steps
 import app.rakaat.data.Store
 import app.rakaat.pose.Model
 import kotlin.math.max
+import kotlin.math.min
 
 /**
  * The camera, which is what the app opens on: first getting into its view, then the count.
  *
- * @param camera the camera's view, given whether it is the front one
+ * @param camera the camera's view, given whether it is the front one, and whether its
+ *   picture is to be shown whole or cut to fill the room it has
  * @param onFinish the prayer being counted is to be ended
  * @param onPrayers the prayers counted before are asked for
+ * @param onReading the page that says how it reads is asked for
  */
 @Composable
-internal fun SessionScreen(camera: @Composable (front: Boolean) -> Unit, onFinish: () -> Unit, onPrayers: () -> Unit) {
+internal fun SessionScreen(
+    camera: @Composable (front: Boolean, whole: Boolean) -> Unit,
+    onFinish: () -> Unit,
+    onPrayers: () -> Unit,
+    onReading: () -> Unit = {},
+) {
     val context = LocalContext.current
     val view by Live.view.collectAsStateWithLifecycle()
     val front by Store.front.collectAsStateWithLifecycle()
+    val lips by Store.lips.collectAsStateWithLifecycle()
+    val mat by Store.mat.collectAsStateWithLifecycle()
 
     // The screen stays on for as long as the prayer lasts.
     val window = LocalView.current
@@ -137,11 +160,14 @@ internal fun SessionScreen(camera: @Composable (front: Boolean) -> Unit, onFinis
     SessionContent(
         view = view,
         mirrored = front,
-        camera = { camera(front) },
+        camera = { whole -> camera(front, whole) },
         onFlip = { Store.useFront(context, !front) },
         onFinish = onFinish,
         onPrayers = onPrayers,
         onSkip = Live::skip,
+        onReading = onReading,
+        lips = lips,
+        mat = mat,
     )
 }
 
@@ -219,20 +245,35 @@ internal fun ModelContent(state: Model.State, onRetry: () -> Unit, onCancel: () 
 
 /**
  * @param mirrored whether the camera's view is shown as a mirror, as the front camera's is
- * @param camera the camera's view, which fills the screen behind everything else
+ * @param camera the camera's view, given whether its picture is to be shown whole: it is
+ *   while getting into view, above the panel, so that the floor the feet, the mat and the
+ *   sujud are on is in sight; in the small picture beside the count it is cut to fill
  * @param onSkip showing the four positions is to be left off
+ * @param onReading the page that says how it reads is asked for
+ * @param lips whether the lips are watched, and [mat] whether a prayer mat is looked for
  */
 @Composable
 internal fun SessionContent(
     view: Live.View,
     mirrored: Boolean,
-    camera: @Composable () -> Unit,
+    camera: @Composable (whole: Boolean) -> Unit,
     onFlip: () -> Unit,
     onFinish: () -> Unit,
     onPrayers: () -> Unit,
     onSkip: () -> Unit = {},
+    onReading: () -> Unit = {},
+    lips: Boolean = false,
+    mat: Boolean = false,
 ) {
     val tones = LocalTones.current
+    val context = LocalContext.current
+    val density = LocalDensity.current
+    // How much of the screen the panel takes, which the camera's picture keeps clear of.
+    var panel by remember { mutableStateOf(IntSize.Zero) }
+    val whole = !view.counting
+    // With the phone on its side the panel stands beside the picture and not under it, so
+    // that the picture keeps the height it has.
+    val sideways = LocalConfiguration.current.let { it.screenWidthDp > it.screenHeightDp }
     // A prayer has ended and nobody has been in view for a while: there is nothing left to count.
     LaunchedEffect(view.left) {
         if (view.left) onFinish()
@@ -252,17 +293,29 @@ internal fun SessionContent(
                     .size(TILE_WIDE, TILE_TALL)
                     .clip(MaterialTheme.shapes.medium)
             } else {
-                Modifier.fillMaxSize()
+                // The whole of the camera's picture, in the picture's own shape, standing on
+                // the panel: what is left over is above it, where the buttons are.
+                with(density) {
+                    Modifier
+                        .align(if (sideways) Alignment.BottomEnd else Alignment.BottomCenter)
+                        .padding(
+                            end = if (sideways) panel.width.toDp() else 0.dp,
+                            bottom = if (sideways) 0.dp else panel.height.toDp(),
+                        )
+                        .aspectRatio(if (sideways) 4f / 3f else 3f / 4f)
+                }
             },
         ) {
-            camera()
-            MatOverlay(view, mirrored, tones.onField)
-            BodyOverlay(view.pose, mirrored, tones.onField)
+            camera(whole)
+            // Where the body can't stand if the sujud is to fit, under the body itself.
+            if (whole && view.hint == Hint.NO_ROOM) RoomOverlay(view.pose, mirrored, tones.signal)
+            MatOverlay(view, mirrored, whole, tones.onField)
+            BodyOverlay(view.pose, mirrored, whole, tones.onField)
         }
         if (!view.counting) {
             Row(
-                Modifier.fillMaxWidth().safeDrawingPadding().padding(12.dp),
-                horizontalArrangement = Arrangement.SpaceBetween,
+                Modifier.fillMaxWidth(if (sideways) SIDE else 1f).safeDrawingPadding().padding(12.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 val over = tones.field.copy(alpha = 0.82f)
                 // While the positions are being shown, the way out is to leave that off.
@@ -277,6 +330,16 @@ internal fun SessionContent(
                         style = MaterialTheme.typography.labelLarge,
                         modifier = Modifier.padding(horizontal = 8.dp),
                     )
+                }
+                Spacer(Modifier.weight(1f))
+                // How it reads, and showing it the positions from this spot, a press from where the phone was stood.
+                if (!view.teaching) {
+                    TextButton(
+                        onClick = onReading,
+                        modifier = Modifier.height(48.dp),
+                        shape = MaterialTheme.shapes.medium,
+                        colors = ButtonDefaults.textButtonColors(containerColor = over, contentColor = tones.onField),
+                    ) { Text(stringResource(R.string.reading), style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(horizontal = 8.dp)) }
                 }
                 IconButton(
                     onClick = onFlip,
@@ -294,14 +357,26 @@ internal fun SessionContent(
             val ground = if (good) tones.onField else tones.field
             val ink = if (good) tones.field else tones.onField
             val step = view.step
+            // With nobody in view the phone is in the hand; with somebody, it is read from where they stand.
+            val far = view.hint != Hint.NOBODY
+            val place = if (sideways) {
+                Modifier.align(Alignment.BottomEnd).fillMaxHeight().fillMaxWidth(1f - SIDE)
+            } else {
+                Modifier.align(Alignment.BottomCenter).fillMaxWidth()
+            }.onSizeChanged { panel = it }
+            // Clear of the bar along the bottom, and on its side of whatever is cut out of that edge.
+            val inset = Modifier.windowInsetsPadding(
+                if (sideways) WindowInsets.safeDrawing.only(WindowInsetsSides.End + WindowInsetsSides.Bottom) else WindowInsets.navigationBars,
+            )
             if (view.teaching && step != null) {
-                Showing(step, view.held, view.stuck, Modifier.align(Alignment.BottomCenter))
-            } else Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth().background(ground)) {
+                Showing(step, view.held, view.stuck, sideways, inset, place)
+            } else Column(place.background(ground)) {
                 Box(Modifier.fillMaxWidth().height(10.dp).background(ink.copy(alpha = 0.16f))) {
                     Box(Modifier.fillMaxWidth(if (good) view.ready.coerceIn(0f, 1f) else 0f).height(10.dp).background(ink))
                 }
+                if (sideways) Spacer(Modifier.weight(1f))
                 Row(
-                    Modifier.navigationBarsPadding().padding(start = 20.dp, end = 20.dp, top = 16.dp, bottom = 22.dp),
+                    inset.padding(start = 20.dp, end = 20.dp, top = 16.dp, bottom = 22.dp),
                     verticalAlignment = Alignment.Bottom,
                 ) {
                     Column(Modifier.weight(1f)) {
@@ -314,12 +389,25 @@ internal fun SessionContent(
                             )
                             Spacer(Modifier.height(14.dp))
                         }
-                        Text(stringResource(title), style = MaterialTheme.typography.displayMedium, color = ink)
+                        Text(
+                            stringResource(title),
+                            style = MaterialTheme.typography.displayMedium.let { if (far) it.copy(fontSize = 56.sp, lineHeight = 60.sp) else it },
+                            color = ink,
+                        )
                         Spacer(Modifier.height(4.dp))
-                        Text(stringResource(more), style = MaterialTheme.typography.titleLarge, color = ink.copy(alpha = 0.8f))
+                        Text(
+                            stringResource(more),
+                            style = if (far) MaterialTheme.typography.headlineMedium else MaterialTheme.typography.titleLarge,
+                            color = ink.copy(alpha = 0.8f),
+                        )
+                        // What the count is going by, said while there is nothing to put right.
+                        if (good) {
+                            Spacer(Modifier.height(12.dp))
+                            Text(Words.goingBy(context, lips, mat, found = view.mat != null), style = MaterialTheme.typography.bodyMedium, color = ink.copy(alpha = 0.8f))
+                        }
                         // Said once all is ready, where the positions were shown from here.
                         if (view.taught && view.poised && good) {
-                            Spacer(Modifier.height(6.dp))
+                            Spacer(Modifier.height(2.dp))
                             Text(stringResource(R.string.taught_in_use), style = MaterialTheme.typography.bodyMedium, color = ink.copy(alpha = 0.8f))
                         }
                         if (view.hint == Hint.NOBODY) {
@@ -344,11 +432,11 @@ internal fun SessionContent(
  * type that reads from where the body stands; and the position as its pictogram.
  */
 @Composable
-private fun Showing(step: Lesson.Step, held: Float, stuck: Boolean, modifier: Modifier = Modifier) {
+private fun Showing(step: Lesson.Step, held: Float, stuck: Boolean, sideways: Boolean, inset: Modifier, modifier: Modifier = Modifier) {
     val tones = LocalTones.current
     val ink = tones.field
     val (title, more) = Words.teach(step)
-    Column(modifier.fillMaxWidth().background(tones.onField)) {
+    Column(modifier.background(tones.onField)) {
         Row(Modifier.fillMaxWidth().height(10.dp).clearAndSetSemantics { }, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
             Lesson.Step.entries.forEach { part ->
                 val filled = when {
@@ -361,8 +449,9 @@ private fun Showing(step: Lesson.Step, held: Float, stuck: Boolean, modifier: Mo
                 }
             }
         }
+        if (sideways) Spacer(Modifier.weight(1f))
         Row(
-            Modifier.navigationBarsPadding().padding(start = 20.dp, end = 20.dp, top = 16.dp, bottom = 22.dp),
+            inset.padding(start = 20.dp, end = 20.dp, top = 16.dp, bottom = 22.dp),
             verticalAlignment = Alignment.Bottom,
         ) {
             Column(Modifier.weight(1f)) {
@@ -419,7 +508,9 @@ private fun Counting(view: Live.View, onFinish: () -> Unit) {
             null, stringResource(Words.reading(doubt)),
             if (noted) tones.signal else Color.Transparent, if (noted) tones.onSignal else tones.onField, large = true,
         )
-        noted -> Said(stringResource(R.string.rakaa_number, view.shortRakaa), Words.miss(context, view.short), tones.signal, tones.onSignal)
+        // What was missed first and largest, and under it which rakaa: the number of the
+        // rakaa you are in stands just below, and the two are not to be read as one.
+        noted -> Said(null, Words.miss(context, view.short), tones.signal, tones.onSignal, under = stringResource(R.string.in_rakaa, view.shortRakaa))
         else -> null
     }
     // Along the top, beside the camera's picture and as tall as it: how long the prayer has
@@ -436,7 +527,9 @@ private fun Counting(view: Live.View, onFinish: () -> Unit) {
             ) {
                 if (said != null) {
                     if (said.over != null) Text(said.over, style = MaterialTheme.typography.titleMedium, color = ink)
-                    if (said.large) {
+                    if (said.under != null) {
+                        Missed(said.text, said.under, ink)
+                    } else if (said.large) {
                         Fitted(said.text, MaterialTheme.typography.displayMedium, ink, Modifier.fillMaxWidth())
                     } else {
                         Text(said.text, style = MaterialTheme.typography.headlineLarge, color = ink)
@@ -503,8 +596,37 @@ private fun Counting(view: Live.View, onFinish: () -> Unit) {
  * Something said beside the camera's picture: a line over it, the words, and the colours it is said in.
  *
  * @param large whether it is one word or two in the largest type the panel has, made smaller only to fit
+ * @param under what the words go on to say, under them and smaller, the two read as one sentence
  */
-private class Said(val over: String?, val text: String, val ground: Color, val ink: Color, val large: Boolean = false)
+private class Said(val over: String?, val text: String, val ground: Color, val ink: Color, val large: Boolean = false, val under: String? = null)
+
+/**
+ * What a rakaa was short of, and under it which rakaa, read as one sentence: "No ruku",
+ * "in rakaa 2". The first is in the largest type the panel has where it fits on a line,
+ * a little smaller where that is all it takes, and on two lines of the next size down
+ * where it is longer than that, with the line under it smaller to match.
+ */
+@Composable
+private fun Missed(text: String, under: String, color: Color) {
+    val measurer = rememberTextMeasurer()
+    val large = MaterialTheme.typography.displayMedium
+    val less = MaterialTheme.typography.headlineLarge
+    BoxWithConstraints(Modifier.fillMaxWidth().semantics(mergeDescendants = true) { }) {
+        val wide = remember(text, large) { measurer.measure(text, large, softWrap = false, maxLines = 1).size.width }
+        val room = constraints.maxWidth
+        val fits = if (constraints.hasBoundedWidth && wide > room && wide > 0) room.toFloat() / wide else 1f
+        // No smaller on one line than the size it would have on two.
+        val one = fits >= less.fontSize.value / large.fontSize.value
+        Column {
+            Text(
+                text,
+                style = if (!one) less else if (fits < 1f) large.copy(fontSize = large.fontSize * fits) else large,
+                color = color, maxLines = if (one) 1 else 2, softWrap = !one, overflow = TextOverflow.Ellipsis,
+            )
+            Text(under, style = if (one) MaterialTheme.typography.headlineMedium else MaterialTheme.typography.titleLarge, color = color, maxLines = 1)
+        }
+    }
+}
 
 /** One line of type as large as [style] makes it, or as large as fits the width it has. Its height stays the style's. */
 @Composable
@@ -528,6 +650,9 @@ private val SURE_LINE = 10.dp
 /** The camera's picture while counting, and how far it stands from the screen's edges. */
 private val TILE_WIDE = 120.dp
 private val TILE_TALL = 160.dp
+/** How much of the width the camera's picture has while getting into view with the phone on its side; the panel has the rest. */
+private const val SIDE = 0.5f
+
 private val TILE_EDGE = 12.dp
 
 /**
@@ -672,38 +797,110 @@ private fun Sign.posture(): Posture = when (this) {
 }
 
 /**
- * The prayer mat as it was made out, drawn over the camera's view where it lies: its
- * outline, and filled in while its head end being covered is what says the body is down.
+ * How a picture of the camera's lies in the room it is drawn in, as the camera's own
+ * view lays it: whole and in the middle, or scaled to fill the room with its overhang cut.
+ */
+private fun fit(room: Size, wide: Float, tall: Float, whole: Boolean): Float =
+    if (whole) min(room.width / wide, room.height / tall) else max(room.width / wide, room.height / tall)
+
+/**
+ * The room the sujud needs, drawn over the camera's view while it is what is in the way:
+ * the part of the picture the body has to stand clear of and doesn't, hatched, with a
+ * broken line along its edge. Facing the camera that is a band along the foot of the
+ * picture, which the feet have to be above; seen from the side it is a band down the edge
+ * the body faces, or a narrower one down the edge behind it. An edge the body already
+ * stands clear of has none.
  */
 @Composable
-private fun MatOverlay(view: Live.View, mirrored: Boolean, color: Color) {
+private fun RoomOverlay(pose: Pose?, mirrored: Boolean, color: Color) {
+    val room = pose?.crowded() ?: return
+    if (pose.width <= 0f || pose.height <= 0f) return
+    val spoken = stringResource(R.string.room_drawing)
+    Canvas(Modifier.fillMaxSize().semantics { contentDescription = spoken }) {
+        val scale = fit(size, pose.width, pose.height, whole = true)
+        val left = (size.width - pose.width * scale) / 2
+        val top = (size.height - pose.height * scale) / 2
+        // A place in the picture, on the screen.
+        fun place(x: Float, y: Float): Offset {
+            val across = left + x * scale
+            return Offset(if (mirrored) size.width - across else across, top + y * scale)
+        }
+        val heavy = 4.dp.toPx()
+        val broken = PathEffect.dashPathEffect(floatArrayOf(14.dp.toPx(), 9.dp.toPx()))
+        // A band between two corners of the picture, and the edge of it the body has to keep to the other side of.
+        fun band(fromX: Float, fromY: Float, toX: Float, toY: Float, edgeFrom: Offset, edgeTo: Offset) {
+            val a = place(fromX, fromY)
+            val b = place(toX, toY)
+            val box = Rect(min(a.x, b.x), min(a.y, b.y), max(a.x, b.x), max(a.y, b.y))
+            clipRect(box.left, box.top, box.right, box.bottom) {
+                drawRect(color.copy(alpha = 0.16f), box.topLeft, box.size)
+                val gap = 16.dp.toPx()
+                var at = box.left - box.height
+                while (at < box.right) {
+                    drawLine(color.copy(alpha = 0.7f), Offset(at, box.bottom), Offset(at + box.height, box.top), strokeWidth = heavy)
+                    at += gap
+                }
+            }
+            drawLine(color, edgeFrom, edgeTo, strokeWidth = heavy, pathEffect = broken)
+        }
+        // Too thin to see is drawn as wide as can be seen.
+        val least = 0.02f
+        if (room.below > 0f) {
+            val y = pose.height - max(room.below, least * pose.height)
+            band(0f, y, pose.width, pose.height, place(0f, y), place(pose.width, y))
+        }
+        if (room.left > 0f) {
+            val x = max(room.left, least * pose.width)
+            band(0f, 0f, x, pose.height, place(x, 0f), place(x, pose.height))
+        }
+        if (room.right > 0f) {
+            val x = pose.width - max(room.right, least * pose.width)
+            band(x, 0f, pose.width, pose.height, place(x, 0f), place(x, pose.height))
+        }
+    }
+}
+
+/**
+ * The prayer mat as it was made out, drawn over the camera's view where it lies: its
+ * outline in a line heavy enough to see that it was found, its head end, which is what
+ * the count goes by, filled, and the whole of it filled in while that end being covered
+ * is what says the body is down.
+ */
+@Composable
+private fun MatOverlay(view: Live.View, mirrored: Boolean, whole: Boolean, color: Color) {
     val corners = view.mat ?: return
     if (corners.size != 4 || view.matWide <= 0f || view.matTall <= 0f) return
     val spoken = stringResource(R.string.mat_drawing)
     Canvas(Modifier.fillMaxSize().semantics { contentDescription = spoken }) {
-        val scale = max(size.width / view.matWide, size.height / view.matTall)
+        val scale = fit(size, view.matWide, view.matTall, whole)
         val left = (size.width - view.matWide * scale) / 2
         val top = (size.height - view.matTall * scale) / 2
-        val outline = Path().apply {
-            corners.forEachIndexed { index, point ->
-                val x = left + point.x * scale
-                val at = Offset(if (mirrored) size.width - x else x, top + point.y * scale)
-                if (index == 0) moveTo(at.x, at.y) else lineTo(at.x, at.y)
-            }
+        fun place(x: Float, y: Float): Offset {
+            val across = left + x * scale
+            return Offset(if (mirrored) size.width - across else across, top + y * scale)
+        }
+        fun round(points: List<Offset>) = Path().apply {
+            points.forEachIndexed { index, at -> if (index == 0) moveTo(at.x, at.y) else lineTo(at.x, at.y) }
             close()
         }
+        val at = corners.map { place(it.x, it.y) }
+        val outline = round(at)
+        // The two corners of the foot end come first, then the two of the head end, going
+        // round. The head end is the last three tenths of the mat's length, where it is watched.
+        val head = round(listOf(lerp(at[0], at[3], 0.7f), lerp(at[1], at[2], 0.7f), at[2], at[3]))
         if (view.byMat) drawPath(outline, color.copy(alpha = 0.35f))
-        drawPath(outline, color.copy(alpha = 0.8f), style = Stroke(max(size.minDimension / 110f, 2.5.dp.toPx()), join = StrokeJoin.Round))
+        drawPath(head, color.copy(alpha = 0.45f))
+        drawPath(outline, color, style = Stroke(max(size.minDimension / 80f, 2.5.dp.toPx()), join = StrokeJoin.Round))
     }
 }
 
 /** The body as the camera reads it, both its sides, drawn over the camera's view where the body is. */
 @Composable
-private fun BodyOverlay(pose: Pose?, mirrored: Boolean, color: Color) {
+private fun BodyOverlay(pose: Pose?, mirrored: Boolean, whole: Boolean, color: Color) {
     if (pose == null || pose.width <= 0f || pose.height <= 0f) return
     Canvas(Modifier.fillMaxSize()) {
-        // The camera's view is scaled to fill the screen and centred; so is this.
-        val scale = max(size.width / pose.width, size.height / pose.height)
+        // Laid as the camera's view lays its picture, so the body drawn lands where the body is.
+        val scale = fit(size, pose.width, pose.height, whole)
         val left = (size.width - pose.width * scale) / 2
         val top = (size.height - pose.height * scale) / 2
         fun place(point: Point): Offset {

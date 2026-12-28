@@ -42,11 +42,11 @@ import kotlinx.coroutines.flow.map
  * before a prayer, once it may use it; until then on the page that says what it is for.
  */
 @Composable
-fun App() = App { front -> Eye(front, Modifier.fillMaxSize(), Live::see) }
+fun App() = App { front, whole -> Eye(front, whole, Modifier.fillMaxSize(), Live::see) }
 
 /** @param camera the camera's view, which a test gives a stand-in for */
 @Composable
-internal fun App(camera: @Composable (front: Boolean) -> Unit) {
+internal fun App(camera: @Composable (front: Boolean, whole: Boolean) -> Unit) {
     val context = LocalContext.current
     val prayers by Store.prayers.collectAsStateWithLifecycle()
     fun allowed() = ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED
@@ -65,8 +65,9 @@ internal fun App(camera: @Composable (front: Boolean) -> Unit) {
     var shown by rememberSaveable { mutableStateOf<Long?>(null) }
     var resume by remember { mutableStateOf(false) }
     var refused by remember { mutableStateOf(false) }
-    // Whether the page that says how it reads is open.
+    // Whether the page that says how it reads is open, and whether it was come to from the camera.
     var reading by rememberSaveable { mutableStateOf(false) }
+    var readingFromCamera by rememberSaveable { mutableStateOf(false) }
 
     fun begin() {
         watch()
@@ -125,9 +126,19 @@ internal fun App(camera: @Composable (front: Boolean) -> Unit) {
                     }
                 },
                 onPrayers = { leave() },
+                // Nothing is being counted where this can be pressed; Back from that page is the camera again.
+                onReading = {
+                    leave()
+                    readingFromCamera = true
+                    reading = true
+                },
             )
             reading -> ReadingScreen(
-                onBack = { reading = false },
+                onBack = {
+                    reading = false
+                    if (readingFromCamera && allowed()) begin()
+                    readingFromCamera = false
+                },
                 onTeach = {
                     // On the camera, where the positions are shown; with nothing to press after.
                     if (allowed()) {
@@ -148,7 +159,10 @@ internal fun App(camera: @Composable (front: Boolean) -> Unit) {
                     intro = !allowed,
                     onStart = { if (allowed()) begin() else askCamera.launch(Manifest.permission.CAMERA) },
                     onOpen = { shown = it.startedAt },
-                    onReading = { reading = true },
+                    onReading = {
+                        readingFromCamera = false
+                        reading = true
+                    },
                 )
             }
         }

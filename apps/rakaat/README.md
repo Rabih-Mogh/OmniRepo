@@ -60,9 +60,13 @@ and watched from every side, not on video of a person; see
   amber and says so when it can't see you or a part was missed, and white when the prayer
   has ended, with how long it took; the clock then goes on beside the button. The strip
   is always there, so the number under it doesn't move when something is said.
-- **Tells you what was missed**: when a rakaa ends short of a part, the strip says which
-  rakaa and what: "No ruku", "One sujud only", "No sitting between", and, in a prayer
-  that goes on to a third rakaa, "No first tashahhud"; a part passed over is amber where
+- **Tells you what was missed**: when a rakaa ends short of a part, the strip says what,
+  in its largest type, and under it which rakaa, the two reading as one sentence: "No
+  ruku", "in rakaa 2". The others are "One sujud only", "No sitting between", and, in a
+  prayer that goes on to a third rakaa, "No first tashahhud"; one too long for a line of
+  that type goes on two lines of the next size down. The rakaa is said under and not
+  over, as "in rakaa 2", so that it isn't read together with the number of the rakaa you
+  are in, which stands just below the strip. A part passed over is amber where
   it is the figure before the one you are in. The strip stays so until the next rakaa is
   under way, and the prayer says the same when it is looked back at.
 - **A sujud the camera lost is still counted**: folded down and facing the phone, a body
@@ -128,12 +132,18 @@ and watched from every side, not on video of a person; see
   taken back. What the camera read is not changed by it: the rakaat, the times and each
   part's own line stay as they were. A part that was seen and found short of something,
   a back above level or a pause too short, was measured, and isn't asked about.
-- **Getting into view**: before counting starts the camera's view is shown with the body
-  it reads drawn over it in heavy lines, and a panel of large letters saying what is in
-  the way: step into view, head to feet, come closer, stand straight, leave room for
-  sujud. The panel turns white when you stand well, a line runs along its top for two
-  seconds while where you stand is taken in, and then it says **Ready**: counting starts
-  when you raise your hands for the takbir.
+- **Getting into view**: before counting starts the whole of the camera's picture is
+  shown, nothing of it cut off or covered, standing on a panel of letters large enough to
+  read from where you pray, with the body it reads drawn over it in heavy lines. The
+  panel says what is in the way: step into view, head to feet, come closer, stand
+  straight, leave room for sujud. When room for sujud is what is missing, the part of
+  the picture you have to be clear of is hatched in amber along the edge you stand too
+  near: the foot of the picture when you face the phone, the edge you face or the one
+  behind you from the side. The panel turns white when you stand well, a line runs along
+  its top for two seconds while where you stand is taken in, and then it says **Ready**
+  and **Raise your hands to begin**, with a line under it saying what the count is going
+  by: your body, your lips, the mat, or that no mat was seen. With the phone on its side
+  the panel stands beside the picture.
 - **Slow to call a ruku**: standing is told from bowing by the picture itself, the
   shoulders coming down it and, from the front, growing wider as they come nearer. The
   model's guess at how far each joint is from the camera is no longer enough on its own,
@@ -157,13 +167,15 @@ and watched from every side, not on video of a person; see
   are read at twice the fineness, which is a little slower. It cannot hear, and it does
   not know what is recited. See [What it can't do](#what-it-cant-do).
 - **Knows your prayer mat**: while you stand ready the mat under you is looked for, and
-  once it is made out its outline is drawn on the camera's picture. Its head end is where
+  once it is made out its outline is drawn on the camera's picture in a heavy line, with
+  its head end filled. Its head end is where
   the head and the hands come down, and only in sujud: so when the body can't be read,
   or is read as no position at all with the hips down, and the head end is covered, that
   is a sujud. The outline fills in while that is what the count is going by. Not with the phone behind
   you, where the body hides the head end.
-- **Reading**, a page behind the button of that name under **Start counting** on the list
-  of earlier prayers, has five things for when the count goes wrong:
+- **Reading**, a page behind the button of that name at the top of the camera's page,
+  where Back from it is the camera again, and under **Start counting** on the list of
+  earlier prayers, has five things for when the count goes wrong:
   - **Careful reading**: every position has to last 0.7 seconds, and a larger model of
     9 MB is downloaded once and used in place of the small one. Slower, and off unless
     you turn it on.
@@ -201,7 +213,7 @@ and watched from every side, not on video of a person; see
 2. Open the app and step into view; the first time, tap **Start counting** and allow the
    camera. The whole of you has to be in the picture,
    head to feet, with room for sujud. If it says **Leave room for sujud**, move the phone
-   further back.
+   further back until you are clear of the hatched part of the picture.
 3. When the panel turns white, hold still until it says **Ready**, then begin: the count
    and the clock start as your hands go up for the takbir. Leave the phone where it is:
    everything is measured against where you stood.
@@ -557,6 +569,12 @@ Tested on the JVM, with no phone:
 - the screens in English and Arabic, light and dark, upright and on its side, with a
   picture of each saved to `app/build/screens`: among them the question under the
   camera's picture, the four steps of showing the positions, and the Reading page;
+- what was missed said first and which rakaa under it, as one thing for a screen reader,
+  on one line and on two, in English and Arabic and with the phone on its side;
+- the page for getting into view: the room for sujud hatched only along the edge stood
+  too near, what the count goes by said once all is ready and not before, the Reading
+  page a press from the camera and Back from it the camera again, and the panel beside
+  the picture with the phone on its side;
 - the number over the figures: 1 from the takbir on, each rakaa's number over its own
   figures either side of the line, in English and Arabic digits;
 - the lips on a face made by rule, not a photograph: still, shaking, lit differently
@@ -607,7 +625,10 @@ gravity sensor and of the lens from the camera, which the estimate of the back f
 front depends on: in the tests both are given, exactly. How well the screen reads from
 two or three steps away has only been judged from pictures. The app opening on the camera, and
 the camera's view going into the corner as the count begins, have been tried with a stand-in
-for the camera on this machine and not seen on a phone. The figure is an idealised
+for the camera on this machine and not seen on a phone. Nor has the camera's whole picture
+above the panel: that the picture a phone shows there is three wide to four tall and
+fills its place, with the body, the mat and the hatching drawn where they are in it, is
+taken from how the camera is asked for and has not been seen. The figure is an idealised
 body; a real one will
 be read less cleanly, sujud most of all, and a head seen from behind hardly at all, so
 the salam may not be seen from there. Expect the limits in `core/.../Posture.kt`,

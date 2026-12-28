@@ -52,17 +52,24 @@
     <string name="hint_nobody">Step into view</string>
     <string name="hint_nobody_more">Stand where the camera can see you.</string>
     <string name="hint_cut_off">Head to feet</string>
-    <string name="hint_cut_off_more">Move back or tilt the phone until all of you is in view.</string>
+    <string name="hint_cut_off_more">Move back or tilt the phone.</string>
     <string name="hint_too_far">Come closer</string>
-    <string name="hint_too_far_more">You are too small in the picture to read.</string>
+    <string name="hint_too_far_more">Too small in the picture to read.</string>
     <string name="hint_not_standing">Stand straight</string>
     <string name="hint_not_standing_more">The prayer starts from standing.</string>
     <string name="hint_no_room">Leave room for sujud</string>
-    <string name="hint_no_room_more">It has to fit in the picture. Move the phone further back.</string>
+    <string name="hint_no_room_more">Move the phone back until you are clear of the hatched part.</string>
     <string name="hint_good">Hold still</string>
     <string name="hint_good_more">Getting ready.</string>
     <string name="hint_poised">Ready</string>
-    <string name="hint_poised_more">Counting starts when you raise your hands for the takbir.</string>
+    <string name="hint_poised_more">Raise your hands to begin.</string>
+    <string name="going_body">Going by your body.</string>
+    <string name="going_body_lips">Going by your body and your lips.</string>
+    <string name="going_body_mat">Going by your body and the mat.</string>
+    <string name="going_body_lips_mat">Going by your body, your lips and the mat.</string>
+    <string name="going_body_no_mat">Going by your body. No mat seen.</string>
+    <string name="going_body_lips_no_mat">Going by your body and your lips. No mat seen.</string>
+    <string name="room_drawing">The part of the picture to stand clear of, so that the sujud fits in it</string>
 
     <!-- The one download before the first prayer -->
     <string name="model_title">One download first</string>
@@ -98,6 +105,7 @@
     <string name="time_moving">Moving between</string>
     <string name="course_drawing">How high the body was through the prayer, from its start to its end</string>
     <string name="rakaa_number">Rakaa %1$d</string>
+    <string name="in_rakaa">in rakaa %1$d</string>
     <string name="ruku_drawing">Your ruku in rakaa %1$d, drawn from the side</string>
     <string name="degrees">%1$d°</string>
     <string name="about_notes">Measured by the camera from where the phone stood, so take the angles as a guide. Seen from the front, the back\'s angle is an estimate and is noted from 30° off level. Seen from the side it is measured and noted from 20°, and the knees from 25°. A pause is noted under a second in ruku and sujud, and under half a second standing after the ruku and sitting between the two sujud. The knees, the head and the hands can only be told from the side. A sitting of five seconds or more after a rakaa is taken as a tashahhud. Each part is marked rukn or sunnah as the Shafi\'i school counts them; the Hanafi and Hanbali schools count the first tashahhud as wajib.</string>
