@@ -61,8 +61,10 @@ object Store {
     /** Keeps a prayer, in place of what was kept of it before. The oldest go once there are more than sixty. */
     fun add(context: Context, prayer: Prayer) {
         // What it was found to be called stays with it when it is kept again.
-        val time = prayer.time ?: _prayers.value.firstOrNull { it.startedAt == prayer.startedAt }?.time
-        save(context, (_prayers.value.filter { it.startedAt != prayer.startedAt } + prayer.copy(time = time)).sortedByDescending { it.startedAt }.take(KEPT))
+        val before = _prayers.value.firstOrNull { it.startedAt == prayer.startedAt }
+        val time = prayer.time ?: before?.time
+        val answers = prayer.answers.ifEmpty { before?.answers.orEmpty() }
+        save(context, (_prayers.value.filter { it.startedAt != prayer.startedAt } + prayer.copy(time = time, answers = answers)).sortedByDescending { it.startedAt }.take(KEPT))
         name(context)
     }
 
@@ -80,6 +82,21 @@ object Store {
             if (found.isNotEmpty()) save(app, _prayers.value.map { prayer -> found[prayer.startedAt]?.let { prayer.copy(time = it) } ?: prayer })
         }
     }
+
+    /**
+     * Keeps what whoever prayed says of a part the camera didn't see: that it was made,
+     * that it was left out, or nothing where [made] is null, which takes an answer back.
+     */
+    fun answer(context: Context, prayer: Prayer, key: String, made: Boolean?) = save(
+        context,
+        _prayers.value.map { kept ->
+            when {
+                kept.startedAt != prayer.startedAt -> kept
+                made == null -> kept.copy(answers = kept.answers - key)
+                else -> kept.copy(answers = kept.answers + (key to made))
+            }
+        },
+    )
 
     fun remove(context: Context, prayer: Prayer) = save(context, _prayers.value.filter { it.startedAt != prayer.startedAt })
 

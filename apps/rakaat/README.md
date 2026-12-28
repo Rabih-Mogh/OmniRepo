@@ -103,15 +103,31 @@ and watched from every side, not on video of a person; see
   and sitting up still between the two sujud (under half a second is noted), and the
   sitting for the tashahhud after the second rakaa and after the last (five seconds or
   more of sitting is taken as one).
-- **A prayer looked back at**: how long it took and what was missed, then **where the
-  time went**: the whole prayer drawn as one stepped shape, high while you stood, lower
-  in ruku, lower still sitting and lowest in sujud, cut at each rakaa, with the totals
-  for standing, ruku, sujud, sitting and moving between. Then **your ruku**: each one as
-  a figure against a dashed line where level is, with the angle between the two filled
-  in amber and numbered when the back is off it. Then the prayer part by part from its
-  takbir to its salam, rakaa by rakaa: each part with its pictogram, what was seen and
-  for how long, and whether it is a rukn or a sunnah. The ones to note have their
-  pictogram on amber.
+- **A prayer looked back at**: how long it took, and then everything there is to note as
+  **one list**, headed by how many there are: first the parts the camera didn't see, then
+  the ones it saw and found short of something, a rukn before a sunnah in each. A line
+  has the part's pictogram on amber, the rakaa it was in, what was found, and rukn or
+  sunnah at its end. Then **where the time went**: the whole prayer drawn as one stepped
+  shape, high while you stood, lower in ruku, lower still sitting and lowest in sujud,
+  cut at each rakaa, with the totals for standing, ruku, sujud, sitting and moving
+  between. Then **your ruku**: each one as a figure against a dashed line where level is,
+  with the angle between the two filled in amber and numbered when the back is off it.
+  Then the prayer rakaa by rakaa: each as **one row of its parts**, from its standing to
+  its second sujud, with the takbir before the first and the tashahhud and the salam
+  where they belong, the ones to note on amber and how many of them under the row.
+  **Each part** opens a rakaa's parts one by one, each with what was seen and for how
+  long and whether it is a rukn or a sunnah.
+- **You can answer for a part the camera didn't see**: such a line opens to **what the
+  camera read**: the prayer for fifteen seconds before and after as the stepped shape,
+  with an amber line where the part would have been, and a sentence saying what was
+  read there. Under it
+  the question, "Did you make this ruku?", and two buttons, **I made it** and **I left it
+  out**. A part you say you made leaves the count of things to note, on that page and in
+  the list of prayers, and stands under the list as **Answered by you**; one you say you
+  left out stays where it was and says so. The answer is kept with the prayer and can be
+  taken back. What the camera read is not changed by it: the rakaat, the times and each
+  part's own line stay as they were. A part that was seen and found short of something,
+  a back above level or a pause too short, was measured, and isn't asked about.
 - **Getting into view**: before counting starts the camera's view is shown with the body
   it reads drawn over it in heavy lines, and a panel of large letters saying what is in
   the way: step into view, head to feet, come closer, stand straight, leave room for
@@ -476,6 +492,16 @@ Tested on the JVM, with no phone:
   rakaat: the takbir only before the first standing, the tashahhud and the salam only
   where they belong, a missed part in amber, and the line between two rakaat only before
   a standing that follows another rakaa;
+- a prayer looked back at: everything to note as a list equal to the count of faults, in
+  the order it was made and under the rakaa it was in; a line not seen opening to what
+  was read and shutting again, and one that was seen not opening; an answer of made
+  taking one from the count on that page and on the first, an answer of left out not,
+  an answer taken back, and answers surviving the app closing and the prayer being kept
+  again, with what the camera read the same before and after; and what is drawn under
+  an opened line: fifteen seconds either side of where the part would have been, cut
+  from its own rakaa, with the line after the standing for a ruku, after the ruku for
+  the rising, after the first sujud for the sitting, at the start for the takbir and at
+  the end of the last sitting for the salam;
 - what a prayer is called from its time and its count, and the asking of Prayer Times
   against a stand-in for it: a named prayer in the list and looked back at, an unnamed
   one where that app isn't there or doesn't know, and a name asked for once and kept;

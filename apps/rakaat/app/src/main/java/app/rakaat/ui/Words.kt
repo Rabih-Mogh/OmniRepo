@@ -11,6 +11,7 @@ import app.rakaat.core.Hint
 import app.rakaat.core.Lesson
 import app.rakaat.core.Posture
 import app.rakaat.core.Note
+import app.rakaat.core.Noted
 import app.rakaat.core.Rank
 import app.rakaat.core.Verdict
 import app.rakaat.core.Window
@@ -88,6 +89,69 @@ internal object Words {
                 else -> context.getString(R.string.pause_good, seconds)
             }
         }
+    }
+
+    /** Something to note in words that stand without the part's name beside them: "No ruku seen". */
+    fun noted(context: Context, note: Note): String = if (note.verdict != Verdict.MISSING) {
+        note(context, note)
+    } else {
+        when (note.check) {
+            Check.RUKU -> context.getString(R.string.noted_ruku)
+            Check.SUJUD_1, Check.SUJUD_2 -> context.getString(R.string.noted_sujud)
+            Check.RISE -> context.getString(R.string.noted_rise)
+            Check.SIT -> context.getString(R.string.noted_sit)
+            Check.TAKBIR -> context.getString(R.string.noted_takbir)
+            Check.SALAM -> context.getString(R.string.noted_salam)
+            Check.TASHAHHUD_1 -> context.getString(R.string.noted_tashahhud_1)
+            Check.TASHAHHUD_2 -> context.getString(R.string.noted_tashahhud_2)
+            else -> note(context, note)
+        }
+    }
+
+    /** Where something noted was: "Rakaa 3", and the part too where the words don't name it: "Rakaa 3, rising from ruku". */
+    fun where(context: Context, item: Noted): String {
+        val rakaa = context.getString(R.string.rakaa_number, item.rakaa)
+        val part = if (item.unseen) {
+            null
+        } else {
+            when (item.note.check) {
+                Check.BACK -> R.string.where_back
+                Check.KNEES -> R.string.where_knees
+                Check.HEAD -> R.string.where_head
+                Check.HANDS -> R.string.where_hands
+                Check.PAUSE -> R.string.where_pause
+                Check.RISE -> R.string.where_rise
+                Check.SUJUD_1 -> R.string.where_sujud_1
+                Check.SIT -> R.string.where_sit
+                Check.SUJUD_2 -> R.string.where_sujud_2
+                else -> null
+            }
+        }
+        return if (part == null) rakaa else context.getString(R.string.joined, rakaa, context.getString(part))
+    }
+
+    /** What the camera read where a part wasn't seen. */
+    @StringRes
+    fun read(check: Check): Int = when (check) {
+        Check.TAKBIR -> R.string.read_takbir
+        Check.RISE -> R.string.read_rise
+        Check.SIT -> R.string.read_sit
+        Check.SUJUD_1, Check.SUJUD_2 -> R.string.read_sujud
+        Check.TASHAHHUD_1, Check.TASHAHHUD_2 -> R.string.read_tashahhud
+        Check.SALAM -> R.string.read_salam
+        else -> R.string.read_ruku
+    }
+
+    /** What whoever prayed is asked about a part that wasn't seen. */
+    @StringRes
+    fun ask(check: Check): Int = when (check) {
+        Check.TAKBIR -> R.string.ask_takbir
+        Check.RISE -> R.string.ask_rise
+        Check.SIT -> R.string.ask_sit
+        Check.SUJUD_1, Check.SUJUD_2 -> R.string.ask_sujud
+        Check.TASHAHHUD_1, Check.TASHAHHUD_2 -> R.string.ask_tashahhud
+        Check.SALAM -> R.string.ask_salam
+        else -> R.string.ask_ruku
     }
 
     /** The two lines shown while getting into view: what to do, and why. [poised] once all is ready and the takbir is waited for. */
@@ -192,21 +256,6 @@ internal object Words {
             },
         )
     }.reduce { all, next -> context.getString(R.string.joined, all, next) }
-
-    /** What a rakaa was short of, as one line: "Rakaa 2: no ruku seen". */
-    fun short(context: Context, number: Int, missed: List<Check>): String {
-        val what = missed.map {
-            context.getString(
-                when (it) {
-                    Check.RUKU -> R.string.short_ruku
-                    Check.SIT -> R.string.short_sit
-                    Check.TASHAHHUD_1 -> R.string.short_tashahhud
-                    else -> R.string.short_sujud
-                },
-            )
-        }.reduce { all, next -> context.getString(R.string.joined, all, next) }
-        return context.getString(R.string.short_in, number, what)
-    }
 
     fun toNote(context: Context, faults: Int): String =
         if (faults == 0) context.getString(R.string.nothing_to_note) else context.resources.getQuantityString(R.plurals.to_note, faults, faults)

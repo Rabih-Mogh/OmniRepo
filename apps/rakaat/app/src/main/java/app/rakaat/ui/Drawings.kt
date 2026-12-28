@@ -13,6 +13,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
@@ -624,9 +625,19 @@ private fun Posture.height(): Float = when (this) {
  * the troughs with the sitting between them. A long standing is a wide plateau, a
  * hurried sujud a narrow notch. Each rakaa's number is under where it was. Runs the
  * other way in Arabic.
+ *
+ * @param mark how far along it, in milliseconds, an upright line is drawn in the colour
+ *   kept for what is to be noted: where a part that wasn't seen would have been
  */
 @Composable
-internal fun CourseChart(course: List<Stretch>, numbers: (Int) -> String, description: String, modifier: Modifier = Modifier) {
+internal fun CourseChart(
+    course: List<Stretch>,
+    numbers: (Int) -> String,
+    description: String,
+    modifier: Modifier = Modifier,
+    mark: Long? = null,
+) {
+    val signal = LocalTones.current.signal
     val fill = MaterialTheme.colorScheme.primary
     val quiet = MaterialTheme.colorScheme.onSurfaceVariant
     val line = MaterialTheme.colorScheme.outlineVariant
@@ -694,6 +705,55 @@ internal fun CourseChart(course: List<Stretch>, numbers: (Int) -> String, descri
             at += stretch.ms
         }
         name(at)
+
+        if (mark != null) {
+            val wide = 5.dp.toPx()
+            val at = x(mark.toFloat().coerceIn(0f, total)).coerceIn(wide / 2, size.width - wide / 2)
+            drawLine(signal, Offset(at, 0f), Offset(at, tall), strokeWidth = wide)
+        }
+    }
+}
+
+/** A part in a rakaa's row: its pictogram, and whether there is something to note about it. */
+internal data class Part(val sign: Sign, val noted: Boolean)
+
+/**
+ * A rakaa as the row of its parts in the order they are made, standing on one floor line
+ * and drawn to one scale, as the counting page shows them. A part with something to note
+ * stands on a plate of the colour kept for that. Runs the other way in Arabic.
+ */
+@Composable
+internal fun PartsRow(parts: List<Part>, description: String, modifier: Modifier = Modifier) {
+    val tones = LocalTones.current
+    val ink = MaterialTheme.colorScheme.onBackground
+    val line = MaterialTheme.colorScheme.onSurfaceVariant
+    val mirrored = LocalLayoutDirection.current == LayoutDirection.Rtl
+    Canvas(modifier.semantics { contentDescription = description }) {
+        if (parts.isEmpty()) return@Canvas
+        val rule = 2.dp.toPx()
+        val floor = size.height - rule / 2
+        val cell = size.width / parts.size
+        val gap = 4.dp.toPx()
+        val widest = parts.maxOf { part -> part.sign.reach().let { (behind, ahead) -> ahead - behind } }
+        val unit = min((floor - 5.dp.toPx()) / (3.55f + FLOOR), (cell - gap - 6.dp.toPx()) / widest)
+        parts.forEachIndexed { index, part ->
+            val start = index * cell
+            if (part.noted) {
+                val left = if (mirrored) size.width - start - cell else start
+                drawRoundRect(tones.signal, Offset(left + gap / 2, 0f), Size(cell - gap, floor), CornerRadius(4.dp.toPx()))
+            }
+            val (behind, ahead) = part.sign.reach()
+            val ankle = start + cell / 2 - (behind + ahead) / 2 * unit
+            sign(
+                part.sign,
+                { spot ->
+                    val x = ankle + spot.x * unit
+                    Offset(if (mirrored) size.width - x else x, floor - rule / 2 - (spot.y + FLOOR) * unit)
+                },
+                unit, if (part.noted) tones.onSignal else ink,
+            )
+        }
+        drawLine(line, Offset(0f, floor), Offset(size.width, floor), strokeWidth = rule)
     }
 }
 

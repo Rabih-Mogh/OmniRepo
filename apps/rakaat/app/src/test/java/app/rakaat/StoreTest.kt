@@ -26,8 +26,44 @@ class StoreTest {
             Prayer(1_500_000_000_000, 60_000, listOf(Rakaa(Samples.ruku().copy(knee = null, head = null, reach = null), true, listOf(2000, 2000), true))),
             // Seen from the front: rukus that were only timed, and no salam.
             Samples.fromTheFront(1_400_000_000_000),
+            // One with what was said of two parts the camera didn't see.
+            Samples.four(1_300_000_000_000).copy(answers = mapOf("4:SIT" to true, "3:RISE" to false)),
         )
         assertEquals(prayers, Codec.read(Codec.write(prayers)))
+    }
+
+    @Test
+    fun whatIsSaidOfAPartNotSeenIsKeptWithItsPrayer() {
+        Store.open(context)
+        val four = Samples.four(2000)
+        Store.add(context, Samples.two(1000))
+        Store.add(context, four)
+        assertEquals(7, four.faults)
+        assertEquals(listOf("3:RISE", "4:SIT"), four.noted.filter { it.unseen }.map { it.key })
+
+        // Said to have been made, it is no longer one of the things to note; what was read is as it was.
+        Store.answer(context, four, "4:SIT", true)
+        val answered = Store.prayers.value.first()
+        assertEquals(mapOf("4:SIT" to true), answered.answers)
+        assertEquals(6, answered.faults)
+        assertEquals(four.rakaat, answered.rakaat)
+        assertEquals(four.noted, answered.noted)
+        assertTrue(Store.prayers.value.last().answers.isEmpty())
+
+        // Said to have been left out, it still is.
+        Store.answer(context, four, "3:RISE", false)
+        assertEquals(6, Store.prayers.value.first().faults)
+
+        // Answers survive the app closing, and the prayer being kept again.
+        Store.open(context)
+        assertEquals(mapOf("4:SIT" to true, "3:RISE" to false), Store.prayers.value.first().answers)
+        Store.add(context, four)
+        assertEquals(mapOf("4:SIT" to true, "3:RISE" to false), Store.prayers.value.first().answers)
+
+        // And one can be taken back.
+        Store.answer(context, four, "4:SIT", null)
+        assertEquals(mapOf("3:RISE" to false), Store.prayers.value.first().answers)
+        assertEquals(7, Store.prayers.value.first().faults)
     }
 
     @Test

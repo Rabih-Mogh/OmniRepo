@@ -314,6 +314,39 @@ fun shortfalls(rakaat: List<Rakaa>, more: Boolean = false): List<Pair<Int, List<
         if (short.isEmpty()) null else index + 1 to short
     }
 
+/**
+ * Something to note in a prayer, and the rakaa it is in, counted from 1. What belongs to
+ * the whole prayer is given the rakaa it is made in: the takbir the first, the first
+ * tashahhud the second, the last tashahhud and the salam the last.
+ */
+data class Noted(val rakaa: Int, val note: Note) {
+    /** What tells it from every other thing noted in the same prayer. */
+    val key: String get() = "$rakaa:${note.check.name}"
+
+    /** Whether the part wasn't seen at all, rather than seen and found short of something. */
+    val unseen: Boolean get() = note.verdict == Verdict.MISSING
+}
+
+/** Everything to note in a prayer, in the order it was made. */
+fun noted(rakaat: List<Rakaa>, takbir: Boolean, salam: Boolean): List<Noted> = buildList {
+    val whole = parts(rakaat, takbir, salam)
+    fun whole(check: Check, rakaa: Int) = whole.firstOrNull { it.check == check && it.fault }?.let { add(Noted(rakaa, it)) }
+    rakaat.forEachIndexed { index, rakaa ->
+        if (index == 0) whole(Check.TAKBIR, 1)
+        rakaa.notes().filter { it.fault }.forEach { add(Noted(index + 1, it)) }
+        if (index == 1) whole(Check.TASHAHHUD_1, 2)
+        if (index == rakaat.lastIndex) {
+            whole(Check.TASHAHHUD_2, index + 1)
+            whole(Check.SALAM, index + 1)
+        }
+    }
+    // A prayer with no rakaa counted still has its takbir and its salam.
+    if (rakaat.isEmpty()) {
+        whole(Check.TAKBIR, 1)
+        whole(Check.SALAM, 1)
+    }
+}
+
 /** How many notes in these rakaat are faults. */
 fun List<Rakaa>.faults(): Int = sumOf { rakaa -> rakaa.notes().count { it.fault } }
 

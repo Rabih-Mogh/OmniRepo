@@ -77,16 +77,11 @@
     <!-- Counting -->
     <string name="not_seeing">Can\'t see you</string>
     <string name="finish">Finish</string>
-    <string name="short_in">Rakaa %1$d: %2$s</string>
-    <string name="short_ruku">no ruku seen</string>
-    <string name="short_sujud">only one sujud seen</string>
-    <string name="short_sit">no sitting between the two sujud</string>
     <string name="ended_title">Prayer ended</string>
     <string name="miss_ruku">No ruku</string>
     <string name="miss_sujud">One sujud only</string>
     <string name="miss_sit">No sitting between</string>
     <string name="miss_tashahhud">No first tashahhud</string>
-    <string name="short_tashahhud">no sitting for the first tashahhud</string>
 
     <!-- A prayer looked back at -->
     <string name="back">Back</string>
@@ -230,4 +225,53 @@
     <string name="update_channel">App updates</string>
     <string name="update_notice_installing">Installing the update…</string>
     <string name="update_notice_ready">The update is downloaded. Open the app to install it.</string>
+
+    <!-- A prayer looked back at: what there is to note, as one list -->
+    <string name="noted_unseen">Not seen by the camera</string>
+    <string name="noted_seen">Seen, and to work on</string>
+    <string name="noted_answered">Answered by you</string>
+    <string name="noted_ruku">No ruku seen</string>
+    <string name="noted_sujud">Only one sujud seen</string>
+    <string name="noted_rise">No standing straight after ruku</string>
+    <string name="noted_sit">No sitting between the two sujud</string>
+    <string name="noted_takbir">No opening takbir seen</string>
+    <string name="noted_salam">No salam seen</string>
+    <string name="noted_tashahhud_1">No sitting for the first tashahhud</string>
+    <string name="noted_tashahhud_2">No sitting for the last tashahhud</string>
+    <string name="where_back">back in ruku</string>
+    <string name="where_knees">knees in ruku</string>
+    <string name="where_head">head in ruku</string>
+    <string name="where_hands">hands in ruku</string>
+    <string name="where_pause">ruku</string>
+    <string name="where_rise">rising from ruku</string>
+    <string name="where_sujud_1">first sujud</string>
+    <string name="where_sit">sitting between the two sujud</string>
+    <string name="where_sujud_2">second sujud</string>
+    <string name="said_made">You said you made it.</string>
+    <string name="said_left">You said you left it out.</string>
+    <!-- A part the camera didn't see, opened: what it read there, and a way to answer it -->
+    <string name="read_title">What the camera read</string>
+    <string name="read_ruku">It read the standing and then the sujud, with no bow between the two.</string>
+    <string name="read_rise">It read the ruku and then the sujud, with no standing straight between the two.</string>
+    <string name="read_sit">It read two sujud with no sitting up between them.</string>
+    <string name="read_sujud">It read one sujud in this rakaa and no second.</string>
+    <string name="read_tashahhud">It read no sitting of five seconds or more after this rakaa.</string>
+    <string name="read_salam">It read no turn of the head to the right at the end, so counting went on until it was stopped.</string>
+    <string name="read_takbir">It read no raising of both hands before the first standing.</string>
+    <string name="read_mark">The drawing is the prayer just before and after, and the amber line is where it would have been.</string>
+    <string name="read_drawing">How high the body was through this part of the prayer, with a line where the part would have been</string>
+    <string name="ask_ruku">Did you make this ruku?</string>
+    <string name="ask_rise">Did you stand straight after this ruku?</string>
+    <string name="ask_sit">Did you sit up between the two sujud?</string>
+    <string name="ask_sujud">Did you make the second sujud?</string>
+    <string name="ask_tashahhud">Did you sit for this tashahhud?</string>
+    <string name="ask_salam">Did you end with the salam?</string>
+    <string name="ask_takbir">Did you open with the takbir?</string>
+    <string name="answer_made">I made it</string>
+    <string name="answer_left">I left it out</string>
+    <string name="answer_clear">Clear my answer</string>
+    <string name="answer_kept">Your answer is kept with this prayer. What the camera read stays as it was.</string>
+    <string name="each_part">Each part</string>
+    <string name="each_part_hide">Hide each part</string>
+    <string name="parts_drawing">The parts of rakaa %1$d in the order they are made</string>
 </resources>

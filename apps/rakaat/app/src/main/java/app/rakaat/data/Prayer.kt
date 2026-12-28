@@ -1,12 +1,13 @@
 package app.rakaat.data
 
 import app.rakaat.core.Figure
+import app.rakaat.core.Noted
 import app.rakaat.core.Posture
 import app.rakaat.core.Rakaa
 import app.rakaat.core.Ruku
 import app.rakaat.core.Spot
 import app.rakaat.core.Stretch
-import app.rakaat.core.faults
+import app.rakaat.core.noted
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -19,6 +20,8 @@ import org.json.JSONObject
  * @param salam whether it is timed to its salam; to when counting stopped if not
  * @param course the whole of it, position by position; empty for a prayer kept before this was
  * @param time whose prayer time it began in, as the Prayer Times app names it; null when that wasn't to be had
+ * @param answers what whoever prayed has said of the parts the camera didn't see, by [Noted.key]:
+ *   true that the part was made, false that it was left out. What the camera read is kept as it was
  */
 data class Prayer(
     val startedAt: Long,
@@ -28,9 +31,13 @@ data class Prayer(
     val salam: Boolean = false,
     val course: List<Stretch> = emptyList(),
     val time: String? = null,
+    val answers: Map<String, Boolean> = emptyMap(),
 ) {
-    /** How many things there are to note in it. */
-    val faults: Int get() = faults(rakaat, takbir, salam)
+    /** Everything the camera found to note in it, in the order it was made. */
+    val noted: List<Noted> get() = noted(rakaat, takbir, salam)
+
+    /** How many things there are to note in it: what was found, less what was answered as made. */
+    val faults: Int get() = noted.count { answers[it.key] != true }
 }
 
 /** Prayers to and from the text they are kept as. */
@@ -44,6 +51,7 @@ object Codec {
                     .put("takbir", prayer.takbir)
                     .put("salam", prayer.salam)
                     .putOpt("time", prayer.time)
+                    .apply { if (prayer.answers.isNotEmpty()) put("answers", JSONObject().apply { prayer.answers.forEach { (key, made) -> put(key, made) } }) }
                     .put("rakaat", JSONArray().apply { prayer.rakaat.forEach { put(rakaa(it)) } })
                     // Each stretch as three numbers: the position, how long, and which rakaa.
                     .put("course", JSONArray().apply { prayer.course.forEach { put(it.posture.ordinal).put(it.ms).put(it.rakaa) } }),
@@ -71,6 +79,7 @@ object Codec {
                         }
                     }.orEmpty(),
                     time = if (o.has("time")) o.getString("time") else null,
+                    answers = o.optJSONObject("answers")?.let { at -> at.keys().asSequence().associateWith { at.getBoolean(it) } }.orEmpty(),
                 )
             } catch (_: Exception) {
                 null

@@ -89,16 +89,11 @@
     <!-- Counting -->
     <string name="not_seeing">لا أراك</string>
     <string name="finish">إنهاء</string>
-    <string name="short_in">الركعة %1$d: %2$s</string>
-    <string name="short_ruku">لم يُرَ ركوع</string>
-    <string name="short_sujud">لم تُرَ إلا سجدة واحدة</string>
-    <string name="short_sit">لا جلوس بين السجدتين</string>
     <string name="ended_title">انتهت الصلاة</string>
     <string name="miss_ruku">بلا ركوع</string>
     <string name="miss_sujud">سجدة واحدة فقط</string>
     <string name="miss_sit">بلا جلوس بين السجدتين</string>
     <string name="miss_tashahhud">بلا تشهّد أول</string>
-    <string name="short_tashahhud">لا جلوس للتشهّد الأول</string>
 
     <!-- A prayer looked back at -->
     <string name="back">رجوع</string>
@@ -242,4 +237,53 @@
     <string name="update_channel">تحديثات التطبيق</string>
     <string name="update_notice_installing">جارٍ تثبيت التحديث…</string>
     <string name="update_notice_ready">تم تنزيل التحديث. افتح التطبيق لتثبيته.</string>
+
+    <!-- A prayer looked back at: what there is to note, as one list -->
+    <string name="noted_unseen">لم ترها الكاميرا</string>
+    <string name="noted_seen">رُئيت، وتحتاج إلى عناية</string>
+    <string name="noted_answered">أجبتَ عنها</string>
+    <string name="noted_ruku">لم يُرَ ركوع</string>
+    <string name="noted_sujud">لم تُرَ إلا سجدة واحدة</string>
+    <string name="noted_rise">لا اعتدال بعد الركوع</string>
+    <string name="noted_sit">لا جلوس بين السجدتين</string>
+    <string name="noted_takbir">لم تُرَ تكبيرة الإحرام</string>
+    <string name="noted_salam">لم يُرَ التسليم</string>
+    <string name="noted_tashahhud_1">لا جلوس للتشهّد الأول</string>
+    <string name="noted_tashahhud_2">لا جلوس للتشهّد الأخير</string>
+    <string name="where_back">الظهر في الركوع</string>
+    <string name="where_knees">الركبتان في الركوع</string>
+    <string name="where_head">الرأس في الركوع</string>
+    <string name="where_hands">اليدان في الركوع</string>
+    <string name="where_pause">الركوع</string>
+    <string name="where_rise">الرفع من الركوع</string>
+    <string name="where_sujud_1">السجدة الأولى</string>
+    <string name="where_sit">الجلوس بين السجدتين</string>
+    <string name="where_sujud_2">السجدة الثانية</string>
+    <string name="said_made">قلتَ إنك أدّيته.</string>
+    <string name="said_left">قلتَ إنك تركته.</string>
+    <!-- A part the camera didn't see, opened: what it read there, and a way to answer it -->
+    <string name="read_title">ما قرأته الكاميرا</string>
+    <string name="read_ruku">قرأت القيام ثم السجود، ولا ركوع بينهما.</string>
+    <string name="read_rise">قرأت الركوع ثم السجود، ولا اعتدال بينهما.</string>
+    <string name="read_sit">قرأت سجدتين ولا جلوس بينهما.</string>
+    <string name="read_sujud">قرأت سجدة واحدة في هذه الركعة ولا ثانية.</string>
+    <string name="read_tashahhud">لم تقرأ جلوساً لخمس ثوانٍ أو أكثر بعد هذه الركعة.</string>
+    <string name="read_salam">لم تقرأ التفاتاً إلى اليمين في الآخر، فاستمرّ العدّ حتى أُوقف.</string>
+    <string name="read_takbir">لم تقرأ رفع اليدين قبل القيام الأول.</string>
+    <string name="read_mark">الرسم هو الصلاة قبله وبعده بقليل، والخط الملوَّن حيث كان يُنتظر.</string>
+    <string name="read_drawing">ارتفاع الجسم خلال هذا الجزء من الصلاة، مع خط حيث كان يُنتظر الجزء</string>
+    <string name="ask_ruku">هل ركعت هذا الركوع؟</string>
+    <string name="ask_rise">هل اعتدلت قائماً بعد هذا الركوع؟</string>
+    <string name="ask_sit">هل جلست بين السجدتين؟</string>
+    <string name="ask_sujud">هل سجدت السجدة الثانية؟</string>
+    <string name="ask_tashahhud">هل جلست لهذا التشهّد؟</string>
+    <string name="ask_salam">هل ختمت بالتسليم؟</string>
+    <string name="ask_takbir">هل افتتحت بتكبيرة الإحرام؟</string>
+    <string name="answer_made">أدّيته</string>
+    <string name="answer_left">تركته</string>
+    <string name="answer_clear">امحُ إجابتي</string>
+    <string name="answer_kept">تُحفظ إجابتك مع هذه الصلاة، وما قرأته الكاميرا يبقى كما هو.</string>
+    <string name="each_part">كل جزء</string>
+    <string name="each_part_hide">أخفِ الأجزاء</string>
+    <string name="parts_drawing">أجزاء الركعة %1$d بترتيب أدائها</string>
 </resources>

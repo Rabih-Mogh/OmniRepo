@@ -2,7 +2,10 @@ package app.rakaat
 
 import android.content.Context
 import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.assertHasNoClickAction
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsNotSelected
+import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -78,7 +81,7 @@ class ScreensTest {
     }
 
     @Test
-    @Config(qualifiers = "en-rUS-w411dp-h4400dp-420dpi")
+    @Config(qualifiers = "en-rUS-w411dp-h5400dp-420dpi")
     fun aPrayerIsLookedBackAtRakaaByRakaa() {
         counted()
         open("en-review") {
@@ -88,34 +91,150 @@ class ScreensTest {
             // How long it took, from what to what, and what was missed.
             compose.onNodeWithText("6 min 20 s").assertIsDisplayed()
             compose.onNodeWithText("From the takbir to the salam.").assertIsDisplayed()
-            compose.onNodeWithText("Rakaa 4: no sitting between the two sujud").assertIsDisplayed()
+            // Everything to note is one list: what wasn't seen, then what was seen and is to work on.
+            compose.onNodeWithText("Not seen by the camera").assertIsDisplayed()
+            compose.onNodeWithText("No standing straight after ruku").assertIsDisplayed()
+            compose.onNodeWithText("No sitting between the two sujud").assertIsDisplayed()
+            compose.onNodeWithText("Seen, and to work on").assertIsDisplayed()
+            compose.onNodeWithText("Rakaa 2, back in ruku").assertIsDisplayed()
+            compose.onNodeWithText("27° above level. Bow further.").assertIsDisplayed()
+            compose.onNodeWithText("Rakaa 2, knees in ruku").assertIsDisplayed()
+            compose.onNodeWithText("Bent 33°. Keep the legs straight.").assertIsDisplayed()
+            compose.onNodeWithText("Rakaa 3, ruku").assertIsDisplayed()
+            compose.onNodeWithText("No pause. Still for only 0.6 s.").assertIsDisplayed()
+            compose.onNodeWithText("Rakaa 4, head in ruku").assertIsDisplayed()
+            compose.onNodeWithText("Hanging below the line of the back").assertIsDisplayed()
+            compose.onNodeWithText("Rakaa 4, second sujud").assertIsDisplayed()
+            compose.onNodeWithText("No pause. Still for only 0.7 s.").assertIsDisplayed()
+            // Nothing has been answered, and nothing is opened.
+            compose.onAllNodesWithText("Answered by you").assertCountEquals(0)
+            compose.onAllNodesWithText("What the camera read").assertCountEquals(0)
             compose.onNodeWithText("1 min 28 s").assertIsDisplayed()
             // Where the time went, as a drawing and position by position.
             compose.onNodeWithText("Where the time went").assertIsDisplayed()
             compose.onNodeWithContentDescription("How high the body was through the prayer, from its start to its end").assertIsDisplayed()
             for (name in listOf("Sujud", "Sitting", "Moving between")) compose.onNodeWithText(name).assertIsDisplayed()
-            // Standing and ruku are named there and again in each of the four rakaat.
+            compose.onNodeWithText("Your ruku").assertIsDisplayed()
+            // Each rakaa is the row of its parts, with how many of them are to note, and its parts one by one are shut.
+            for (n in 1..4) compose.onNodeWithContentDescription("The parts of rakaa $n in the order they are made").assertIsDisplayed()
+            // A rakaa with nothing to note says nothing under its row.
+            compose.onAllNodesWithText("Nothing to note").assertCountEquals(0)
+            compose.onAllNodesWithText("2 things to note").assertCountEquals(2)
+            compose.onNodeWithText("3 things to note").assertIsDisplayed()
+            compose.onAllNodesWithText("Each part").assertCountEquals(4)
+            compose.onAllNodesWithText("Standing").assertCountEquals(1)
+            compose.onAllNodesWithText("On the knees").assertCountEquals(0)
+            // Opened, each rakaa has every part's own line: standing and ruku are named in the time's key and again in each of the four.
+            repeat(4) { compose.onAllNodesWithText("Each part")[0].performClick() }
+            compose.waitForIdle()
+            compose.onAllNodesWithText("Hide each part").assertCountEquals(4)
             compose.onAllNodesWithText("Standing").assertCountEquals(5)
             compose.onAllNodesWithText("Ruku").assertCountEquals(5)
-            compose.onNodeWithText("Your ruku").assertIsDisplayed()
             // Measured from the side, so nothing says the angles are estimates.
             compose.onAllNodesWithText("Seen from the front, so each angle is an estimate.").assertCountEquals(0)
-            for (n in 1..4) {
-                compose.onNodeWithText("Rakaa $n").assertIsDisplayed()
-                compose.onNodeWithContentDescription("Your ruku in rakaa $n, drawn from the side").assertIsDisplayed()
-            }
-            // The second rakaa: the back and the knees.
-            compose.onNodeWithText("27° above level. Bow further.").assertIsDisplayed()
-            compose.onNodeWithText("Bent 33°. Keep the legs straight.").assertIsDisplayed()
+            for (n in 1..4) compose.onNodeWithContentDescription("Your ruku in rakaa $n, drawn from the side").assertIsDisplayed()
+            // A rakaa's name heads it, and stands over what wasn't seen in the third and the fourth.
+            compose.onAllNodesWithText("Rakaa 1").assertCountEquals(1)
+            compose.onAllNodesWithText("Rakaa 4").assertCountEquals(2)
+            // What was seen and is to note is said in the list and again on its own part's line.
             compose.onNodeWithText("27°").assertIsDisplayed()
-            // The third: no pause, and no standing up after it.
-            compose.onNodeWithText("No pause. Still for only 0.6 s.").assertIsDisplayed()
+            for (line in listOf(
+                "27° above level. Bow further.",
+                "Bent 33°. Keep the legs straight.",
+                "No pause. Still for only 0.6 s.",
+                "Hanging below the line of the back",
+                "No pause. Still for only 0.7 s.",
+            )) compose.onAllNodesWithText(line).assertCountEquals(2)
+            // What wasn't seen is said there in the part's own words.
             compose.onNodeWithText("Went down without standing straight and still").assertIsDisplayed()
-            // The fourth: the head, the sitting and the second sujud.
-            compose.onNodeWithText("Hanging below the line of the back").assertIsDisplayed()
             compose.onNodeWithText("Went back down without sitting still").assertIsDisplayed()
-            compose.onNodeWithText("No pause. Still for only 0.7 s.").assertIsDisplayed()
             compose.onAllNodesWithText("On the knees").assertCountEquals(4)
+        }
+    }
+
+    @Test
+    @Config(qualifiers = "en-rUS-w411dp-h891dp-420dpi")
+    fun aPartTheCameraDidNotSeeOpensToWhatItRead() {
+        counted()
+        open("en-review-open") {
+            compose.onNodeWithText("4 rakaat, 6 min 20 s").performClick()
+            compose.waitForIdle()
+            // What was seen and is to work on doesn't open.
+            compose.onNodeWithText("27° above level. Bow further.").performScrollTo().assertHasNoClickAction()
+            compose.onNodeWithText("No sitting between the two sujud").performScrollTo().performClick()
+            compose.waitForIdle()
+            compose.onNodeWithText("What the camera read").assertIsDisplayed()
+            compose.onNodeWithContentDescription("How high the body was through this part of the prayer, with a line where the part would have been").assertIsDisplayed()
+            compose.onNodeWithText("It read two sujud with no sitting up between them.").assertIsDisplayed()
+            compose.onNodeWithText("The drawing is the prayer just before and after, and the amber line is where it would have been.").assertIsDisplayed()
+            compose.onNodeWithText("Did you sit up between the two sujud?").assertIsDisplayed()
+            compose.onNodeWithText("I made it").assertIsDisplayed()
+            compose.onNodeWithText("I left it out").assertIsDisplayed()
+            compose.onAllNodesWithText("Clear my answer").assertCountEquals(0)
+            // Opening another shuts this one.
+            compose.onNodeWithText("No standing straight after ruku").performClick()
+            compose.waitForIdle()
+            compose.onAllNodesWithText("Did you sit up between the two sujud?").assertCountEquals(0)
+            compose.onNodeWithText("Did you stand straight after this ruku?").assertIsDisplayed()
+            // And pressing it again shuts it.
+            compose.onNodeWithText("No standing straight after ruku").performClick()
+            compose.waitForIdle()
+            compose.onAllNodesWithText("What the camera read").assertCountEquals(0)
+            compose.onNodeWithText("No sitting between the two sujud").performClick()
+            compose.waitForIdle()
+            assertTrue(Store.prayers.value.all { it.answers.isEmpty() })
+        }
+    }
+
+    @Test
+    @Config(qualifiers = "en-rUS-w411dp-h891dp-420dpi")
+    fun aPartSaidToHaveBeenMadeLeavesTheCountAndIsKeptAsAnAnswer() {
+        counted()
+        open("en-review-answered") {
+            compose.onNodeWithText("4 rakaat, 6 min 20 s").performClick()
+            compose.waitForIdle()
+            compose.onNodeWithText("No sitting between the two sujud").performClick()
+            compose.onNodeWithText("I made it").performClick()
+            compose.waitForIdle()
+            // One fewer to note, the line is under its own heading, and it stays open with the answer filled in.
+            compose.onNodeWithText("6 things to note").assertIsDisplayed()
+            compose.onNodeWithText("Answered by you").performScrollTo().assertIsDisplayed()
+            compose.onNodeWithText("You said you made it.").performScrollTo().assertIsDisplayed()
+            compose.onNodeWithText("I made it").assertIsSelected()
+            compose.onNodeWithText("I left it out").assertIsNotSelected()
+            compose.onNodeWithText("Clear my answer").performScrollTo().assertIsDisplayed()
+            val four = Store.prayers.value.first { it.rakaat.size == 4 }
+            assertEquals(mapOf("4:SIT" to true), four.answers)
+            assertEquals(6, four.faults)
+            // What the camera read is kept as it was.
+            assertEquals(Samples.four(four.startedAt).rakaat, four.rakaat)
+
+            // Said to have been left out, it is still to note, and says so.
+            compose.onNodeWithText("I left it out").performScrollTo().performClick()
+            compose.waitForIdle()
+            compose.onNodeWithText("7 things to note").performScrollTo().assertIsDisplayed()
+            compose.onNodeWithText("You said you left it out.").performScrollTo().assertIsDisplayed()
+            compose.onAllNodesWithText("Answered by you").assertCountEquals(0)
+            assertEquals(mapOf("4:SIT" to false), Store.prayers.value.first { it.rakaat.size == 4 }.answers)
+
+            // And the answer can be taken back.
+            compose.onNodeWithText("Clear my answer").performScrollTo().performClick()
+            compose.waitForIdle()
+            compose.onAllNodesWithText("You said you left it out.").assertCountEquals(0)
+            assertTrue(Store.prayers.value.first { it.rakaat.size == 4 }.answers.isEmpty())
+
+            // Answered again, it is on the first page's count and survives the app closing.
+            compose.onNodeWithText("I made it").performScrollTo().performClick()
+            compose.waitForIdle()
+            Store.open(context)
+            assertEquals(mapOf("4:SIT" to true), Store.prayers.value.first { it.rakaat.size == 4 }.answers)
+            compose.onNodeWithContentDescription("Back").performScrollTo().performClick()
+            compose.waitForIdle()
+            compose.onNodeWithText("Start counting").assertIsDisplayed()
+            compose.onNodeWithText("6 things to note").assertIsDisplayed()
+            compose.onNodeWithText("4 rakaat, 6 min 20 s").performClick()
+            compose.waitForIdle()
+            compose.onNodeWithText("Answered by you").performScrollTo().assertIsDisplayed()
         }
     }
 
@@ -129,8 +248,14 @@ class ScreensTest {
             compose.waitForIdle()
             compose.onNodeWithText("4 min 5 s").assertIsDisplayed()
             compose.onNodeWithText("From the takbir. The salam wasn't seen, so the time runs to when counting stopped.").assertIsDisplayed()
-            compose.onNodeWithText("Rakaa 2: no ruku seen, no sitting for the first tashahhud").assertIsDisplayed()
-            compose.onNodeWithText("Rakaa 3: only one sujud seen").assertIsDisplayed()
+            // What wasn't seen, each on its own line under its rakaa.
+            compose.onNodeWithText("No ruku seen").assertIsDisplayed()
+            compose.onNodeWithText("No sitting for the first tashahhud").assertIsDisplayed()
+            compose.onNodeWithText("Only one sujud seen").assertIsDisplayed()
+            compose.onNodeWithText("No salam seen").assertIsDisplayed()
+            compose.onNodeWithText("Rakaa 1, back in ruku").assertIsDisplayed()
+            repeat(3) { compose.onAllNodesWithText("Each part")[0].performClick() }
+            compose.waitForIdle()
             // The two rukus that were seen are drawn, and said to be estimates.
             compose.onNodeWithText("Your ruku").assertIsDisplayed()
             compose.onNodeWithText("Seen from the front, so each angle is an estimate.").assertIsDisplayed()
@@ -139,7 +264,7 @@ class ScreensTest {
             compose.onAllNodes(androidx.compose.ui.test.hasContentDescription("Your ruku in rakaa 2, drawn from the side")).assertCountEquals(0)
             // The first bowed short of level; the third was level, under its drawing and in its rakaa.
             compose.onNodeWithText("About 38°").assertIsDisplayed()
-            compose.onNodeWithText("About 38° above level. Bow further.").assertIsDisplayed()
+            compose.onAllNodesWithText("About 38° above level. Bow further.").assertCountEquals(2)
             compose.onAllNodesWithText("Level").assertCountEquals(2)
             // Where the lips were seen moving for a second or more it is said, under the standing and the last tashahhud.
             compose.onNodeWithText("Lips seen moving for 21 s").assertIsDisplayed()
@@ -152,8 +277,8 @@ class ScreensTest {
             // The second rakaa's ruku, the third's second sujud, the first tashahhud and the salam.
             compose.onAllNodesWithText("Not seen").assertCountEquals(4)
             compose.onNodeWithText("Sat for 24 s").assertIsDisplayed()
-            // Each part says whether it is a rukn or a sunnah.
-            compose.onAllNodesWithText("Sunnah").assertCountEquals(3)
+            // Each part says whether it is a rukn or a sunnah, in the list and on its own line.
+            compose.onAllNodesWithText("Sunnah").assertCountEquals(5)
         }
     }
 
@@ -216,13 +341,13 @@ class ScreensTest {
             compose.waitForIdle()
             compose.onNodeWithText("ركوعك").assertIsDisplayed()
             compose.onNodeWithText("أين ذهب الوقت").assertIsDisplayed()
-            compose.onNodeWithText("الركعة ٢").assertIsDisplayed()
+            compose.onNodeWithText("الركعة ١").assertIsDisplayed()
             compose.onNodeWithText("٦ د ٢٠ ث").assertIsDisplayed()
             compose.onNodeWithText("من تكبيرة الإحرام إلى التسليم.").assertIsDisplayed()
-            compose.onNodeWithText("الركعة ٤: لا جلوس بين السجدتين").assertIsDisplayed()
+            compose.onNodeWithText("لم ترها الكاميرا").assertIsDisplayed()
             compose.onNodeWithText("أعلى من المستوى بـ ٢٧°. انحنِ أكثر.").assertIsDisplayed()
             compose.onNodeWithText("بلا طمأنينة. سكون ٠٫٦ ث فقط.").assertIsDisplayed()
-            assertTrue(startsFromTheRight("الركعة ٢"))
+            assertTrue(startsFromTheRight("الركعة ١"))
         }
     }
 
@@ -240,7 +365,10 @@ class ScreensTest {
         open("en-review-dark") {
             compose.onNodeWithText("4 rakaat, 6 min 20 s").performClick()
             compose.waitForIdle()
-            compose.onNodeWithText("Rakaa 4").assertIsDisplayed()
+            compose.onNodeWithText("Rakaa 1").assertIsDisplayed()
+            compose.onNodeWithText("No sitting between the two sujud").performClick()
+            compose.waitForIdle()
+            compose.onNodeWithText("Did you sit up between the two sujud?").assertIsDisplayed()
         }
     }
 

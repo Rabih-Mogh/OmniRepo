@@ -107,6 +107,7 @@ internal fun App(camera: @Composable (front: Boolean) -> Unit) {
                     Store.remove(context, prayer)
                     close()
                 },
+                onAnswer = { key, made -> Store.answer(context, prayer, key, made) },
             )
             watching -> SessionScreen(
                 camera = camera,
