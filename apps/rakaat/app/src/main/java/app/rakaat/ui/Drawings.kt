@@ -127,8 +127,12 @@ private fun Sign.tall(): Float = when (this) {
     Sign.JALSA, Sign.TASHAHHUD, Sign.SALAM -> 2.24f
 }
 
-/** A part of the prayer as its pictogram, with the mark that tells it from the others in the same position. */
-internal fun DrawScope.sign(sign: Sign, place: (Spot) -> Offset, unit: Float, color: Color) {
+/**
+ * A part of the prayer as its pictogram, with the mark that tells it from the others in the same position.
+ *
+ * @param dots the colour of three dots in the speech bubble, where it has one: the lips are seen moving
+ */
+internal fun DrawScope.sign(sign: Sign, place: (Spot) -> Offset, unit: Float, color: Color, dots: Color? = null) {
     pictogram(sign.figure(), place, unit, color)
     fun stroke(width: Float, vararg spots: Spot) {
         val path = Path()
@@ -163,6 +167,9 @@ internal fun DrawScope.sign(sign: Sign, place: (Spot) -> Offset, unit: Float, co
         corner(left, top, left + round, top)
         path.close()
         drawPath(path, color)
+        if (dots != null) {
+            for (dot in 0..2) drawCircle(dots, radius = 0.075f * unit, center = place(Spot(left + 0.22f + dot * 0.22f, bottom + 0.29f)))
+        }
     }
     when (sign) {
         Sign.QIYAM -> bubble(0.62f, 2.94f)
@@ -261,7 +268,8 @@ private class Placed(val rakaa: Int, val weight: Float, val show: Float, val com
  * The prayer as it is being made, three parts at a time standing on one floor: the part
  * the body is in, large in the middle; the one before it, small on the side the row
  * began from, white if it was seen and amber if it was passed without being seen; and
- * the one that comes next, small and faint on the other side, where it is known. When
+ * the one that comes next, small and fainter on the other side, where it is known, and
+ * brighter as the pictures come to show it. When
  * the body moves on the row moves one place along: what was in the middle goes small to
  * the side, what was next comes to the middle, and what was before leaves. They are drawn
  * to one scale, so the row goes down and up the way the body does. Runs the other way in
@@ -285,6 +293,8 @@ private class Placed(val rakaa: Int, val weight: Float, val show: Float, val com
  * @param figures how much of the height, from the floor up, the figures have; the numbers
  *   have what is over it. Unspecified gives the figures all of it
  * @param dim whether the numbers are drawn faint, as when the body is out of sight
+ * @param speaking whether the lips are seen moving: the bubble of the part in the middle, where it has one, gets three dots
+ * @param nearing how far the pictures have come to showing the part that comes next, 0 to 1
  */
 @Composable
 internal fun Carousel(
@@ -297,9 +307,13 @@ internal fun Carousel(
     label: (Int) -> String = { it.toString() },
     figures: Dp = Dp.Unspecified,
     dim: Boolean = false,
+    speaking: Boolean = false,
+    nearing: Float = 0f,
 ) {
     val tones = LocalTones.current
     val faint = lerp(tones.field, tones.onField, 0.26f)
+    // A part still to come: fainter than one that has been seen, and still a figure from across the room.
+    val coming = lerp(tones.field, tones.onField, 0.46f)
     val mirrored = LocalLayoutDirection.current == LayoutDirection.Rtl
     val face = LocalFontFamilyResolver.current.resolve(Readex, FontWeight.Bold).value as? android.graphics.Typeface
     val asked = Trio(before, now, after, turn, rakaa)
@@ -337,7 +351,7 @@ internal fun Carousel(
         fun tone(mark: Mark) = when (mark) {
             Mark.SEEN -> tones.onField
             Mark.MISSED -> tones.signal
-            Mark.WAITING -> faint
+            Mark.WAITING -> coming
         }
         // The places along the row: off the leading end, before, now, after, off the other end.
         val middles = floatArrayOf(-0.16f, 0.16f, 0.5f, 0.84f, 1.16f)
@@ -346,9 +360,9 @@ internal fun Carousel(
             val low = place.toInt().coerceIn(0, 3)
             return values[low] + (values[low + 1] - values[low]) * (place - low)
         }
-        fun draw(sign: Sign, place: Float, color: Color, show: Float, rakaa: Int = 0, coming: Boolean = false) {
+        fun draw(sign: Sign, place: Float, color: Color, show: Float, rakaa: Int = 0, ahead: Boolean = false, dots: Boolean = false) {
             if (show <= 0f) return
-            if (rakaa > 0) placed += Placed(rakaa, along(sizes, place), show.coerceIn(0f, 1f), coming)
+            if (rakaa > 0) placed += Placed(rakaa, along(sizes, place), show.coerceIn(0f, 1f), ahead)
             val middle = along(middles, place) * size.width
             val scaled = unit * along(sizes, place)
             val (behind, ahead) = sign.reach()
@@ -360,6 +374,7 @@ internal fun Carousel(
                     Offset(if (mirrored) size.width - x else x, floor - line / 2 - (spot.y + FLOOR) * scaled)
                 },
                 scaled, color.copy(alpha = color.alpha * show.coerceIn(0f, 1f)),
+                dots = if (dots) tones.field.copy(alpha = show.coerceIn(0f, 1f)) else null,
             )
         }
         // The line between the last part of one rakaa and the first of the next: half way
@@ -437,10 +452,12 @@ internal fun Carousel(
                 part(it.sign, 1f, trio.now, show)
             }
             trio.after?.let {
-                draw(it.sign, 3f, faint, show, later(trio, it), coming = true)
+                // Only what is on show now is what the pictures are coming to.
+                val tone = if (trio === shown) lerp(coming, tones.onField, nearing.coerceIn(0f, 1f) * 0.7f) else coming
+                draw(it.sign, 3f, tone, show, later(trio, it), ahead = true)
                 part(trio.now.sign, 2f, it, show)
             }
-            draw(trio.now.sign, 2f, tone(trio.now.mark), show, trio.rakaa)
+            draw(trio.now.sign, 2f, tone(trio.now.mark), show, trio.rakaa, dots = speaking && trio === shown)
             numbers()
         }
 
@@ -457,13 +474,13 @@ internal fun Carousel(
                 }
                 draw(old.now.sign, 2f - t, lerp(tone(old.now.mark), tone(shown.before!!.mark), t), 1f, earlier(shown))
                 shown.after?.let {
-                    draw(it.sign, 4f - t, faint, t, later(shown, it), coming = true)
+                    draw(it.sign, 4f - t, coming, t, later(shown, it), ahead = true)
                     part(shown.now.sign, 3f - t, it, t)
                 }
                 // What comes to the middle was standing there waiting, unless something else was thought to be next.
                 val expected = old.after?.sign == shown.now.sign
-                if (!expected) old.after?.let { draw(it.sign, 3f, faint, 1f - t) }
-                draw(shown.now.sign, 3f - t, lerp(faint, tone(shown.now.mark), t), if (expected) 1f else t, shown.rakaa)
+                if (!expected) old.after?.let { draw(it.sign, 3f, coming, 1f - t) }
+                draw(shown.now.sign, 3f - t, lerp(coming, tone(shown.now.mark), t), if (expected) 1f else t, shown.rakaa, dots = speaking)
                 part(old.now.sign, 2f - t, shown.now, if (expected && old.after?.opens == true) 1f else t)
                 numbers()
             }

@@ -147,6 +147,9 @@
     <string name="check_sujud">السجود</string>
     <string name="check_sujud_1">السجدة الأولى</string>
     <string name="check_sit">الجلوس بين السجدتين</string>
+    <!-- The same two parts as the counting page names them, in type read from across the room -->
+    <string name="stage_rise">الرفع</string>
+    <string name="stage_sit">الجلوس</string>
     <string name="check_sujud_2">السجدة الثانية</string>
 
     <string name="not_seen">لم يُرَ</string>
@@ -171,7 +174,7 @@
     <string name="sit_good">جلست</string>
     <string name="sit_missing">عدت إلى السجود قبل أن تطمئن جالساً</string>
 
-    <!-- What is being read, under the camera's picture, before it is believed -->
+    <!-- What is being read, beside the camera's picture, before it is believed -->
     <string name="reading_standing">قيام؟</string>
     <string name="reading_bowing">ركوع؟</string>
     <string name="reading_prostrating">سجود؟</string>

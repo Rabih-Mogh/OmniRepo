@@ -135,6 +135,9 @@
     <string name="check_sujud">Sujud</string>
     <string name="check_sujud_1">First sujud</string>
     <string name="check_sit">Sitting between the two</string>
+    <!-- The same two parts as the counting page names them, in type read from across the room -->
+    <string name="stage_rise">Rising</string>
+    <string name="stage_sit">Sitting</string>
     <string name="check_sujud_2">Second sujud</string>
 
     <string name="not_seen">Not seen</string>
@@ -159,7 +162,7 @@
     <string name="sit_good">Sat up</string>
     <string name="sit_missing">Went back down without sitting still</string>
 
-    <!-- What is being read, under the camera's picture, before it is believed -->
+    <!-- What is being read, beside the camera's picture, before it is believed -->
     <string name="reading_standing">Standing?</string>
     <string name="reading_bowing">Bowing?</string>
     <string name="reading_prostrating">Prostrating?</string>

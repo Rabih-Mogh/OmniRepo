@@ -9,6 +9,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -128,7 +129,7 @@ class SessionScreenTest {
 
     @Test
     @Config(qualifiers = "en-rUS-w411dp-h891dp-420dpi")
-    fun aPositionNotBelievedYetIsAskedUnderTheCamerasPicture() {
+    fun aPositionNotBelievedYetIsAskedBesideTheCamerasPicture() {
         show(
             Live.View(counting = true, takbir = true, seeing = true, steps = Steps(stood = true), elapsedMs = 9_000, reading = Posture.BOWING, sure = 0.45f),
             "en-count-reading",
@@ -324,8 +325,8 @@ class SessionScreenTest {
             ),
             "en-counting-steps",
         )
-        // The part the body is in is named under the row.
-        compose.onNodeWithText("Sitting between the two").assertIsDisplayed()
+        // The part the body is in is named under the row, in a word that reads from afar.
+        compose.onNodeWithText("Sitting").assertIsDisplayed()
         compose.onNodeWithText("Rakaa 2").assertIsDisplayed()
         compose.onNodeWithText("No ruku").assertIsDisplayed()
     }
@@ -554,20 +555,22 @@ class SessionScreenTest {
 
     @Test
     @Config(qualifiers = "en-rUS-w411dp-h891dp-420dpi")
-    fun lipsSeenMovingAreSaidUnderThePartsName() {
+    fun lipsSeenMovingAreDotsInTheBubbleAndSaidToWhoeverCantSeeThem() {
         show(
             Live.View(counting = true, takbir = true, seeing = true, steps = Steps(stood = true), elapsedMs = 9_000, speaking = true),
             "en-count-lips",
         )
         compose.onNodeWithText("Standing").assertIsDisplayed()
-        compose.onNodeWithText("Lips moving").assertIsDisplayed()
+        // The dots are in the picture; a screen reader is told in words.
+        compose.onNodeWithContentDescription("Rakaa 1, Lips moving").assertIsDisplayed()
     }
 
     @Test
     @Config(qualifiers = "en-rUS-w411dp-h891dp-420dpi")
     fun lipsNotSeenMovingSayNothing() {
         show(Live.View(counting = true, takbir = true, seeing = true, steps = Steps(stood = true), elapsedMs = 9_000), "en-count-lips-still")
-        compose.onAllNodesWithText("Lips moving").assertCountEquals(0)
+        compose.onAllNodesWithContentDescription("Lips moving", substring = true).assertCountEquals(0)
+        compose.onNodeWithContentDescription("Rakaa 1").assertIsDisplayed()
     }
 
     @Test
@@ -577,7 +580,7 @@ class SessionScreenTest {
             Live.View(counting = true, count = 2, posture = Posture.SITTING, tashahhud = true, seeing = true, takbir = true, elapsedMs = 190_000, speaking = true),
             "ar-count-lips",
         )
-        compose.onNodeWithText("الشفتان تتحرّكان").assertIsDisplayed()
+        compose.onNodeWithContentDescription("الشفتان تتحرّكان", substring = true).assertIsDisplayed()
     }
 
     /** A mat lying on the floor of the picture, the body standing on its far end. */

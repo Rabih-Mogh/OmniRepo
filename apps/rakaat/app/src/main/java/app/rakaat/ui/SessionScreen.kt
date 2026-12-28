@@ -66,8 +66,10 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.rakaat.R
 import app.rakaat.camera.Eye
@@ -256,25 +258,6 @@ internal fun SessionContent(
             camera()
             MatOverlay(view, mirrored, tones.onField)
             BodyOverlay(view.pose, mirrored, tones.onField)
-            // What the pictures are showing that isn't believed yet, as a question, with
-            // the line over it running out as it is: a position is checked before the
-            // count moves on, and this is where that can be seen.
-            val reading = view.reading
-            if (view.counting && reading != null) {
-                Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth().background(tones.field.copy(alpha = 0.88f))) {
-                    Box(Modifier.fillMaxWidth().height(4.dp).background(tones.onField.copy(alpha = 0.22f))) {
-                        Box(Modifier.fillMaxWidth(view.sure.coerceIn(0f, 1f)).height(4.dp).background(tones.onField))
-                    }
-                    Text(
-                        stringResource(Words.reading(reading)),
-                        style = MaterialTheme.typography.labelLarge,
-                        color = tones.onField,
-                        maxLines = 1,
-                        textAlign = TextAlign.Center,
-                        modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp),
-                    )
-                }
-            }
         }
         if (!view.counting) {
             Row(
@@ -410,6 +393,11 @@ private fun Showing(step: Lesson.Step, held: Float, stuck: Boolean, modifier: Mo
  * they belong to, from 1, as large as the screen allows. Whatever has to be said is a
  * panel across the top in large type: amber for what needs looking at, white when the
  * prayer has ended.
+ *
+ * A position the pictures are showing that isn't believed yet is said there too, as a
+ * question in the largest type the panel has, and the line under the panel runs out as it
+ * becomes sure: a position is checked before the count moves on, and this is where that
+ * can be seen from where the prayer is made, in time to stand straight if it is wrong.
  */
 @Composable
 private fun Counting(view: Live.View, onFinish: () -> Unit) {
@@ -418,11 +406,20 @@ private fun Counting(view: Live.View, onFinish: () -> Unit) {
 
     val ended = view.endedMs
     val unseen = !view.seeing && ended == null
-    // One thing said at most: the prayer just ended, the body out of sight, or what the last rakaa was short of.
+    val noted = view.short.isNotEmpty()
+    // What is being read and not yet believed. It is asked in the colours the panel has,
+    // so the panel doesn't change colour at every change of position.
+    val doubt = view.reading?.takeIf { ended == null && !unseen }
+    // One thing said at most: the prayer just ended, the body out of sight, a position in
+    // doubt, or what the last rakaa was short of.
     val said: Said? = when {
         ended != null -> Said(stringResource(R.string.ended_title), Words.length(context, ended), tones.onField, tones.field)
         unseen -> Said(null, stringResource(R.string.not_seeing), tones.signal, tones.onSignal)
-        view.short.isNotEmpty() -> Said(stringResource(R.string.rakaa_number, view.shortRakaa), Words.miss(context, view.short), tones.signal, tones.onSignal)
+        doubt != null -> Said(
+            null, stringResource(Words.reading(doubt)),
+            if (noted) tones.signal else Color.Transparent, if (noted) tones.onSignal else tones.onField, large = true,
+        )
+        noted -> Said(stringResource(R.string.rakaa_number, view.shortRakaa), Words.miss(context, view.short), tones.signal, tones.onSignal)
         else -> null
     }
     // Along the top, beside the camera's picture and as tall as it: how long the prayer has
@@ -430,7 +427,7 @@ private fun Counting(view: Live.View, onFinish: () -> Unit) {
     // there, so the number under it doesn't move when something is said.
     val band: @Composable (Modifier) -> Unit = { inner ->
         val ink = said?.ink ?: tones.onField
-        Box(Modifier.fillMaxWidth().background(said?.ground ?: Color.Transparent).then(inner)) {
+        Column(Modifier.fillMaxWidth().background(said?.ground ?: Color.Transparent).then(inner)) {
             Column(
                 Modifier
                     .padding(top = TILE_EDGE, bottom = TILE_EDGE)
@@ -439,7 +436,11 @@ private fun Counting(view: Live.View, onFinish: () -> Unit) {
             ) {
                 if (said != null) {
                     if (said.over != null) Text(said.over, style = MaterialTheme.typography.titleMedium, color = ink)
-                    Text(said.text, style = MaterialTheme.typography.headlineLarge, color = ink)
+                    if (said.large) {
+                        Fitted(said.text, MaterialTheme.typography.displayMedium, ink, Modifier.fillMaxWidth())
+                    } else {
+                        Text(said.text, style = MaterialTheme.typography.headlineLarge, color = ink)
+                    }
                 } else {
                     Text(
                         view.elapsedMs?.let { Words.clock(context, it) }.orEmpty(),
@@ -463,6 +464,16 @@ private fun Counting(view: Live.View, onFinish: () -> Unit) {
                         Text(Words.clock(context, clock), style = MaterialTheme.typography.headlineMedium, color = ink)
                     }
                 }
+            }
+            // The line that runs out as a position in doubt becomes sure, the one the camera
+            // page runs before Ready. It keeps its place when nothing is in doubt, so the
+            // row under it doesn't move.
+            Box(
+                Modifier.fillMaxWidth().height(SURE_LINE)
+                    .background(if (doubt != null) ink.copy(alpha = 0.16f) else Color.Transparent)
+                    .clearAndSetSemantics { },
+            ) {
+                if (doubt != null) Box(Modifier.fillMaxWidth(view.sure.coerceIn(0f, 1f)).fillMaxHeight().background(ink))
             }
         }
     }
@@ -488,8 +499,31 @@ private fun Counting(view: Live.View, onFinish: () -> Unit) {
     }
 }
 
-/** Something said beside the camera's picture: a line over it, the words, and the colours it is said in. */
-private class Said(val over: String?, val text: String, val ground: Color, val ink: Color)
+/**
+ * Something said beside the camera's picture: a line over it, the words, and the colours it is said in.
+ *
+ * @param large whether it is one word or two in the largest type the panel has, made smaller only to fit
+ */
+private class Said(val over: String?, val text: String, val ground: Color, val ink: Color, val large: Boolean = false)
+
+/** One line of type as large as [style] makes it, or as large as fits the width it has. Its height stays the style's. */
+@Composable
+private fun Fitted(text: String, style: TextStyle, color: Color, modifier: Modifier = Modifier, center: Boolean = false) {
+    val measurer = rememberTextMeasurer()
+    BoxWithConstraints(modifier, contentAlignment = if (center) Alignment.Center else Alignment.CenterStart) {
+        val wide = remember(text, style) { measurer.measure(text, style, softWrap = false, maxLines = 1).size.width }
+        val room = constraints.maxWidth
+        val fits = if (constraints.hasBoundedWidth && wide > room && wide > 0) room.toFloat() / wide else 1f
+        Text(
+            text,
+            style = if (fits < 1f) style.copy(fontSize = style.fontSize * fits) else style,
+            color = color, maxLines = 1, softWrap = false,
+        )
+    }
+}
+
+/** How thick the line under the panel is that runs out as a position in doubt becomes sure. */
+private val SURE_LINE = 10.dp
 
 /** The camera's picture while counting, and how far it stands from the screen's edges. */
 private val TILE_WIDE = 120.dp
@@ -529,9 +563,9 @@ internal fun turn(view: Live.View): Turn {
     val last = view.finished
     val qiyam = Stage(Sign.QIYAM, R.string.check_qiyam)
     val ruku = Stage(Sign.RUKU, R.string.check_ruku)
-    val itidal = Stage(Sign.ITIDAL, R.string.check_rise)
+    val itidal = Stage(Sign.ITIDAL, R.string.stage_rise)
     val first = Stage(Sign.SUJUD, R.string.check_sujud_1)
-    val jalsa = Stage(Sign.JALSA, R.string.check_sit)
+    val jalsa = Stage(Sign.JALSA, R.string.stage_sit)
     val second = Stage(Sign.SUJUD, R.string.check_sujud_2)
     val tashahhud = Stage(Sign.TASHAHHUD, R.string.check_tashahhud)
     val salam = Stage(Sign.SALAM, R.string.check_salam)
@@ -584,8 +618,11 @@ internal fun turn(view: Live.View): Turn {
 
 /**
  * Where the prayer is, as a row of three pictograms that moves along as the body does,
- * with the name of the part it is in under the middle one and, over the row, the number
- * of the rakaa each part belongs to.
+ * with the name of the part it is in under the middle one, in type that reads from where
+ * the prayer is made, and, over the row, the number of the rakaa each part belongs to.
+ * While the lips are seen moving in a part where something is recited, the speech bubble
+ * of the figure in the middle has three dots in it. The part that comes next stands
+ * brighter as the pictures come to show it.
  *
  * @param unseen whether the camera has lost the body: the numbers go faint, so that shows from afar too
  */
@@ -594,7 +631,11 @@ private fun Steps(view: Live.View, unseen: Boolean, modifier: Modifier = Modifie
     val tones = LocalTones.current
     val context = LocalContext.current
     val turn = turn(view)
-    val spoken = stringResource(R.string.rakaa_number, turn.rakaa)
+    val speaking = view.speaking && view.endedMs == null
+    val number = stringResource(R.string.rakaa_number, turn.rakaa)
+    val spoken = if (speaking) stringResource(R.string.joined, number, stringResource(R.string.lips_moving)) else number
+    // How far the pictures have come to showing the part that stands next in the row.
+    val nearing = turn.after?.takeIf { view.reading == it.sign.posture() }?.let { view.sure } ?: 0f
     BoxWithConstraints(modifier) {
         // The figures keep the height they had under the number; on a low screen they share it.
         val figures = if (maxHeight * 0.5f < 196.dp) maxHeight * 0.5f else 196.dp
@@ -609,19 +650,25 @@ private fun Steps(view: Live.View, unseen: Boolean, modifier: Modifier = Modifie
                 label = { Words.number(context, it) },
                 figures = figures,
                 dim = unseen,
+                speaking = speaking,
+                nearing = nearing,
             )
             Spacer(Modifier.height(8.dp))
-            Text(stringResource(turn.now.name), style = MaterialTheme.typography.titleLarge, color = tones.onField, maxLines = 1)
-            // Under it, while the lips are seen moving in a part where something is recited.
-            // The line keeps its place when it has nothing to say, so the row over it doesn't move.
-            Text(
-                if (view.speaking && view.endedMs == null) stringResource(R.string.lips_moving) else "",
-                style = MaterialTheme.typography.bodyLarge,
-                color = tones.onFieldQuiet,
-                maxLines = 1,
+            Fitted(
+                stringResource(turn.now.name),
+                MaterialTheme.typography.displayMedium.copy(fontSize = 40.sp, lineHeight = 48.sp),
+                tones.onField, Modifier.fillMaxWidth(), center = true,
             )
         }
     }
+}
+
+/** The position the body is in while it makes a part of the prayer. */
+private fun Sign.posture(): Posture = when (this) {
+    Sign.TAKBIR, Sign.QIYAM, Sign.ITIDAL -> Posture.STANDING
+    Sign.RUKU -> Posture.BOWING
+    Sign.SUJUD -> Posture.PROSTRATING
+    Sign.JALSA, Sign.TASHAHHUD, Sign.SALAM -> Posture.SITTING
 }
 
 /**
@@ -646,7 +693,7 @@ private fun MatOverlay(view: Live.View, mirrored: Boolean, color: Color) {
             close()
         }
         if (view.byMat) drawPath(outline, color.copy(alpha = 0.35f))
-        drawPath(outline, color.copy(alpha = 0.8f), style = Stroke(max(size.minDimension / 110f, 1.5.dp.toPx()), join = StrokeJoin.Round))
+        drawPath(outline, color.copy(alpha = 0.8f), style = Stroke(max(size.minDimension / 110f, 2.5.dp.toPx()), join = StrokeJoin.Round))
     }
 }
 
@@ -664,7 +711,7 @@ private fun BodyOverlay(pose: Pose?, mirrored: Boolean, color: Color) {
             return Offset(if (mirrored) size.width - x else x, top + point.y * scale)
         }
         // As heavy as the picture is large, so the body reads in the small one too.
-        val heavy = max(size.minDimension / 58f, 3.dp.toPx())
+        val heavy = max(size.minDimension / 58f, 4.dp.toPx())
         fun limb(vararg joints: Point?) {
             for (i in 0 until joints.size - 1) {
                 val a = joints[i] ?: continue

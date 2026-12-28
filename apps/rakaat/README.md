@@ -126,13 +126,17 @@ and watched from every side, not on video of a person; see
   second and a half when it comes within four seconds of standing up, where the Fatiha
   has hardly begun. It answers a little later for it.
 - **Says what it is reading**: while a new position is seen and not yet believed, the
-  bottom of the camera's small picture says so with a question mark, "Bowing?", over a
-  line that fills as it becomes sure. When the line is full the figures below step on.
+  top of the counting page says so beside the camera's small picture, as a question in
+  the page's largest type, "Bowing?", and the line under it fills as it becomes sure.
+  The figure that comes next brightens with it, and when the line is full the figures
+  step on. It is said there so it can be read from where you pray, in time to stand
+  straight if it is wrong. Where a note about the last rakaa is up, the question takes
+  its place for that moment, in the note's colours.
 - **Watches your lips**, with the phone in front of you: in the standing and in the
-  tashahhud, where something is recited, a line under the part's name says **Lips
-  moving** while they are seen to. A bow seen only faintly is believed a second and a
-  half later while the lips are still moving, since nobody bows in the middle of the
-  Fatiha. When the prayer is looked back at, each standing and each tashahhud says for
+  tashahhud, where something is recited, the speech bubble of the figure in the middle
+  has three dots in it while they are seen to move. A bow seen only faintly is believed
+  a second and a half later while the lips are still moving, since nobody bows in the
+  middle of the Fatiha. When the prayer is looked back at, each standing and each tashahhud says for
   how long the lips were seen moving, where they were. For this the camera's pictures
   are read at twice the fineness, which is a little slower. It cannot hear, and it does
   not know what is recited. See [What it can't do](#what-it-cant-do).
