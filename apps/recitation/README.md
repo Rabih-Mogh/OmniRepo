@@ -317,7 +317,13 @@ seven days and in all, and in how many of the week's there was nothing to correc
 how many days in a row; how many of the Quran's 6,236
 verses, and how many whole surahs, have been heard at least once; how many recordings are
 ready and how long they run; what is saved; and the room the app's files take on the
-phone. Listening is counted while a recitation plays with its surah on show. A verse is
+phone. Listening is counted whenever a recitation plays: with its surah on show, on another
+screen of the app, and with the app off the screen or the phone locked, for every surah the
+recitation goes on to. The playback service counts it, not the surah's page (`CountHeard`
+in `player`), so there need be no screen there. (Until 1.172 the page counted it, and only
+while it was on show: a surah the recitation went on to with the app off the screen was not
+counted until the app was opened, and nothing was counted from another screen of the app.)
+The time counted is the time sound was coming out. A verse is
 marked only after the fact, and only if it happened. It is heard once the recitation has
 played through it unbroken, from its first word to its end (where the next verse begins):
 a verse the recitation was only in, one begun in the middle, one left before its end and

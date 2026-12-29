@@ -31,8 +31,10 @@ import app.recitation.core.SURAHS
 import app.recitation.core.Timings
 import app.recitation.data.Library
 import app.recitation.data.Settings
+import app.recitation.data.Stats
 import com.google.common.util.concurrent.Futures
 import com.google.common.util.concurrent.ListenableFuture
+import java.util.concurrent.Executors
 
 /**
  * Plays the recitation. It is a service so the sound carries on with the screen off, in
@@ -44,6 +46,10 @@ class PlaybackService : MediaSessionService() {
 
     private var session: MediaSession? = null
     private var stop: StopAt? = null
+    private var heard: CountHeard? = null
+
+    // What is listened to is kept on the phone as it is counted, and the timings it is counted by are read, here and not on the thread the player is on.
+    private val keeping = Executors.newSingleThreadExecutor()
 
     override fun onCreate() {
         super.onCreate()
@@ -59,6 +65,8 @@ class PlaybackService : MediaSessionService() {
         // How many times the stretch being said over has been said is told to the screens, which show it; and whether the
         // recitation stops at a surah's end is kept on the phone, so it holds with no screen there to say so.
         stop = StopAt(player) { track, times -> session?.setSessionExtras(said(track, times)) }.apply { atEnd = Settings.stopAtEnd(this@PlaybackService) }
+        // What is listened to is counted here, by the player's owner, so it is counted with the app off the screen as well.
+        heard = CountHeard(player, keeping, ::placedOf) { surah, verses, ms -> Stats.get(this).listened(surah, verses, ms) }
         // Tapping the notification opens the surah being recited, not just the app.
         val open = PendingIntent.getActivity(
             this, 1, Intent(this, MainActivity::class.java).setAction(OPEN_RECITING).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP),
@@ -115,6 +123,22 @@ class PlaybackService : MediaSessionService() {
         return starts
     }
 
+    private var placed: Triple<String, Long, Placed>? = null // of which recording, as its timings stood when, and what they were: only [keeping] reads and sets it
+
+    /**
+     * The surah recording [id] is of and where its words are, as its timings on the phone have them; null where it
+     * has none. Read again only when they have changed, as they do while a recording is still being listened to.
+     */
+    private fun placedOf(id: String): Placed? {
+        val library = Library.get(this)
+        val track = library.track(id) ?: return null
+        val file = library.timings(id, track.surah)
+        val asOf = file.lastModified()
+        placed?.let { (of, at, known) -> if (of == id && at == asOf) return known }
+        val timings = runCatching { Timings.decode(file.readText()) }.getOrNull() ?: return null
+        return Placed(track.surah, timings).also { placed = Triple(id, asOf, it) }
+    }
+
     /** Swiping the app away stops it, unless it is in the middle of reciting. */
     override fun onTaskRemoved(rootIntent: Intent?) {
         val player = session?.player
@@ -122,6 +146,9 @@ class PlaybackService : MediaSessionService() {
     }
 
     override fun onDestroy() {
+        heard?.release()
+        heard = null
+        keeping.shutdown() // what it was already given to keep is still kept
         session?.run {
             player.release()
             release()

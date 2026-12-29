@@ -60,7 +60,6 @@ import app.recitation.Screen
 import app.recitation.core.inPassages
 import app.recitation.core.surahOf
 import app.recitation.core.MORNING_ADHKAR
-import app.recitation.core.PlayedThrough
 import app.recitation.core.SURAHS
 import app.recitation.core.Timings
 import app.recitation.core.Topic
@@ -68,7 +67,6 @@ import app.recitation.data.Place
 import android.content.Context
 import android.os.Handler
 import android.os.Looper
-import android.os.SystemClock
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.ui.graphics.luminance
@@ -685,11 +683,8 @@ private const val HEARD_AHEAD_MS = 2_000
 /** How long the recitation waits for a verse to be heard before playing regardless. */
 private const val WAIT_AT_MOST_MS = 90_000L
 
-/** How often, while a recitation plays, its place is kept and the listening noted. */
+/** How often, while a recitation plays, its place is kept. */
 private const val NOTE_EVERY_MS = 4_000
-
-/** How often the player is asked where it is while it sounds, to know which verses have been played through, in ms. */
-private const val HEAR_EVERY_MS = 250L
 
 /** How long after the playback service couldn't be reached it is tried again. */
 private const val RECONNECT_AFTER_MS = 2_000L
@@ -725,9 +720,6 @@ private fun Player.recite() {
     play()
 }
 
-/** Recording [trackId] being listened to: [through] says which of its verses have been played through, by [timings]; [onHeard] marks them. */
-class Hearing(val trackId: String, val through: PlayedThrough, val timings: Timings, val onHeard: (List<Int>) -> Unit)
-
 /** The line to the playback service, and what it is playing. */
 class Playback {
     var controller by mutableStateOf<MediaController?>(null)
@@ -744,20 +736,6 @@ class Playback {
 
     /** Of a stretch being said over: of which recording, and how many times it has been said through so far (see [PlaybackService.SAID]). */
     var said by mutableStateOf<Pair<String?, Int>>(null to 0)
-
-    /**
-     * The recording whose verses are being marked as they are heard, and what marks them: set by the surah's
-     * page while it has the recording. Kept here, and not on the page, so the recording's running out is acted
-     * on the moment the player says so, before the page has been drawn again, or with the app off the screen.
-     */
-    var hearing: Hearing? = null
-
-    /** The player came to the end of the recording it was playing, by itself: its last verse has been heard, if it was played through. */
-    fun ranOut() {
-        val now = hearing?.takeIf { it.trackId == trackId } ?: return
-        val heard = now.through.ranOut(now.timings)
-        if (heard.isNotEmpty()) now.onHeard(heard)
-    }
 
     fun read(extras: Bundle) {
         said = extras.getString(PlaybackService.TRACK) to extras.getInt(PlaybackService.SAID, 0)
@@ -787,19 +765,8 @@ private fun rememberPlayback(onMovedOn: (String) -> Unit): Playback {
         val listener = object : Player.Listener {
             override fun onEvents(player: Player, events: Player.Events) = playback.read(player)
 
-            // The recording ran out, each way it can: the player goes on to the next one, stops for good, or pauses at
-            // the end to go back or to stay. These are told before what the player now is has been read, above.
             override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
-                if (reason == Player.MEDIA_ITEM_TRANSITION_REASON_AUTO) playback.ranOut()
                 mediaItem?.mediaId?.let(onMovedOn)
-            }
-
-            override fun onPlaybackStateChanged(state: Int) {
-                if (state == Player.STATE_ENDED) playback.ranOut()
-            }
-
-            override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) {
-                if (!playWhenReady && reason == Player.PLAY_WHEN_READY_CHANGE_REASON_END_OF_MEDIA_ITEM) playback.ranOut()
             }
         }
         val future = MediaController.Builder(context, SessionToken(context, ComponentName(context, PlaybackService::class.java)))
@@ -923,7 +890,9 @@ private fun PlayingReader(
     val keepPlace by rememberUpdatedState {
         val player = controller
         val timings = reading.timings
-        if (player != null && timings != null && mine && offer == null) {
+        // Asked of the player itself, not only of what the page last drew: with the app off the screen the page isn't drawn
+        // again when the player goes on to the next recording, and a place in that one is not a place in this surah.
+        if (player != null && timings != null && mine && offer == null && player.currentMediaItem?.mediaId == track.id) {
             val ms = player.currentPosition.toInt()
             val whole = player.duration
             when {
@@ -932,28 +901,8 @@ private fun PlayingReader(
             }
         }
     }
-    // For the stats: every few seconds of reciting, the time listened.
-    val noteListening by rememberUpdatedState {
-        // Kept on the phone each time, which isn't for the thread that draws the page to wait on.
-        if (controller != null && reading.timings != null && mine) scope.launch(Dispatchers.IO) { model.stats.listened(reading.surah, emptyList(), NOTE_EVERY_MS.toLong()) }
-    }
-    // And for the khatma, the verses heard: each only after the fact, once the recitation has played through it from its first word to
-    // its end. Being in a verse is not hearing it: one begun in the middle, left before its end or jumped over is not marked. The player
-    // is asked where it is a few times a second while it sounds, and once more where it stops.
-    val through = remember(track.id) { PlayedThrough() }
-    val askedAt = remember(track.id) { longArrayOf(0L) }
-    val noteHeard by rememberUpdatedState {
-        val player = controller
-        val timings = reading.timings
-        // Asked of the player itself, not only of what the page last drew: with the app off the screen the page isn't
-        // drawn again when the player goes on to the next recording, and that one's places are not this surah's.
-        if (player != null && timings != null && mine && player.currentMediaItem?.mediaId == track.id) {
-            val now = SystemClock.elapsedRealtime()
-            val heard = through.at(player.currentPosition.toInt(), now - askedAt[0], player.playbackParameters.speed, timings, player.duration.coerceIn(-1L, Int.MAX_VALUE.toLong()).toInt())
-            askedAt[0] = now
-            if (heard.isNotEmpty()) scope.launch(Dispatchers.IO) { model.stats.listened(reading.surah, heard, 0L) }
-        }
-    }
+    // What is listened to, the verses heard and the time, is counted by the player's owner, not here: it is counted with this page
+    // off the screen too (see [app.recitation.player.CountHeard]).
     LaunchedEffect(controller, sounding, track.id) {
         if (!sounding) {
             keepPlace()
@@ -962,27 +911,6 @@ private fun PlayingReader(
         while (true) {
             delay(NOTE_EVERY_MS.toLong())
             keepPlace()
-            noteListening()
-        }
-    }
-    // The recording's running out is told by the player the moment it happens (see [Playback.ranOut]).
-    val surah = reading.surah
-    DisposableEffect(track.id, reading.timings, mine) {
-        val timings = reading.timings
-        val mark = if (mine && timings != null) Hearing(track.id, through, timings) { heard -> scope.launch(Dispatchers.IO) { model.stats.listened(surah, heard, 0L) } } else null
-        if (mark != null) playback.hearing = mark
-        onDispose { if (mark != null && playback.hearing === mark) playback.hearing = null }
-    }
-    LaunchedEffect(controller, sounding, track.id) {
-        if (!sounding) {
-            // Where it stopped is as far as it got: a verse it was stopped at the end of has been heard.
-            noteHeard()
-            through.paused()
-            return@LaunchedEffect
-        }
-        while (true) {
-            noteHeard()
-            delay(HEAR_EVERY_MS)
         }
     }
     DisposableEffect(track.id) { onDispose { keepPlace() } }
@@ -1020,7 +948,6 @@ private fun PlayingReader(
         // Until the player has been given this recording, a place gone to would be one in the recording before.
         if (!mine) return
         player.seekTo(ms.toLong())
-        through.moved()
         position.intValue = ms
         PrepareWorker.playing = Playing(track.id, ms)
         if (heard(ms + HEARD_AHEAD_MS)) {
