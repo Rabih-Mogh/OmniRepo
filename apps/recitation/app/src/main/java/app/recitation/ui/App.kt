@@ -13,6 +13,7 @@ import androidx.compose.animation.core.Animatable
 import app.recitation.data.Verse
 import app.recitation.data.Marks
 import app.recitation.widget.StreakWidgets
+import app.recitation.widget.VerseWidgets
 import android.Manifest
 import android.content.ComponentName
 import android.content.pm.PackageManager
@@ -71,6 +72,7 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.ui.graphics.luminance
 import app.recitation.data.Appearance
+import app.recitation.data.DailyVerse
 import app.recitation.data.IndoPakFont
 import app.recitation.data.Kind
 import app.recitation.data.Pack
@@ -122,7 +124,11 @@ fun App(model: AppModel, choices: Choices) {
         Screens(
             model, choices, explaining, onExplained = { explaining = null }, onExplainers = { picking = Kind.EXEGESIS },
             onVerse = { verse -> explaining = null; asked.value = verse - 1 },
+            // From the verse of the day: its surah opens at it, and the explanations over that once the surah is read.
+            onExplain = { verse -> model.openVerse(verse); explaining = verse },
         )
+        // Back at the first screen with a surah that never opened: its explanations aren't left waiting for it.
+        LaunchedEffect(model.screen) { if (model.screen == Screen.Home) explaining = null }
         AnimatedVisibility(rules, enter = fadeIn() + slideInVertically { it / 12 }, exit = fadeOut() + slideOutVertically { it / 12 }) {
             TajweedRulesPage(onBack = { rules = false })
         }
@@ -131,7 +137,10 @@ fun App(model: AppModel, choices: Choices) {
 }
 
 @Composable
-private fun Screens(model: AppModel, choices: Choices, explaining: VerseRef?, onExplained: () -> Unit, onExplainers: () -> Unit, onVerse: (Int) -> Unit) {
+private fun Screens(
+    model: AppModel, choices: Choices, explaining: VerseRef?, onExplained: () -> Unit, onExplainers: () -> Unit, onVerse: (Int) -> Unit,
+    onExplain: (VerseRef) -> Unit = {},
+) {
     val context = LocalContext.current
     val playlists by model.library.playlists.collectAsStateWithLifecycle()
     val progress by PrepareWorker.progress.collectAsStateWithLifecycle()
@@ -322,8 +331,31 @@ private fun Screens(model: AppModel, choices: Choices, explaining: VerseRef?, on
             hits = model.hits,
             onVerse = model::openVerse,
             menu = {
+                // The verse of the day: looked up each time the menu is opened, its words read from the phone a moment after.
+                val today = remember { LocalDate.now() }
+                val at = remember(today) { DailyVerse.of(today) }
+                val verse by produceState<Verse?>(null, at, model.chosen) { value = model.verse(at) }
+                // Recited on from it only where a recitation of its surah is on the phone and says when the verse begins.
+                val place by produceState<Place?>(null, at, playlists) { value = model.placeOf(at) }
+                var opened by remember { mutableStateOf(Settings.verseOpened(context) == today.toEpochDay()) }
+                val open = {
+                    Settings.setVerseOpened(context, today.toEpochDay())
+                    opened = true
+                }
                 MenuContent(
                     appearance = choices.appearance, onAppearance = choices::look,
+                    verse = {
+                        val shown = verse
+                        val surah = surahOf(at.surah)
+                        if (shown != null && surah != null) {
+                            VerseOfTheDay(
+                                surah, at.verse, shown, opened,
+                                onOpen = { open(); model.openVerse(at) },
+                                onListen = place?.let { from -> { open(); model.continueFrom(from, reciting = true) } },
+                                onExplain = { open(); onExplain(at) },
+                            )
+                        }
+                    },
                     footer = {
                         VersionFooter()
                         CopyReport()
@@ -604,8 +636,9 @@ class Choices(private val context: Context, arabic: Boolean) {
     fun look(appearance: Appearance) {
         this.appearance = appearance
         Settings.setAppearance(context, appearance)
-        // The widget on the home screen is light or dark with the app.
+        // The widgets on the home screen are light or dark with the app.
         runCatching { StreakWidgets.refresh(context) }
+        runCatching { VerseWidgets.refresh(context) }
     }
 
     fun show(meanings: Boolean) {

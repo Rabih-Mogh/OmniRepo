@@ -2,6 +2,13 @@ package app.recitation
 
 import android.os.Build
 import app.recitation.widget.StreakWidgets
+import app.recitation.widget.VerseWidgets
+import app.recitation.core.inPassages
+import app.recitation.core.surahOf
+import app.recitation.data.DailyVerse
+import app.recitation.data.Settings
+import app.recitation.data.VerseRef
+import java.time.LocalDate
 import android.content.Intent
 import android.content.res.Configuration
 import android.graphics.Color
@@ -63,6 +70,7 @@ class MainActivity : ComponentActivity() {
         runCatching { Reminder.set(applicationContext) }
         // The widget on the home screen, if there is one, as things stand now.
         runCatching { StreakWidgets.refresh(applicationContext) }
+        runCatching { VerseWidgets.refresh(applicationContext) }
         if (savedInstanceState == null) shared(intent)
         // Each time the app is started afresh it begins with its opening, the sky of surahs, however it was reached
         // (its icon, its widget, the phone bringing it back after putting it away); not when it is only turned on
@@ -150,13 +158,22 @@ class MainActivity : ComponentActivity() {
     /**
      * A playlist shared from the YouTube app lands in the "add playlist" box; a tap on the
      * notification of a recitation that is playing shows its surah; a tap on the daily
-     * reminder opens the Practise tab.
+     * reminder opens the Practise tab; a tap on the widget with the verse of the day opens
+     * that verse in its surah, and counts as having opened it today.
      */
     private fun shared(intent: Intent?) {
         when (intent?.action) {
             Intent.ACTION_SEND -> intent.getStringExtra(Intent.EXTRA_TEXT)?.let(model::offer)
             PlaybackService.OPEN_RECITING -> model.showReciting = true
             Reminder.OPEN_PRACTICE -> model.openPractice()
+            VerseWidgets.OPEN_VERSE -> {
+                val at = VerseRef(intent.getIntExtra(VerseWidgets.SURAH, 0), intent.getIntExtra(VerseWidgets.VERSE, 0))
+                // Only a place the Quran has: an intent can carry anything.
+                if (at.verse in 1..(surahOf(at.surah)?.verses ?: 0) && !inPassages(at.surah)) {
+                    if (at == DailyVerse.of(LocalDate.now())) Settings.setVerseOpened(applicationContext, LocalDate.now().toEpochDay())
+                    model.openVerse(at)
+                }
+            }
         }
     }
 }
@@ -170,7 +187,7 @@ private var openingShown = false
 /**
  * Whether the app's window, as it is made, begins with the opening: once for each time the
  * app is started afresh ([shown] is whether it has been since then), unless it was opened
- * to do a thing ([action]): a playlist shared to it, or a notice pressed.
+ * to do a thing ([action]): a playlist shared to it, a notice pressed, or the verse of the day's widget.
  *
  * (In 1.117 and 1.118 it was shown only where the window was made new from the app's icon.
  * But the icon brings back the window the app already has, and when the phone has put the
@@ -178,4 +195,4 @@ private var openingShown = false
  * new one: so after the first time the opening was hardly ever seen.)
  */
 internal fun opensWith(action: String?, shown: Boolean): Boolean =
-    !shown && action != Intent.ACTION_SEND && action != PlaybackService.OPEN_RECITING && action != Reminder.OPEN_PRACTICE
+    !shown && action != Intent.ACTION_SEND && action != PlaybackService.OPEN_RECITING && action != Reminder.OPEN_PRACTICE && action != VerseWidgets.OPEN_VERSE

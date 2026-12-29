@@ -84,11 +84,11 @@ object StreakWidgets {
     /** From this width, in dp, a widget of one row has the last seven days beside the number: three cells of a home screen, on any grid. */
     internal const val ROW_FROM = 180
 
-    private val Day = WidgetColors(
+    internal val Day = WidgetColors(
         ground = 0xFF0E5E6F.toInt(), content = 0xFFFFFFFF.toInt(), quiet = 0xFFCFDFE2.toInt(),
         ink = 0xFFFFFFFF.toInt(), gold = 0xFFFFC24A.toInt(), faint = 0xFF86AEB7.toInt(),
     )
-    private val Night = WidgetColors(
+    internal val Night = WidgetColors(
         ground = 0xFF0F2B31.toInt(), content = 0xFFF5F5F5.toInt(), quiet = 0xFFC7CDCE.toInt(),
         ink = 0xFF5EDCCB.toInt(), gold = 0xFFFFB627.toInt(), faint = 0xFF6F8286.toInt(),
     )
@@ -174,7 +174,7 @@ object StreakWidgets {
     }
 
     /** Light or dark as the reader chose in the app's menu; as the phone is set, until they do. */
-    private fun colors(context: Context): WidgetColors = when (Settings.appearance(context)) {
+    internal fun colors(context: Context): WidgetColors = when (Settings.appearance(context)) {
         Appearance.LIGHT -> Day
         Appearance.DARK -> Night
         Appearance.AUTO ->

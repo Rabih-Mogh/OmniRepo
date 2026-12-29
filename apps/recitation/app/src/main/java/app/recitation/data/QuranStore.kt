@@ -86,6 +86,12 @@ class QuranStore(context: Context, private val api: String = API) {
     }
 
     /**
+     * The surah's verses if they are on the phone, without asking Quran.com for them: for
+     * what can't wait for an answer, such as a widget. Null if they aren't there.
+     */
+    fun kept(surah: Int): List<Verse>? = if (inPassages(surah)) null else read(file(surah)) ?: read(old(surah))
+
+    /**
      * The morning adhkar, from the file that comes with the app (tools/make_adhkar.py):
      * each dhikr is a verse, spelt so that its sounds can be read off it. In place of a
      * translation it has how many times it is said, and where it is reported.

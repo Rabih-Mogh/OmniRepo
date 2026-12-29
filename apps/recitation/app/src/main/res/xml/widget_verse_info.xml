@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Four cells by two as it is placed; it can be made one row, or wider and taller, and the verse is written
+     as large as the room lets it be. Every six hours it is drawn again whatever else happened, in case the
+     start of a day was missed. -->
+<appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
+    android:description="@string/widget_verse_about"
+    android:initialLayout="@layout/widget_verse"
+    android:minHeight="110dp"
+    android:minResizeHeight="60dp"
+    android:minResizeWidth="180dp"
+    android:minWidth="250dp"
+    android:previewLayout="@layout/widget_verse"
+    android:resizeMode="horizontal|vertical"
+    android:targetCellHeight="2"
+    android:targetCellWidth="4"
+    android:updatePeriodMillis="21600000"
+    android:widgetCategory="home_screen" />

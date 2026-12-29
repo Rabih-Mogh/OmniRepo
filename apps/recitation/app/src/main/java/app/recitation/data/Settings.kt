@@ -39,6 +39,19 @@ object Settings {
 
     fun setTextScale(context: Context, scale: Float) = store(context).edit().putFloat("text_scale", scale).apply()
 
+    /** How large the explanations are written, on their own page: 1 is the usual size. */
+    fun explanationScale(context: Context): Float = store(context).getFloat("explanation_scale", 1f)
+
+    fun setExplanationScale(context: Context, scale: Float) = store(context).edit().putFloat("explanation_scale", scale).apply()
+
+    /**
+     * The day whose verse of the day the reader last opened, listened to from, or read the
+     * explanation of, as [java.time.LocalDate.toEpochDay] counts days; -1 until one is.
+     */
+    fun verseOpened(context: Context): Long = store(context).getLong("verse_opened", -1)
+
+    fun setVerseOpened(context: Context, day: Long) = store(context).edit().putLong("verse_opened", day).apply()
+
     /** The script the verses are written in: the Madinah mushaf's until the user chooses another. */
     fun script(context: Context): Script = Script.of(store(context).getString("script", null))
 

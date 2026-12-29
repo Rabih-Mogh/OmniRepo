@@ -212,17 +212,21 @@ fun SearchResults(
  * or dark or as the phone is set; what every surah's page is made of (its script, the
  * language of the words' meanings, the translation and the exegesis: see [ChoiceRows]);
  * and [footer], the app's version, its updates and the report. What is turned to while reading is in a surah's
- * own menu (see [ReadingChoices]), which has the light and dark of it too.
+ * own menu (see [ReadingChoices]), which has the light and dark of it too. Under the opening line is [verse],
+ * the verse of the day (see [VerseOfTheDay]), which draws the line under itself: nothing stands there until
+ * its words have been read.
  */
 @Composable
 fun MenuContent(
     appearance: Appearance = Appearance.AUTO,
     onAppearance: (Appearance) -> Unit = {},
+    verse: @Composable () -> Unit = {},
     footer: @Composable () -> Unit = {},
 ) {
     val colors = MaterialTheme.colorScheme
     Text(stringResource(R.string.tagline), Modifier.padding(horizontal = 24.dp), style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
     HorizontalDivider(Modifier.padding(vertical = 12.dp), color = colors.outlineVariant)
+    verse()
     Text(stringResource(R.string.appearance), Modifier.padding(horizontal = 24.dp).padding(bottom = 8.dp), style = MaterialTheme.typography.titleSmall, color = colors.onSurfaceVariant)
     AppearanceChoice(appearance, onAppearance)
     HorizontalDivider(Modifier.padding(vertical = 12.dp), color = colors.outlineVariant)

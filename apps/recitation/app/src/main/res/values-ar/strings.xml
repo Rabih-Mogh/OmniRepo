@@ -1046,4 +1046,22 @@
     <string name="legend_heard">سُمعت إلى آخرها، أو علّمتَها مسموعة</string>
     <string name="legend_begun">تكبر الحلقة الداخلية كلما تلوتَ منها</string>
     <string name="legend_completed">مكتملة: تُليت كاملة، أو علّمتَها متلوّة</string>
+
+    <!-- The verse of the day: in the first screen's menu, and on a widget -->
+    <string name="verse_day">آية اليوم</string>
+    <string name="verse_day_opened">فُتحت اليوم</string>
+    <string name="verse_day_place">%1$s %2$d:%3$d</string>
+    <string name="verse_day_open">افتحها في سورتها</string>
+    <string name="verse_day_listen">التلاوة من هذه الآية</string>
+    <string name="verse_day_explain">اقرأ تفسيرها</string>
+    <string name="widget_verse_name">آية اليوم</string>
+    <string name="widget_verse_about">آية كل يوم مع ترجمتها. اللمس يفتحها في سورتها.</string>
+    <string name="widget_verse_wait">يجري جلب نصّها. افتح «التلاوة» مع اتصال بالإنترنت إن لم يظهر.</string>
+    <string name="widget_verse_says">آية اليوم. %1$s. %2$s</string>
+
+    <!-- The page of explanations: which explainer is read, and how large -->
+    <string name="explanation_everyone">الكل %1$d</string>
+    <string name="explanation_everyone_says">كل التفاسير المختارة، وعددها %1$d</string>
+    <string name="explanation_only_says">%1$s وحده</string>
+    <string name="explanation_size">حجم خط التفاسير</string>
 </resources>

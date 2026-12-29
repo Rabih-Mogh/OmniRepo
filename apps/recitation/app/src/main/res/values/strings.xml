@@ -1003,4 +1003,22 @@
     <string name="legend_heard">Heard to its end, or marked heard by you</string>
     <string name="legend_begun">The inner ring grows as you recite it</string>
     <string name="legend_completed">Completed: recited in full, or marked recited by you</string>
+
+    <!-- The verse of the day: in the first screen's menu, and on a widget -->
+    <string name="verse_day">Verse of the day</string>
+    <string name="verse_day_opened">Opened today</string>
+    <string name="verse_day_place">%1$s %2$d:%3$d</string>
+    <string name="verse_day_open">Open it in its surah</string>
+    <string name="verse_day_listen">Recite on from this verse</string>
+    <string name="verse_day_explain">Read its explanation</string>
+    <string name="widget_verse_name">Verse of the day</string>
+    <string name="widget_verse_about">One verse each day, with its translation. A tap opens it in its surah.</string>
+    <string name="widget_verse_wait">Its words are being fetched. Open Tilawah with a connection if they don\'t come.</string>
+    <string name="widget_verse_says">Verse of the day. %1$s. %2$s</string>
+
+    <!-- The page of explanations: which explainer is read, and how large -->
+    <string name="explanation_everyone">All %1$d</string>
+    <string name="explanation_everyone_says">Every explanation chosen, %1$d of them</string>
+    <string name="explanation_only_says">%1$s alone</string>
+    <string name="explanation_size">Text size of the explanations</string>
 </resources>

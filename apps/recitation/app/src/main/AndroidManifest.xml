@@ -111,6 +111,23 @@
                 android:resource="@xml/widget_streak_info" />
         </receiver>
 
+        <!-- The widget with the verse of the day. It is drawn again at the start of each day, and when the
+             clock, its zone or the phone's language changes, as well as when Android asks. -->
+        <receiver
+            android:name=".widget.VerseWidget"
+            android:exported="true"
+            android:label="@string/widget_verse_name">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+                <action android:name="android.intent.action.TIME_SET" />
+                <action android:name="android.intent.action.TIMEZONE_CHANGED" />
+                <action android:name="android.intent.action.LOCALE_CHANGED" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_verse_info" />
+        </receiver>
+
         <receiver
             android:name=".update.UpdateReceiver"
             android:exported="false">

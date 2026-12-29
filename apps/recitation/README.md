@@ -170,6 +170,44 @@ of days and the search button at the far end:
   journal the background work keeps (when it started and stopped, what went wrong, how
   fast each ten minutes of recitation was listened to). It is for pasting to whoever is
   looking into a problem, and goes nowhere unless it is pasted somewhere.
+- **The verse of the day** stands at the head of the menu, under the app's opening line:
+  the verse as the Madinah mushaf writes it, its translation as the reader has chosen it,
+  and under them the surah it is from, in the calligraphy of the surahs' names, with its
+  place ("Al-Baqarah 2:153"; in Arabic the calligraphy and the verse's number). A tap on
+  the verse opens it in its surah; the play button recites on from it, and is there only
+  where a recitation of that surah is on the phone and lined up; the graduation cap opens
+  its explanation. Once any of the three has been done that day a gilded tick stands
+  beside the heading, and not before: gold is for what the reader did (`VerseOfTheDay`
+  in `ui/VerseOfDay.kt`).
+  - **The app chooses the verse itself**, by the date, from its own list of 180 verses
+    (`data/DailyVerse.kt`), so it is the same verse on every phone and needs no
+    connection to know which. Quran.com has a verse of the day on its own pages and
+    offers apps only a verse at random. The list is of verses of 25 words at most that
+    stand on their own: a supplication, a promise, a command, a reminder. A verse that is
+    the middle of a sentence, a ruling, or needs the verses round it is left out. Each
+    place was looked up at Quran.com when the list was made. From one day to the next
+    the list is stepped through 73 places at a time, which shares no factor with 180:
+    every verse has its day before any comes round again, and two days running are
+    never from one surah.
+  - Only the verses' places are in the app. The words and the translation are read from
+    the surah, which the app fetches and keeps like any other; until it has, the menu
+    has no verse of the day, and the widget says its words are on their way.
+  - **It can be put on the home screen.** The app has a second widget, "Verse of the
+    day", in the phone's list of widgets, four cells by two as it is placed: the heading,
+    the verse, its translation, and the surah's name with the verse's place. The verse
+    is drawn in the mushaf's font at one of six sizes (26 to 16 sp): the largest that
+    leaves room under it for the whole of its translation. What the room won't hold
+    goes in this order: the end of the translation, down to two lines of it; then the
+    translation; then the heading; and only when the verse alone doesn't fit at its
+    smallest size is the verse itself cut short. One row high it is one line of the
+    verse with its place beside it, the place only where it leaves the verse 110 dp.
+    A tap opens the app at the verse, which counts as having opened it. It is in the
+    colours of the app's top bar, light or dark as the app is set, and is drawn again
+    when the app is opened, at the start of each day, when the clock, its zone or the
+    phone's language changes, and every six hours besides (`widget/VerseWidget.kt`).
+    Where the verse's surah isn't on the phone yet the widget says so under the
+    verse's place and asks Quran.com for it there and then. Like the other widget it
+    has been drawn and tested on the Mac only, not yet placed on a phone's home screen.
 - **Search** turns the band into a search box. It finds a surah by its number or part of
   its name (Arabic or Latin letters, or what the name means), a verse by its numbers
   ("2:255", "kahf 10", "البقرة ٢٥٥"), and verses by their words: Arabic letters are
@@ -1674,6 +1712,16 @@ A row for each says what is chosen now; a tap opens the list.
     which opens it in place in headings and paragraphs, read from the side its language
     is written from; "Show less" at its end folds it again. While the reader is deep
     inside one, the bar's title is that explainer's name.
+  - **One explainer can be read alone.** With two or more chosen, a row of chips stands
+    under the bar: "All 3", then each explainer by its name (without what follows it in
+    brackets). A tap on one leaves only its words under every verse, so the next verse is
+    a short scroll away and not three explanations off; "All" brings the others back.
+    The choice lasts while the page is open. With one explainer the row is its name, and
+    with none there is no row.
+  - **The explanations have their own text size**: the letters at the end of that row
+    open smaller, the size and larger, from 70% to 200% in tenths. It changes what the
+    explainers say, folded or opened out, and not the verses' cards; it is kept from one
+    opening of the page to the next, apart from the size of the surah's own page.
   - The app has one word for all of this on the screen, "explanation": in the settings
     ("Explanation (tafsir)"), on a verse's button, on the page and in what it says while fetching.
     (Until 1.169 the settings said "exegesis" and the page "explainer".)

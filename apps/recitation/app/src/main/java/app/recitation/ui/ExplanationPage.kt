@@ -3,6 +3,7 @@ package app.recitation.ui
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -24,12 +25,14 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
+import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -38,23 +41,29 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
@@ -75,6 +84,7 @@ import app.recitation.core.SURAHS
 import app.recitation.core.Surah
 import app.recitation.core.surahOf
 import app.recitation.data.Pack
+import app.recitation.data.Settings
 import app.recitation.data.Verse
 import app.recitation.data.VerseRef
 import app.recitation.data.explainedFrom
@@ -111,6 +121,9 @@ private const val PREVIEW_MARKUP = 2_400
 /** How many lines of an explainer stand under a verse until it is opened out. */
 private const val PREVIEW_LINES = 5
 
+/** How large what the explainers say is written, as a multiple of the usual size: the verses over them stay as they are. */
+private val LocalReadingScale = compositionLocalOf { 1f }
+
 /**
  * The page of explanations: the surah's verses one under another, each with what every
  * chosen explainer says of it under it, the explainers in the order they were chosen.
@@ -119,6 +132,11 @@ private const val PREVIEW_LINES = 5
  * it out in place, a passage to a row. A verse explained together with earlier ones says
  * which verse its explanation stands under, and a tap goes there. The bar says which
  * verse the page is at, and, inside a text that has been opened out, whose text it is.
+ *
+ * Under the bar a row says whose explanations these are. With two explainers or more it
+ * is a chip for all of them and a chip for each: one chosen alone leaves only its words
+ * under every verse, until all are asked for again or the page is left. At the row's end
+ * is the size the explanations are written at, [scale], which [onScale] changes.
  *
  * [state] is where each explainer's text of this surah stands; [onAdd] opens the list of
  * explainers, to add one or take one off; [onRetry] asks again for one that couldn't be
@@ -138,16 +156,22 @@ fun ExplanationContent(
     onOpen: (verse: Int) -> Unit,
     onPlay: ((verse: Int) -> Unit)? = null,
     bottom: (@Composable () -> Unit)? = null,
+    scale: Float = 1f,
+    onScale: (Float) -> Unit = {},
 ) {
     val colors = MaterialTheme.colorScheme
     // The texts opened out, each as its passages: read in full only when asked for.
     val opened = remember { mutableStateMapOf<String, List<Passage>>() }
-    val lines = remember(verses.size, explainers, opened.toMap()) {
+    // The one explainer read alone, by its key, or none of them for all: forgotten when that one is taken off the list.
+    var only by rememberSaveable { mutableStateOf<String?>(null) }
+    val alone = explainers.firstOrNull { it.key == only }
+    val shown = if (alone == null) explainers else listOf(alone)
+    val lines = remember(verses.size, shown, opened.toMap()) {
         buildList {
             add(Line.Top)
             for (verse in 1..verses.size) {
                 add(Line.Card(verse))
-                for (pack in explainers) {
+                for (pack in shown) {
                     val said = Line.Said(verse, pack)
                     add(said)
                     opened[said.key]?.let { passages ->
@@ -172,6 +196,23 @@ fun ExplanationContent(
                 else -> null
             }
         }
+    }
+    // Where to stand once an explainer's rows have gone from under the page: the verse they were under.
+    var anchor by remember { mutableStateOf<Int?>(null) }
+    LaunchedEffect(alone?.key) {
+        anchor?.let { list.scrollToItem(rowOf(it)) }
+        anchor = null
+    }
+    fun choose(key: String?) {
+        val top = lines.getOrNull(list.firstVisibleItemIndex)
+        val whose = when (top) {
+            is Line.Said -> top.pack
+            is Line.Part -> top.pack
+            is Line.Foot -> top.pack
+            else -> null
+        }
+        if (key != null && whose != null && whose.key != key) anchor = top?.verse
+        only = key
     }
     var going by remember { mutableStateOf(false) }
     val name = surahName(surah)
@@ -198,48 +239,51 @@ fun ExplanationContent(
                     IconButton(onClick = onAdd, Modifier.testTag("explanation-explainers")) { Icon(AppIcons.Add, stringResource(R.string.explanation_add)) }
                 }
             }
-            LazyColumn(
-                Modifier.weight(1f).fillMaxWidth().testTag("explanations"), state = list,
-                contentPadding = PaddingValues(
-                    start = 16.dp, end = 16.dp, top = 12.dp,
-                    bottom = 24.dp + if (bottom == null) WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding() else 0.dp,
-                ),
-            ) {
-                items(lines, key = { it.key }) { line ->
-                    when (line) {
-                        // With none chosen the page says so and offers to add one. Once one is, the plus in the bar is the way to
-                        // another, and the page begins with the verse.
-                        Line.Top -> if (explainers.isEmpty()) Column(Modifier.padding(bottom = 4.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Text(stringResource(R.string.exegesis_none), style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant)
-                            Row(
-                                Modifier.clip(RoundedCornerShape(50)).background(colors.primary.copy(alpha = 0.1f)).clickable(role = Role.Button, onClick = onAdd)
-                                    .padding(horizontal = 12.dp, vertical = 6.dp).testTag("explanation-add"),
-                                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp),
-                            ) {
-                                Icon(AppIcons.Add, null, Modifier.size(16.dp), tint = colors.primary)
-                                Text(stringResource(R.string.explanation_add), style = MaterialTheme.typography.labelLarge, color = colors.primary, maxLines = 1)
+            if (explainers.isNotEmpty()) Explainers(explainers, alone, { choose(it) }, scale, onScale)
+            CompositionLocalProvider(LocalReadingScale provides scale) {
+                LazyColumn(
+                    Modifier.weight(1f).fillMaxWidth().testTag("explanations"), state = list,
+                    contentPadding = PaddingValues(
+                        start = 16.dp, end = 16.dp, top = 12.dp,
+                        bottom = 24.dp + if (bottom == null) WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding() else 0.dp,
+                    ),
+                ) {
+                    items(lines, key = { it.key }) { line ->
+                        when (line) {
+                            // With none chosen the page says so and offers to add one. Once one is, the plus in the bar is the way to
+                            // another, and the page begins with the verse.
+                            Line.Top -> if (explainers.isEmpty()) Column(Modifier.padding(bottom = 4.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Text(stringResource(R.string.exegesis_none), style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant)
+                                Row(
+                                    Modifier.clip(RoundedCornerShape(50)).background(colors.primary.copy(alpha = 0.1f)).clickable(role = Role.Button, onClick = onAdd)
+                                        .padding(horizontal = 12.dp, vertical = 6.dp).testTag("explanation-add"),
+                                    verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                ) {
+                                    Icon(AppIcons.Add, null, Modifier.size(16.dp), tint = colors.primary)
+                                    Text(stringResource(R.string.explanation_add), style = MaterialTheme.typography.labelLarge, color = colors.primary, maxLines = 1)
+                                }
                             }
-                        }
-                        is Line.Card -> VerseCard(line.verse, verses[line.verse - 1], onOpen, onPlay)
-                        is Line.Said -> {
-                            val standing = state(line.pack)
-                            val from = (standing as? Explaining.Here)?.let { explainedFrom(it.texts, line.verse) } ?: line.verse
-                            val text = (standing as? Explaining.Here)?.texts?.getOrNull(line.verse - 1).orEmpty()
-                            Said(
-                                line.pack, standing, text, from.takeIf { it != line.verse }, open = line.key in opened,
-                                onOpen = { opened[line.key] = passages(text) },
-                                onClose = { opened.remove(line.key) },
-                                onRetry = { onRetry(line.pack) },
-                                onFrom = { scope.launch { list.animateScrollToItem(rowOf(from)) } },
-                            )
-                        }
-                        is Line.Part -> Box(Modifier.tied()) { InItsLanguage(line.pack) { PassageText(line.passage, Modifier.padding(top = 8.dp)) } }
-                        is Line.Foot -> Box(Modifier.fillMaxWidth().tied()) {
-                            Link(stringResource(R.string.explanation_less), Icons.Filled.KeyboardArrowUp, "explanation-less") {
-                                val said = Line.Said(line.verse, line.pack).key
-                                opened.remove(said)
-                                // Back to where it began, which the rows that go would otherwise leave the page far from.
-                                scope.launch { list.scrollToItem(lines.indexOfFirst { it.key == said }.coerceAtLeast(0)) }
+                            is Line.Card -> VerseCard(line.verse, verses[line.verse - 1], onOpen, onPlay)
+                            is Line.Said -> {
+                                val standing = state(line.pack)
+                                val from = (standing as? Explaining.Here)?.let { explainedFrom(it.texts, line.verse) } ?: line.verse
+                                val text = (standing as? Explaining.Here)?.texts?.getOrNull(line.verse - 1).orEmpty()
+                                Said(
+                                    line.pack, standing, text, from.takeIf { it != line.verse }, open = line.key in opened,
+                                    onOpen = { opened[line.key] = passages(text) },
+                                    onClose = { opened.remove(line.key) },
+                                    onRetry = { onRetry(line.pack) },
+                                    onFrom = { scope.launch { list.animateScrollToItem(rowOf(from)) } },
+                                )
+                            }
+                            is Line.Part -> Box(Modifier.tied()) { InItsLanguage(line.pack) { PassageText(line.passage, Modifier.padding(top = 8.dp)) } }
+                            is Line.Foot -> Box(Modifier.fillMaxWidth().tied()) {
+                                Link(stringResource(R.string.explanation_less), Icons.Filled.KeyboardArrowUp, "explanation-less") {
+                                    val said = Line.Said(line.verse, line.pack).key
+                                    opened.remove(said)
+                                    // Back to where it began, which the rows that go would otherwise leave the page far from.
+                                    scope.launch { list.scrollToItem(lines.indexOfFirst { it.key == said }.coerceAtLeast(0)) }
+                                }
                             }
                         }
                     }
@@ -365,14 +409,72 @@ private fun PassageText(passage: Passage, modifier: Modifier = Modifier) {
     val colors = MaterialTheme.colorScheme
     Text(
         passage.text, modifier.fillMaxWidth().then(if (passage.heading) Modifier.semantics { heading() } else Modifier).testTag("explanation-passage"),
-        style = if (passage.heading) MaterialTheme.typography.titleMedium else readingStyle(),
+        style = if (passage.heading) MaterialTheme.typography.titleMedium.sized() else readingStyle(),
         color = colors.onSurface,
     )
 }
 
 /** What an explainer says is read at length: the body's size, with its letters as close as the font sets them, not spread. */
 @Composable
-private fun readingStyle() = MaterialTheme.typography.bodyLarge.copy(letterSpacing = 0.sp)
+private fun readingStyle() = MaterialTheme.typography.bodyLarge.copy(letterSpacing = 0.sp).sized()
+
+/** A style of the explainers' words at the size chosen for them, its lines as far apart for their size as they were. */
+@Composable
+private fun androidx.compose.ui.text.TextStyle.sized(): androidx.compose.ui.text.TextStyle {
+    val scale = LocalReadingScale.current
+    return if (scale == 1f) this else copy(fontSize = fontSize * scale, lineHeight = lineHeight * scale)
+}
+
+/**
+ * The row under the bar: whose explanations stand under the verses, and how large they are written. With two
+ * explainers or more it is a chip for all of them, with how many they are, and a chip for each by its name, the
+ * one chosen filled; with one it is that one's name, with nothing to choose. The letters at the row's end open
+ * the sizes: smaller, the size, larger.
+ */
+@Composable
+private fun Explainers(explainers: List<Pack>, alone: Pack?, onOnly: (String?) -> Unit, scale: Float, onScale: (Float) -> Unit) {
+    val colors = MaterialTheme.colorScheme
+    var sizing by remember { mutableStateOf(false) }
+    Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 4.dp, top = 4.dp).testTag("explanation-whose"), verticalAlignment = Alignment.CenterVertically) {
+        if (explainers.size == 1) {
+            Text(
+                explainers[0].name, Modifier.weight(1f).testTag("explanation-one"),
+                style = MaterialTheme.typography.labelLarge, color = colors.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis,
+            )
+        } else Row(Modifier.weight(1f).horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Chip(
+                stringResource(R.string.explanation_everyone, explainers.size), stringResource(R.string.explanation_everyone_says, explainers.size),
+                alone == null, "explanation-chip-all",
+            ) { onOnly(null) }
+            for (pack in explainers) {
+                Chip(shortName(pack), stringResource(R.string.explanation_only_says, pack.name), pack.key == alone?.key, "explanation-chip-${pack.key}") { onOnly(pack.key) }
+            }
+        }
+        Box {
+            IconButton(onClick = { sizing = true }, Modifier.testTag("explanation-size")) {
+                Icon(AppIcons.TextSize, stringResource(R.string.explanation_size), tint = colors.onSurfaceVariant)
+            }
+            DropdownMenu(expanded = sizing, onDismissRequest = { sizing = false }) { TextSizeControls(scale, onScale) }
+        }
+    }
+}
+
+/** An explainer's name as its chip has it: without what follows it in brackets, which the name under each verse still has. */
+internal fun shortName(pack: Pack): String = pack.name.substringBefore(" (").substringBefore("(").trim().ifEmpty { pack.name }
+
+/** One of the row's chips, as the surahs' filters are drawn: filled when it is the one chosen, a line round it when not. */
+@Composable
+private fun Chip(words: String, says: String, chosen: Boolean, tag: String, onClick: () -> Unit) {
+    val colors = MaterialTheme.colorScheme
+    Text(
+        words,
+        Modifier.clip(CircleShape)
+            .then(if (chosen) Modifier.background(colors.primary) else Modifier.border(1.2.dp, colors.outlineVariant, CircleShape))
+            .clickable(role = Role.Tab, onClick = onClick).padding(horizontal = 14.dp, vertical = 8.dp).testTag(tag)
+            .semantics { contentDescription = says; selected = chosen },
+        style = MaterialTheme.typography.labelLarge, maxLines = 1, color = if (chosen) colors.onPrimary else colors.onSurface,
+    )
+}
 
 /**
  * Ties what is said of a verse to the verse above it: a thin rule down the side the lines begin at, and the words
@@ -414,6 +516,9 @@ fun ExplanationPage(
     onPlay: ((Int) -> Unit)?, bottom: (@Composable () -> Unit)?,
 ) {
     BackHandler(onBack = onBack)
+    val context = LocalContext.current
+    // The size is the reader's choice for this page, kept from one opening of it to the next.
+    var scale by remember { mutableFloatStateOf(Settings.explanationScale(context)) }
     val explainers = model.explainers
     val states = remember(verse.surah) { mutableStateMapOf<String, Explaining>() }
     // Asked for again: a number that goes up by one.
@@ -434,5 +539,6 @@ fun ExplanationPage(
         onBack = onBack, onAdd = onChoose,
         onRetry = { tries[it.key] = (tries[it.key] ?: 0) + 1 },
         onOpen = onOpen, onPlay = onPlay, bottom = bottom,
+        scale = scale, onScale = { scale = it; Settings.setExplanationScale(context, it) },
     )
 }

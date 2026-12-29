@@ -713,6 +713,17 @@ class AppModel(app: Application) : AndroidViewModel(app) {
     suspend fun wordsOf(surah: Int, verse: Int): String =
         runCatching { quran.surah(surah).getOrNull(verse - 1)?.words?.joinToString(" ") { it.madinah } }.getOrNull().orEmpty()
 
+    /**
+     * Where a recitation of [verse]'s surah that is ready to play begins that verse, to
+     * recite on from it; null if there is none on the phone, or it doesn't say when the
+     * verse begins.
+     */
+    suspend fun placeOf(verse: VerseRef): Place? = withContext(Dispatchers.IO) {
+        val track = recordingOf(verse.surah) ?: return@withContext null
+        val start = runCatching { Timings.decode(library.timings(track.id, track.surah).readText()) }.getOrNull()?.startOfVerse(verse.verse - 1)
+        start?.let { Place(track.id, verse.surah, it, verse.verse) }
+    }
+
     /** The last place that can still be gone back to: its recording is still on the phone. */
     fun lastReadable(): Place? = lastRead?.takeIf { place -> library.track(place.trackId)?.let(::playable) == true }
 
