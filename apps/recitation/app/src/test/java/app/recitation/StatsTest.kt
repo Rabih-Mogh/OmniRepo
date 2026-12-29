@@ -3,6 +3,7 @@ package app.recitation
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import app.recitation.data.Listening
 import app.recitation.data.Stats
+import app.recitation.data.VerseRef
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
@@ -107,5 +108,41 @@ class StatsTest {
         // A day missed, and it is a seed again; the longest stays.
         val missed = listening.summary(friday.plusDays(2))
         assertEquals(listOf(0, 5), listOf(missed.streak, missed.best))
+    }
+
+    @Test
+    fun theLastVerseHeardInTheKhatmaIsKeptAndANewKhatmaHasNone() {
+        val file = File(folder.root, "stats.json")
+        val stats = Stats(file) { friday }
+        assertEquals(null, stats.listening.value.lastHeard())
+        // Verses counted from 0 as they are heard; the place is the verse's own number.
+        stats.listened(2, 139..141, 0)
+        assertEquals(VerseRef(2, 142), stats.listening.value.lastHeard())
+        // Time alone moves nothing; another surah heard after it does, whichever comes first in the Quran.
+        stats.listened(2, emptyList(), 4_000)
+        assertEquals(VerseRef(2, 142), stats.listening.value.lastHeard())
+        stats.listened(1, listOf(4), 0)
+        assertEquals(VerseRef(1, 5), stats.listening.value.lastHeard())
+        // It is kept on the phone.
+        assertEquals(VerseRef(1, 5), Stats(file) { friday }.listening.value.lastHeard())
+        // A surah's marks cleared: a place in it is no place any more. And a new khatma begins with none.
+        stats.clearSurah(1)
+        assertEquals(null, stats.listening.value.lastHeard())
+        stats.listened(3, listOf(0), 0)
+        stats.newKhatma()
+        assertEquals(null, stats.listening.value.lastHeard())
+        assertEquals(null, Stats(file) { friday }.listening.value.lastHeard())
+    }
+
+    @Test
+    fun whereTheLastVerseHeardWasNotKeptItIsToldFromWhereTheRecitationWasLeft() {
+        // As kept by 1.173 and earlier: verses heard, and nothing of which was heard last.
+        val listening = Listening(heard = mapOf(2 to (1..142).toSet() + 200, 18 to setOf(1, 2, 3)))
+        assertEquals("nothing to go by", null, listening.lastHeard())
+        // Left in a verse not heard to its end: the one heard before it.
+        assertEquals(VerseRef(2, 142), listening.lastHeard(left = VerseRef(2, 143)))
+        assertEquals(VerseRef(2, 60), listening.lastHeard(left = VerseRef(2, 60)))
+        // Left in a surah nothing of which has been heard in this khatma: no place.
+        assertEquals(null, listening.lastHeard(left = VerseRef(36, 12)))
     }
 }

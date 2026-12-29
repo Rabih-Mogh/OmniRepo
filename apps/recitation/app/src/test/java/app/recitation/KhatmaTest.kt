@@ -1,6 +1,8 @@
 package app.recitation
 
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
@@ -13,6 +15,7 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onLast
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
@@ -24,7 +27,11 @@ import app.recitation.data.Completing
 import app.recitation.data.Khatma
 import app.recitation.data.Listening
 import app.recitation.data.Stats
+import app.recitation.data.VerseRef
 import app.recitation.ui.HomeContent
+import app.recitation.ui.KhatmaCard
+import app.recitation.ui.LastRead
+import androidx.compose.ui.unit.dp
 import app.recitation.ui.PROGRESS_TAB
 import app.recitation.ui.RecitationTheme
 import app.recitation.ui.RecordingStats
@@ -242,6 +249,56 @@ class KhatmaTest {
         // The line leads to the whole of the khatma, on the Progress tab.
         compose.onNodeWithTag("khatma-line").performClick()
         assertEquals(PROGRESS_TAB, tab)
+    }
+
+    @Test
+    @Config(qualifiers = "en-rUS-w411dp-h891dp-420dpi")
+    fun theLastVerseHeardInTheKhatmaIsOnePressAway() {
+        var went: VerseRef? = null
+        show("en-day-khatma-last-heard") {
+            HomeContent(
+                0, {}, emptyList(), null, StatusActions(), recited = setOf(1, 2, 3, 4, 8), onSurah = {}, onOpen = {}, onAdd = {},
+                listening = second, lastHeard = VerseRef(2, 100), onLastHeard = { went = it },
+            )
+        }
+        // Under the khatma's line: what it is and which verse, told to a screen reader in one sentence.
+        compose.onNodeWithContentDescription("Last heard: البقرة · Al-Baqarah, verse 100").assertIsDisplayed()
+        compose.onNodeWithTag("khatma-last").performClick()
+        assertEquals(VerseRef(2, 100), went)
+    }
+
+    @Test
+    @Config(qualifiers = "en-rUS-w411dp-h891dp-420dpi")
+    fun withNothingHeardInTheKhatmaThereIsNoWayToALastVerse() {
+        show("en-day-khatma-nothing-heard") {
+            HomeContent(0, {}, emptyList(), null, StatusActions(), recited = setOf(1, 2), onSurah = {}, onOpen = {}, onAdd = {})
+        }
+        assertEquals(0, compose.onAllNodesWithTag("khatma-last").fetchSemanticsNodes().size)
+    }
+
+    @Test
+    @Config(qualifiers = "ar-rLB-w411dp-h891dp-night-420dpi")
+    fun theWayToTheLastVerseHeardInArabicByNightUnderTheCardForCarryingOn() {
+        show("ar-night-khatma-last-heard") {
+            HomeContent(
+                0, {}, emptyList(), null, StatusActions(), recited = setOf(1, 2, 3, 4, 8), onSurah = {}, onOpen = {}, onAdd = {},
+                listening = second, lastHeard = VerseRef(2, 100), lastRead = LastRead(app.recitation.core.SURAHS[17], 10),
+            )
+        }
+        compose.onNodeWithTag("continue").assertIsDisplayed()
+        compose.onNodeWithTag("khatma-last").assertIsDisplayed()
+    }
+
+    @Test
+    @Config(qualifiers = "en-rUS-w411dp-h891dp-420dpi")
+    fun theKhatmasCardHasTheWayToTheLastVerseHeardToo() {
+        var went = false
+        show("en-day-khatma-card-last-heard") {
+            Column(Modifier.padding(16.dp)) { KhatmaCard(second, has = setOf(1, 2, 3), onNew = {}, lastHeard = VerseRef(2, 100), onLastHeard = { went = true }) }
+        }
+        compose.onNodeWithText("Last heard: Al-Baqarah, verse 100").assertIsDisplayed()
+        compose.onNodeWithTag("khatma-card-last").performClick()
+        assertTrue(went)
     }
 
     @Test

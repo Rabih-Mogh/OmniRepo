@@ -59,19 +59,36 @@ class SurahProgress(val heard: Int = 0, val said: Int = 0, val verses: Int = 0, 
  * [said] to the phone, the surahs [marked] recited by hand and the surahs [markedHeard],
  * marked listened to by hand. A new khatma clears the four and puts the one left into
  * [past]; the days, and so the run of them, are not touched.
+ *
+ * [last] is the verse heard most recently in this khatma, whichever surah it is of: the
+ * place the listening has got to. It is not known of what was heard before 1.174 kept it
+ * (see [lastHeard]), and a new khatma has none until something is heard in it.
  */
 class Listening(
     val days: Map<LocalDate, Long> = emptyMap(), val heard: Map<Int, Set<Int>> = emptyMap(), val recited: Map<LocalDate, Recited> = emptyMap(),
     val said: Map<Int, Set<Int>> = emptyMap(), val marked: Set<Int> = emptySet(), val khatma: Int = 1, val begun: LocalDate? = null, val past: List<Khatma> = emptyList(),
-    val markedHeard: Set<Int> = emptySet(),
+    val markedHeard: Set<Int> = emptySet(), val last: VerseRef? = null,
 ) {
 
     /** The same with what is given changed. */
     fun but(
         days: Map<LocalDate, Long> = this.days, heard: Map<Int, Set<Int>> = this.heard, recited: Map<LocalDate, Recited> = this.recited,
         said: Map<Int, Set<Int>> = this.said, marked: Set<Int> = this.marked, khatma: Int = this.khatma, begun: LocalDate? = this.begun, past: List<Khatma> = this.past,
-        markedHeard: Set<Int> = this.markedHeard,
-    ) = Listening(days, heard, recited, said, marked, khatma, begun, past, markedHeard)
+        markedHeard: Set<Int> = this.markedHeard, last: VerseRef? = this.last,
+    ) = Listening(days, heard, recited, said, marked, khatma, begun, past, markedHeard, last)
+
+    /**
+     * The last place listened to in this khatma: the verse heard most recently. Where that
+     * wasn't kept (what was heard before 1.174), it is told from where a recitation was
+     * [left], if anything of that surah has been heard in this khatma: the verse of it heard
+     * that is nearest before that place, or failing one, the furthest heard. Null when there
+     * is nothing to go by.
+     */
+    fun lastHeard(left: VerseRef? = null): VerseRef? {
+        last?.let { return it }
+        val verses = left?.let { heard[it.surah] }?.takeIf { it.isNotEmpty() } ?: return null
+        return VerseRef(left.surah, verses.filter { it <= left.verse }.maxOrNull() ?: verses.max())
+    }
 
     /** Where the reader stands with [surah]. */
     fun progress(surah: Int): SurahProgress =
@@ -186,7 +203,9 @@ class Stats(private val file: File, private val grew: () -> Unit = {}, private v
         val day = today()
         val more = verses.map { it + 1 }.filter { it in 1..(SURAHS.getOrNull(surah - 1)?.verses ?: 0) }
         val heard = if (more.isEmpty()) now.heard else now.heard + (surah to now.heard[surah].orEmpty() + more)
-        _listening.value = now.but(days = now.days + (day to (now.days[day] ?: 0L) + ms), heard = heard)
+        // The furthest of them is where the listening has got to.
+        val last = if (more.isEmpty()) now.last else VerseRef(surah, more.max())
+        _listening.value = now.but(days = now.days + (day to (now.days[day] ?: 0L) + ms), heard = heard, last = last)
         save()
         if (!now.counts(day) && _listening.value.counts(day)) grew()
     }
@@ -229,7 +248,10 @@ class Stats(private val file: File, private val grew: () -> Unit = {}, private v
     @Synchronized
     fun clearSurah(surah: Int) {
         val now = _listening.value
-        _listening.value = now.but(heard = now.heard - surah, said = now.said - surah, marked = now.marked - surah, markedHeard = now.markedHeard - surah)
+        _listening.value = now.but(
+            heard = now.heard - surah, said = now.said - surah, marked = now.marked - surah, markedHeard = now.markedHeard - surah,
+            last = now.last?.takeIf { it.surah != surah },
+        )
         save()
     }
 
@@ -242,7 +264,7 @@ class Stats(private val file: File, private val grew: () -> Unit = {}, private v
         val now = _listening.value
         val day = today()
         val closed = Khatma(now.khatma, now.khatmaBegun, day, now.heardInFull().size, now.completed().size)
-        _listening.value = now.but(heard = emptyMap(), said = emptyMap(), marked = emptySet(), khatma = now.khatma + 1, begun = day, past = now.past + closed, markedHeard = emptySet())
+        _listening.value = now.but(heard = emptyMap(), said = emptyMap(), marked = emptySet(), khatma = now.khatma + 1, begun = day, past = now.past + closed, markedHeard = emptySet(), last = null)
         save()
     }
 
@@ -272,6 +294,8 @@ class Stats(private val file: File, private val grew: () -> Unit = {}, private v
                 }
             }.orEmpty(),
             markedHeard?.let { all -> (0 until all.length()).map(all::getInt).toSet() }.orEmpty(),
+            // What 1.173 and earlier kept has no such place.
+            json.optJSONArray("last")?.takeIf { it.length() == 2 }?.let { VerseRef(it.getInt(0), it.getInt(1)) },
         )
     } catch (_: Exception) {
         // One that can't be read: start counting afresh, but not by writing over it.
@@ -290,6 +314,7 @@ class Stats(private val file: File, private val grew: () -> Unit = {}, private v
             .put("markedHeard", org.json.JSONArray(now.markedHeard.sorted()))
             .put("khatma", now.khatma)
             .put("begun", now.begun?.toString().orEmpty())
+            .apply { now.last?.let { put("last", org.json.JSONArray().put(it.surah).put(it.verse)) } }
             .put("past", org.json.JSONArray().apply { for (one in now.past) put(org.json.JSONArray().put(one.number).put(one.from?.toString().orEmpty()).put(one.to.toString()).put(one.heard).put(one.completed)) })
         // With the storage full it can't be kept; the next note tries again. The recitation isn't stopped for it.
         try {

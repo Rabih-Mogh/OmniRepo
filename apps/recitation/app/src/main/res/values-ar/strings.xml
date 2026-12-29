@@ -1023,6 +1023,9 @@
     <string name="khatma_start_n">ابدأ الختمة %1$d</string>
     <string name="khatma_from_to">من %1$s إلى %2$s</string>
     <string name="khatma_to">حتى %1$s</string>
+    <string name="khatma_last_heard">آخر ما سُمع</string>
+    <string name="khatma_last_heard_at">آخر ما سُمع: %1$s، الآية %2$d</string>
+    <string name="khatma_go_last_heard">الانتقال إلى آخر آية سُمعت</string>
     <string name="filter_all">الكل</string>
     <string name="filter_not_begun">لم تبدأ</string>
     <string name="filter_begun">بدأت</string>

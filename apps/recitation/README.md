@@ -73,7 +73,17 @@ A count of none is not written as a figure: the line says "4 heard" where none i
 "Nothing heard yet" where there is neither, and a filter that holds no surah has its name only, faint
 (it can still be chosen). In Arabic a nought is a dot, and beside the dot that parts the two counts it
 read as one more of them. (Until 1.169 the line stood in a box of its own with the bar under the
-words, and noughts were written.)
+words, and noughts were written.) Under the khatma's line is the way to the last place listened to in it,
+**Last heard** with the surah and the verse: a tap opens that surah at that verse, with its recitation
+ready to go on from there. It is the verse heard most recently in this khatma, of whichever surah,
+and the playback service keeps it as it counts what is heard, so it has moved on with a recitation
+that went on from surah to surah with the app off the screen, where the card for carrying on, which
+the surah's page keeps, has not. The same button is in the khatma's card on Progress. Nothing heard
+in the khatma yet, and there is no such line; a surah's marks cleared, and a place in it is no place
+any more. (`Listening.last` and `lastHeard` in `data/Stats.kt`, `LastHeard` in `ui/Khatma.kt`. What
+1.174 and earlier kept says which verses were heard but not which was heard last: until a verse is
+heard in 1.175 the place is told from where a recitation was last left, if anything of that surah
+has been heard in this khatma.)
 
 The marks belong to the khatma the reader is in. **Start a new khatma**, on the Progress
 tab, clears them on all 114 surahs and begins the next: the days listened and recited on,

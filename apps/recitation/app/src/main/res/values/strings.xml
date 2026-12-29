@@ -980,6 +980,9 @@
     <string name="khatma_start_n">Start khatma %1$d</string>
     <string name="khatma_from_to">%1$s to %2$s</string>
     <string name="khatma_to">Until %1$s</string>
+    <string name="khatma_last_heard">Last heard</string>
+    <string name="khatma_last_heard_at">Last heard: %1$s, verse %2$d</string>
+    <string name="khatma_go_last_heard">Go to the last verse heard</string>
     <string name="filter_all">All</string>
     <string name="filter_not_begun">Not begun</string>
     <string name="filter_begun">Begun</string>

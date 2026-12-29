@@ -171,6 +171,10 @@ private fun Screens(
     val pins by model.marks.pins.collectAsStateWithLifecycle()
     val collections by model.marks.collections.collectAsStateWithLifecycle()
     val listening by model.stats.listening.collectAsStateWithLifecycle()
+    // The last place listened to in the khatma; where it wasn't kept (before 1.174), told from where a recitation of the Quran was left.
+    val lastHeard = remember(listening, model.lastRead) {
+        listening.lastHeard(model.lastRead?.takeIf { !inPassages(it.surah) }?.let { VerseRef(it.surah, it.verse) })?.takeIf { surahOf(it.surah) != null }
+    }
     // For what is written to the phone at a press: a surah marked, its marks cleared, a new khatma begun.
     val scope = rememberCoroutineScope()
     // How many verses the reader means to recite each day: the streak, the Stats tab and the Practise tab all show it.
@@ -290,6 +294,9 @@ private fun Screens(
                 },
             onLastRead = { model.lastReadable()?.let(model::continueFrom) },
             onLastListen = { model.lastReadable()?.let { model.continueFrom(it, reciting = true) } },
+            // The last place listened to in the khatma, for the way there under the khatma's line.
+            lastHeard = lastHeard,
+            onLastHeard = model::openLastHeard,
             saved = { modifier ->
                 SavedTab(
                     pins, collections, onVerse = model::openVerse, onRemovePin = { model.marks.removePin(it.id) }, onCollection = model::open, modifier = modifier,
@@ -307,6 +314,7 @@ private fun Screens(
                     // The khatma the reader is in, and the surahs with a recitation: one of it can be played.
                     listening = listening, has = tracks.filter { it.canPlay }.map { it.surah }.toSet(),
                     onNewKhatma = { scope.launch(Dispatchers.IO) { model.stats.newKhatma() } },
+                    lastHeard = lastHeard, onLastHeard = model::openLastHeard,
                 )
             },
             practice = { modifier ->

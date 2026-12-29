@@ -341,6 +341,15 @@ class AppModel(app: Application) : AndroidViewModel(app) {
         openSurah(verse.surah)
     }
 
+    /**
+     * Opens the surah of the last verse heard in the khatma at that verse, with the recording it was heard in ready
+     * to recite on from it where that is the one the recitation was left in, and otherwise as a surah is opened.
+     */
+    fun openLastHeard(verse: VerseRef) {
+        startVerse = verse.verse - 1
+        openSurah(verse.surah, lastReadable()?.takeIf { it.surah == verse.surah }?.let { library.track(it.trackId) })
+    }
+
     /** The morning adhkar, as the app carries them; none if they can't be read. */
     suspend fun adhkar(): List<Verse> = runCatching { quran.surah(MORNING_ADHKAR) }.getOrDefault(emptyList())
 

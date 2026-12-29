@@ -1,6 +1,7 @@
 package app.recitation.ui
 
 import app.recitation.data.Listening
+import app.recitation.data.VerseRef
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.getValue
@@ -78,6 +79,7 @@ fun timeSpent(ms: Long): String {
 fun StatsTab(
     summary: Summary, recordings: RecordingStats, saved: SavedStats, space: Space?, modifier: Modifier = Modifier,
     listening: Listening = Listening(), has: Set<Int> = emptySet(), onNewKhatma: () -> Unit = {},
+    lastHeard: VerseRef? = null, onLastHeard: (VerseRef) -> Unit = {},
 ) {
     val colors = MaterialTheme.colorScheme
     val context = LocalContext.current
@@ -88,7 +90,7 @@ fun StatsTab(
         // The days listened on in a row, as an ornament that grows with them.
         item { StreakCard(summary, Modifier.fillMaxWidth()) }
         // Then the khatma the reader is in: the whole Quran at a glance, each surah as the reader's mark on it ([has]: the surahs with a recitation on the phone).
-        item { KhatmaCard(listening, has, onNew = { starting = true }, Modifier.fillMaxWidth()) }
+        item { KhatmaCard(listening, has, onNew = { starting = true }, Modifier.fillMaxWidth(), lastHeard, onLastHeard = { lastHeard?.let(onLastHeard) }) }
         item {
             Section(stringResource(R.string.stats_listening)) {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {

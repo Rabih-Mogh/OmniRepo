@@ -214,6 +214,8 @@ fun HomeContent(
     onClear: (Int) -> Unit = {},
     inPlayer: Int? = null,
     playerGoing: Boolean = false,
+    lastHeard: VerseRef? = null,
+    onLastHeard: (VerseRef) -> Unit = {},
 ) {
     // Where the work is: the surah being worked on shows the work's picture under its number.
     val workingOn = status as? Status.Working
@@ -250,6 +252,8 @@ fun HomeContent(
                 if (lastRead != null && filter == SurahFilter.ALL) item { Box(Modifier.padding(horizontal = 16.dp).padding(top = 12.dp)) { ContinueCard(lastRead, onLastRead, onLastListen) } }
                 // The khatma the reader is in, on a line that leads to the whole of it; and under it, which surahs to list.
                 item { KhatmaLine(listening, onOpen = { onTab(PROGRESS_TAB) }, Modifier.padding(horizontal = 8.dp).padding(top = 6.dp)) }
+                // And the way to the last place listened to in it.
+                if (lastHeard != null) item { LastHeard(lastHeard, onGo = { onLastHeard(lastHeard) }, Modifier.padding(horizontal = 8.dp)) }
                 item { SurahFilters(filter, listening, onFilter = { filter = it }, Modifier.padding(top = 4.dp, bottom = 10.dp)) }
                 val listed = SURAHS.filter { filter.holds(listening.progress(it.number)) }
                 if (listed.isEmpty()) item { Text(stringResource(R.string.filter_none), Modifier.padding(24.dp), style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant) }

@@ -70,6 +70,9 @@ import app.recitation.data.Completing
 import app.recitation.data.Khatma
 import app.recitation.data.Listening
 import app.recitation.data.SurahProgress
+import app.recitation.data.VerseRef
+import app.recitation.core.surahOf
+import androidx.compose.ui.text.style.TextOverflow
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
@@ -249,6 +252,35 @@ fun KhatmaLine(listening: Listening, onOpen: () -> Unit, modifier: Modifier = Mo
 }
 
 /**
+ * The way to the last place listened to in this khatma ([place]: see [Listening.lastHeard]), on a line of its own under
+ * the khatma's and as quiet as that one: what it is, which verse, by its surah and its number, and a chevron. A press
+ * opens the surah there, with its recitation ready to go on from it.
+ */
+@Composable
+fun LastHeard(place: VerseRef, onGo: () -> Unit, modifier: Modifier = Modifier) {
+    val surah = surahOf(place.surah) ?: return
+    val colors = MaterialTheme.colorScheme
+    val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
+    // In Arabic the surah's name as it is written; elsewhere its Latin spelling, and both for a screen reader, as on the card for carrying on.
+    val name = if (LocalConfiguration.current.locales[0].language == "ar") surah.arabic else surah.latin
+    val says = stringResource(R.string.khatma_last_heard_at, surahName(surah), place.verse)
+    Row(
+        modifier.fillMaxWidth().clip(RoundedCornerShape(Corner.small)).clickable(role = Role.Button, onClickLabel = stringResource(R.string.khatma_go_last_heard), onClick = onGo)
+            .heightIn(min = 48.dp).padding(start = 12.dp, end = 6.dp).testTag("khatma-last").clearAndSetSemantics { contentDescription = says },
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        // Gold, as what the reader has done is.
+        Icon(AppIcons.Ear, null, Modifier.size(18.dp), tint = gilding())
+        Text(stringResource(R.string.khatma_last_heard), style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant, maxLines = 1)
+        Text(
+            stringResource(R.string.continue_place, name, place.verse), Modifier.weight(1f),
+            style = MaterialTheme.typography.titleSmall, color = colors.primary, maxLines = 1, overflow = TextOverflow.Ellipsis,
+        )
+        Icon(AppIcons.ChevronEnd, null, Modifier.size(18.dp).graphicsLayer { scaleX = if (rtl) -1f else 1f }, tint = colors.onSurfaceVariant)
+    }
+}
+
+/**
  * How many surahs of a khatma have been heard and how many completed, in words. A nought is not written as a figure:
  * beside the dot between the two counts an Arabic nought reads as one more dot, so a count of none is left out,
  * and none of either is said outright.
@@ -424,7 +456,7 @@ private fun written(day: LocalDate): String = day.format(DateTimeFormatter.ofLoc
  * ([has]), faint if not); what the marks mean; the way to a new khatma; and the ones before.
  */
 @Composable
-fun KhatmaCard(listening: Listening, has: Set<Int>, onNew: () -> Unit, modifier: Modifier = Modifier) {
+fun KhatmaCard(listening: Listening, has: Set<Int>, onNew: () -> Unit, modifier: Modifier = Modifier, lastHeard: VerseRef? = null, onLastHeard: () -> Unit = {}) {
     val colors = MaterialTheme.colorScheme
     val gold = gilding()
     val ground = colors.surfaceContainerLow
@@ -456,6 +488,13 @@ fun KhatmaCard(listening: Listening, has: Set<Int>, onNew: () -> Unit, modifier:
                 }
             }
             Text(stringResource(R.string.stats_verses_heard, listening.versesHeard(), allVerses), style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant)
+            // The way to where the listening has got to, under how much of it there has been.
+            if (lastHeard != null) surahOf(lastHeard.surah)?.let { surah ->
+                ThemeButton(
+                    stringResource(R.string.khatma_last_heard_at, if (LocalConfiguration.current.locales[0].language == "ar") surah.arabic else surah.latin, lastHeard.verse), onLastHeard,
+                    Modifier.fillMaxWidth().padding(top = 4.dp).testTag("khatma-card-last"), icon = AppIcons.Ear,
+                )
+            }
             MarkLegend(Modifier.padding(vertical = 8.dp))
             ThemeButton(stringResource(R.string.khatma_new), onNew, Modifier.fillMaxWidth().testTag("khatma-new"), filled = listening.khatmaWhole)
             // The ones before, the last first.
