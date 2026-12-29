@@ -289,6 +289,13 @@
     <string name="search_clear">مسح</string>
     <string name="search_in_verses">في الآيات</string>
     <string name="appearance">المظهر</string>
+    <string name="brightness">السطوع</string>
+    <string name="brightness_phones">كما في الهاتف</string>
+    <string name="brightness_as_phone">كالهاتف</string>
+    <string name="brightness_swipe">أو اسحب لأعلى أو لأسفل على حافة صفحة السورة</string>
+    <string name="brightness_edge_left">الحافة اليسرى</string>
+    <string name="brightness_edge_off">إيقاف</string>
+    <string name="brightness_edge_right">الحافة اليمنى</string>
     <string name="reading">القراءة</string>
     <string name="reading_settings">إعدادات القراءة</string>
     <string name="to_dark">صفحة داكنة</string>

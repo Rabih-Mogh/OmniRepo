@@ -651,8 +651,10 @@ fun ReaderContent(
             hintSeen()
         }
     }
-    // What belongs to reading a surah comes up as a sheet over the page, from the sliders in its bar:
-    // which verses to recite, and how the verses are shown, by day or by night.
+    // What belongs to reading a surah is in a panel that comes in from the page's far side under a finger swept across
+    // the page, or at a tap on the handle at that edge: light or dark and how bright first, then which verses to
+    // recite and how the verses are shown. (Until 1.171 it was a sheet from the foot of the screen, opened by the
+    // sliders at the bar's end, with a moon or a sun beside them for light or dark.)
     var menu by rememberSaveable { mutableStateOf(false) }
     var picking by remember { mutableStateOf(false) }
     if (picking && onSurah != null) {
@@ -710,9 +712,12 @@ fun ReaderContent(
             onDismiss = { saying = false },
         )
     }
-    SheetPanel(
-        open = menu, onClose = { menu = false }, title = stringResource(R.string.reading), tag = "reader-menu",
+    SidePanel(
+        open = menu, onClose = { menu = false }, title = stringResource(R.string.reading), fromEnd = true, tag = "reader-menu",
+        onOpen = { menu = true }, handle = stringResource(R.string.reading_settings),
         panel = {
+            LookChoices(appearance, onAppearance)
+            HorizontalDivider(Modifier.padding(vertical = 8.dp), color = MaterialTheme.colorScheme.outlineVariant)
             // Reciting the surah to the phone: it finds the verse by itself, follows it down the page, and goes over each verse as it ends.
             if (recital != null) {
                 Row(
@@ -750,7 +755,7 @@ fun ReaderContent(
                 }
                 HorizontalDivider(Modifier.padding(vertical = 8.dp), color = MaterialTheme.colorScheme.outlineVariant)
             }
-            ReadingChoices(showMeanings, onMeanings, textScale, onTextScale, appearance, onAppearance, tajweed, onTajweed)
+            ReadingChoices(showMeanings, onMeanings, textScale, onTextScale, look = false, tajweed = tajweed, onTajweed = onTajweed)
         },
     ) {
             Scaffold(
@@ -789,14 +794,9 @@ fun ReaderContent(
                             }
                             // What is being done to other surahs meanwhile: out of the player's way, up here.
                             DoingChip(size = 26.dp, apartFrom = reading.surah)
-                            // Light or dark at one press, without opening anything: the page is read by day and by night.
-                            val dark = MaterialTheme.colorScheme.background.luminance() < 0.5f
-                            IconButton(onClick = { onAppearance(if (dark) Appearance.LIGHT else Appearance.DARK) }) {
-                                Icon(if (dark) AppIcons.Sun else AppIcons.Moon, stringResource(if (dark) R.string.to_light else R.string.to_dark))
-                            }
-                            // What belongs to reading: the size of the text, the meanings, the colours, which verses.
-                            // The same sliders as the app's own settings on the first screen: here they are the reading's.
-                            IconButton(onClick = { menu = true }) { Icon(AppIcons.Tune, stringResource(R.string.reading_settings)) }
+                            // As much room as the way back takes at the other end, so the name stands in the middle. (What
+                            // belongs to reading, and light or dark, are in the panel at the page's side: see above.)
+                            Spacer(Modifier.width(48.dp))
                         }
                     }
                 },
@@ -857,7 +857,8 @@ fun ReaderContent(
             ) { padding ->
                 // The verses run up under the top bar, which slides off them; only the note stands below it.
                 val top = padding.calculateTopPadding()
-                Box(Modifier.fillMaxSize().padding(bottom = padding.calculateBottomPadding())) {
+                // A finger drawn up or down one edge of the page sets how bright the screen is.
+                BrightnessSwipe(Modifier.fillMaxSize().padding(bottom = padding.calculateBottomPadding())) {
                 Column(Modifier.fillMaxSize()) {
                     if (barStays) {
                         Text(

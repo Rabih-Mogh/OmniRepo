@@ -12,11 +12,11 @@ class PlayedThroughTest {
     )
 
     /** Plays on from [from] to [to], asked every quarter of a second, and gives every verse told of on the way. */
-    private fun PlayedThrough.play(from: Int, to: Int, timings: Timings = timings(), speed: Float = 1f): List<Int> {
+    private fun PlayedThrough.play(from: Int, to: Int, timings: Timings = timings(), speed: Float = 1f, whole: Int = -1): List<Int> {
         val out = ArrayList<Int>()
         var ms = from
         while (ms <= to) {
-            out += at(ms, 250, speed, timings)
+            out += at(ms, 250, speed, timings, whole)
             ms += (250 * speed).toInt()
         }
         return out
@@ -28,7 +28,7 @@ class PlayedThroughTest {
         // From the recording's start into the second verse: nothing has been heard to its end until the first is passed.
         assertEquals(emptyList(), played.play(0, 4_000))
         assertEquals(listOf(0), played.play(4_250, 8_000))
-        // On through the rest, each as it ends; the last a moment after its last sound begins.
+        // On through the rest, each as it ends; the last once its last sound has begun.
         assertEquals(listOf(1, 2), played.play(8_250, 15_000))
         assertEquals(listOf(3), played.play(15_250, 17_000))
     }
@@ -106,5 +106,32 @@ class PlayedThroughTest {
         val played = PlayedThrough()
         played.play(13_000, 15_750)
         assertEquals(listOf(3), played.at(16_000, 250, 1f, timings(), whole = 16_500))
+    }
+
+    @Test
+    fun `the last verse is heard when the recording runs out between two askings`() {
+        // The recording is said to be longer than it is: it runs out at 15.8 s, before its last sound is reached.
+        val played = PlayedThrough()
+        assertEquals(listOf(0, 1, 2), played.play(0, 15_750, whole = 18_000))
+        assertEquals(listOf(3), played.ranOut(timings()))
+        // Told of once only.
+        assertEquals(emptyList(), played.ranOut(timings()))
+    }
+
+    @Test
+    fun `a recording that runs out is not its last verse heard, unless that verse was played from its first word`() {
+        // Begun in the middle of the last verse.
+        val middle = PlayedThrough()
+        middle.play(15_000, 15_750)
+        assertEquals(emptyList(), middle.ranOut(timings()))
+        // Left while still in the verse before the last.
+        val before = PlayedThrough()
+        before.play(9_000, 13_000)
+        assertEquals(emptyList(), before.ranOut(timings()))
+        // Nothing played at all, and a recording still being listened to, whose last placed verse is not the surah's last.
+        assertEquals(emptyList(), PlayedThrough().ranOut(timings()))
+        val unfinished = PlayedThrough()
+        unfinished.play(0, 9_400, timings(placed = 3, complete = false))
+        assertEquals(emptyList(), unfinished.ranOut(timings(placed = 3, complete = false)))
     }
 }

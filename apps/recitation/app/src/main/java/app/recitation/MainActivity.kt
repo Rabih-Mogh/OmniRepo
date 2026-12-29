@@ -47,6 +47,10 @@ import app.recitation.ui.BandsBelow
 import app.recitation.ui.ClearOfTheSides
 import app.recitation.ui.OpeningScene
 import app.recitation.ui.RecitationTheme
+import app.recitation.ui.LocalScreenLight
+import app.recitation.ui.ScreenLight
+import android.view.WindowManager
+import androidx.compose.runtime.CompositionLocalProvider
 
 class MainActivity : ComponentActivity() {
 
@@ -109,9 +113,21 @@ class MainActivity : ComponentActivity() {
                 wholeScreen(onItsSide)
                 onDispose {}
             }
+            // How bright the screen is while the app is on it: as the reader set it here, or as the phone has it.
+            val brightness = choices.brightness
+            DisposableEffect(brightness) {
+                window.attributes = window.attributes.also { it.screenBrightness = if (brightness < 0f) WindowManager.LayoutParams.BRIGHTNESS_OVERRIDE_NONE else brightness }
+                onDispose {}
+            }
+            val light = ScreenLight(
+                brightness, choices.brightnessEdge,
+                // Where a first change here begins from: the phone's own setting, as near as it can be read.
+                phones = { runCatching { android.provider.Settings.System.getInt(contentResolver, android.provider.Settings.System.SCREEN_BRIGHTNESS) / 255f }.getOrDefault(0.5f) },
+                onBrightness = choices::light, onEdge = choices::lightEdge,
+            )
             RecitationTheme(dark) {
                 Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
-                    ClearOfTheSides { App(model, choices) }
+                    CompositionLocalProvider(LocalScreenLight provides light) { ClearOfTheSides { App(model, choices) } }
                     if (opening) {
                         val listening by model.stats.listening.collectAsStateWithLifecycle()
                         OpeningScene(listening.heardInFull(), onDone = { opening = false })

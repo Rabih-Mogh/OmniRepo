@@ -86,6 +86,11 @@ import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeDown
 import androidx.compose.ui.test.swipeUp
+import androidx.compose.ui.test.swipeLeft
+import androidx.compose.ui.test.swipeRight
+import app.recitation.ui.LocalScreenLight
+import app.recitation.ui.ScreenLight
+import app.recitation.data.BrightnessEdge
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import app.recitation.core.Phonemizer
@@ -200,6 +205,7 @@ import app.recitation.ui.VerseMarks
 import app.recitation.ui.VerseMarksContent
 import com.github.takahirom.roborazzi.captureRoboImage
 import kotlin.math.abs
+import androidx.compose.ui.geometry.Offset
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -1440,7 +1446,8 @@ class ScreensTest {
             )
         }
         compose.onNodeWithContentDescription("Back").assertIsNotDisplayed()
-        compose.onNodeWithContentDescription("Reading settings").assertIsNotDisplayed()
+        // The handle of the reading's settings is at the page's side, not in the bar: it stays.
+        compose.onNodeWithContentDescription("Reading settings").assertIsDisplayed()
         playing = false
         compose.waitForIdle()
         compose.onRoot().captureRoboImage("build/screens/en-day-reader-paused.png")
@@ -3053,19 +3060,19 @@ class ScreensTest {
 
     @Test
     @Config(qualifiers = "en-rUS-w411dp-h891dp-420dpi")
-    fun theSurahsBarHasItsNameWhereThePageIsAndLightOrDark() {
-        var appearance: Appearance? = null
-        show("en-day-reader-bar") { Reader(7_500, playing = false, onAppearance = { appearance = it }) }
-        // Back at one end; the surah's name, and under it which verse the page is at; light or dark and the reading's settings at the other end.
+    fun theSurahsBarHasItsNameAndWhereThePageIs() {
+        show("en-day-reader-bar") { Reader(7_500, playing = false) }
+        // Back at one end; the surah's name in the middle of the bar, and under it which verse the page is at. Light or
+        // dark and the reading's settings are no longer buttons at the other end: they are in the panel at the page's side.
         val back = compose.onNodeWithContentDescription("Back").fetchSemanticsNode().boundsInRoot
         val title = compose.onNodeWithTag("surah-title").fetchSemanticsNode().boundsInRoot
-        val dark = compose.onNodeWithContentDescription("Dark page").fetchSemanticsNode().boundsInRoot
-        val settings = compose.onNodeWithContentDescription("Reading settings").fetchSemanticsNode().boundsInRoot
-        assertTrue(title.left > back.right && title.right < dark.left && settings.left >= dark.right)
+        val screen = compose.onRoot().fetchSemanticsNode().boundsInRoot
+        assertTrue(title.left > back.right)
+        assertTrue("title $title on $screen", abs((title.left + title.right) / 2 - screen.width / 2) < 40f)
+        compose.onNodeWithContentDescription("Dark page").assertDoesNotExist()
+        val handle = compose.onNodeWithContentDescription("Reading settings").fetchSemanticsNode().boundsInRoot
+        assertTrue("handle $handle", handle.top > back.bottom && handle.right >= screen.right - 1f)
         assertTrue(compose.onAllNodes(hasText("of 5", substring = true), useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty())
-        // One press turns the page dark.
-        compose.onNodeWithContentDescription("Dark page").performClick()
-        assertEquals(Appearance.DARK, appearance)
         // The verse it is at opens the verses' numbers, to go to another.
         compose.onNodeWithTag("verse-switch").performClick()
         compose.waitForIdle()
@@ -3588,28 +3595,44 @@ class ScreensTest {
 
     @Test
     @Config(qualifiers = "en-rUS-w411dp-h891dp-420dpi")
-    fun theSurahsSettingsComeUpAsASheetOverThePage() {
+    fun theSurahsSettingsComeInFromThePagesSide() {
         var meanings: Boolean? = null
+        var light by mutableStateOf(ScreenLight(-1f, BrightnessEdge.LEFT, { 0.4f }, { _, _ -> }, {}))
+        light = ScreenLight(-1f, BrightnessEdge.LEFT, { 0.4f }, { value, _ -> light = ScreenLight(value, light.edge, light.phones, light.onBrightness, light.onEdge) }, { light = ScreenLight(light.brightness, it, light.phones, light.onBrightness, light.onEdge) })
         compose.setContent {
-            RecitationTheme {
-                ReaderContent(
-                    reading = Reading(2, ruled), showMeanings = false, playing = false, position = { 0 }, duration = 0,
-                    onBack = {}, onMeanings = { meanings = it }, onPlayPause = {}, onSeek = {},
-                )
+            CompositionLocalProvider(LocalScreenLight provides light) {
+                RecitationTheme {
+                    ReaderContent(
+                        reading = Reading(2, ruled), showMeanings = false, playing = false, position = { 0 }, duration = 0,
+                        onBack = {}, onMeanings = { meanings = it }, onPlayPause = {}, onSeek = {},
+                    )
+                }
             }
         }
-        val button = compose.onNodeWithContentDescription("Reading settings").fetchSemanticsNode().boundsInRoot
+        compose.waitForIdle()
+        compose.onRoot().captureRoboImage("build/screens/en-day-reader-handle.png")
+        // A handle at the middle of the page's far edge, where the bar's button was.
+        val handle = compose.onNodeWithTag("reader-menu-handle").fetchSemanticsNode().boundsInRoot
         val screen = compose.onRoot().fetchSemanticsNode().boundsInRoot
-        assertTrue(button.right > screen.right - 40f)
+        assertTrue("handle $handle on $screen", handle.right >= screen.right - 1f && abs((handle.top + handle.bottom) / 2 - screen.height / 2) < screen.height * 0.15f)
+        compose.onNodeWithTag("reader-menu").assertDoesNotExist()
         compose.onNodeWithContentDescription("Reading settings").performClick()
         compose.waitForIdle()
-        compose.onAllNodes(isRoot()).onLast().captureRoboImage("build/screens/en-day-reader-menu.png")
-        // A sheet as wide as the screen that comes up from its foot, under the name of what it holds: not a small menu under the button.
+        compose.onRoot().captureRoboImage("build/screens/en-day-reader-menu.png")
+        // A panel down the screen's right side, from top to bottom, with some of the page left beside it: not a sheet from the foot.
         val panel = compose.onNodeWithTag("reader-menu").fetchSemanticsNode().boundsInRoot
-        assertTrue("sheet at $panel on $screen", panel.width >= screen.width * 0.95f)
-        // Long as it is, it doesn't come up to the top: the top fifth of the screen is left to the page, and its handle is clear of the phone's camera.
-        assertTrue("sheet at $panel on $screen", panel.top >= screen.height * 0.2f)
+        assertTrue("panel at $panel on $screen", panel.right >= screen.right - 1f && panel.left > screen.width * 0.1f && panel.height >= screen.height * 0.95f)
         compose.onNodeWithText("Reading").assertIsDisplayed()
+        // Light or dark is the first thing in it, with how bright the screen is under it, before anything of the reading's.
+        val look = compose.onNodeWithText("Appearance").fetchSemanticsNode().boundsInRoot
+        val bright = compose.onNodeWithText("Brightness").fetchSemanticsNode().boundsInRoot
+        val first = compose.onNodeWithText("Word meanings").fetchSemanticsNode().boundsInRoot
+        assertTrue("appearance $look, brightness $bright, meanings $first", look.bottom <= bright.top && bright.bottom <= first.top)
+        // The screen is as the phone has it until it is set here; an edge of the page is chosen, or neither.
+        compose.onNodeWithText("Phone's own").assertIsDisplayed()
+        compose.onNodeWithText("Right edge").performClick()
+        compose.waitForIdle()
+        assertEquals(BrightnessEdge.RIGHT, light.edge)
         compose.onNodeWithText("Word meanings").performClick()
         assertTrue(meanings == true)
     }
@@ -3637,7 +3660,7 @@ class ScreensTest {
 
     @Test
     @Config(qualifiers = "ar-w411dp-h891dp-night-420dpi")
-    fun inArabicTheSurahsSettingsAreASheetToo() {
+    fun inArabicTheSurahsSettingsComeInFromTheLeft() {
         compose.setContent {
             RecitationTheme {
                 ReaderContent(
@@ -3650,6 +3673,8 @@ class ScreensTest {
         compose.waitForIdle()
         compose.onAllNodes(isRoot()).onLast().captureRoboImage("build/screens/ar-night-reader-menu.png")
         compose.onNodeWithTag("reader-menu").assertIsDisplayed()
+        // The far side of an Arabic page is its left.
+        assertTrue(compose.onNodeWithTag("reader-menu").fetchSemanticsNode().boundsInRoot.left <= 1f)
         compose.onNodeWithText("القراءة").assertIsDisplayed()
     }
 
@@ -4015,5 +4040,107 @@ class ScreensTest {
         val back = compose.onNodeWithContentDescription("رجوع").fetchSemanticsNode().boundsInRoot
         val menu = compose.onNodeWithContentDescription("إعدادات القراءة").fetchSemanticsNode().boundsInRoot
         assertTrue("back $back, menu $menu", back.left > menu.right)
+    }
+
+    @Test
+    @Config(qualifiers = "en-rUS-w411dp-h891dp-420dpi")
+    fun aSwipeAcrossThePageBringsTheSurahsSettingsInAndSendsThemOut() {
+        compose.setContent {
+            RecitationTheme {
+                ReaderContent(
+                    reading = Reading(2, ruled), showMeanings = false, playing = false, position = { 0 }, duration = 0,
+                    onBack = {}, onMeanings = {}, onPlayPause = {}, onSeek = {},
+                )
+            }
+        }
+        compose.waitForIdle()
+        compose.onNodeWithTag("reader-menu").assertDoesNotExist()
+        // From the middle of the page toward the left: the panel comes after the finger from the right.
+        compose.onRoot().performTouchInput { swipeLeft(startX = width * 0.8f, endX = width * 0.1f) }
+        compose.waitForIdle()
+        compose.onNodeWithTag("reader-menu").assertIsDisplayed()
+        // And back toward the right, on what is left of the page: it goes out again.
+        compose.onRoot().performTouchInput { swipeRight(startX = width * 0.02f, endX = width * 0.7f) }
+        compose.waitForIdle()
+        compose.onNodeWithTag("reader-menu").assertDoesNotExist()
+        // A short pull that is let go is not enough to bring it in.
+        compose.onRoot().performTouchInput { swipeLeft(startX = width * 0.8f, endX = width * 0.7f, durationMillis = 800) }
+        compose.waitForIdle()
+        compose.onNodeWithTag("reader-menu").assertDoesNotExist()
+        // Nor does going down the page, which scrolls it.
+        compose.onRoot().performTouchInput { swipeUp(startY = height * 0.7f, endY = height * 0.4f) }
+        compose.waitForIdle()
+        compose.onNodeWithTag("reader-menu").assertDoesNotExist()
+    }
+
+    @Test
+    @Config(qualifiers = "en-rUS-w411dp-h891dp-420dpi")
+    fun aFingerDrawnUpThePagesEdgeMakesTheScreenBrighter() {
+        val set = ArrayList<Float>()
+        var kept: Float? = null
+        var light by mutableStateOf(ScreenLight(0.3f, BrightnessEdge.LEFT, { 0.3f }, { _, _ -> }, {}))
+        light = ScreenLight(0.3f, BrightnessEdge.LEFT, { 0.3f }, { value, keep -> set += value; if (keep) kept = value; light = ScreenLight(value, light.edge, light.phones, light.onBrightness, light.onEdge) }, {})
+        compose.setContent {
+            CompositionLocalProvider(LocalScreenLight provides light) {
+                RecitationTheme {
+                    ReaderContent(
+                        reading = Reading(2, ruled), showMeanings = false, playing = false, position = { 0 }, duration = 0,
+                        onBack = {}, onMeanings = {}, onPlayPause = {}, onSeek = {},
+                    )
+                }
+            }
+        }
+        compose.waitForIdle()
+        // Up the left edge: brighter at every step, and kept once the finger is off.
+        compose.onRoot().performTouchInput {
+            down(Offset(12f, height * 0.7f))
+            for (step in 1..8) moveBy(Offset(0f, -height * 0.04f))
+        }
+        compose.waitForIdle()
+        compose.onRoot().captureRoboImage("build/screens/en-day-reader-brightness.png")
+        compose.onNodeWithTag("brightness-gauge").assertIsDisplayed()
+        compose.onRoot().performTouchInput { up() }
+        compose.waitForIdle()
+        assertTrue("set $set", set.size > 3 && set.zipWithNext().all { (a, b) -> b >= a } && set.last() > 0.5f)
+        assertEquals(set.last(), kept)
+        // Down it: dimmer, and never to nothing.
+        val before = light.brightness
+        compose.onRoot().performTouchInput {
+            down(Offset(12f, height * 0.2f))
+            for (step in 1..20) moveBy(Offset(0f, height * 0.035f))
+            up()
+        }
+        compose.waitForIdle()
+        assertTrue("was $before, is ${light.brightness}", light.brightness < before && light.brightness >= 0.01f)
+        // Away from the edge the page scrolls and the screen stays as it is.
+        val here = light.brightness
+        compose.onRoot().performTouchInput { swipeUp(startY = height * 0.7f, endY = height * 0.4f) }
+        compose.waitForIdle()
+        assertEquals(here, light.brightness)
+    }
+
+    @Test
+    @Config(qualifiers = "en-rUS-w411dp-h891dp-420dpi")
+    fun withNoEdgeChosenTheScreenIsNotMadeBrighterByAFinger() {
+        var touched = false
+        compose.setContent {
+            CompositionLocalProvider(LocalScreenLight provides ScreenLight(0.3f, BrightnessEdge.OFF, { 0.3f }, { _, _ -> touched = true }, {})) {
+                RecitationTheme {
+                    ReaderContent(
+                        reading = Reading(2, ruled), showMeanings = false, playing = false, position = { 0 }, duration = 0,
+                        onBack = {}, onMeanings = {}, onPlayPause = {}, onSeek = {},
+                    )
+                }
+            }
+        }
+        compose.waitForIdle()
+        compose.onRoot().performTouchInput {
+            down(Offset(12f, height * 0.7f))
+            for (step in 1..8) moveBy(Offset(0f, -height * 0.04f))
+            up()
+        }
+        compose.waitForIdle()
+        assertTrue(!touched)
+        compose.onNodeWithTag("brightness-gauge").assertDoesNotExist()
     }
 }

@@ -7,6 +7,15 @@ import org.json.JSONObject
 data class Place(val trackId: String, val surah: Int, val ms: Int, val verse: Int)
 
 /** Whether the app is light or dark: as the phone is set, or one of them whatever the phone says. */
+/** The edge of a surah's page along which a finger drawn up or down makes the screen brighter or dimmer; [OFF] for neither. */
+enum class BrightnessEdge(val key: String) {
+    OFF("off"), LEFT("left"), RIGHT("right");
+
+    companion object {
+        fun of(key: String?): BrightnessEdge = entries.firstOrNull { it.key == key } ?: LEFT
+    }
+}
+
 enum class Appearance(val key: String) {
     AUTO("auto"), LIGHT("light"), DARK("dark");
 
@@ -130,6 +139,19 @@ object Settings {
     fun appearance(context: Context): Appearance = Appearance.of(store(context).getString("appearance", null))
 
     fun setAppearance(context: Context, appearance: Appearance) = store(context).edit().putString("appearance", appearance.key).apply()
+
+    /** How bright the screen is while the app is on it, [DIMMEST] to 1; below zero it is left as the phone has it. */
+    fun brightness(context: Context): Float = store(context).getFloat("brightness", -1f).let { if (it < 0f) -1f else it.coerceIn(DIMMEST, 1f) }
+
+    fun setBrightness(context: Context, brightness: Float) = store(context).edit().putFloat("brightness", if (brightness < 0f) -1f else brightness.coerceIn(DIMMEST, 1f)).apply()
+
+    /** The dimmest the app sets the screen: not black, so the way back to brighter can still be seen. */
+    const val DIMMEST = 0.01f
+
+    /** Which edge of a surah's page is drawn along to make the screen brighter or dimmer: the left one until they choose. */
+    fun brightnessEdge(context: Context): BrightnessEdge = BrightnessEdge.of(store(context).getString("brightness_edge", null))
+
+    fun setBrightnessEdge(context: Context, edge: BrightnessEdge) = store(context).edit().putString("brightness_edge", edge.key).apply()
 
     /** Whether the recitation stops when a surah's recording ends, rather than going on to the playlist's next. */
     fun stopAtEnd(context: Context): Boolean = store(context).getBoolean("stop_at_end", false)

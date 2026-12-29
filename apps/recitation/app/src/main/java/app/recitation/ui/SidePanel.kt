@@ -1,7 +1,20 @@
 package app.recitation.ui
 
 import androidx.activity.compose.BackHandler
-import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.runtime.derivedStateOf
+import kotlinx.coroutines.launch
+import kotlin.math.abs
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.Role
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.foundation.systemGestureExclusion
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.gestures.rememberDraggableState
+import androidx.compose.foundation.gestures.draggable
+import androidx.compose.foundation.gestures.Orientation
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -59,6 +72,15 @@ import app.recitation.R
  * [fromEnd]: the side its button is on. At its head are [title] and a cross that closes
  * it; tapping what is left of the page closes it too, and so does Back.
  *
+ * Given [onOpen], the panel is also pulled in by a finger: a swipe across the page toward
+ * the side away from the panel's edge brings it after the finger, and a swipe back sends it
+ * out again; let go less than half way, and not flung, it goes back where it was. A slim
+ * handle then stands at the middle of the panel's edge of the page, to show there is
+ * something to pull; a tap on it opens the panel too, and it is what a screen reader, which
+ * can't swipe the page, is given to press ([handle] is what it is told the handle is). A
+ * swipe in from the very edge of the screen is the phone's own way back wherever the phone
+ * is worked by gestures, so the handle's stretch of the edge is asked to be left to the app.
+ *
  * The page's own top bar goes aside with the page, so the bars' colour carries on across
  * the panel's top, behind the phone's status bar, where the phone's icons are drawn light.
  */
@@ -69,11 +91,19 @@ fun SidePanel(
     title: String,
     fromEnd: Boolean = false,
     tag: String = "menu",
+    onOpen: (() -> Unit)? = null,
+    handle: String? = null,
     panel: @Composable ColumnScope.() -> Unit,
     page: @Composable () -> Unit,
 ) {
     BackHandler(enabled = open, onBack = onClose)
-    val shown by animateFloatAsState(if (open) 1f else 0f, tween(Motion.BASE), label = "panel")
+    // How far in it is, 0 to 1: it goes by [open], and under a finger by the finger.
+    val slide = remember { Animatable(if (open) 1f else 0f) }
+    LaunchedEffect(open) { slide.animateTo(if (open) 1f else 0f, tween(Motion.BASE)) }
+    // Only whether any of it is in sight is read as the screen is put together: where it is, is read as it is drawn.
+    val inSight by remember { derivedStateOf { slide.value > 0f } }
+    val scope = rememberCoroutineScope()
+    val flung = with(LocalDensity.current) { FLUNG.toPx() }
     // Which edge of the screen it comes from, whichever way the language reads.
     val fromLeft = fromEnd == (LocalLayoutDirection.current == LayoutDirection.Rtl)
     val colors = MaterialTheme.colorScheme
@@ -81,19 +111,42 @@ fun SidePanel(
         // A strip of the page stays in sight, to tap to close.
         val width = minOf(maxWidth - 56.dp, 340.dp)
         val reach = with(LocalDensity.current) { width.toPx() }
-        Box(Modifier.fillMaxSize().graphicsLayer { translationX = (if (fromLeft) reach else -reach) * shown }) {
+        val pull = if (onOpen == null) Modifier else Modifier.draggable(
+            rememberDraggableState { by -> scope.launch { slide.snapTo((slide.value + (if (fromLeft) by else -by) / reach).coerceIn(0f, 1f)) } },
+            Orientation.Horizontal,
+            onDragStopped = { speed ->
+                val inward = if (fromLeft) speed else -speed
+                val opens = if (abs(inward) > flung) inward > 0 else slide.value > 0.5f
+                if (opens) onOpen() else onClose()
+                slide.animateTo(if (opens) 1f else 0f, tween(Motion.BASE))
+            },
+        )
+        Box(Modifier.fillMaxSize().then(pull).graphicsLayer { translationX = (if (fromLeft) reach else -reach) * slide.value }) {
             page()
+            if (onOpen != null && !open) {
+                // The handle: a short bar at the middle of the edge, in a stretch of it wide enough to press.
+                Box(
+                    Modifier.align(if (fromLeft) AbsoluteAlignment.CenterLeft else AbsoluteAlignment.CenterRight).width(HANDLE_REACH).height(HANDLE_HEIGHT)
+                        .systemGestureExclusion()
+                        .clickable(remember { MutableInteractionSource() }, indication = null, role = Role.Button, onClickLabel = handle, onClick = onOpen)
+                        .semantics { if (handle != null) contentDescription = handle }
+                        .testTag("$tag-handle"),
+                    contentAlignment = if (fromLeft) AbsoluteAlignment.CenterLeft else AbsoluteAlignment.CenterRight,
+                ) {
+                    Box(Modifier.padding(horizontal = 3.dp).width(4.dp).height(44.dp).background(colors.onSurfaceVariant.copy(alpha = 0.45f), RoundedCornerShape(50)))
+                }
+            }
             if (open) {
                 val close = stringResource(R.string.close)
                 Box(Modifier.matchParentSize().clickable(remember { MutableInteractionSource() }, indication = null, onClickLabel = close, onClick = onClose))
             }
         }
         // Only there while it is open or on its way: closed, nothing of it is laid out.
-        if (shown > 0f) {
+        if (inSight) {
             val edge = colors.outlineVariant
             Column(
                 Modifier.align(if (fromLeft) AbsoluteAlignment.TopLeft else AbsoluteAlignment.TopRight).width(width).fillMaxHeight()
-                    .graphicsLayer { translationX = (if (fromLeft) -reach else reach) * (1f - shown) }
+                    .graphicsLayer { translationX = (if (fromLeft) -reach else reach) * (1f - slide.value) }
                     .background(colors.surface)
                     // A hairline down the side the page is on.
                     .drawBehind {
@@ -122,3 +175,10 @@ fun SidePanel(
         }
     }
 }
+
+/** How wide and how tall the stretch of the edge is that the handle is pressed or pulled in. */
+private val HANDLE_REACH = 28.dp
+private val HANDLE_HEIGHT = 160.dp
+
+/** A finger lifted while moving at least this fast, in dp a second, has flung the panel: it goes the way it was flung. */
+private val FLUNG = 400.dp

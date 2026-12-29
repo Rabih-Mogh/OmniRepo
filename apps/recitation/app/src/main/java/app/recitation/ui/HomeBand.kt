@@ -265,6 +265,23 @@ fun AppearanceChoice(appearance: Appearance, onAppearance: (Appearance) -> Unit)
 }
 
 /**
+ * How the page looks, at the head of a surah's menu: light or dark, a page read by day
+ * being read by night too; and under it, with [brightness] and where the screen's
+ * brightness is the app's to set, how bright the screen is (see [BrightnessChoice]).
+ */
+@Composable
+fun LookChoices(appearance: Appearance, onAppearance: (Appearance) -> Unit, brightness: Boolean = true) {
+    Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(top = 8.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+        Icon(AppIcons.Appearance, null, Modifier.size(20.dp), tint = MaterialTheme.colorScheme.primary)
+        Spacer(Modifier.width(12.dp))
+        Text(stringResource(R.string.appearance), Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
+    }
+    AppearanceChoice(appearance, onAppearance)
+    val light = LocalScreenLight.current
+    if (brightness && light != null) BrightnessChoice(light)
+}
+
+/**
  * How the verses read, in a surah's menu: whether each word's meaning shows under it, how
  * large the text is, light or dark, and whether letters are coloured by their rule of
  * recitation. The script they are written in is in the first screen's menu (see [MenuContent]).
@@ -277,6 +294,7 @@ fun ReadingChoices(
     onTextScale: (Float) -> Unit,
     appearance: Appearance = Appearance.AUTO,
     onAppearance: (Appearance) -> Unit = {},
+    look: Boolean = true,
     tajweed: Boolean = true,
     onTajweed: (Boolean) -> Unit = {},
 ) {
@@ -300,13 +318,8 @@ fun ReadingChoices(
             Text(stringResource(R.string.text_size), Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
             TextSizeControls(textScale, onTextScale)
         }
-        // Light or dark without leaving the surah: a page read by day is read by night too.
-        Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(top = 8.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-            Icon(AppIcons.Appearance, null, Modifier.size(20.dp), tint = MaterialTheme.colorScheme.primary)
-            Spacer(Modifier.width(12.dp))
-            Text(stringResource(R.string.appearance), Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
-        }
-        AppearanceChoice(appearance, onAppearance)
+        // Light or dark without leaving the surah, unless the menu has them at its head already (see [LookChoices]).
+        if (look) LookChoices(appearance, onAppearance, brightness = false)
         // Letters coloured by the rule of recitation they fall under, with what each colour means.
         Row(
             Modifier.fillMaxWidth().toggleable(value = tajweed, role = Role.Switch, onValueChange = onTajweed).padding(horizontal = 16.dp, vertical = 8.dp),

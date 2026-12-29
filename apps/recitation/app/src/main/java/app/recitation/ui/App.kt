@@ -32,6 +32,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -72,6 +73,7 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.ui.graphics.luminance
 import app.recitation.data.Appearance
+import app.recitation.data.BrightnessEdge
 import app.recitation.data.DailyVerse
 import app.recitation.data.IndoPakFont
 import app.recitation.data.Kind
@@ -241,12 +243,15 @@ private fun Screens(
         }
     }
 
+    // The first screen is kept as it was left while another is open: how far down its lists were, which of them was
+    // filtered, whether its menu was out. (Until 1.171 it came back at the top of its list of surahs each time a surah was left.)
+    val kept = rememberSaveableStateHolder()
     // What the app is at goes down to every screen, each of which shows it in one of its bars.
     CompositionLocalProvider(LocalDoing provides status?.let { Doing(it, actions) }) {
     // A screen gone to comes in from the side reading goes to. Only it is drawn while it does: the one left is gone at once.
     ScreenEntering(model.screen::class) {
     when (val screen = model.screen) {
-        Screen.Home -> HomeContent(
+        Screen.Home -> kept.SaveableStateProvider("home") { HomeContent(
             tab = model.tab,
             onTab = { model.tab = it },
             playlists = playlists,
@@ -362,7 +367,7 @@ private fun Screens(
                     },
                 )
             },
-        )
+        ) }
         is Screen.Collection -> {
             val collection = collections.firstOrNull { it.id == screen.id }
             if (collection == null) {
@@ -628,6 +633,23 @@ class Choices(private val context: Context, arabic: Boolean) {
     var tajweed by mutableStateOf(Settings.tajweed(context))
         private set
 
+    /** How bright the screen is while the app is on it; below zero, as the phone has it. */
+    var brightness by mutableFloatStateOf(Settings.brightness(context))
+        private set
+    var brightnessEdge by mutableStateOf(Settings.brightnessEdge(context))
+        private set
+
+    /** Sets how bright the screen is, and with [keep] has it so the next time the app is opened too. */
+    fun light(brightness: Float, keep: Boolean) {
+        this.brightness = if (brightness < 0f) -1f else brightness.coerceIn(Settings.DIMMEST, 1f)
+        if (keep) Settings.setBrightness(context, this.brightness)
+    }
+
+    fun lightEdge(edge: BrightnessEdge) {
+        brightnessEdge = edge
+        Settings.setBrightnessEdge(context, edge)
+    }
+
     fun colour(tajweed: Boolean) {
         this.tajweed = tajweed
         Settings.setTajweed(context, tajweed)
@@ -703,6 +725,9 @@ private fun Player.recite() {
     play()
 }
 
+/** Recording [trackId] being listened to: [through] says which of its verses have been played through, by [timings]; [onHeard] marks them. */
+class Hearing(val trackId: String, val through: PlayedThrough, val timings: Timings, val onHeard: (List<Int>) -> Unit)
+
 /** The line to the playback service, and what it is playing. */
 class Playback {
     var controller by mutableStateOf<MediaController?>(null)
@@ -719,6 +744,20 @@ class Playback {
 
     /** Of a stretch being said over: of which recording, and how many times it has been said through so far (see [PlaybackService.SAID]). */
     var said by mutableStateOf<Pair<String?, Int>>(null to 0)
+
+    /**
+     * The recording whose verses are being marked as they are heard, and what marks them: set by the surah's
+     * page while it has the recording. Kept here, and not on the page, so the recording's running out is acted
+     * on the moment the player says so, before the page has been drawn again, or with the app off the screen.
+     */
+    var hearing: Hearing? = null
+
+    /** The player came to the end of the recording it was playing, by itself: its last verse has been heard, if it was played through. */
+    fun ranOut() {
+        val now = hearing?.takeIf { it.trackId == trackId } ?: return
+        val heard = now.through.ranOut(now.timings)
+        if (heard.isNotEmpty()) now.onHeard(heard)
+    }
 
     fun read(extras: Bundle) {
         said = extras.getString(PlaybackService.TRACK) to extras.getInt(PlaybackService.SAID, 0)
@@ -748,8 +787,19 @@ private fun rememberPlayback(onMovedOn: (String) -> Unit): Playback {
         val listener = object : Player.Listener {
             override fun onEvents(player: Player, events: Player.Events) = playback.read(player)
 
+            // The recording ran out, each way it can: the player goes on to the next one, stops for good, or pauses at
+            // the end to go back or to stay. These are told before what the player now is has been read, above.
             override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
+                if (reason == Player.MEDIA_ITEM_TRANSITION_REASON_AUTO) playback.ranOut()
                 mediaItem?.mediaId?.let(onMovedOn)
+            }
+
+            override fun onPlaybackStateChanged(state: Int) {
+                if (state == Player.STATE_ENDED) playback.ranOut()
+            }
+
+            override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) {
+                if (!playWhenReady && reason == Player.PLAY_WHEN_READY_CHANGE_REASON_END_OF_MEDIA_ITEM) playback.ranOut()
             }
         }
         val future = MediaController.Builder(context, SessionToken(context, ComponentName(context, PlaybackService::class.java)))
@@ -895,7 +945,9 @@ private fun PlayingReader(
     val noteHeard by rememberUpdatedState {
         val player = controller
         val timings = reading.timings
-        if (player != null && timings != null && mine) {
+        // Asked of the player itself, not only of what the page last drew: with the app off the screen the page isn't
+        // drawn again when the player goes on to the next recording, and that one's places are not this surah's.
+        if (player != null && timings != null && mine && player.currentMediaItem?.mediaId == track.id) {
             val now = SystemClock.elapsedRealtime()
             val heard = through.at(player.currentPosition.toInt(), now - askedAt[0], player.playbackParameters.speed, timings, player.duration.coerceIn(-1L, Int.MAX_VALUE.toLong()).toInt())
             askedAt[0] = now
@@ -912,6 +964,14 @@ private fun PlayingReader(
             keepPlace()
             noteListening()
         }
+    }
+    // The recording's running out is told by the player the moment it happens (see [Playback.ranOut]).
+    val surah = reading.surah
+    DisposableEffect(track.id, reading.timings, mine) {
+        val timings = reading.timings
+        val mark = if (mine && timings != null) Hearing(track.id, through, timings) { heard -> scope.launch(Dispatchers.IO) { model.stats.listened(surah, heard, 0L) } } else null
+        if (mark != null) playback.hearing = mark
+        onDispose { if (mark != null && playback.hearing === mark) playback.hearing = null }
     }
     LaunchedEffect(controller, sounding, track.id) {
         if (!sounding) {

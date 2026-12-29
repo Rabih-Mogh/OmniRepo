@@ -3,7 +3,6 @@ package app.recitation.ui
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -11,9 +10,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
@@ -75,19 +72,3 @@ fun SheetDialog(
 
 /** How much of the screen's height a sheet's contents may take, under its handle. */
 private const val SHEET_REACH = 0.72f
-
-/**
- * A page with a sheet of its own that comes up over it when asked for: what belongs to
- * reading a surah. (Until 1.116 this was a panel that slid in beside the page.) [panel]'s
- * rows bring their own margins, and are scrolled if they are many.
- */
-@Composable
-fun SheetPanel(open: Boolean, onClose: () -> Unit, title: String, tag: String, panel: @Composable ColumnScope.() -> Unit, page: @Composable () -> Unit) {
-    page()
-    if (open) {
-        SheetDialog(
-            onDismissRequest = onClose, title = { Text(title) }, tag = tag, padded = false,
-            text = { Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState())) { panel() } },
-        )
-    }
-}

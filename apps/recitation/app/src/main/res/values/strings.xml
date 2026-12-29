@@ -255,6 +255,13 @@
     <string name="search_clear">Clear</string>
     <string name="search_in_verses">In the verses</string>
     <string name="appearance">Appearance</string>
+    <string name="brightness">Brightness</string>
+    <string name="brightness_phones">Phone\'s own</string>
+    <string name="brightness_as_phone">As the phone</string>
+    <string name="brightness_swipe">Or swipe up or down along an edge of a surah\'s page</string>
+    <string name="brightness_edge_left">Left edge</string>
+    <string name="brightness_edge_off">Off</string>
+    <string name="brightness_edge_right">Right edge</string>
     <string name="reading">Reading</string>
     <string name="reading_settings">Reading settings</string>
     <string name="to_dark">Dark page</string>

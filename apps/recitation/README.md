@@ -155,7 +155,9 @@ of days and the search button at the far end:
 - **The menu** (three lines, before the app's name) opens a panel that stands beside the
   page: the whole page slides aside by the panel's width and the panel comes in behind it
   from the screen's edge. Its cross, a touch on what is left of the page, or Back closes
-  it (`SidePanel` in `ui/SidePanel.kt`). (In 1.116 and 1.117 it was the sliders at the far
+  it (`SidePanel` in `ui/SidePanel.kt`). The first screen is kept as it was left while a surah
+  or anything else is open over it: coming back, its list is where it was, with the same
+  filter. (Until 1.171 it came back at the top of the list of surahs.) (In 1.116 and 1.117 it was the sliders at the far
   end, which opened a page of its own; the button is back where it was and the panel
   pushes the page again.) It holds what belongs to the whole app: a switch between light and dark (or **Auto**,
   which follows the phone, as the app does until one is chosen), what every surah's
@@ -321,7 +323,13 @@ played through it unbroken, from its first word to its end (where the next verse
 a verse the recitation was only in, one begun in the middle, one left before its end and
 one jumped over are not heard. Pausing and going on from the same place doesn't break it;
 going on from anywhere else begins again there. (`PlayedThrough` in `core`: the player is
-asked where it is four times a second, so each end of a verse has 0.6 s to spare.) And a
+asked where it is four times a second, so each end of a verse has 0.6 s to spare.) A
+surah's last verse has no verse after it to end at: it is heard once its last sound has
+begun, or when the recording runs out, which the player says the moment it happens,
+whether it then stops, goes back to say the surah again, or goes on to the next recording.
+(Until 1.171 the last verse was marked only if the player happened to be asked where it
+was in the recording's last moments, and a surah listened to its end was left one verse
+short.) And a
 verse is recited once it has been said through to the phone: its words may have been
 corrected, but a verse with a word left unsaid counts toward the day's verses and is not
 marked as one of its surah recited. (Until 1.134 a verse was marked heard as soon as the
@@ -582,14 +590,19 @@ a playlist is for and offers the same button):
      is at under it ("Verse 4 of 7"). The name only says: the way to another surah or verse is in
      the top bar, which is back as soon as the recitation is paused. (Until 1.169 the name was
      nowhere on the screen while a surah was recited.)
-   - A surah's bar has the way back at one end, the surah's name in the middle, and at the
-     other a button for light or dark and the sliders (see [The bar over a surah](#the-bar-over-a-surah)).
-     The sliders open a sheet that comes up from the foot of the screen over the page. (Until
-     1.116 it was a panel that came in from the side, pushing the page aside.) It holds
-     what belongs to reading a surah: what to play, whether the meaning shows under each word, the
-     size of the verses, meanings and translation (70% to 200%), light or dark right
-     under that (Auto, Light or Dark; it is the whole app's, and in the first screen's
-     menu too), and the tajweed colours with their legend. All of these are remembered.
+   - A surah's bar has the way back at one end and the surah's name in the middle (see
+     [The bar over a surah](#the-bar-over-a-surah)). What belongs to reading a surah is in a
+     panel at the page's far side (the right, in English): a finger swept across the page
+     toward the other side brings it in after it, pushing the page aside, and a slim handle
+     at the middle of that edge shows it is there and opens it at a tap. A sweep back, its
+     cross, a touch on what is left of the page, or Back sends it out. (From 1.116 to 1.171
+     it was a sheet from the foot of the screen, opened by sliders at the bar's end, with a
+     moon or a sun beside them; before 1.116 it was a panel at the side, opened by a
+     button.) At its head is light or dark (Auto, Light or Dark; it is the whole app's, and
+     in the first screen's menu too), and under that how bright the screen is (see
+     [Brightness](#brightness)). Then what to play, reciting to the phone, whether the
+     meaning shows under each word, the size of the verses, meanings and translation (70%
+     to 200%), and the tajweed colours with their legend. All of these are remembered.
      The script the verses are written in is chosen once for every surah, in the first
      screen's menu (see [Scripts](#scripts)).
    - Tap a verse to see its translation. It closes by itself after long enough to read
@@ -1588,18 +1601,35 @@ in that surah a tap away. The page goes to the verse chosen, and the recitation 
 where that verse has been heard (`ui/VerseNavigator.kt`). Until 1.109 a verse was gone to
 only by searching for its numbers or by saying it. Saying it is still a way: **Say the
 verse instead**, at the foot of the navigator, listens for a verse recited to the phone
-and goes to it, in this surah or another. At the bar's far end are a moon (a sun,
-by night) that turns the page dark or light at one press, and the sliders, which open what
-belongs to reading: what to play, reciting to the phone, the meanings, the text's
-size, light or dark, the tajweed colours, and what the page is made of. (Until 1.109 that
-button was three lines, like the first screen's menu; in 1.116 it was the letters "Aa",
-which said only the text's size. It is the sliders now.)
+and goes to it, in this surah or another. The bar's far end is empty, so the name stands
+in the middle: light or dark, and what belongs to reading, are in the panel at the page's
+side (`SidePanel` in `ui/SidePanel.kt`, with `onOpen`). (Until 1.171 a moon, or a sun by
+night, and a pair of sliders stood there; the sliders were three lines until 1.109, and in
+1.116 the letters "Aa".)
+
+#### Brightness
+
+How bright the screen is while the app is on it can be set in the app, apart from the
+phone's own setting (`ui/ScreenLight.kt`). In a surah's panel, under light or dark, is a
+line to set it along, from 1% to 100%; until it is set there the screen is as the phone
+has it, and **As the phone** gives it back to the phone. It is kept from one opening of
+the app to the next, and holds on every screen of the app, not only a surah's.
+
+On a surah's page a finger drawn up or down one edge changes it without opening
+anything: up for brighter, down for dimmer, most of the page's height being the whole of
+the way, with a gauge beside the edge while it is drawn. The edge is the left one until
+**Left edge**, **Off** or **Right edge** is chosen under the line in the panel. Only a
+finger that goes up or down the edge's 40 dp is taken: a tap there is still the word's,
+a finger that goes across is the panel's, and the rest of the page scrolls as ever. The
+app only asks the screen to be so bright while its window is in front
+(`screenBrightness`): it changes nothing of the phone's settings and needs no permission.
+The first change begins from the phone's own setting as nearly as that can be read, which
+on some phones is not how bright the screen looks, so the first step may jump.
 
 ### Sheets, corners and motion
 
 What is chosen or set over a page comes up as a sheet from the foot of the screen (`SheetDialog`
-in `ui/Sheets.kt`), where until 1.116 it was a dialog in the middle of it: a surah's reading
-settings, what to play, going to a verse, keeping a verse, choosing a surah, the
+in `ui/Sheets.kt`), where until 1.116 it was a dialog in the middle of it: what to play, going to a verse, keeping a verse, choosing a surah, the
 day's target, adding a playlist, a script or translation, the tafsir of a verse, and finding
 a verse by saying it. What only asks for a yes or a no (removing a playlist, deleting a
 collection, installing an update) is still a small dialog, and so is the run of days.
@@ -1668,7 +1698,7 @@ animations turned off, everything is simply there for that time.
 ### What the page is made of: script, word meanings, translation, exegesis
 
 Four things about a surah's page are the reader's to choose, each from its own list: in
-the first screen's menu under **The page**, and in a surah's own settings (the sliders in its bar) without leaving it.
+the first screen's menu under **The page**, and in a surah's own settings (the panel at its page's side) without leaving it.
 A row for each says what is chosen now; a tap opens the list.
 
 | | What there is to choose | What comes without a download |
