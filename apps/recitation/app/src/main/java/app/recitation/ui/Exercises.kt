@@ -1,6 +1,7 @@
 package app.recitation.ui
 
 import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.TextButton
@@ -149,12 +150,14 @@ val RULE_TOPICS = listOf(
 )
 
 /**
- * Tajweed on the Practise tab, a card each. First the lessons: every rule is taught before
- * it is practised, and the ones whose exercise has gone well are ticked. Then the reader's
- * weak spots, letters made close to each other, stopping on a word (each of those two
- * taught first as well), counting a madd, spotting the rule in a word, and echoing a
- * reciter. [tally] is what the reader has been corrected on and has learned; [canEcho]
- * whether there is a recording to echo. [onLesson] opens the lesson on a topic.
+ * Tajweed on the Practise tab. First the lessons: every rule is taught before it is practised, the ones whose
+ * exercise has gone well are ticked, and a bar of as many steps as there are rules shows how many that is.
+ * Then the other exercises, one under another on one card: the reader's weak spots, stopping on a word (taught
+ * first as well), counting a madd, spotting the rule in a word, and echoing a reciter; one that can't be started
+ * yet stands last and faint, and says what it waits for. Then letters made close to each other, a pair each.
+ * Reciting a verse to be corrected is not among them: it heads the tab (see [ReciteHero]). [tally] is what the
+ * reader has been corrected on and has learned; [canEcho] whether there is a recording to echo. [onLesson] opens
+ * the lesson on a topic.
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -167,10 +170,12 @@ fun TajweedExercises(
     onSpot: () -> Unit,
     onEcho: () -> Unit,
     day: LocalDate = LocalDate.now(),
-    onRecite: () -> Unit = {},
 ) {
     val colors = MaterialTheme.colorScheme
     val tajweed = LocalTajweed.current
+    val due = tally.due(day).size
+    val waiting = tally.later.size - due
+    val toGoOver = tally.open.isNotEmpty() || due > 0
     // The lessons and the weak spots, which name the rules, are in the language chosen for
     // teaching, the rules by their names in it. The lessons' heading has the switch that changes it.
     Taught {
@@ -178,10 +183,14 @@ fun TajweedExercises(
             Text(stringResource(R.string.practice_learn_title), Modifier.weight(1f).semantics { heading() }, style = MaterialTheme.typography.titleLarge)
             CompositionLocalProvider(LocalContentColor provides colors.onSurfaceVariant) { TeachSwitch() }
         }
-        Text(
-            stringResource(R.string.practice_learned, RULE_TOPICS.count { tally.learned(it) }, RULE_TOPICS.size), Modifier.testTag("learned-count"),
-            style = MaterialTheme.typography.labelLarge, color = colors.primary,
-        )
+        // How many are learned, in words and as steps: one for each rule, gold once it is learned.
+        val learnt = RULE_TOPICS.count { tally.learned(it) }
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Text(stringResource(R.string.practice_learned, learnt, RULE_TOPICS.size), Modifier.testTag("learned-count"), style = MaterialTheme.typography.labelLarge, color = colors.primary)
+            Row(Modifier.weight(1f).height(6.dp).testTag("learned-steps"), horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+                repeat(RULE_TOPICS.size) { step -> Box(Modifier.weight(1f).fillMaxHeight().background(if (step < learnt) gilding() else colors.surfaceContainerHighest, RoundedCornerShape(50))) }
+            }
+        }
         // The rules in the order a learner meets them, two to a row, each by its own name with the dot of its colour.
         Column {
             for (pair in RULE_TOPICS.chunked(2)) {
@@ -216,19 +225,30 @@ fun TajweedExercises(
             Text(stringResource(R.string.practice_again_how), style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
         }
         HorizontalDivider(Modifier.padding(vertical = 4.dp), color = colors.outlineVariant)
-
-        // Every exercise, two to a row: its name, a line on what it is, and a press starts it.
-        Text(stringResource(R.string.practice_exercises), Modifier.semantics { heading() }, style = MaterialTheme.typography.titleLarge)
-        val due = tally.due(day).size
-        val waiting = tally.later.size - due
-        val toGoOver = tally.open.isNotEmpty() || due > 0
-        Row(Modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            PracticeTile(stringResource(R.string.practice_recite_title), stringResource(R.string.practice_recite_short), Modifier.weight(1f).fillMaxHeight().testTag("recite-go"), onClick = onRecite)
-            PracticeTile(
-                stringResource(R.string.practice_weak_title), stringResource(if (toGoOver) R.string.practice_weak_short else R.string.practice_weak_none), Modifier.weight(1f).fillMaxHeight().testTag("weak-go"),
-                enabled = toGoOver, onClick = onWeak,
+        Text(stringResource(R.string.practice_more), Modifier.semantics { heading() }, style = MaterialTheme.typography.titleLarge)
+    }
+    // Each with whether it can be started now. Those that can come first, in their own order; the others after them.
+    val exercises = listOf<Pair<Boolean, @Composable () -> Unit>>(
+        toGoOver to {
+            Taught {
+                ExerciseRow(
+                    AppIcons.Retry, stringResource(R.string.practice_weak_title), stringResource(if (toGoOver) R.string.practice_weak_short else R.string.practice_weak_none),
+                    Modifier.testTag("weak-go"), enabled = toGoOver, onClick = onWeak,
+                )
+            }
+        },
+        true to { ExerciseRow(AppIcons.Stop, stringResource(R.string.practice_stops_title), stringResource(R.string.practice_stops_short), Modifier.testTag("stops-go")) { onLesson(Topic.STOP, "") } },
+        true to { ExerciseRow(AppIcons.Hourglass, stringResource(R.string.practice_madd_title), stringResource(R.string.practice_madd_short), Modifier.testTag("madd-go"), onClick = onMadd) },
+        true to { ExerciseRow(AppIcons.Search, stringResource(R.string.practice_spot_title), stringResource(R.string.practice_spot_short), Modifier.testTag("spot-go"), onClick = onSpot) },
+        canEcho to {
+            ExerciseRow(
+                AppIcons.Repeat, stringResource(R.string.practice_echo_title), stringResource(if (canEcho) R.string.practice_echo_short else R.string.practice_echo_none),
+                Modifier.testTag("echo-go"), enabled = canEcho, onClick = onEcho,
             )
-        }
+        },
+    ).sortedByDescending { it.first }
+    ExerciseList(exercises.map { it.second })
+    Taught {
         // What was put right comes back: how many are back today, how many are still waiting, and where the reader is corrected most.
         if (due > 0) Text(stringResource(R.string.practice_weak_due, due), Modifier.testTag("weak-due"), style = MaterialTheme.typography.bodyMedium, color = gilding())
         if (waiting > 0) Text(stringResource(R.string.practice_weak_later, waiting), Modifier.testTag("weak-later"), style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant)
@@ -244,17 +264,6 @@ fun TajweedExercises(
             }
         }
     }
-    Row(Modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        PracticeTile(stringResource(R.string.practice_stops_title), stringResource(R.string.practice_stops_short), Modifier.weight(1f).fillMaxHeight().testTag("stops-go")) { onLesson(Topic.STOP, "") }
-        PracticeTile(stringResource(R.string.practice_madd_title), stringResource(R.string.practice_madd_short), Modifier.weight(1f).fillMaxHeight().testTag("madd-go"), onClick = onMadd)
-    }
-    Row(Modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        PracticeTile(stringResource(R.string.practice_spot_title), stringResource(R.string.practice_spot_short), Modifier.weight(1f).fillMaxHeight().testTag("spot-go"), onClick = onSpot)
-        PracticeTile(
-            stringResource(R.string.practice_echo_title), stringResource(if (canEcho) R.string.practice_echo_short else R.string.practice_echo_none), Modifier.weight(1f).fillMaxHeight().testTag("echo-go"),
-            enabled = canEcho, onClick = onEcho,
-        )
-    }
     // Letters made close to each other: each pair is an exercise of its own.
     Text(stringResource(R.string.practice_pairs_title), Modifier.padding(top = 4.dp).semantics { heading() }, style = MaterialTheme.typography.titleMedium)
     Text(stringResource(R.string.practice_pairs_body), style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
@@ -263,20 +272,63 @@ fun TajweedExercises(
     }
 }
 
-/** One exercise of the Practise tab, as a tile: its name, a line on what it is, and at its end what it has to show ([trailing]). A press starts it. */
+/**
+ * Reciting any verse to the phone and being corrected word by word: what the Practise tab is for, so it stands
+ * first on it and is the largest thing there. In the app's colour by day; by night on its dark tint, as its bars are.
+ */
 @Composable
-fun PracticeTile(title: String, body: String, modifier: Modifier = Modifier, enabled: Boolean = true, trailing: String? = null, onClick: () -> Unit) {
+fun ReciteHero(onClick: () -> Unit, modifier: Modifier = Modifier) {
     val colors = MaterialTheme.colorScheme
-    Column(
-        modifier.clip(RoundedCornerShape(Corner.medium)).border(1.dp, colors.outlineVariant, RoundedCornerShape(Corner.medium)).clickable(enabled = enabled, role = Role.Button, onClick = onClick)
-            .padding(horizontal = 14.dp, vertical = 12.dp),
-        verticalArrangement = Arrangement.spacedBy(3.dp),
+    val night = colors.background.luminance() < 0.5f
+    val ground = if (night) colors.primaryContainer else colors.primary
+    val ink = if (night) colors.onSurface else colors.onPrimary
+    Row(
+        modifier.fillMaxWidth().clip(RoundedCornerShape(Corner.large)).background(ground).clickable(role = Role.Button, onClick = onClick)
+            .padding(horizontal = 18.dp, vertical = 18.dp).testTag("recite-go"),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp),
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(title, Modifier.weight(1f), style = MaterialTheme.typography.titleSmall, color = if (enabled) colors.onSurface else colors.onSurfaceVariant)
-            if (trailing != null) Text(trailing, style = MaterialTheme.typography.labelMedium, color = colors.primary)
+        Box(Modifier.size(52.dp).background(if (night) colors.primary else colors.onPrimary.copy(alpha = 0.16f), CircleShape), contentAlignment = Alignment.Center) {
+            Icon(AppIcons.Mic, null, Modifier.size(28.dp), tint = if (night) colors.onPrimary else colors.onPrimary)
         }
-        Text(body, style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(stringResource(R.string.practice_recite_title), Modifier.semantics { heading() }, style = MaterialTheme.typography.titleMedium, color = ink)
+            Text(stringResource(R.string.practice_recite_short), style = MaterialTheme.typography.bodyMedium, color = ink.copy(alpha = 0.86f))
+        }
+    }
+}
+
+/** Exercises one under another on one card, a faint line between them. */
+@Composable
+fun ExerciseList(rows: List<@Composable () -> Unit>, modifier: Modifier = Modifier) {
+    val colors = MaterialTheme.colorScheme
+    Column(modifier.fillMaxWidth().clip(RoundedCornerShape(Corner.medium)).background(colors.surfaceContainerLow)) {
+        rows.forEachIndexed { at, row ->
+            // From under the names, not under the pictures before them.
+            if (at > 0) HorizontalDivider(Modifier.padding(start = 66.dp), color = colors.outlineVariant)
+            row()
+        }
+    }
+}
+
+/**
+ * One exercise in a list of them: its picture, its name, a line on what it is, and at its end what it has to show
+ * ([trailing]). A press starts it. One that can't be started yet ([enabled] false) is faint, and its line says what it waits for.
+ */
+@Composable
+fun ExerciseRow(icon: ImageVector, title: String, body: String, modifier: Modifier = Modifier, enabled: Boolean = true, trailing: String? = null, onClick: () -> Unit) {
+    val colors = MaterialTheme.colorScheme
+    Row(
+        modifier.fillMaxWidth().clickable(enabled = enabled, role = Role.Button, onClick = onClick).padding(horizontal = 14.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp),
+    ) {
+        Box(Modifier.size(38.dp).background(if (enabled) colors.primary.copy(alpha = 0.1f) else Color.Transparent, CircleShape), contentAlignment = Alignment.Center) {
+            Icon(icon, null, Modifier.size(20.dp), tint = if (enabled) colors.primary else colors.outline)
+        }
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(title, style = MaterialTheme.typography.titleSmall, color = if (enabled) colors.onSurface else colors.onSurfaceVariant)
+            Text(body, style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
+        }
+        if (trailing != null) Text(trailing, style = MaterialTheme.typography.labelLarge, color = colors.primary, maxLines = 1)
     }
 }
 

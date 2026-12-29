@@ -64,6 +64,10 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import androidx.compose.foundation.border
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.sp
 import app.recitation.AppModel
 import app.recitation.R
@@ -203,8 +207,10 @@ fun ExplanationContent(
             ) {
                 items(lines, key = { it.key }) { line ->
                     when (line) {
-                        Line.Top -> Column(Modifier.padding(bottom = 4.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            if (explainers.isEmpty()) Text(stringResource(R.string.exegesis_none), style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant)
+                        // With none chosen the page says so and offers to add one. Once one is, the plus in the bar is the way to
+                        // another, and the page begins with the verse.
+                        Line.Top -> if (explainers.isEmpty()) Column(Modifier.padding(bottom = 4.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Text(stringResource(R.string.exegesis_none), style = MaterialTheme.typography.bodyMedium, color = colors.onSurfaceVariant)
                             Row(
                                 Modifier.clip(RoundedCornerShape(50)).background(colors.primary.copy(alpha = 0.1f)).clickable(role = Role.Button, onClick = onAdd)
                                     .padding(horizontal = 12.dp, vertical = 6.dp).testTag("explanation-add"),
@@ -227,12 +233,14 @@ fun ExplanationContent(
                                 onFrom = { scope.launch { list.animateScrollToItem(rowOf(from)) } },
                             )
                         }
-                        is Line.Part -> InItsLanguage(line.pack) { PassageText(line.passage, Modifier.padding(top = 8.dp)) }
-                        is Line.Foot -> Link(stringResource(R.string.explanation_less), Icons.Filled.KeyboardArrowUp, "explanation-less") {
-                            val said = Line.Said(line.verse, line.pack).key
-                            opened.remove(said)
-                            // Back to where it began, which the rows that go would otherwise leave the page far from.
-                            scope.launch { list.scrollToItem(lines.indexOfFirst { it.key == said }.coerceAtLeast(0)) }
+                        is Line.Part -> Box(Modifier.tied()) { InItsLanguage(line.pack) { PassageText(line.passage, Modifier.padding(top = 8.dp)) } }
+                        is Line.Foot -> Box(Modifier.fillMaxWidth().tied()) {
+                            Link(stringResource(R.string.explanation_less), Icons.Filled.KeyboardArrowUp, "explanation-less") {
+                                val said = Line.Said(line.verse, line.pack).key
+                                opened.remove(said)
+                                // Back to where it began, which the rows that go would otherwise leave the page far from.
+                                scope.launch { list.scrollToItem(lines.indexOfFirst { it.key == said }.coerceAtLeast(0)) }
+                            }
                         }
                     }
                 }
@@ -299,7 +307,7 @@ private fun Said(
     val start = remember(text) { passages(if (cut) text.substring(0, text.lastIndexOf('<', PREVIEW_MARKUP).takeIf { it > 0 } ?: PREVIEW_MARKUP) else text) }
     val whole = standing is Explaining.Here && from == null && start.isNotEmpty()
     var more by remember(text) { mutableStateOf(false) }
-    Column(Modifier.fillMaxWidth().padding(top = 12.dp).testTag("explanation-said")) {
+    Column(Modifier.fillMaxWidth().tied(from = 12.dp).padding(top = 8.dp).testTag("explanation-said")) {
         Row(
             Modifier.fillMaxWidth().then(if (whole && (open || cut || more)) Modifier.clip(RoundedCornerShape(Corner.medium)).clickable(role = Role.Button, onClick = if (open) onClose else onOpen) else Modifier)
                 .padding(vertical = 4.dp).testTag("explanation-name"),
@@ -332,10 +340,11 @@ private fun Said(
                         buildAnnotatedString {
                             start.forEachIndexed { i, passage ->
                                 if (i > 0) append('\n')
-                                if (passage.heading) withStyle(SpanStyle(color = colors.primary, fontWeight = FontWeight.Medium)) { append(passage.text) } else append(passage.text)
+                                // The explainer's own headings are its words, not the app's: in ink and heavier, where the app's own names are in its colour.
+                                if (passage.heading) withStyle(SpanStyle(fontWeight = FontWeight.SemiBold)) { append(passage.text) } else append(passage.text)
                             }
                         },
-                        Modifier.fillMaxWidth().testTag("explanation-start"), style = MaterialTheme.typography.bodyLarge, color = colors.onSurface,
+                        Modifier.fillMaxWidth().testTag("explanation-start"), style = readingStyle(), color = colors.onSurface,
                         maxLines = PREVIEW_LINES, overflow = TextOverflow.Ellipsis, onTextLayout = { more = it.hasVisualOverflow },
                     )
                 }
@@ -356,18 +365,37 @@ private fun PassageText(passage: Passage, modifier: Modifier = Modifier) {
     val colors = MaterialTheme.colorScheme
     Text(
         passage.text, modifier.fillMaxWidth().then(if (passage.heading) Modifier.semantics { heading() } else Modifier).testTag("explanation-passage"),
-        style = if (passage.heading) MaterialTheme.typography.titleMedium else MaterialTheme.typography.bodyLarge,
-        color = if (passage.heading) colors.primary else colors.onSurface,
+        style = if (passage.heading) MaterialTheme.typography.titleMedium else readingStyle(),
+        color = colors.onSurface,
     )
 }
 
-/** A few words to tap, with where they lead drawn after them. */
+/** What an explainer says is read at length: the body's size, with its letters as close as the font sets them, not spread. */
+@Composable
+private fun readingStyle() = MaterialTheme.typography.bodyLarge.copy(letterSpacing = 0.sp)
+
+/**
+ * Ties what is said of a verse to the verse above it: a thin rule down the side the lines begin at, and the words
+ * set in from it. The rule runs the whole height of the row, so rows one under another make one rule; [from] leaves
+ * the top of a row bare, which parts one explainer from the one before.
+ */
+@Composable
+private fun Modifier.tied(from: Dp = 0.dp): Modifier {
+    val rule = MaterialTheme.colorScheme.primary.copy(alpha = 0.28f)
+    return drawBehind {
+        val x = if (layoutDirection == LayoutDirection.Rtl) size.width - 1.dp.toPx() else 1.dp.toPx()
+        drawLine(rule, Offset(x, from.toPx()), Offset(x, size.height), strokeWidth = 2.dp.toPx())
+    }.padding(start = 14.dp)
+}
+
+/** A few words to tap, with where they lead drawn after them: a button with a line round it, the height of a line of the text it opens. */
 @Composable
 private fun Link(words: String, icon: androidx.compose.ui.graphics.vector.ImageVector, tag: String, onClick: () -> Unit) {
     val colors = MaterialTheme.colorScheme
     Row(
-        Modifier.padding(top = 2.dp).clip(RoundedCornerShape(50)).clickable(role = Role.Button, onClick = onClick).padding(end = 8.dp, top = 6.dp, bottom = 6.dp).testTag(tag),
-        verticalAlignment = Alignment.CenterVertically,
+        Modifier.padding(top = 8.dp, bottom = 2.dp).clip(RoundedCornerShape(50)).border(1.2.dp, colors.outlineVariant, RoundedCornerShape(50))
+            .clickable(role = Role.Button, onClick = onClick).padding(start = 14.dp, end = 10.dp, top = 8.dp, bottom = 8.dp).testTag(tag),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp),
     ) {
         Text(words, style = MaterialTheme.typography.labelLarge, color = colors.primary)
         Icon(icon, null, Modifier.size(18.dp), tint = colors.primary)

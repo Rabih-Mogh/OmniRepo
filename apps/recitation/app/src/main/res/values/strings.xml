@@ -133,6 +133,9 @@
     <string name="last_read_at">You stopped at verse %1$d.</string>
     <string name="last_read_card">Last read: %1$s, verse %2$d</string>
     <string name="move_to_last_read">Move to last read</string>
+    <string name="continue_reading">Continue reading</string>
+    <string name="continue_place">%1$s · verse %2$d</string>
+    <string name="continue_listening">Continue listening from here</string>
 
     <!-- Text size, and which verses to recite -->
     <string name="text_size">Text size</string>
@@ -146,6 +149,7 @@
     <string name="range_once">Once</string>
     <string name="range_forever">Until stopped</string>
     <string name="play_what">What to play</string>
+    <string name="time_of">%1$s / %2$s</string>
     <string name="play_some_verses">Some verses</string>
     <string name="play_all">All of them</string>
     <string name="play_some">Some of them</string>
@@ -188,6 +192,7 @@
     <string name="verse">Verse %1$d</string>
     <string name="surah_title">سورة %1$s</string>
     <string name="name_and_verses">%1$s · %2$s</string>
+    <string name="number_and_name">%1$d · %2$s</string>
     <string name="meanings">Word meanings</string>
     <string name="follow">Follow the recitation</string>
     <string name="mismatch">This recording doesn\'t sound like Surah %1$s, so the words may light up at the wrong time. Go back and choose the right surah for it.</string>
@@ -544,7 +549,7 @@
     <string name="widget_today_done">Today counts.</string>
     <string name="widget_today_left">Recite or listen today to gild it.</string>
     <string name="widget_none">Recite or listen today and it begins.</string>
-    <string name="practice_exercises">Exercises</string>
+    <string name="practice_more">More exercises</string>
     <string name="lesson_step_what">What it is</string>
     <string name="lesson_step_spot">Spot it</string>
     <string name="lesson_step_hear">See and hear it</string>
@@ -674,7 +679,7 @@
     <string name="choose_title">The page</string>
     <string name="choose_meanings">Word meanings in</string>
     <string name="choose_translation">Translation</string>
-    <string name="choose_exegesis">Exegesis (tafsir)</string>
+    <string name="choose_exegesis">Explanation (tafsir)</string>
     <string name="choose_none">None</string>
     <string name="choose_search">Search by name or language</string>
     <string name="choose_no_list">The list couldn\'t be fetched: no connection. Only what is on the phone is shown.</string>
@@ -685,13 +690,13 @@
     <string name="choose_fetching">Downloading… %1$d%%</string>
     <string name="choose_waiting">Waiting to be downloaded</string>
     <string name="choose_to_fetch">Not on the phone: a tap downloads it</string>
-    <string name="verse_exegesis">Exegesis of verse %1$d</string>
-    <string name="exegesis_none">No exegesis has been chosen yet. Choose one and it is downloaded to the phone, this surah first.</string>
-    <string name="exegesis_fetching">Fetching this surah\'s exegesis…</string>
+    <string name="verse_exegesis">Explanation of verse %1$d</string>
+    <string name="exegesis_none">No explanation has been chosen yet. Choose one and it is downloaded to the phone, this surah first.</string>
+    <string name="exegesis_fetching">Fetching this explanation…</string>
     <string name="exegesis_with">Explained together with verse %1$d</string>
-    <string name="exegesis_empty">This exegesis has nothing on this verse.</string>
+    <string name="exegesis_empty">This explanation has nothing on this verse.</string>
     <string name="explanation_title">Explanation</string>
-    <string name="explanation_add">Add an explainer</string>
+    <string name="explanation_add">Add an explanation</string>
     <string name="explanation_all">Read all</string>
     <string name="explanation_less">Show less</string>
     <string name="explanation_failed">It couldn\'t be fetched: check the connection, then tap here to try again.</string>
@@ -952,6 +957,9 @@
     <string name="drill_remind">Remind me of the rule</string>
     <string name="khatma_n">Khatma %1$d</string>
     <string name="khatma_counts">%1$d heard · %2$d completed</string>
+    <string name="khatma_none">Nothing heard yet</string>
+    <string name="khatma_heard_only">%1$d heard</string>
+    <string name="khatma_completed_only">%1$d completed</string>
     <string name="khatma_whole_short">Complete</string>
     <string name="khatma_whole">Khatma %1$d is complete.</string>
     <string name="khatma_begun">Begun %1$s</string>
@@ -972,6 +980,7 @@
     <string name="filter_completed">Completed</string>
     <string name="filter_count">%1$s %2$d</string>
     <string name="filter_none">No surah is here yet.</string>
+    <string name="filter_holds_none">No surahs</string>
     <string name="surah_heard_of">Heard %1$d of %2$d verses</string>
     <string name="surah_said_of">Recited %1$d of %2$d verses</string>
     <string name="surah_marked">Recited: marked by you</string>

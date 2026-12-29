@@ -109,10 +109,10 @@ private fun shown(exercise: Exercise, value: Float): String = when (exercise) {
 }
 
 /**
- * The first screen's Practise tab: what today asks for ([summary], as it stands on [day];
- * see [TodayCard]), reciting a verse to the phone to be corrected, the tajweed exercises
- * (see [TajweedExercises]), and the voice exercises, each with the best result so far
- * ([bests]; 0 before the first go).
+ * The first screen's Practise tab. At its head, reciting a verse to the phone to be corrected (see [ReciteHero]):
+ * the one thing the tab is for. Over that, when there is one, what today asks for ([summary], as it stands on
+ * [day]; see [TodayCard]). Then the tajweed lessons and exercises (see [TajweedExercises]), and the voice
+ * exercises one under another on a card, each with the best result so far ([bests]; 0 before the first go).
  */
 @Composable
 fun PracticeTab(
@@ -134,20 +134,21 @@ fun PracticeTab(
     val colors = MaterialTheme.colorScheme
     Column(modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         if (summary != null) TodayCard(summary, tally.due(day).size, RULE_TOPICS.count { tally.again(it, "", day) }, onDaily, Modifier.fillMaxWidth())
-        // The lessons, then every exercise as a tile; reciting any verse is the first of them.
-        TajweedExercises(tally, canEcho, onLesson, onWeak, onMadd, onSpot, onEcho, day, onRecite = onRecite)
+        // In the language chosen for teaching, as the lessons under it are.
+        Taught { ReciteHero(onRecite) }
+        // The lessons, then every other exercise.
+        TajweedExercises(tally, canEcho, onLesson, onWeak, onMadd, onSpot, onEcho, day)
         HorizontalDivider(Modifier.padding(vertical = 4.dp), color = colors.outlineVariant)
-        // Training the voice: its three exercises as tiles too, each with the best it has gone.
+        // Training the voice: its three exercises on a card of their own, each with the best it has gone.
         Text(stringResource(R.string.voice_title), Modifier.semantics { heading() }, style = MaterialTheme.typography.titleLarge)
-        for (pair in Exercise.entries.chunked(2)) {
-            Row(Modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                for (exercise in pair) {
+        ExerciseList(
+            Exercise.entries.map { exercise ->
+                {
                     val best = bests[exercise] ?: 0f
-                    PracticeTile(stringResource(exercise.title), stringResource(exercise.line), Modifier.weight(1f).fillMaxHeight(), trailing = if (best > 0f) shown(exercise, best) else null) { onExercise(exercise) }
+                    ExerciseRow(exercise.icon, stringResource(exercise.title), stringResource(exercise.line), trailing = if (best > 0f) shown(exercise, best) else null) { onExercise(exercise) }
                 }
-                if (pair.size == 1) Spacer(Modifier.weight(1f))
-            }
-        }
+            },
+        )
         Text(stringResource(R.string.voice_hadith), style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
         Text(stringResource(R.string.voice_condition), style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
         Text(stringResource(R.string.voice_sources), style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)

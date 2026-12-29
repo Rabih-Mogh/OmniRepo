@@ -59,7 +59,10 @@ import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.assertContentDescriptionEquals
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.foundation.layout.height
 import androidx.compose.ui.test.assertHasClickAction
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
@@ -381,7 +384,7 @@ class ScreensTest {
             )
         }
         compose.onNodeWithText("Practise").assertIsDisplayed()
-        // Reciting a verse and being corrected is the first of the exercises, a tile like the rest.
+        // Reciting a verse and being corrected heads the tab, larger than anything under it.
         compose.onNodeWithText("Recite and be corrected").performScrollTo().assertIsDisplayed()
         compose.onNodeWithTag("recite-go").performScrollTo().performClick()
         assertTrue(recite)
@@ -1347,6 +1350,8 @@ class ScreensTest {
         // It is reciting, and the page has gone on with it: the top bar has slid out of the way.
         compose.onNodeWithTag("surah-title").assertIsNotDisplayed().assertContentDescriptionEquals("سورة الفاتحة")
         compose.onNodeWithText("1 · Al-Fatihah · 7 verses").assertIsNotDisplayed()
+        // The bar has gone, and the surah's name with it: the player, which stays, says which surah is being recited.
+        compose.onNodeWithTag("playing-name", useUnmergedTree = true).assertIsDisplayed().assertContentDescriptionEquals("1 · الفاتحة · Al-Fatihah")
         compose.onNodeWithContentDescription("Verse 2").assertIsDisplayed()
         compose.onNodeWithText("of the universe").assertIsDisplayed()
         // A verse's translation stays out of the way until the verse is tapped.
@@ -1915,18 +1920,26 @@ class ScreensTest {
         var stepped = 0
         show("en-day-now-reciting") {
             HomeContent(
-                0, {}, listOf(playlist), null, StatusActions(), recited = setOf(1), onSurah = {}, onOpen = {}, onAdd = {},
+                0, {}, listOf(playlist), null, StatusActions(), recited = setOf(1, 2), onSurah = {}, onOpen = {}, onAdd = {},
                 nowPlaying = {
                     NowPlayingBar(
-                        SURAHS[1], playing = true, position = 3_725_000, duration = 8_927_000, verse = 120,
+                        SURAHS[1], playing = true, position = 3_725_000, duration = 8_927_000, verse = 120, verses = 286,
                         onPlayPause = { toggled = true }, onPrevious = { stepped-- }, onNext = { stepped++ }, onOpen = { opened = true }, onStop = {},
                     )
                 },
+                inPlayer = 2, playerGoing = true,
             )
         }
-        // It does what the surah's player does: the verse being recited, the time, and from verse to verse.
+        // Which surah it is can be read at a glance: its name large on the bar, with its number and its name in Latin letters.
+        compose.onNodeWithTag("now-playing-name", useUnmergedTree = true).assertIsDisplayed().assertContentDescriptionEquals("2 · البقرة · Al-Baqarah")
+        // And in the list its row is lit, and only its row: a screen reader is told it is the one reciting.
+        compose.onNodeWithTag("surah-2").assertIsDisplayed().assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "Reciting now"))
+        assertEquals(1, compose.onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsProperties.StateDescription) and hasTestTagStartingWith("surah-")).fetchSemanticsNodes().size)
+        // It does what the surah's player does: the verse being recited, the time, and from verse to verse. A long surah in a
+        // recording hours long is too much for the bar to also say how many verses there are: that is what is left out, as before.
         compose.onNodeWithText("Verse 120", useUnmergedTree = true).assertIsDisplayed()
         compose.onNodeWithText("1:02:05 / 2:28:47", useUnmergedTree = true).assertIsDisplayed()
+        compose.onNodeWithText("Verse 120 of 286", useUnmergedTree = true).assertDoesNotExist()
         compose.onNodeWithContentDescription("Next verse").performClick()
         assertEquals(1, stepped)
         // That it is reciting is a picture, the bars of sound; the words are for a screen reader.
@@ -1940,18 +1953,91 @@ class ScreensTest {
     }
 
     @Test
+    @Config(qualifiers = "en-rUS-w360dp-h640dp-420dpi")
+    fun theSurahInThePlayerIsNamedOnANarrowPhoneToo() {
+        // A long name, a long surah and a long recording, paused, on a narrow phone: the name is whole, and under it the verse
+        // and the time gone; the whole time is what the line along the bar's top says anyway.
+        show("en-day-now-reciting-narrow") {
+            HomeContent(
+                0, {}, listOf(playlist), null, StatusActions(), recited = setOf(1, 3), onSurah = {}, onOpen = {}, onAdd = {},
+                nowPlaying = {
+                    NowPlayingBar(
+                        SURAHS[2], playing = false, position = 3_725_000, duration = 8_927_000, verse = 120, verses = 200,
+                        onPlayPause = {}, onPrevious = {}, onNext = {}, onOpen = {}, onStop = {},
+                    )
+                },
+                inPlayer = 3, playerGoing = false,
+            )
+        }
+        compose.onNodeWithTag("now-playing-name", useUnmergedTree = true).assertIsDisplayed().assertContentDescriptionEquals("3 · آل عمران · Ali 'Imran")
+        compose.onNodeWithText("Verse 120", useUnmergedTree = true).assertIsDisplayed()
+        compose.onNodeWithText("1:02:05", useUnmergedTree = true).assertIsDisplayed()
+        compose.onNodeWithText("1:02:05 / 2:28:47", useUnmergedTree = true).assertDoesNotExist()
+        compose.onNodeWithTag("surah-3").assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "Recitation paused"))
+    }
+
+    @Test
+    @Config(qualifiers = "ar-rLB-w411dp-h891dp-night-420dpi")
+    fun theSurahInThePlayerIsNamedAndLitInArabicByNight() {
+        show("ar-night-now-reciting") {
+            HomeContent(
+                0, {}, listOf(playlist), null, StatusActions(), recited = setOf(1, 2), onSurah = {}, onOpen = {}, onAdd = {},
+                nowPlaying = {
+                    NowPlayingBar(
+                        SURAHS[1], playing = true, position = 725_000, duration = 8_927_000, verse = 20, verses = 286,
+                        onPlayPause = {}, onPrevious = {}, onNext = {}, onOpen = {}, onStop = {},
+                    )
+                },
+                inPlayer = 2, playerGoing = true,
+            )
+        }
+        // In Arabic the calligraphy is the name: there is no Latin spelling beside it.
+        compose.onNodeWithText("2 · Al-Baqarah", useUnmergedTree = true).assertDoesNotExist()
+        compose.onNodeWithTag("now-playing-name", useUnmergedTree = true).assertIsDisplayed()
+        // Where there is room, the verse is said of how many, beside the time gone and the whole time.
+        compose.onNodeWithText("الآية ٢٠ من ٢٨٦", useUnmergedTree = true).assertIsDisplayed()
+        compose.onNodeWithTag("surah-2").assertIsDisplayed().assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "تُتلى الآن"))
+    }
+
+    /** A node whose test tag begins with [start]. */
+    private fun hasTestTagStartingWith(start: String) = SemanticsMatcher("TestTag starts with '$start'") {
+        it.config.getOrNull(SemanticsProperties.TestTag)?.startsWith(start) == true
+    }
+
+    @Test
+    @Config(qualifiers = "en-rUS-w891dp-h411dp-land-420dpi")
+    fun onItsSideThePlayerNamesTheSurahInItsButtonsRow() {
+        // There is little height to give on a phone on its side: the name and the verse stand beside the buttons, and the player is no taller.
+        show("en-day-reader-on-its-side-playing") { Reader(10_500, meanings = false) }
+        compose.onNodeWithTag("playing-name").assertIsDisplayed()
+        assertEquals(1, compose.onAllNodesWithTag("playing-name", useUnmergedTree = true).fetchSemanticsNodes().size)
+        val name = compose.onNodeWithTag("playing-name").fetchSemanticsNode().boundsInRoot
+        val play = compose.onNodeWithTag("play-button", useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
+        assertTrue("the name is in the play button's row", name.top >= play.top && name.bottom <= play.bottom)
+    }
+
+    @Test
     @Config(qualifiers = "en-rUS-w411dp-h891dp-night-420dpi")
     fun offersToMoveToTheLastPlaceRead() {
         var moved = false
+        var listened = false
         show("en-night-last-read") {
             HomeContent(
                 0, {}, listOf(playlist), null, StatusActions(), recited = setOf(1, 2), onSurah = {}, onOpen = {}, onAdd = {},
-                lastRead = LastRead(app.recitation.core.SURAHS[1], 45), onLastRead = { moved = true },
+                lastRead = LastRead(app.recitation.core.SURAHS[0], 5, fatihah[4].words.joinToString(" ") { it.madinah }), onLastRead = { moved = true }, onLastListen = { listened = true },
             )
         }
-        compose.onNodeWithText("Last read: البقرة · Al-Baqarah, verse 45").assertIsDisplayed()
-        compose.onNodeWithText("Move to last read").performClick()
-        assertTrue(moved)
+        // The card heads the list: what it is, the surah and the verse, and the verse's own words.
+        compose.onNodeWithText("Continue reading", useUnmergedTree = true).assertIsDisplayed()
+        compose.onNodeWithText("Al-Fatihah · verse 5", useUnmergedTree = true).assertIsDisplayed()
+        compose.onNodeWithTag("continue-words", useUnmergedTree = true).assertIsDisplayed()
+        // A screen reader is told the place in one sentence.
+        compose.onNodeWithContentDescription("Last read: الفاتحة · Al-Fatihah, verse 5").assertIsDisplayed()
+        // A tap on the card opens the surah there; its play button opens it reciting.
+        compose.onNodeWithTag("continue").performClick()
+        assertTrue(moved && !listened)
+        compose.onNodeWithContentDescription("Continue listening from here").performClick()
+        assertTrue(listened)
     }
 
     @Test
@@ -2353,7 +2439,7 @@ class ScreensTest {
         compose.onNodeWithText("English").assertIsDisplayed()
         compose.onNodeWithText("Hamidullah").assertIsDisplayed()
         compose.onNodeWithText("None").assertIsDisplayed()
-        compose.onNodeWithText("Exegesis (tafsir)").performClick()
+        compose.onNodeWithText("Explanation (tafsir)").performClick()
         assertEquals(Kind.EXEGESIS, opened)
     }
 
@@ -2483,7 +2569,7 @@ class ScreensTest {
         compose.onNodeWithText("The meaning of Al-Fatihah and its various names", substring = true).assertIsDisplayed()
         compose.onNodeWithText("أي: أبتدئ بكل اسم لله تعالى.").assertIsDisplayed()
         // One that is on its way says so, and the others are there to read meanwhile.
-        compose.onAllNodesWithText("Fetching this surah's exegesis…").onFirst().assertExists()
+        compose.onAllNodesWithText("Fetching this explanation…").onFirst().assertExists()
         // A short one has no more to open; the long one has, and its last paragraph isn't on the page until it is opened.
         compose.onNodeWithText("The last paragraph of them all.").assertDoesNotExist()
         compose.onAllNodesWithTag("explanation-all").assertCountEquals(1)
@@ -2508,7 +2594,9 @@ class ScreensTest {
         compose.onNodeWithContentDescription("Open verse 3 in the surah").performClick()
         assertEquals(3, opened)
         compose.onAllNodesWithContentDescription("Recite from verse 3").assertCountEquals(0)
-        compose.onAllNodesWithContentDescription("Add an explainer").onFirst().performClick()
+        // With explainers chosen, the plus in the bar is the one way to another: the page begins with the verse.
+        compose.onNodeWithTag("explanation-add").assertDoesNotExist()
+        compose.onNodeWithContentDescription("Add an explanation").performClick()
         assertEquals(1, added)
         compose.onNodeWithContentDescription("Back").performClick()
         assertEquals(1, back)
@@ -2545,15 +2633,17 @@ class ScreensTest {
         var explainers by mutableStateOf(emptyList<Pack>())
         var retried: Pack? = null
         show("en-day-explanation-none") { Explanations(explainers, state = { Explaining.Failed }, onAdd = { added++ }, onRetry = { retried = it }) }
-        compose.onNodeWithText("No exegesis has been chosen yet.", substring = true).assertIsDisplayed()
+        compose.onNodeWithText("No explanation has been chosen yet.", substring = true).assertIsDisplayed()
         // The verses are there all the same.
         compose.onNodeWithText("In the name of Allah, the Entirely Merciful, the Especially Merciful.").assertIsDisplayed()
-        compose.onNodeWithText("Add an explainer").performClick()
+        compose.onNodeWithText("Add an explanation").performClick()
         assertEquals(1, added)
         // One that couldn't be fetched says so under its name, and a tap asks again.
         explainers = listOf(saadi)
         compose.waitForIdle()
-        compose.onAllNodesWithText("No exegesis has been chosen yet.", substring = true).assertCountEquals(0)
+        compose.onAllNodesWithText("No explanation has been chosen yet.", substring = true).assertCountEquals(0)
+        // Nor does the page offer to add one any more: that is the plus in the bar.
+        compose.onNodeWithTag("explanation-add").assertDoesNotExist()
         compose.onAllNodesWithTag("explanation-failed").onFirst().performClick()
         assertEquals(saadi, retried)
     }
@@ -2563,7 +2653,7 @@ class ScreensTest {
     fun thePageOfExplanationsInArabic() {
         show("ar-day-explanation") { Explanations(listOf(saadi, ibnKathir)) }
         compose.onNodeWithText("التفسير").assertIsDisplayed()
-        compose.onNodeWithText("أضف تفسيراً").assertIsDisplayed()
+        compose.onNodeWithContentDescription("أضف تفسيراً").assertIsDisplayed()
         // The English explainer reads from the left under the Arabic one, which reads from the right.
         val arabic = compose.onNodeWithText("أي: أبتدئ بكل اسم لله تعالى.").fetchSemanticsNode()
         val english = compose.onAllNodesWithTag("explanation-start", useUnmergedTree = true).fetchSemanticsNodes()[1]
@@ -2595,7 +2685,7 @@ class ScreensTest {
     fun everyVerseHasAButtonForItsExegesis() {
         var asked = 0
         show("en-day-reader-exegesis") { CompositionLocalProvider(LocalExplain provides { asked = it }) { Reader(7_500, playing = false) } }
-        compose.onNodeWithContentDescription("Exegesis of verse 2").performClick()
+        compose.onNodeWithContentDescription("Explanation of verse 2").performClick()
         assertEquals(2, asked)
     }
 

@@ -201,6 +201,9 @@ class AppModel(app: Application) : AndroidViewModel(app) {
     /** How far into its recording the surah about to open should start, when carrying on from [lastRead]. */
     private var startAt: Int? = null
 
+    /** Whether the surah about to open should start reciting as soon as its recording is loaded: carrying on by ear, not by eye. */
+    private var startReciting = false
+
     /** The verse (counted from 0) the surah about to open should open at, when coming from a pin or a collection. */
     private var startVerse: Int? = null
 
@@ -310,9 +313,10 @@ class AppModel(app: Application) : AndroidViewModel(app) {
     }
 
     /** Opens the surah that was being recited last, at the place it was left. */
-    fun continueFrom(place: Place) {
+    fun continueFrom(place: Place, reciting: Boolean = false) {
         val track = library.track(place.trackId)?.takeIf(::playable) ?: return
         startAt = place.ms
+        startReciting = reciting
         openSurah(place.surah, track)
     }
 
@@ -701,6 +705,13 @@ class AppModel(app: Application) : AndroidViewModel(app) {
 
     /** The place to start the recording now opening at, asked for once by the player. */
     fun takeStartAt(): Int = (startAt ?: 0).also { startAt = null }
+
+    /** Whether the recording now opening is to start reciting once loaded, asked for once by the player. */
+    fun takeStartReciting(): Boolean = startReciting.also { startReciting = false }
+
+    /** One verse's words as the Madinah mushaf writes them, for naming a place by its words; nothing if the surah can't be read. */
+    suspend fun wordsOf(surah: Int, verse: Int): String =
+        runCatching { quran.surah(surah).getOrNull(verse - 1)?.words?.joinToString(" ") { it.madinah } }.getOrNull().orEmpty()
 
     /** The last place that can still be gone back to: its recording is still on the phone. */
     fun lastReadable(): Place? = lastRead?.takeIf { place -> library.track(place.trackId)?.let(::playable) == true }

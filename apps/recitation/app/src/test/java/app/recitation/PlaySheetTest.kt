@@ -23,9 +23,11 @@ import androidx.compose.ui.test.isRoot
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onAllNodesWithContentDescription
+import androidx.compose.ui.test.assertIsNotDisplayed
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.assertContentDescriptionEquals
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
@@ -235,9 +237,11 @@ class PlaySheetTest {
         var range: IntRange? = null
         var repeats = -1
         page("en-day-reader-hold-hint") { Reader(hint = true, onHintSeen = { seen++ }, onPlayPause = { started++ }, onRange = { range = it }, onRepeats = { repeats = it }) }
-        // Nothing chosen, and the playlist's next surah follows: the bar says nothing of it, and the hint is the way in that can be seen.
-        // Nothing is marked on the page, and nothing counted on the button.
-        compose.onNodeWithTag("play-chip").assertDoesNotExist()
+        // Nothing chosen, and the playlist's next surah follows: the bar says it is the whole surah, on the chip that opens the choosing,
+        // with no cross beside it. Nothing is marked on the page, and nothing counted on the button.
+        compose.onNodeWithTag("play-chip").assertIsDisplayed()
+        compose.onNodeWithContentDescription("What to play: Whole surah").assertIsDisplayed()
+        compose.onNodeWithTag("play-chip-end").assertDoesNotExist()
         compose.onNodeWithText("Hold for verses and repeats").assertIsDisplayed()
         assertTrue(compose.onAllNodesWithTag("verse-chosen").fetchSemanticsNodes().isEmpty())
         assertTrue(compose.onAllNodes(counted, useUnmergedTree = true).fetchSemanticsNodes().isEmpty())
@@ -281,6 +285,17 @@ class PlaySheetTest {
         page("en-day-reader-playing-some") { Reader(range = range, repeats = repeats, said = 1, playing = true, onRange = { range = it }, onRepeats = { repeats = it }) }
         // Verses 3 to 5, the second time of three: in the bar and, in short, on the button. The three verses are marked on the page.
         compose.onNodeWithContentDescription("What to play: Verses 3 – 5 · 2 of 3").assertIsDisplayed()
+        // Which surah it is stands on the player itself, which stays when the top bar has slid away: inside the player, over
+        // its time line, and the player is no taller for it.
+        compose.onNodeWithTag("surah-title").assertIsNotDisplayed()
+        val name = compose.onNodeWithTag("playing-name", useUnmergedTree = true).assertIsDisplayed().assertContentDescriptionEquals("1 · الفاتحة · Al-Fatihah").fetchSemanticsNode().boundsInRoot
+        val player = compose.onNodeWithTag("player", useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
+        val times = compose.onNodeWithTag("play-times", useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
+        with(compose.density) { assertEquals(72f, player.height.toDp().value, 0.6f) }
+        // (The calligraphy's own line is taller than its letters and reaches past its row, so it is the name's middle that is asked about.)
+        assertTrue("the name is inside the player, over the times", name.center.y > player.top && name.center.y < times.top)
+        // And it is the only place the name is: nothing lies over the page.
+        assertEquals(1, compose.onAllNodesWithTag("playing-name", useUnmergedTree = true).fetchSemanticsNodes().size)
         compose.onNodeWithTag("play-count:2/3", useUnmergedTree = true).assertIsDisplayed()
         assertEquals(3, compose.onAllNodesWithTag("verse-chosen").fetchSemanticsNodes().size)
         // The cross beside it goes back to the whole surah, once.
@@ -288,7 +303,8 @@ class PlaySheetTest {
         compose.waitForIdle()
         assertEquals(0..6, range)
         assertEquals(1, repeats)
-        compose.onNodeWithTag("play-chip").assertDoesNotExist()
+        // The chip stays, saying the whole surah again; the cross has gone.
+        compose.onNodeWithTag("play-chip").assertIsDisplayed()
         compose.onNodeWithContentDescription("Back to the whole of it, once").assertDoesNotExist()
         assertTrue(compose.onAllNodesWithTag("verse-chosen").fetchSemanticsNodes().isEmpty())
     }
@@ -300,7 +316,8 @@ class PlaySheetTest {
         var followed by mutableStateOf(true)
         page("en-day-reader-goes-on") { Reader(playing = true, stop = stop, followed = followed) }
         // The whole surah, once, and the playlist's next surah after it: "Once" would be said of a recitation that goes on.
-        compose.onNodeWithTag("play-chip").assertDoesNotExist()
+        // The chip says only that it is the whole surah.
+        compose.onNodeWithContentDescription("What to play: Whole surah").assertIsDisplayed()
         compose.onNodeWithText("Once").assertDoesNotExist()
         // It is to stop when the surah ends: said once, and the bar says so.
         stop = true
@@ -312,10 +329,11 @@ class PlaySheetTest {
         followed = false
         compose.waitForIdle()
         compose.onNodeWithContentDescription("What to play: Once").assertIsDisplayed()
-        // With nothing in the bar, what to play is still chosen by holding the play button.
+        // With nothing chosen, what to play is still chosen by holding the play button as well.
         followed = true
         compose.waitForIdle()
-        compose.onNodeWithTag("play-chip").assertDoesNotExist()
+        compose.onNodeWithContentDescription("What to play: Once").assertDoesNotExist()
+        compose.onNodeWithContentDescription("What to play: Whole surah").assertIsDisplayed()
         compose.onNodeWithTag("play-button").performTouchInput { longClick() }
         compose.waitForIdle()
         compose.onNodeWithText("What to play").assertIsDisplayed()
@@ -332,5 +350,6 @@ class PlaySheetTest {
         page("ar-night-reader-playing-some") { Reader(range = 2..4, repeats = 0, playing = true) }
         compose.onNodeWithContentDescription("خيارات التشغيل: الآيات ٣ – ٥ · تكرار").assertIsDisplayed()
         compose.onNodeWithTag("play-count:∞", useUnmergedTree = true).assertIsDisplayed()
+        compose.onNodeWithTag("playing-name", useUnmergedTree = true).assertIsDisplayed()
     }
 }

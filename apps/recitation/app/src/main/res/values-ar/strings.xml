@@ -164,6 +164,9 @@
     <string name="last_read_at">توقفت عند الآية %1$d.</string>
     <string name="last_read_card">آخر ما قرأت: %1$s، الآية %2$d</string>
     <string name="move_to_last_read">الانتقال إلى آخر ما قرأت</string>
+    <string name="continue_reading">متابعة القراءة</string>
+    <string name="continue_place">%1$s · الآية %2$d</string>
+    <string name="continue_listening">متابعة الاستماع من هنا</string>
 
     <!-- Text size, and which verses to recite -->
     <string name="text_size">حجم الخط</string>
@@ -177,6 +180,7 @@
     <string name="range_once">مرّة</string>
     <string name="range_forever">حتى الإيقاف</string>
     <string name="play_what">خيارات التشغيل</string>
+    <string name="time_of">%1$s / %2$s</string>
     <string name="play_some_verses">بعض الآيات</string>
     <string name="play_all">كلّها</string>
     <string name="play_some">بعضها</string>
@@ -223,6 +227,7 @@
     <string name="verse">الآية %1$d</string>
     <string name="surah_title">سورة %1$s</string>
     <string name="name_and_verses">%1$s · %2$s</string>
+    <string name="number_and_name">%1$d · %2$s</string>
     <string name="meanings">معاني الكلمات</string>
     <string name="follow">متابعة التلاوة</string>
     <string name="mismatch">لا يبدو هذا التسجيل سورة %1$s، وقد تُضاء الكلمات في غير وقتها. ارجع واختر السورة الصحيحة له.</string>
@@ -583,7 +588,7 @@
     <string name="widget_today_done">اليوم محسوب.</string>
     <string name="widget_today_left">اتلُ أو استمع اليوم لتُذهَّب.</string>
     <string name="widget_none">اتلُ أو استمع اليوم فتبدأ.</string>
-    <string name="practice_exercises">التمارين</string>
+    <string name="practice_more">تمارين أخرى</string>
     <string name="lesson_step_what">ما هو</string>
     <string name="lesson_step_spot">تمييزه</string>
     <string name="lesson_step_hear">شكله وصوته</string>
@@ -726,7 +731,7 @@
     <string name="choose_to_fetch">ليس على الهاتف: يُنزَّل بنقرة</string>
     <string name="verse_exegesis">تفسير الآية %1$d</string>
     <string name="exegesis_none">لم يُختر تفسير بعد. اختر واحداً فيُنزَّل إلى الهاتف، وهذه السورة أولاً.</string>
-    <string name="exegesis_fetching">جارٍ جلب تفسير هذه السورة…</string>
+    <string name="exegesis_fetching">جارٍ جلب هذا التفسير…</string>
     <string name="exegesis_with">مفسَّرة مع الآية %1$d</string>
     <string name="exegesis_empty">ليس في هذا التفسير شيء عن هذه الآية.</string>
     <string name="explanation_title">التفسير</string>
@@ -995,6 +1000,9 @@
     <string name="drill_remind">ذكّرني بالحكم</string>
     <string name="khatma_n">الختمة %1$d</string>
     <string name="khatma_counts">%1$d مسموعة · %2$d مكتملة</string>
+    <string name="khatma_none">لم يُسمع منها شيء بعد</string>
+    <string name="khatma_heard_only">%1$d مسموعة</string>
+    <string name="khatma_completed_only">%1$d مكتملة</string>
     <string name="khatma_whole_short">اكتملت</string>
     <string name="khatma_whole">اكتملت الختمة %1$d.</string>
     <string name="khatma_begun">بدأت في %1$s</string>
@@ -1015,6 +1023,7 @@
     <string name="filter_completed">مكتملة</string>
     <string name="filter_count">%1$s %2$d</string>
     <string name="filter_none">لا سورة هنا بعد.</string>
+    <string name="filter_holds_none">لا سور</string>
     <string name="surah_heard_of">سُمعت %1$d من %2$d آية</string>
     <string name="surah_said_of">تُليت %1$d من %2$d آية</string>
     <string name="surah_marked">متلوّة: علّمتَها أنت</string>

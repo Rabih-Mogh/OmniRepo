@@ -55,6 +55,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.text.style.TextDirection
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -81,6 +83,15 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.unit.TextUnit
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
 import app.recitation.R
@@ -164,7 +175,8 @@ class StatusActions(
  * [recited] holds the surahs that have a recitation downloaded: at least one recording whose sound is on the phone.
  * [unheard] holds those of them with no recording that has been listened to the end yet,
  * and [queued] the surahs with a recording waiting its turn to be got ready. The surah
- * being worked on right now is known from [status].
+ * being worked on right now is known from [status]. [inPlayer] is the surah whose recitation is in the player,
+ * if one is, and [playerGoing] whether it is reciting right now: its row is lit.
  */
 @Composable
 fun HomeContent(
@@ -180,6 +192,7 @@ fun HomeContent(
     nowPlaying: @Composable () -> Unit = {},
     lastRead: LastRead? = null,
     onLastRead: () -> Unit = {},
+    onLastListen: (() -> Unit)? = null,
     saved: @Composable (Modifier) -> Unit = {},
     stats: @Composable (Modifier) -> Unit = {},
     practice: @Composable (Modifier) -> Unit = {},
@@ -199,6 +212,8 @@ fun HomeContent(
     onMarkHeard: (Int, Boolean) -> Unit = { _, _ -> },
     onRemovePlaylist: (Playlist) -> Unit = {},
     onClear: (Int) -> Unit = {},
+    inPlayer: Int? = null,
+    playerGoing: Boolean = false,
 ) {
     // Where the work is: the surah being worked on shows the work's picture under its number.
     val workingOn = status as? Status.Working
@@ -209,6 +224,7 @@ fun HomeContent(
             surah, recited = surah.number in recited, heard = surah.number !in unheard, queued = surah.number in queued,
             working = workingOn?.onSurah(surah.number), onClick = { onSurah(surah.number) },
             progress = listening.progress(surah.number), onLong = { about = surah.number },
+            inPlayer = playerGoing.takeIf { surah.number == inPlayer },
         )
     }
     // Which of the surahs are listed: all, or those at one place in the khatma.
@@ -231,10 +247,10 @@ fun HomeContent(
         } else if (tab == 0) {
             LazyColumn(Modifier.weight(1f).fillMaxWidth(), contentPadding = PaddingValues(bottom = 24.dp)) {
                 // What the app is at is in the top bar here, and opens from there: the list is for the surahs.
-                if (lastRead != null && filter == SurahFilter.ALL) item { Box(Modifier.padding(horizontal = 16.dp).padding(top = 12.dp)) { LastReadCard(lastRead, onLastRead) } }
+                if (lastRead != null && filter == SurahFilter.ALL) item { Box(Modifier.padding(horizontal = 16.dp).padding(top = 12.dp)) { ContinueCard(lastRead, onLastRead, onLastListen) } }
                 // The khatma the reader is in, on a line that leads to the whole of it; and under it, which surahs to list.
-                item { KhatmaLine(listening, onOpen = { onTab(PROGRESS_TAB) }, Modifier.padding(horizontal = 16.dp).padding(top = 12.dp)) }
-                item { SurahFilters(filter, listening, onFilter = { filter = it }, Modifier.padding(vertical = 10.dp)) }
+                item { KhatmaLine(listening, onOpen = { onTab(PROGRESS_TAB) }, Modifier.padding(horizontal = 8.dp).padding(top = 6.dp)) }
+                item { SurahFilters(filter, listening, onFilter = { filter = it }, Modifier.padding(top = 4.dp, bottom = 10.dp)) }
                 val listed = SURAHS.filter { filter.holds(listening.progress(it.number)) }
                 if (listed.isEmpty()) item { Text(stringResource(R.string.filter_none), Modifier.padding(24.dp), style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant) }
                 items(listed, key = { it.number }) { surah ->
@@ -589,10 +605,13 @@ private fun BottomTab(label: String, icon: ImageVector, selected: Boolean, onCli
 /**
  * Sits at the bottom of the lists while a recitation is loaded in the player, and does
  * there what the player in the surah does: along its top edge a thin line for how far
- * the recitation has got; previous verse, play or pause, next verse; the surah's number
- * and name with the verse being recited and the time gone of the whole; and a cross to
+ * the recitation has got; previous verse, play or pause, next verse; the surah's name,
+ * large enough to be known at a glance, with its number and its name in Latin letters;
+ * under it the verse being recited, of how many ([verses], 0 when that isn't to be said),
+ * and the time gone of the whole, or the time gone alone where both don't fit; and a cross to
  * stop it. Tapping it goes back to the surah. [verse] is counted from 1, 0 when it isn't
  * known; the verse buttons are there only where the verses' starts are.
+ * (Until 1.169 the name was small, in calligraphy only, and the verse stood without how many.)
  */
 @Composable
 fun NowPlayingBar(
@@ -606,6 +625,7 @@ fun NowPlayingBar(
     onNext: (() -> Unit)?,
     onOpen: () -> Unit,
     onStop: () -> Unit,
+    verses: Int = 0,
 ) {
     val band = LocalBanner.current
     val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
@@ -617,7 +637,7 @@ fun NowPlayingBar(
                     drawRect(band.content.faded(0.25f, band.background))
                     if (duration > 0) drawRect(band.accent, size = Size(size.width * (position.toFloat() / duration).coerceIn(0f, 1f), size.height))
                 }
-                Row(Modifier.padding(start = 2.dp, end = 2.dp, top = 2.dp, bottom = 2.dp), verticalAlignment = Alignment.CenterVertically) {
+                Row(Modifier.padding(start = 2.dp, end = 2.dp, top = 5.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
                     if (onPrevious != null) IconButton(onClick = onPrevious, modifier = Modifier.size(40.dp)) {
                         Icon(AppIcons.SkipPrevious, stringResource(R.string.previous_verse), Modifier.scale(scaleX = if (rtl) -1f else 1f, scaleY = 1f), tint = band.content)
                     }
@@ -627,19 +647,34 @@ fun NowPlayingBar(
                     }
                     Spacer(Modifier.width(8.dp))
                     Column(Modifier.weight(1f)) {
-                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Text(stringResource(R.string.number, surah.number), style = MaterialTheme.typography.titleSmall, color = band.quiet)
-                            SurahTitle(surah, 22.sp, band.content)
-                        }
+                        PlayingName(surah, 30.sp, MaterialTheme.typography.titleMedium, Modifier.heightIn(min = 34.dp).testTag("now-playing-name"), smaller = MaterialTheme.typography.titleSmall)
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                             // Reciting or paused, as a picture: the bars of sound, or the pause mark.
                             Icon(
                                 if (playing) AppIcons.Sound else AppIcons.Pause, stringResource(if (playing) R.string.now_reciting else R.string.recitation_paused),
                                 Modifier.size(13.dp), tint = band.quiet,
                             )
-                            val small = MaterialTheme.typography.labelSmall
-                            if (verse > 0) Text(stringResource(R.string.verse, verse), style = small, color = band.content, maxLines = 1)
-                            if (duration > 0) Text("${clock(position)} / ${clock(duration)}", style = small, color = band.quiet, maxLines = 1)
+                            val small = MaterialTheme.typography.labelMedium
+                            // The verse, of how many, with the time gone and the whole time. Where the bar is too narrow for all of that
+                            // (a long surah in a recording hours long), how many verses is left out first, as before 1.169, and then
+                            // the whole time: how far of the whole is the line along the bar's top.
+                            val heavy = small.copy(fontWeight = FontWeight.SemiBold)
+                            val verseOnly = if (verse > 0) stringResource(R.string.verse, verse) else ""
+                            val verseOf = if (verse > 0 && verses > 0) stringResource(R.string.verse_place_short, verse, verses) else verseOnly
+                            val gone = if (duration > 0) clock(position) else ""
+                            val both = if (duration > 0) stringResource(R.string.time_of, clock(position), clock(duration)) else ""
+                            BoxWithConstraints(Modifier.weight(1f)) {
+                                // Measured, so only the one that fits is on the bar, for a screen reader too.
+                                val measurer = rememberTextMeasurer()
+                                val gap = with(LocalDensity.current) { 6.dp.roundToPx() }
+                                fun fits(first: String, second: String) =
+                                    measurer.measure(first, heavy, maxLines = 1, softWrap = false).size.width + gap + measurer.measure(second, small, maxLines = 1, softWrap = false).size.width <= constraints.maxWidth
+                                val (says, time) = listOf(verseOf to both, verseOnly to both, verseOnly to gone).let { ways -> ways.firstOrNull { fits(it.first, it.second) } ?: ways.last() }
+                                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                    if (says.isNotEmpty()) Text(says, style = heavy, color = band.content, maxLines = 1, softWrap = false)
+                                    if (time.isNotEmpty()) Text(time, style = small, color = band.quiet, maxLines = 1, softWrap = false)
+                                }
+                            }
                         }
                     }
                     IconButton(onClick = onStop) { Icon(AppIcons.Close, stringResource(R.string.stop_reciting), tint = band.content) }
@@ -649,22 +684,106 @@ fun NowPlayingBar(
     }
 }
 
-/** The place the recitation was left, for the card that offers to go back to it. */
-class LastRead(val surah: Surah, val verse: Int)
-
-/** Offers to carry on from where the recitation was left. */
+/**
+ * Shows the first of [ways] that fits whole in the width there is, and the last of them where none does: they go from
+ * the fullest to the shortest. All of them are composed, so it belongs under something that says its own words to a
+ * screen reader, as the surah's name on a bar does.
+ */
 @Composable
-fun LastReadCard(place: LastRead, onGo: () -> Unit) {
-    Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh)) {
-        Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 12.dp, top = 10.dp, bottom = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text(
-                // The adhkar have no verses to name the place by.
-                if (inPassages(place.surah.number)) stringResource(R.string.last_read_card_plain, surahName(place.surah)) else stringResource(R.string.last_read_card, surahName(place.surah), place.verse),
-                Modifier.weight(1f),
-                style = MaterialTheme.typography.bodyMedium,
+internal fun FirstThatFits(vararg ways: @Composable () -> Unit, modifier: Modifier = Modifier) {
+    Layout(content = { for (way in ways) Box { way() } }, modifier = modifier) { each, constraints ->
+        val fits = each.firstOrNull { it.maxIntrinsicWidth(constraints.maxHeight) <= constraints.maxWidth } ?: each.last()
+        val shown = fits.measure(constraints.copy(minWidth = 0, minHeight = 0))
+        // Where it is given more room than it needs, it stands at the edge reading starts from, half way down.
+        val tall = maxOf(shown.height, constraints.minHeight)
+        layout(maxOf(shown.width, constraints.minWidth), tall) { shown.placeRelative(0, (tall - shown.height) / 2) }
+    }
+}
+
+/**
+ * The name of the surah in the player, to be known at a glance, on a bar: in the mushaf's calligraphy, with its number;
+ * and where the app isn't in Arabic its name in Latin letters after the number. Where the room is short it is made to
+ * fit whole, step by step: [withWord] puts "surah" before the calligraphy, which is the first thing to go; then, given
+ * [smaller], the calligraphy is drawn smaller and the Latin spelling in that style; only where that isn't enough
+ * does the Latin spelling end in dots. A screen reader is told the number and the name, once. (The adhkar aren't numbered.)
+ */
+@Composable
+internal fun PlayingName(surah: Surah, size: TextUnit, style: TextStyle, modifier: Modifier = Modifier, withWord: Boolean = false, smaller: TextStyle? = null) {
+    val band = LocalBanner.current
+    val arabic = LocalConfiguration.current.locales[0].language == "ar"
+    val numbered = !inPassages(surah.number)
+    val name: @Composable (Boolean, TextUnit, TextStyle) -> Unit = { word, across, letters ->
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            if (arabic && numbered) Text(stringResource(R.string.number, surah.number), style = letters, color = band.quiet, maxLines = 1)
+            SurahTitle(surah, across, band.content, withWord = word)
+            if (!arabic) Text(
+                if (numbered) stringResource(R.string.number_and_name, surah.number, surah.latin) else surah.latin,
+                Modifier.weight(1f, fill = false), style = letters, color = band.content, maxLines = 1, overflow = TextOverflow.Ellipsis,
             )
-            Spacer(Modifier.width(12.dp))
-            ThemeButton(stringResource(R.string.move_to_last_read), onGo, icon = AppIcons.Bookmark, filled = true)
+        }
+    }
+    val ways = buildList<@Composable () -> Unit> {
+        if (withWord) add { name(true, size, style) }
+        add { name(false, size, style) }
+        if (smaller != null) {
+            add { name(false, size * 0.85f, smaller) }
+            add { name(false, size * 0.7f, smaller) }
+        }
+    }
+    val says = if (numbered) stringResource(R.string.number_and_name, surah.number, surahName(surah)) else surahName(surah)
+    FirstThatFits(*ways.toTypedArray(), modifier = modifier.clearAndSetSemantics { contentDescription = says })
+}
+
+/** Where the recitation was left: the surah, the verse, and that verse's [words] as the mushaf writes them (none for the adhkar, or when they couldn't be read). */
+class LastRead(val surah: Surah, val verse: Int, val words: String = "")
+
+/**
+ * Where the recitation was left, at the head of the list of surahs: the surah's name, the verse and its own words.
+ * A tap anywhere on it opens the surah there; its play button ([onListen]) opens it and recites on from there.
+ */
+@Composable
+fun ContinueCard(place: LastRead, onGo: () -> Unit, onListen: (() -> Unit)? = null) {
+    val colors = MaterialTheme.colorScheme
+    val arabic = LocalConfiguration.current.locales[0].language == "ar"
+    // The adhkar have no verses to name the place by.
+    val plain = inPassages(place.surah.number)
+    val says = if (plain) stringResource(R.string.last_read_card_plain, surahName(place.surah)) else stringResource(R.string.last_read_card, surahName(place.surah), place.verse)
+    Column(
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(Corner.medium)).background(colors.primaryContainer)
+            .clickable(role = Role.Button, onClickLabel = stringResource(R.string.move_to_last_read), onClick = onGo)
+            .padding(start = 16.dp, end = 12.dp, top = 12.dp, bottom = 12.dp).testTag("continue"),
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f).semantics(mergeDescendants = true) { contentDescription = says }) {
+                Text(stringResource(R.string.continue_reading), style = MaterialTheme.typography.labelMedium, color = colors.primary)
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    SurahTitle(place.surah, 26.sp, colors.primary)
+                    // In Arabic the calligraphy is the name; elsewhere its Latin spelling stands beside it.
+                    val where = when {
+                        plain -> if (arabic) "" else place.surah.latin
+                        arabic -> stringResource(R.string.verse, place.verse)
+                        else -> stringResource(R.string.continue_place, place.surah.latin, place.verse)
+                    }
+                    if (where.isNotEmpty()) Text(where, style = MaterialTheme.typography.bodyMedium, color = colors.onPrimaryContainer, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
+            }
+            if (onListen != null) {
+                Spacer(Modifier.width(12.dp))
+                Box(
+                    Modifier.size(48.dp).clip(CircleShape).background(colors.primary).clickable(role = Role.Button, onClick = onListen).testTag("continue-listen"),
+                    contentAlignment = Alignment.Center,
+                ) { Icon(AppIcons.Play, stringResource(R.string.continue_listening), Modifier.size(26.dp), tint = colors.onPrimary) }
+            }
+        }
+        // The verse itself, so the place is known by its words and not only by its number: one line of it, from the right.
+        if (place.words.isNotEmpty()) {
+            CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
+                Text(
+                    place.words, Modifier.fillMaxWidth().padding(top = 6.dp, end = 4.dp).testTag("continue-words"),
+                    fontFamily = MadinahFont, fontSize = 22.sp, lineHeight = 38.sp, color = colors.onPrimaryContainer, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                    style = TextStyle(textDirection = TextDirection.Rtl),
+                )
+            }
         }
     }
 }
@@ -674,18 +793,28 @@ fun LastReadCard(place: LastRead, onGo: () -> Unit) {
  * The mark under its number says a recitation of it is on the phone, and whether it has been listened to the end ([heard]),
  * is waiting its turn ([queued]) or is being worked on right now ([working]). At the far end is the reader's own
  * mark on it ([progress]: see `Khatma.kt`); a long press ([onLong]) brings up what that mark stands on.
+ * The surah whose recitation is in the player is lit, as the verses being recited are in the surah: tinted, with a bar
+ * at the edge reading starts from ([inPlayer]: true while it recites, false while it is paused, null for every other surah).
  */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun SurahRow(
     surah: Surah, recited: Boolean, heard: Boolean, queued: Boolean, working: Status.Working?, onClick: () -> Unit,
-    progress: SurahProgress = SurahProgress(), onLong: (() -> Unit)? = null,
+    progress: SurahProgress = SurahProgress(), onLong: (() -> Unit)? = null, inPlayer: Boolean? = null,
 ) {
     val arabic = LocalConfiguration.current.locales[0].language == "ar"
     val verses = lengthOf(surah)
     val colors = MaterialTheme.colorScheme
+    val lit = if (inPlayer == null) Modifier else {
+        val says = stringResource(if (inPlayer) R.string.now_reciting else R.string.recitation_paused)
+        Modifier.drawBehind {
+            drawRect(colors.primary.copy(alpha = 0.10f))
+            val bar = 4.dp.toPx()
+            drawRect(colors.primary, Offset(if (layoutDirection == LayoutDirection.Rtl) size.width - bar else 0f, 0f), Size(bar, size.height))
+        }.semantics { stateDescription = says }
+    }
     // Room to breathe: the rows are the page, so each gets a comfortable height.
-    Row(Modifier.fillMaxWidth().combinedClickable(onClick = onClick, onLongClick = onLong).padding(horizontal = 12.dp, vertical = 15.dp).testTag("surah-${surah.number}"), verticalAlignment = Alignment.CenterVertically) {
+    Row(Modifier.fillMaxWidth().then(lit).combinedClickable(onClick = onClick, onLongClick = onLong).padding(horizontal = 12.dp, vertical = 15.dp).testTag("surah-${surah.number}"), verticalAlignment = Alignment.CenterVertically) {
         // A surah with a recitation downloaded is told apart by its number: in colour, with the bars of sound under it.
         // Until it has been listened to the end the mark says where it stands: being worked on, waiting, or left off.
         SurahNumber(surah.number, Modifier.width(44.dp), recitation = recited, heard = heard, queued = queued, working = working?.picture(), workSays = working?.says())

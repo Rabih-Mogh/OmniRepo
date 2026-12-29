@@ -66,9 +66,14 @@ nothing of reciting it; either is taken off again in the same place, and a surah
 its end on the phone, or said in full to it, has no such mark to put on. The recited
 mark closes the inner ring and turns no petal gold, and its button, like the two lines of
 the legend that are about reciting, shows the flower that way. (Until 1.141
-there was the one, **Mark as completed**, which stood for reciting.) At the head of the list are the khatma on a line (which it is, how many surahs
+there was the one, **Mark as completed**, which stood for reciting.) At the head of the list are the khatma on one line (which it is, a bar of it, then how many surahs
 are heard to their end and how many completed; a tap goes to the whole of it on Progress)
 and filters, each with how many surahs it holds: all, not begun, begun, heard, completed.
+A count of none is not written as a figure: the line says "4 heard" where none is completed and
+"Nothing heard yet" where there is neither, and a filter that holds no surah has its name only, faint
+(it can still be chosen). In Arabic a nought is a dot, and beside the dot that parts the two counts it
+read as one more of them. (Until 1.169 the line stood in a box of its own with the bar under the
+words, and noughts were written.)
 
 The marks belong to the khatma the reader is in. **Start a new khatma**, on the Progress
 tab, clears them on all 114 surahs and begins the next: the days listened and recited on,
@@ -179,8 +184,11 @@ Below it are five tabs, at the bottom: Quran, Adhkar, Saved, Practise and Progre
 app's colour: **Surahs** and **Playlists** (where the Quran's recitations come from, see
 below). (Until 1.118 they were words with a line under the one showing.) The adhkar are
 never among them: they have their own tab. **Saved** is the pins, the verses saved for
-later and the collections (see [Pins and collections](#pins-and-collections)). Surahs lists the 114 surahs, under a card that offers to **move to last read**: the
-surah and verse where the last recitation was left. Tap one to read it, whether or not a recitation of it has
+later and the collections (see [Pins and collections](#pins-and-collections)). Surahs lists the 114 surahs, under a card, **Continue reading**, for the place where the last
+recitation was left: the surah's name, the verse's number and the verse's own words on one line. A tap
+on the card opens the surah there; the round play button on it opens the surah and recites on from
+there. (Until 1.169 the card was a sentence, "Last read: …", with a **Move to last read** button.)
+Tap a surah to read it, whether or not a recitation of it has
 been downloaded; a play mark shows the ones that have. The bar at the bottom of a surah
 says how its recitation stands (none in the playlists, not downloaded, downloading,
 ready) and has the button for the next step. The words are fetched from Quran.com the
@@ -472,9 +480,9 @@ a playlist is for and offers the same button):
      or turn off, so the word can be glanced at without touching the phone. Paused, or
      with the surah left, the phone sleeps as usual.
    - **What to play.** Hold the play button, without moving the finger, and a sheet comes
-     up over the page (`ui/PlaySheet.kt`). The same sheet opens from the small label
-     between the two times in the player, where there is one (below), and from **What to
-     play** in the surah's settings; the first time a recording is open, a note over the
+     up over the page (`ui/PlaySheet.kt`). The same sheet opens from the label at the end of
+     the player's row of times, which is always there and says **Whole surah** until something
+     is chosen (below), and from **What to play** in the surah's settings; the first time a recording is open, a note over the
      play button says "Hold for verses and repeats", once.
      - **Whole surah** or **Some verses**. For some verses there are two shortcuts for the
        verse the recitation is at, **Only verse 5** and **Verse 5 to the end**, and under
@@ -519,10 +527,23 @@ a playlist is for and offers the same button):
      its verse: it shows the translation and leaves the recitation where it is, so a finger
      that lands on a word while reading or scrolling moves nothing. (Until 1.131 a tap on a
      word jumped the recitation to it.) The previous-verse and next-verse buttons are either side
-     of the play button. The player is one slim row: the three buttons, then a thin time
-     line with the time gone and the whole time under it, and between those two, in
-     pictures, what is being done to the recording. Its buttons, and the round one that
+     of the play button, each 48 dp across and the play button 56. Beside the three buttons is a thin time
+     line, and under it: the time gone and the whole time side by side ("0:12 / 1:14"), then, in
+     pictures, what is being done to the recording, and at the end the label of what will be played.
+     (Until 1.169 the buttons were 40, 44 and 40 dp, the two times stood at either end of the line,
+     and the label was there only once something had been chosen.) Its buttons, and the round one that
      takes up following the recitation again, carry icons only.
+   - The player says which surah is being recited, on a row over its time line: the name in the
+     mushaf's calligraphy, its number and its name in Latin letters ("1 · Al-Fatihah"; in Arabic the
+     number and the calligraphy). The top bar slides away while the page is carried on and the
+     player doesn't, so this is where the name can be seen at a glance. The player is no taller for
+     it, 72 dp as before: the time line and the row under it are each a little lower. A name too
+     long for the row is drawn smaller, to stay whole; only where that isn't enough does the Latin
+     spelling end in dots. With the phone on its side, where there is width to spare, the name
+     stands in the buttons' own row, between them and the time line, with the verse the recitation
+     is at under it ("Verse 4 of 7"). The name only says: the way to another surah or verse is in
+     the top bar, which is back as soon as the recitation is paused. (Until 1.169 the name was
+     nowhere on the screen while a surah was recited.)
    - A surah's bar has the way back at one end, the surah's name in the middle, and at the
      other a button for light or dark and the sliders (see [The bar over a surah](#the-bar-over-a-surah)).
      The sliders open a sheet that comes up from the foot of the screen over the page. (Until
@@ -548,8 +569,18 @@ a playlist is for and offers the same button):
      arch, on the bars' teal by day and their dark teal in dark mode. Inside the app, a bar at the bottom of the
      lists does what the player in the surah does: a thin line along its top for how
      far the recitation has got, previous verse, play or pause, next verse, the surah's
-     number and name, the verse being recited and the time gone of the whole, a cross
-     to stop it, and a tap to go back to its surah.
+     name large enough to be known at a glance, in calligraphy with its number and its name in Latin
+     letters ("2 · Al-Baqarah"), under it the verse being recited, of how many ("Verse 120 of 286"),
+     and the time gone of the whole, a cross to stop it, and a tap to go back to its surah. Where the
+     bar is too narrow for all of that (a long surah in a recording hours long), how many verses
+     there are is left out first, and then the whole time: the line along the bar's top says how
+     far the time gone is of the whole. A name too long for the bar is drawn smaller, to stay whole.
+     In the list of surahs the row of the surah in the player is lit as the
+     verses being recited are in the surah: tinted, with a bar at the edge reading starts from; a
+     screen reader is told "Reciting now" or "Recitation paused" on it. (Until 1.169 the name on the
+     bar was small and in calligraphy only, the verse stood without how many, and nothing in the
+     list said which surah was playing: the bars of sound under a number mean only that a recitation
+     of it is on the phone.)
 
 ### The morning adhkar
 
@@ -1207,10 +1238,15 @@ What to expect of it, and what not:
 
 **The app teaches before it tests.** The Practise tab opens on the day's reciting and then
 the lessons: the ten rules in the order a learner meets them, two to a row, each by its
-own name with the dot of its colour, and a tick on the ones learned. Under them every
-exercise is a tile (its name, a line on what it is, and a press starts it): reciting any
-verse, the weak spots, stopping on a word, counting a madd, spotting a rule, echoing the
-reciter; then the pairs of letters, and the three voice exercises as tiles of their own.
+own name with the dot of its colour, and a tick on the ones learned. Over the lessons,
+first under the day's reciting and larger than anything else on the tab, is **Recite and be corrected**:
+reciting any verse is what the tab is for. Beside the count of rules learned is a bar of ten steps, one
+for each rule, gold once it is learned. Under the lessons the other exercises stand one under another on
+one card, each with its picture, its name and a line on what it is, and a press starts it: the weak
+spots, stopping on a word, counting a madd, spotting a rule, echoing the reciter. One that can't be
+started yet is faint and comes last, and its line says what it waits for. Then the pairs of letters, and
+the three voice exercises on a card of their own. (Until 1.169 every exercise was a tile, two to a row,
+reciting among them.)
 How a rule comes to count as learned is said when asked for, under the rules, where it
 used to stand in full on the tab. (Until 1.109 each of these was a card with a paragraph
 and a button, nine in a column.) A lesson (`ui/Lessons.kt`) opens with **What it is**, the
@@ -1447,7 +1483,10 @@ exercises, and are said to be.
 
 Hold a verse, or tap its number, to open its pins and collections.
 
-Beside each verse's number, on its rule, are three small buttons. A verse has no play
+Beside each verse's number, on its rule, are three small buttons, and a fourth, the graduation cap,
+once an explanation can be opened. Each is a 36 dp circle with 48 dp of the rule to itself, so two are
+never under one fingertip; a pin's name is cut short with dots where that leaves it too little room.
+(Until 1.169 the circles touched.) A verse has no play
 button of its own: the one play button is the player's, at the foot of the page. (Until
 1.131 a triangle beside each number recited from that verse.) The flag saves the verse for later at one press, and is gold once it is saved; pressed
 again it takes the verse off. The bookmark opens all three ways a verse is kept (below),
@@ -1575,7 +1614,7 @@ A row for each says what is chosen now; a tap opens the list.
 | **Script** | The four below | All but IndoPak |
 | **Word meanings in** | English, Urdu, Persian, Turkish, Indonesian, Bengali, Hindi, Tamil: the languages Quran.com has every word's meaning in. And Arabic, from QuranEnc.com (below) | English |
 | **Translation** | Every translation Quran.com lists (126 in 69 languages when this was written), under their languages, the phone's own first; the list can be searched | Saheeh International |
-| **Exegesis (tafsir)** | Every exegesis Quran.com lists (20: Arabic, English, Urdu, Bengali, Russian, Kurdish) | None: none is chosen until the reader chooses one |
+| **Explanation (tafsir)** | Every exegesis Quran.com lists (20: Arabic, English, Urdu, Bengali, Russian, Kurdish) | None: none is chosen until the reader chooses one |
 
 - **Word meanings in Arabic are of another kind, and from another place.** Quran.com has
   no word meanings in Arabic, so these are QuranEnc.com's «معاني الكلمات» (its
@@ -1621,16 +1660,23 @@ A row for each says what is chosen now; a tap opens the list.
   says of it, one under the other, each under its name. Scrolling goes to the verses
   before and after; the place in the bar (surah and verse) opens the verse list to jump
   to one. Back returns to the surah where it was left.
+  - What an explainer says is tied to its verse by a thin rule down the side its lines begin at,
+    and set in from it. The explainer's name is in the app's colour; the headings inside its text are
+    its own words, in ink and heavier. (Until 1.169 those headings were in the app's colour too, and
+    nothing but the order tied a text to its verse.)
   - **Several explainers can be chosen at once.** The plus in the bar, and the chip the
-    page shows while none is chosen, open the list of exegeses, where a tap adds one or
+    page shows while none is chosen, open the list of explanations, where a tap adds one or
     takes it off, and "None" takes them all off. One just added is fetched for this
     surah there and then, and the whole of it is queued to come in the background like
     any other choice. Their order is the order they were chosen in, and the first is the
     one the menus name ("Ibn Kathir and 2 more").
-  - **A long explanation is folded** to its first five lines with "Read all" under it,
+  - **A long explanation is folded** to its first five lines with a "Read all" button under it,
     which opens it in place in headings and paragraphs, read from the side its language
     is written from; "Show less" at its end folds it again. While the reader is deep
     inside one, the bar's title is that explainer's name.
+  - The app has one word for all of this on the screen, "explanation": in the settings
+    ("Explanation (tafsir)"), on a verse's button, on the page and in what it says while fetching.
+    (Until 1.169 the settings said "exegesis" and the page "explainer".)
   - **A verse explained together with an earlier one** doesn't repeat the text: it says
     "Explained together with verse N", and a tap goes there.
   - **What couldn't be fetched** says so, and a tap asks for it again.

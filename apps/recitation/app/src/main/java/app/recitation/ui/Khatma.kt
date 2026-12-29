@@ -1,6 +1,8 @@
 package app.recitation.ui
 
 import androidx.compose.foundation.Canvas
+import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -207,9 +209,10 @@ enum class SurahFilter(val label: Int) {
 }
 
 /**
- * The khatma on one line, at the head of the list of surahs: which it is, how many surahs
- * have been heard to their end and how many completed, and both as a bar (the completed
- * part solid, the heard part lighter). A tap goes to the whole of it, on the Progress tab.
+ * The khatma on one line, at the head of the list of surahs: which it is, then a bar (the completed
+ * part solid, the heard part lighter), then how many surahs have been heard to their end and how many
+ * completed. A count of none is left out, and none of either is said in words. A tap goes to the whole
+ * of it, on the Progress tab. It has no box of its own: the list under it is what the page is for.
  */
 @Composable
 fun KhatmaLine(listening: Listening, onOpen: () -> Unit, modifier: Modifier = Modifier) {
@@ -217,22 +220,14 @@ fun KhatmaLine(listening: Listening, onOpen: () -> Unit, modifier: Modifier = Mo
     val gold = gilding()
     val heard = listening.heardInFull().size
     val completed = listening.completed().size
-    Column(
-        modifier.fillMaxWidth().clip(RoundedCornerShape(Corner.medium)).background(colors.surfaceContainerLow)
-            .clickable(role = Role.Button, onClick = onOpen).padding(horizontal = 16.dp, vertical = 12.dp).testTag("khatma-line"),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
+    Row(
+        modifier.fillMaxWidth().clip(RoundedCornerShape(Corner.small)).clickable(role = Role.Button, onClick = onOpen)
+            .heightIn(min = 48.dp).padding(start = 12.dp, end = 6.dp).testTag("khatma-line"),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(stringResource(R.string.khatma_n, listening.khatma), Modifier.weight(1f), style = MaterialTheme.typography.titleSmall)
-            Text(
-                if (listening.khatmaWhole) stringResource(R.string.khatma_whole_short) else stringResource(R.string.khatma_counts, heard, completed),
-                style = MaterialTheme.typography.bodySmall, color = if (listening.khatmaWhole) gold else colors.onSurfaceVariant,
-            )
-            val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
-            Icon(AppIcons.ChevronEnd, null, Modifier.padding(start = 4.dp).size(18.dp).graphicsLayer { scaleX = if (rtl) -1f else 1f }, tint = colors.onSurfaceVariant)
-        }
+        Text(stringResource(R.string.khatma_n, listening.khatma), style = MaterialTheme.typography.titleSmall, maxLines = 1)
         val track = colors.surfaceContainerHighest
-        Canvas(Modifier.fillMaxWidth().height(6.dp)) {
+        Canvas(Modifier.weight(1f).height(6.dp)) {
             val rtl = layoutDirection == LayoutDirection.Rtl
             fun bar(share: Float, color: Color) {
                 val w = size.width * share
@@ -242,10 +237,34 @@ fun KhatmaLine(listening: Listening, onOpen: () -> Unit, modifier: Modifier = Mo
             bar(heard.toFloat() / SURAHS.size, gold.copy(alpha = 0.45f))
             bar(completed.toFloat() / SURAHS.size, gold)
         }
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                if (listening.khatmaWhole) stringResource(R.string.khatma_whole_short) else khatmaCounts(heard, completed),
+                style = MaterialTheme.typography.bodySmall, color = if (listening.khatmaWhole) gold else colors.onSurfaceVariant, maxLines = 1,
+            )
+            val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
+            Icon(AppIcons.ChevronEnd, null, Modifier.padding(start = 2.dp).size(18.dp).graphicsLayer { scaleX = if (rtl) -1f else 1f }, tint = colors.onSurfaceVariant)
+        }
     }
 }
 
-/** The filters over the list of surahs, each with how many it holds: one row that scrolls sideways. */
+/**
+ * How many surahs of a khatma have been heard and how many completed, in words. A nought is not written as a figure:
+ * beside the dot between the two counts an Arabic nought reads as one more dot, so a count of none is left out,
+ * and none of either is said outright.
+ */
+@Composable
+fun khatmaCounts(heard: Int, completed: Int): String = when {
+    heard == 0 && completed == 0 -> stringResource(R.string.khatma_none)
+    completed == 0 -> stringResource(R.string.khatma_heard_only, heard)
+    heard == 0 -> stringResource(R.string.khatma_completed_only, completed)
+    else -> stringResource(R.string.khatma_counts, heard, completed)
+}
+
+/**
+ * The filters over the list of surahs, each with how many it holds: one row that scrolls sideways.
+ * One that holds none says so by standing back, faint and with no figure; it can still be chosen.
+ */
 @Composable
 fun SurahFilters(filter: SurahFilter, listening: Listening, onFilter: (SurahFilter) -> Unit, modifier: Modifier = Modifier) {
     val colors = MaterialTheme.colorScheme
@@ -253,13 +272,21 @@ fun SurahFilters(filter: SurahFilter, listening: Listening, onFilter: (SurahFilt
     Row(modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         for (each in SurahFilter.entries) {
             val chosen = each == filter
-            val says = stringResource(R.string.filter_count, stringResource(each.label), all.count(each::holds))
+            val holds = all.count(each::holds)
+            val says = if (holds == 0) stringResource(each.label) else stringResource(R.string.filter_count, stringResource(each.label), holds)
+            val none = stringResource(R.string.filter_holds_none)
             Text(
                 says,
                 Modifier.clip(CircleShape)
                     .then(if (chosen) Modifier.background(colors.primary) else Modifier.border(1.2.dp, colors.outlineVariant, CircleShape))
-                    .clickable(role = Role.Tab) { onFilter(each) }.padding(horizontal = 14.dp, vertical = 8.dp).testTag("filter-${each.ordinal}"),
-                style = MaterialTheme.typography.labelLarge, color = if (chosen) colors.onPrimary else colors.onSurface, maxLines = 1,
+                    .clickable(role = Role.Tab) { onFilter(each) }.padding(horizontal = 14.dp, vertical = 8.dp).testTag("filter-${each.ordinal}")
+                    .semantics { if (holds == 0) stateDescription = none },
+                style = MaterialTheme.typography.labelLarge, maxLines = 1,
+                color = when {
+                    chosen -> colors.onPrimary
+                    holds == 0 -> colors.outline
+                    else -> colors.onSurface
+                },
             )
         }
     }
@@ -444,7 +471,7 @@ private fun PastKhatma(one: Khatma) {
         HorizontalDivider(Modifier.padding(bottom = 8.dp), color = colors.outlineVariant)
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(stringResource(R.string.khatma_n, one.number), Modifier.weight(1f), style = MaterialTheme.typography.titleSmall)
-            Text(stringResource(R.string.khatma_counts, one.heard, one.completed), style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
+            Text(khatmaCounts(one.heard, one.completed), style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
         }
         val from = one.from
         Text(

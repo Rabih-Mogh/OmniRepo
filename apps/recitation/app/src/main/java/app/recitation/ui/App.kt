@@ -208,6 +208,7 @@ private fun Screens(model: AppModel, choices: Choices, explaining: VerseRef?, on
                 playing = playback.playing,
                 position = at, duration = playback.duration,
                 verse = verse + 1,
+                verses = if (inPassages(reciting.surah)) 0 else starts.size,
                 onPlayPause = { if (player.reciting) player.pause() else player.recite() },
                 // Back to the start of this verse, or to the one before if it has only just begun.
                 onPrevious = if (verse < 0) null else ({
@@ -256,6 +257,9 @@ private fun Screens(model: AppModel, choices: Choices, explaining: VerseRef?, on
                 AdhkarTab(onRead = { model.openSurah(MORNING_ADHKAR) }, modifier = modifier, adhkar = adhkar, onOpen = { model.openVerse(VerseRef(MORNING_ADHKAR, it)) })
             },
             nowPlaying = nowPlaying,
+            // The surah in the player is lit in the list, so it is found there at a glance.
+            inPlayer = playback.trackId?.takeIf { playback.controller != null }?.let { id -> tracks.firstOrNull { it.id == id } }?.surah,
+            playerGoing = playback.playing,
             // Not offered while that very recording is the one playing. Whether its sound is
             // still on the phone is looked up when the place or the playlists change, not
             // each time the screen is drawn.
@@ -267,8 +271,13 @@ private fun Screens(model: AppModel, choices: Choices, explaining: VerseRef?, on
             onRemovePlaylist = model::remove,
             onClear = { surah -> scope.launch(Dispatchers.IO) { model.stats.clearSurah(surah) } },
             lastRead = remember(model.lastRead, playlists) { model.lastReadable() }
-                ?.takeIf { it.trackId != playback.trackId }?.let { place -> surahOf(place.surah)?.let { LastRead(it, place.verse) } },
+                ?.takeIf { it.trackId != playback.trackId }?.let { place ->
+                    // The verse's own words are read from the phone, a moment after the card is up; the adhkar are not named by a verse.
+                    val words by produceState("", place.surah, place.verse) { value = if (inPassages(place.surah)) "" else model.wordsOf(place.surah, place.verse) }
+                    surahOf(place.surah)?.let { LastRead(it, place.verse, words) }
+                },
             onLastRead = { model.lastReadable()?.let(model::continueFrom) },
+            onLastListen = { model.lastReadable()?.let { model.continueFrom(it, reciting = true) } },
             saved = { modifier ->
                 SavedTab(
                     pins, collections, onVerse = model::openVerse, onRemovePin = { model.marks.removePin(it.id) }, onCollection = model::open, modifier = modifier,
@@ -766,7 +775,8 @@ private fun PlayingReader(
     val playing = mine && playback.playing
     val sounding = mine && playback.sounding
     // Play was pressed before the player had been given this recording: it starts once it has.
-    var playWhenLoaded by remember(track.id) { mutableStateOf(false) }
+    // Or the surah was opened by the play button of the place last read: it recites on as soon as it is loaded.
+    var playWhenLoaded by remember(track.id) { mutableStateOf(model.takeStartReciting()) }
     val scope = rememberCoroutineScope()
     // Opened at a verse: the recitation is moved to where that verse begins, if the listening has reached it.
     val startMs = remember(track.id) { page.startVerse?.let { reading.timings?.verses?.getOrNull(it)?.firstOrNull()?.startMs } }
