@@ -20,6 +20,7 @@ import app.recitation.core.Rule
 import app.recitation.core.Sounded
 import app.recitation.core.Walk
 import app.recitation.core.heldOver
+import app.recitation.core.heldOnItself
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.cos
@@ -120,23 +121,23 @@ internal class Held(val mark: Mark, val span: IntRange, val counts: Int = 0)
 internal class Arriving(val link: Link, val span: IntRange, val sign: Boolean)
 
 /**
- * A letter linked to the one it runs into, with when each is uttered. [fromBefore]: the
+ * A letter linked to the one it is merged into, with when each is uttered. [fromBefore]: the
  * letter is in the word before this one.
  *
  * The time the two are held together for is written at one of them or the other: at a
  * letter merged into the next word's doubled first letter, which is given the time that
  * letter is held for, and at the second letter where it is a tanween ([sign]) that is
- * merged, or a letter given no time of its own. A letter hidden or turned is held on itself.
+ * merged, or a letter given no time of its own.
  */
 internal class Tie(val link: Link, val source: IntRange, val target: IntRange, val fromBefore: Boolean, sign: Boolean = false) {
-    private val hold: IntRange = if (link.heldOnItself || (!sign && source.last - source.first >= REAL_MS)) source else target
+    private val hold: IntRange = if (!sign && source.last - source.first >= REAL_MS) source else target
 
     /** While the nose sounds: the wave trembles. Null where the letter is merged without a trace. */
     val held: IntRange? = if (link.nasal) hold else null
 
     /** The wave is drawn across as far as it has come by [fillEndMs], and is gone [fadeMs] after [fadeFromMs]. */
     val fillEndMs: Float = when {
-        link.nasal -> hold.first + (if (link.heldOnItself) 0.55f else 0.6f) * (hold.last - hold.first)
+        link.nasal -> hold.first + 0.6f * (hold.last - hold.first)
         // Merged without a trace: across at once, as the light goes over.
         hold === source -> source.first + 200f
         else -> target.first + 110f
@@ -208,14 +209,16 @@ internal class Effects(val ties: List<Tie>, val hums: List<Held>, val crests: Li
                 ties += Tie(from.link, source, target, fromBefore = true, sign = from.sign)
             }
             // A doubled n or m that a letter is merged into through the nose hums on the link's own wave.
-            fun linkedInto(mark: Mark) = ties.any { it.link.nasal && !it.link.heldOnItself && it.link.intoFrom < mark.to && mark.from < it.link.intoTo }
+            fun linkedInto(mark: Mark) = ties.any { it.link.nasal && it.link.intoFrom < mark.to && mark.from < it.link.intoTo }
             val hums = ArrayList<Held>()
             val crests = ArrayList<Held>()
             val rings = ArrayList<Held>()
             for (mark in marks) {
                 val span = sounds.heldOver(mark.from, mark.to) ?: continue
                 when (mark.rule.family) {
-                    Family.NASAL -> if (mark.rule == Rule.GHUNNAH && !linkedInto(mark)) hums += Held(mark, span)
+                    // A doubled n or m, and an n or m hidden or turned before the next letter: the nose sounds on the
+                    // letter itself, and it hums where it stands. Nothing links a hidden letter to the one after it.
+                    Family.NASAL -> if ((mark.rule == Rule.GHUNNAH && !linkedInto(mark)) || mark.rule.heldOnItself) hums += Held(mark, span)
                     Family.MADD_LAZIM, Family.MADD_WAJIB, Family.MADD_JAIZ -> {
                         val counts = Walk.counts(mark.rule, span.last - span.first, countMs)
                         if (counts > 2) crests += Held(mark, span, counts)

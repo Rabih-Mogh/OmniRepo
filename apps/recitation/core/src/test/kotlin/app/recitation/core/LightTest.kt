@@ -26,15 +26,50 @@ class LightTest {
     }
 
     @Test
-    fun `a hidden or turned n is linked to the letter after it, in its word or the next`() {
-        // 113:2 "min sharri", across two words; 2:4 "unzila", inside one.
-        assertEquals(listOf("ن>شَ=IKHFA"), linked("مِن | شَرِّ"))
-        assertEquals(listOf("ن>زِ=IKHFA"), linked("أُنزِلَ"))
-        assertEquals(listOf("نۢ>بَ=IQLAB"), linked("مِنۢ | بَيْنِ"))
-        val hidden = Tajweed.links(listOf("مِن", "شَرِّ"), booleanArrayOf(false, true))[0].single()
-        assertTrue(hidden.nasal && hidden.heldOnItself)
-        val merged = Tajweed.links(listOf("مَن", "يَقُولُ"), booleanArrayOf(false, true))[0].single()
-        assertTrue(merged.nasal && !merged.heldOnItself)
+    fun `a hidden or turned n is linked to nothing, in its word or the next, and a merged one is`() {
+        // 113:2 "min sharri", across two words; 2:4 "unzila" and 56:46 "al-hinthi", inside one; 56:32 "fakihatin kathiratin", a tanween before k.
+        assertEquals(emptyList(), linked("مِن | شَرِّ"))
+        assertEquals(emptyList(), linked("أُنزِلَ"))
+        assertEquals(emptyList(), linked("ٱلْحِنثِ"))
+        assertEquals(emptyList(), linked("وَفَـٰكِهَةٍۢ | كَثِيرَةٍۢ", 1))
+        assertEquals(emptyList(), linked("مِنۢ | بَيْنِ"))
+        // Each still has its mark, and is held on itself.
+        assertTrue(Tajweed.marks(listOf("مِن", "شَرِّ"), booleanArrayOf(false, true))[0].any { it.rule == Rule.IKHFA && it.rule.heldOnItself })
+        assertTrue(Tajweed.marks(listOf("مِنۢ", "بَيْنِ"), booleanArrayOf(false, true))[0].any { it.rule == Rule.IQLAB && it.rule.heldOnItself })
+        // 56:34 "wa furushin marfu'atin": the tanween is merged into the m, through the nose.
+        val merged = Tajweed.links(listOf("وَفُرُشٍۢ", "مَّرْفُوعَةٍ"), booleanArrayOf(false, true))[0].single()
+        assertEquals(Rule.IDGHAM_GHUNNAH, merged.rule)
+        assertTrue(merged.nasal && !merged.rule.heldOnItself)
+    }
+
+    /** What the letters under the rules of [verse] are written in, as "letters=FAMILY" ("PLAIN" for the page's own ink), for the marks under [rules]. */
+    private fun inked(verse: String, vararg rules: Rule): List<String> {
+        val words = verse.split(" | ")
+        val stops = BooleanArray(words.size) { it == words.lastIndex }
+        return Tajweed.marks(words, stops).flatMapIndexed { w, marks ->
+            marks.filter { it.rule in rules }.sortedBy { it.from }.flatMap { Tajweed.inked(words[w], it) }.map { "${words[w].substring(it.from, it.to)}=${it.family ?: "PLAIN"}" }
+        }
+    }
+
+    @Test
+    fun `a merged letter is written grey and the green is on the letter the nose sounds on`() {
+        // 2:8 "man yaqulu": the n is merged, so grey; the y it is merged into is green.
+        assertEquals(listOf("ن=QUIET", "يَ=NASAL"), inked("مَن | يَقُولُ", Rule.IDGHAM_GHUNNAH))
+        // 56:34 "wa furushin marfu'atin": the tanween grey; the doubled m is green by its own doubling.
+        assertEquals(listOf("ٍۢ=QUIET"), inked("وَفُرُشٍۢ | مَّرْفُوعَةٍ", Rule.IDGHAM_GHUNNAH))
+        assertEquals(listOf("مَّ=NASAL"), inked("وَفُرُشٍۢ | مَّرْفُوعَةٍ", Rule.GHUNNAH))
+        // 2:256 "wa yu'min billah": the n turned to an m is grey, and the small m over it green; 2:10 "alimun bima", the same of a tanween.
+        assertEquals(listOf("ن=QUIET", "ۢ=NASAL"), inked("وَيُؤْمِنۢ | بِٱللَّهِ", Rule.IQLAB))
+        assertEquals(listOf("ٌ=QUIET", "ۢ=NASAL"), inked("أَلِيمٌۢ | بِمَا", Rule.IQLAB))
+        // 2:10 "qulubihim marad": the first m is left as the page writes it; the doubled m after it is the green one.
+        assertEquals(listOf("م=PLAIN"), inked("قُلُوبِهِم | مَّرَضٌ", Rule.IDGHAM_SHAFAWI))
+        assertEquals(listOf("مَّ=NASAL"), inked("قُلُوبِهِم | مَّرَضٌ", Rule.GHUNNAH))
+        // A hidden n or tanween is said, through the nose, and stays green: 56:32 "fakihatin kathiratin", 56:46 "al-hinthi", 105:4 "tarmihim bi-hijaratin".
+        assertEquals(listOf("ٍۢ=NASAL"), inked("وَفَـٰكِهَةٍۢ | كَثِيرَةٍۢ", Rule.IKHFA))
+        assertEquals(listOf("ن=NASAL"), inked("ٱلْحِنثِ", Rule.IKHFA))
+        assertEquals(listOf("م=NASAL"), inked("تَرْمِيهِم | بِحِجَارَةٍۢ", Rule.IKHFA_SHAFAWI))
+        // Every other rule is written in its own family's colour: an n merged into r without a trace was grey already.
+        assertEquals(listOf("ن=QUIET"), inked("مِّن | رَّبِّهِمْ", Rule.IDGHAM_BILA_GHUNNAH))
     }
 
     @Test

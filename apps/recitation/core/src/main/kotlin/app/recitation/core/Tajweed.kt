@@ -109,21 +109,25 @@ enum class Rule(val family: Family) {
 data class Mark(val from: Int, val to: Int, val rule: Rule)
 
 /**
- * A letter that runs into the one after it: merged into it, hidden before it, or turned
- * before it. The characters from [from] up to [to] of its word are the letter (for a
- * tanween, the sign); the letter it runs into is the characters from [intoFrom] up to
- * [intoTo] of the same word ([word] 0) or of the next ([word] 1).
+ * A letter merged into the one after it (idgham), so that the two are said as one. The
+ * characters from [from] up to [to] of its word are the letter (for a tanween, the sign);
+ * the letter it is merged into is the characters from [intoFrom] up to [intoTo] of the same
+ * word ([word] 0) or of the next ([word] 1).
+ *
+ * A letter hidden before the next (ikhfa) or turned before it (iqlab) is not one of these:
+ * it is still said, in its own place, through the nose, and nothing joins it to the letter
+ * that follows. See [Rule.heldOnItself].
  */
 data class Link(val from: Int, val to: Int, val rule: Rule, val word: Int, val intoFrom: Int, val intoTo: Int) {
     /** The two are joined by a sound held through the nose. */
     val nasal: Boolean get() = rule.family == Family.NASAL
-
-    /**
-     * Where the nose sounds: on the letter itself where it is hidden or turned (ikhfa,
-     * iqlab), and on the letter after it where it is merged into that one.
-     */
-    val heldOnItself: Boolean get() = rule == Rule.IKHFA || rule == Rule.IKHFA_SHAFAWI || rule == Rule.IQLAB
 }
+
+/** The characters from [from] up to [to] of a word, and the family whose colour they are written in on the page; null for the page's own ink. */
+data class Inked(val from: Int, val to: Int, val family: Family?)
+
+/** An n or m hidden or turned before the letter after it: the nose sounds on the letter itself, which is not merged into the next. */
+val Rule.heldOnItself: Boolean get() = this == Rule.IKHFA || this == Rule.IKHFA_SHAFAWI || this == Rule.IQLAB
 
 /**
  * Works out which rules of recitation apply where, from the Uthmani script: it writes
@@ -305,11 +309,12 @@ object Tajweed {
     fun marks(words: List<String>, stops: BooleanArray): List<List<Mark>> = work(words, stops, null)
 
     /**
-     * The letters of each of [words] that run into the letter after them, for the same way
-     * of reciting as [marks]: an n or a tanween merged, hidden or turned, an m hidden or
-     * merged, and a letter merged into one like it or near it. Each has a mark of its own
-     * in [marks], under the same rule. The l of "al-" before a sun letter is not among
-     * them, nor a letter that is simply not sounded.
+     * The letters of each of [words] that are merged into the letter after them, for the
+     * same way of reciting as [marks]: an n or a tanween merged, an m merged, and a letter
+     * merged into one like it or near it. Each has a mark of its own in [marks], under the
+     * same rule. An n, a tanween or an m that is hidden or turned before the next letter is
+     * not among them (it is said in its own place), nor the l of "al-" before a sun letter,
+     * nor a letter that is simply not sounded.
      */
     fun links(words: List<String>, stops: BooleanArray): List<List<Link>> {
         val out = List(words.size) { ArrayList<Link>() }
@@ -317,8 +322,47 @@ object Tajweed {
         return out
     }
 
+    /**
+     * The colours [mark] is written in on the page, over [word] (its Uthmani spelling), as the
+     * mushafs printed in colour and Quran.com's write them: green is kept for the letter the
+     * nose sounds on, and a letter that is merged, so not said, is grey.
+     *
+     * - An n or a tanween merged through the nose into the next word's first letter is grey;
+     *   that first letter, where it is a y or a w and carries this rule's mark itself, is
+     *   green (an n or an m there is green by its own doubling).
+     * - An n or a tanween turned to an m before b is grey, and the small م written over it,
+     *   which is what is said, is green.
+     * - An m merged into the m after it is left in the page's ink: the doubled m after it is
+     *   the green one.
+     *
+     * Every other mark is in its rule's own colour. Which rule a letter is under, what the
+     * light does while it is recited and what a reader is corrected on are not changed by this.
+     */
+    fun inked(word: String, mark: Mark): List<Inked> {
+        val from = mark.from.coerceIn(0, word.length)
+        val to = mark.to.coerceIn(from, word.length)
+        return when (mark.rule) {
+            Rule.IDGHAM_GHUNNAH -> listOf(Inked(from, to, if (word.getOrNull(from) == 'ي' || word.getOrNull(from) == 'و') Family.NASAL else Family.QUIET))
+            Rule.IDGHAM_SHAFAWI -> listOf(Inked(from, to, null))
+            Rule.IQLAB -> {
+                val out = ArrayList<Inked>()
+                var i = from
+                while (i < to) {
+                    val small = word[i] in SMALL_MEEMS
+                    var j = i + 1
+                    while (j < to && (word[j] in SMALL_MEEMS) == small) j++
+                    out += Inked(i, j, if (small) Family.NASAL else Family.QUIET)
+                    i = j
+                }
+                out
+            }
+            else -> listOf(Inked(from, to, mark.rule.family))
+        }
+    }
+
+    /** The rules by which a letter is merged into the next. Not the hidden and the turned (ikhfa, iqlab): those are held on themselves. */
     private val JOINING = setOf(
-        Rule.IKHFA, Rule.IKHFA_SHAFAWI, Rule.IQLAB, Rule.IDGHAM_GHUNNAH, Rule.IDGHAM_SHAFAWI, Rule.IDGHAM_BILA_GHUNNAH,
+        Rule.IDGHAM_GHUNNAH, Rule.IDGHAM_SHAFAWI, Rule.IDGHAM_BILA_GHUNNAH,
         Rule.IDGHAM_MUTAMATHILAYN, Rule.IDGHAM_MUTAJANISAYN, Rule.IDGHAM_MUTAQARIBAYN,
     )
 

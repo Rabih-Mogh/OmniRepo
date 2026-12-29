@@ -176,6 +176,7 @@ import app.recitation.data.Script
 import app.recitation.Reading
 import app.recitation.core.Family
 import app.recitation.core.Link
+import app.recitation.core.Tajweed
 import app.recitation.core.Mark
 import app.recitation.core.Neighbour
 import app.recitation.core.Sounded
@@ -1923,6 +1924,8 @@ private fun WordTile(
             if (spelling.exact) Typefaces.of(context, hand.script)?.let { Repaint(written, it, letterSize) } else null
         }
         val coloured = if (repaint != null) rules else emptyList()
+        // What each rule's letters are written in: its family's colour, but for a letter that is merged, which is grey (see Tajweed.inked).
+        val inked = remember(coloured, word) { coloured.flatMap { Tajweed.inked(word.arabic, it) } }
         val lettering = remember(written, spelling, repaint) { Letters(written, word.arabic.length, spelling, repaint) }
         // The word's sounds, each with the letters it is written by and when it is said; and the way the
         // light goes among them, standing only on the ones that are said.
@@ -1970,8 +1973,9 @@ private fun WordTile(
 
                 // The rules' colours, painted over the letters; and the letters of a rule the reader is to go over, a line under them in the rule's colour.
                 fun inks(native: android.graphics.Canvas) {
-                    for (rule in coloured) {
-                        repaint?.draw(native, lettering.shown(rule.from), lettering.shown(rule.to), edge, baseline, box, tajweed.ink(rule.rule.family))
+                    for (ink in inked) {
+                        val family = ink.family ?: continue
+                        repaint?.draw(native, lettering.shown(ink.from), lettering.shown(ink.to), edge, baseline, box, tajweed.ink(family))
                     }
                 }
                 fun pointers() {

@@ -49,27 +49,39 @@ class LetterLightTest {
     }
 
     @Test
-    fun aLetterHiddenOrTurnedIsHeldOnItselfAndOneMergedWithoutATraceDoesNotTremble() {
-        val hidden = Tie(Link(2, 3, Rule.IKHFA, 1, 0, 1), 1560..2000, 2000..2180, fromBefore = true, sign = true)
-        assertEquals(1560..2000, hidden.held)
-        assertEquals(1560f + 0.55f * 440, hidden.fillEndMs)
+    fun aLetterHiddenOrTurnedHumsWhereItStandsAndIsLinkedToNothing() {
+        // An n hidden before the letter after it in the same word («ٱلْحِنثِ»): the word's second sound hums for as long as it is held.
+        val hidden = Effects.of(word, listOf(Mark(2, 3, Rule.IKHFA)), emptyList(), emptyList(), 220)
+        assertTrue(hidden.ties.isEmpty())
+        assertEquals(2440..2620, hidden.hums.single().span)
+        // The same of an n turned into an m before b, and of an m hidden before b.
+        assertEquals(2440..2620, Effects.of(word, listOf(Mark(2, 3, Rule.IQLAB)), emptyList(), emptyList(), 220).hums.single().span)
+        assertEquals(2440..2620, Effects.of(word, listOf(Mark(2, 3, Rule.IKHFA_SHAFAWI)), emptyList(), emptyList(), 220).hums.single().span)
+        // A tanween hidden before the next word's first letter («وَفَـٰكِهَةٍ كَثِيرَةٍ»): it hums under its own letter, the word's last.
+        assertEquals(2620..2800, Effects.of(word, listOf(Mark(4, 5, Rule.IKHFA)), emptyList(), emptyList(), 220).hums.single().span)
+    }
+
+    @Test
+    fun aLetterMergedWithoutATraceDoesNotTremble() {
         // "min rabbihim": no sound through the nose, so it lies still; it is across in a fifth of a second.
         val plain = Tie(Link(2, 3, Rule.IDGHAM_BILA_GHUNNAH, 1, 0, 2), 1560..2000, 2000..2180, fromBefore = true)
         assertNull(plain.held)
         assertEquals(1760f, plain.fillEndMs)
         assertTrue(Effects.of(word, emptyList(), emptyList(), listOf(Arriving(plain.link, 1560..2000, sign = false)), 220).early)
-        assertFalse(Effects.of(word, emptyList(), emptyList(), listOf(Arriving(hidden.link, 1560..2000, sign = true)), 220).early)
+        // One merged through the nose is not handed the light early.
+        assertFalse(Effects.of(word, emptyList(), emptyList(), listOf(Arriving(Link(2, 3, Rule.IDGHAM_GHUNNAH, 1, 0, 2), 1560..2000, sign = true)), 220).early)
     }
 
     @Test
     fun aLinkInsideAWordIsBetweenItsOwnLetters() {
-        // An n hidden before the letter after it in the same word: the word's second sound into its third.
-        val tie = Effects.of(word, listOf(Mark(2, 3, Rule.IKHFA)), listOf(Link(2, 3, Rule.IKHFA, 0, 3, 4)), emptyList(), 220).ties.single()
+        // A d merged into the t after it in the same word («عَبَدتُّمْ»): the word's second sound into its third.
+        val merging = Rule.IDGHAM_MUTAJANISAYN
+        val tie = Effects.of(word, listOf(Mark(2, 3, merging)), listOf(Link(2, 3, merging, 0, 3, 4)), emptyList(), 220).ties.single()
         assertFalse(tie.fromBefore)
         assertEquals(2440..2620, tie.source)
         assertEquals(2620..2800, tie.target)
         // A link into the next word is that word's to draw.
-        assertTrue(Effects.of(word, listOf(Mark(3, 5, Rule.IKHFA)), listOf(Link(3, 5, Rule.IKHFA, 1, 0, 1)), emptyList(), 220).ties.isEmpty())
+        assertTrue(Effects.of(word, listOf(Mark(3, 5, Rule.IDGHAM_GHUNNAH)), listOf(Link(3, 5, Rule.IDGHAM_GHUNNAH, 1, 0, 1)), emptyList(), 220).ties.isEmpty())
     }
 
     @Test

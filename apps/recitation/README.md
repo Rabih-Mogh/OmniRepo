@@ -748,7 +748,7 @@ Eight colours, as in the mushafs printed with the rules in colour:
 
 | Colour | Family | Rules | The light, while it is recited |
 |---|---|---|---|
-| Green | الغُنَّة, 2 counts | النون والميم المشدَّدتان, الإخفاء الحقيقي, الإخفاء الشفوي, الإقلاب, الإدغام بغُنَّة, الإدغام الشفوي | Hums: a small green wave trembles under the letter for as long as the sound is held; where the n or m runs into the next letter, the wave is hung from it to that letter |
+| Green | الغُنَّة, 2 counts | النون والميم المشدَّدتان, الإخفاء الحقيقي, الإخفاء الشفوي, الإقلاب, الإدغام بغُنَّة, الإدغام الشفوي | Hums: a small green wave trembles under the letter for as long as the sound is held; where the n or m is merged into the next letter, the wave is hung from it to that letter |
 | Deep red | المدّ اللازم, 6 counts | A long vowel before a doubled or stopped letter; the letters some surahs open with | Spreads sideways for as long as the vowel is held; held past two counts, a crest rises under it for each count |
 | Orange-red | المدّ الواجب, 4 or 5 counts | المدّ الواجب المتّصل | The same |
 | Purple | المدّ الجائز, 2, 4 or 6 counts | المدّ الجائز المنفصل, مدّ الصِّلة الكبرى, المدّ العارض للسكون, مدّ اللِّين | The same |
@@ -756,6 +756,22 @@ Eight colours, as in the mushafs printed with the rules in colour:
 | Light blue | القلقلة | The echo on a stopped ق ط ب ج د | Lets a ring go as the letter ends, and a fainter one just after it |
 | Dark blue | التفخيم | تفخيم الراء, تفخيم لام لفظ الجلالة | A fuller, rounder light |
 | Grey | الإدغام وما لا يُلفَظ | الإدغام بغير غُنَّة, إدغام المتماثلَين, المتجانسَين and المتقاربَين, اللام الشمسية, همزة الوصل, ما لا يُلفَظ | No pool of light: the light goes over it without stopping; a letter merged into the next has a grey wave hung from it to that letter |
+
+**A merged letter is grey, and green is where the nose sounds** (`Tajweed.inked` in
+`core/Tajweed.kt`), as Quran.com's tajweed mushaf writes them, read off its pages on
+2026-12-29:
+
+| Rule | On the page |
+|---|---|
+| الإدغام بغُنَّة | The merged n or tanween is grey; the letter it is merged into is green |
+| الإقلاب | The n or tanween is grey; the small م over it, which is what is said, is green |
+| الإدغام الشفوي | The first m is left in the page's ink; the doubled m after it is green |
+| الإخفاء, الإخفاء الشفوي | Green on the hidden n, tanween or m itself, which is still said |
+
+Only what the letters are written in changes by this: which rule a letter is under, what
+the rules page lists under green, the light while it is recited and what a reader is
+corrected on are as they were. Up to 1.173 the merged n and tanween, the turned n and the
+first of two m's were green too, so that green said only "the nose, somewhere here".
 
 A letter under no rule is lit in amber. Letters read plainly (الإظهار), a light
 r, and ordinary long vowels written as full letters keep the text's colour. Not marked:
@@ -769,13 +785,16 @@ How the light moves, since 1.171 (`core/Light.kt`, `ui/LetterLight.kt`):
   between two words, lifting a little on a far step and leaving a short wake of fading
   spots behind it; its colour changes in the middle of the step. The letter itself never
   changes size. (Until 1.170 the light faded out on one word and in on the next.)
-- **A wave between two letters.** Where a letter runs into the next one (an n or a tanween
-  merged or hidden, a letter merged into its like or its near neighbour), a wave of a few
-  strands in a ribbon is hung in a curve from that letter to the letter it runs into, placed
-  by where the two letters are drawn. It is green and trembles while the nose sounds, and
+- **A wave between two letters.** Where a letter is merged into the next one (an n, a
+  tanween or an m merged, a letter merged into its like or its near neighbour), a wave of a
+  few strands in a ribbon is hung in a curve from that letter to the letter it is merged
+  into, placed by where the two letters are drawn. An n, a tanween or an m that is hidden
+  or turned before the next letter (الإخفاء, الإقلاب) is not merged into it and is linked
+  to nothing: it hums under itself, as a doubled n does. (Up to 1.173 it was linked like a
+  merged one, in its word or into the next: «وَفَـٰكِهَةٍ كَثِيرَةٍ», «ٱلْحِنثِ».) It is green and trembles while the nose sounds, and
   grey, flat and quick where nothing is sounded. Where the two letters are on different
   rows, half a curve dies away toward the margin and half a curve comes in on the next row.
-- **A hum, crests and rings.** A doubled n or m hums in a small curve under itself; a long
+- **A hum, crests and rings.** A doubled n or m, and one hidden or turned, hums in a small curve under itself; a long
   vowel held past two counts has one crest a count under it, a single line so they can be
   counted; a stopped q, t, b, j or d lets two rings go. Waves and rings are left to finish
   after the recitation has gone on.

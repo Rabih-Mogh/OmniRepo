@@ -3318,6 +3318,30 @@ class ScreensTest {
         compose.onNodeWithText(ruled[0].words[0].madinah, useUnmergedTree = true).assertIsDisplayed()
     }
 
+    /** 56:32 to 56:34 and 2:256, as Quran.com sends them: a tanween hidden before k, tanweens merged into w and m, an n merged into y, and an n turned to an m. */
+    private val merged = listOf(
+        listOf(Word("وَفَـٰكِهَةٍۢ", "And fruit", madinah = "وَفَٰكِهَةٖ"), Word("كَثِيرَةٍۢ", "abundant", madinah = "كَثِيرَةٖ")),
+        listOf(Word("لَّا", "Not", madinah = "لَّا"), Word("مَقْطُوعَةٍۢ", "limited", madinah = "مَقۡطُوعَةٖ"), Word("وَلَا", "and not", madinah = "وَلَا"), Word("مَمْنُوعَةٍۢ", "forbidden", madinah = "مَمۡنُوعَةٖ")),
+        listOf(Word("وَفُرُشٍۢ", "And (on) couches", madinah = "وَفُرُشٖ"), Word("مَّرْفُوعَةٍ", "raised", madinah = "مَّرۡفُوعَةٍ")),
+        listOf(
+            Word("فَمَن", "Then whoever", madinah = "فَمَن"), Word("يَكْفُرْ", "disbelieves", madinah = "يَكۡفُرۡ"), Word("بِٱلطَّـٰغُوتِ", "in false deities", madinah = "بِٱلطَّٰغُوتِ"),
+            Word("وَيُؤْمِنۢ", "and believes", madinah = "وَيُؤۡمِنۢ"), Word("بِٱللَّهِ", "in Allah", madinah = "بِٱللَّهِ"),
+        ),
+    ).map { Verse(it, "") }
+
+    @Test
+    @Config(qualifiers = "en-rUS-w411dp-h891dp-420dpi")
+    fun aMergedLetterIsGreyAndTheGreenIsWhereTheNoseSounds() {
+        // The reciter is taken to run each of these verses into the next, as the mushaf's colours take it, but for the last.
+        show("en-day-tajweed-merged") {
+            ReaderContent(
+                reading = Reading(56, merged), showMeanings = true, playing = false, position = { 0 }, duration = 0,
+                onBack = {}, onMeanings = {}, onPlayPause = {}, onSeek = {},
+            )
+        }
+        compose.onNodeWithText(merged[2].words[1].madinah, useUnmergedTree = true).assertExists()
+    }
+
     @Test
     @Config(qualifiers = "en-rUS-w411dp-h891dp-night-420dpi")
     fun lettersAreColouredByTheirRuleOfRecitationByNight() {
@@ -3429,7 +3453,7 @@ class ScreensTest {
 
     @Test
     @Config(qualifiers = "en-rUS-w411dp-h891dp-420dpi")
-    fun aLetterIsLinkedToTheOneItRunsInto() {
+    fun aLetterIsLinkedToTheOneItIsMergedIntoAndAHiddenOneHumsWhereItStands() {
         val reading = Reading(2, ruled, track, held(ruled))
         moments(
             reading,
@@ -3444,10 +3468,12 @@ class ScreensTest {
                 // 2:8 "man yaqulu": the n merged into the y through the nose, held on the n.
                 "light-link-man-yaqulu-1" to starts(reading, 1, 2, app.recitation.core.Rule.IDGHAM_GHUNNAH) + 120,
                 "light-link-man-yaqulu-2" to starts(reading, 1, 2, app.recitation.core.Rule.IDGHAM_GHUNNAH) + 360,
-                // 2:10 "qulubihim marad": an m merged into an m. "maradun fa-zadahum": a tanween hidden before the f. "alimun bima": a tanween turned to an m before the b.
+                // 2:10 "qulubihim marad": an m merged into an m.
                 "light-link-mim-mim" to starts(reading, 2, 2) + 200,
-                "light-link-ikhfa" to starts(reading, 2, 2, app.recitation.core.Rule.IKHFA) + 260,
-                "light-link-iqlab" to starts(reading, 2, 8, app.recitation.core.Rule.IQLAB) + 260,
+                // "maradun fa-zadahum": a tanween hidden before the f. "alimun bima": a tanween turned to an m before the b. Neither is
+                // merged into the letter after it, so nothing links them to it: each hums under its own letter, as a doubled n does.
+                "light-hum-ikhfa" to starts(reading, 2, 2, app.recitation.core.Rule.IKHFA) + 260,
+                "light-hum-iqlab" to starts(reading, 2, 8, app.recitation.core.Rule.IQLAB) + 260,
             ),
         )
     }

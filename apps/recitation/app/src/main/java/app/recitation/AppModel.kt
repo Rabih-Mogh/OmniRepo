@@ -140,9 +140,9 @@ class Reading(val surah: Int, whole: List<Verse>, val track: Track? = null, timi
     }
 
     /**
-     * The letters of each word of each verse that run into the letter after them, in the
-     * word or in the next one: merged into it, hidden before it or turned before it (see
-     * [Link]). Gone by the same stops as [rules], so no letter is linked to one in the next
+     * The letters of each word of each verse that are merged into the letter after them, in
+     * the word or in the next one (see [Link]; a letter hidden or turned before the next is
+     * not one). Gone by the same stops as [rules], so no letter is linked to one in the next
      * verse. Worked out when first asked for: only the page with the rules' colours on asks.
      */
     val links: List<List<List<Link>>> by lazy {
