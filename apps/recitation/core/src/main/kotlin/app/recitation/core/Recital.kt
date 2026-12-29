@@ -341,9 +341,41 @@ class WordTiming(val startMs: Int, val letters: IntArray) {
         return Uttered(from, to, fraction, if (k == 0) from else before, maxOf(0, ms - start))
     }
 
+    /**
+     * The word's sounds in order: the characters each is written by and when it is uttered.
+     * [endMs] is when the next word starts; the last sound ends there, or sooner where a
+     * breath follows it (see [utteredAt]). Empty if the word has no letter timings.
+     */
+    fun sounds(endMs: Int): List<Sounded> {
+        val count = letters.size / 2
+        return List(count) { k ->
+            val start = letters[2 * k + 1]
+            val end = if (k + 1 < count) letters[2 * k + 3] else minOf(maxOf(endMs, start + 1), start + LONGEST_LAST_SOUND_MS)
+            Sounded(if (k == 0) 0 else letters[2 * k - 2], letters[2 * k], start, maxOf(end, start))
+        }
+    }
+
+    /**
+     * When the characters from [from] up to [to] are uttered, in ms: from the start of the
+     * sound that writes the first of them to the end of the one that writes the last. Null
+     * if the word has no letter timings, or none of its sounds writes them.
+     */
+    fun heldOver(from: Int, to: Int, endMs: Int): IntRange? = sounds(endMs).heldOver(from, to)
+
     private companion object {
         const val LONGEST_LAST_SOUND_MS = 1200
     }
+}
+
+/** A sound of a word: uttered from [startMs] to [endMs], and written by the characters from [from] up to [to]. */
+data class Sounded(val from: Int, val to: Int, val startMs: Int, val endMs: Int) {
+    val ms: Int get() = endMs - startMs
+}
+
+/** See [WordTiming.heldOver]: the same, of a word's sounds already at hand. */
+fun List<Sounded>.heldOver(from: Int, to: Int): IntRange? {
+    val over = filter { it.from < maxOf(to, from + 1) && from < it.to }
+    return if (over.isEmpty()) null else over.first().startMs..over.last().endMs
 }
 
 /**

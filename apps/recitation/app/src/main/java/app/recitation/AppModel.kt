@@ -10,6 +10,7 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.work.WorkInfo
 import androidx.work.WorkManager
+import app.recitation.core.Link
 import app.recitation.core.Mark
 import app.recitation.core.Pointer
 import app.recitation.core.inPassages
@@ -136,6 +137,20 @@ class Reading(val surah: Int, whole: List<Verse>, val track: Track? = null, timi
         val marks = Tajweed.marks(words.flatten(), stops)
         var w = 0
         words.map { verse -> List(verse.size) { marks[w++] } }
+    }
+
+    /**
+     * The letters of each word of each verse that run into the letter after them, in the
+     * word or in the next one: merged into it, hidden before it or turned before it (see
+     * [Link]). Gone by the same stops as [rules], so no letter is linked to one in the next
+     * verse. Worked out when first asked for: only the page with the rules' colours on asks.
+     */
+    val links: List<List<List<Link>>> by lazy {
+        if (inPassages(surah)) words.map { verse -> verse.map { emptyList() } } else {
+            val all = Tajweed.links(words.flatten(), Tajweed.stopsAtVerseEnds(words.map { it.size }))
+            var w = 0
+            words.map { verse -> List(verse.size) { all[w++] } }
+        }
     }
 }
 

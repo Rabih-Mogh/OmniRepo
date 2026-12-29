@@ -109,6 +109,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -138,6 +139,7 @@ import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextStyle
@@ -173,9 +175,13 @@ import app.recitation.data.Appearance
 import app.recitation.data.Script
 import app.recitation.Reading
 import app.recitation.core.Family
+import app.recitation.core.Link
 import app.recitation.core.Mark
+import app.recitation.core.Neighbour
+import app.recitation.core.Sounded
+import app.recitation.core.Step
+import app.recitation.core.Walk
 import app.recitation.core.Recital
-import app.recitation.core.Uttered
 import app.recitation.core.surahOf
 import app.recitation.core.inPassages
 import app.recitation.core.SURAHS
@@ -1053,6 +1059,8 @@ private fun Verses(
                     hand = hand,
                     // The rules of recitation in each of the verse's words, when their colours are wanted.
                     rules = if (tajweed) reading.rules.getOrNull(v).orEmpty() else emptyList(),
+                    // With them, the letters that run into the one after them: a wave is hung between the two as they are recited.
+                    links = if (tajweed) reading.links.getOrNull(v).orEmpty() else emptyList(),
                     // Reciting it to the phone: where that stands if this is the verse, and what was heard of it.
                     listening = recital?.state == Reciting.Listening && recital.verse == v + 1,
                     reached = if (recital?.verse == v + 1) recital.reached else -1,
@@ -1159,6 +1167,7 @@ private fun VerseBlock(
     textScale: Float,
     hand: Hand,
     rules: List<List<Mark>>,
+    links: List<List<Link>> = emptyList(),
     listening: Boolean,
     reached: Int,
     heard: List<WordRecited>?,
@@ -1341,11 +1350,43 @@ private fun VerseBlock(
             val blocks = remember(verse, showMeanings) { phrases(verse.words, showMeanings) }
             // While the reader recites this verse to the phone, the word lit is the one they have reached.
             val at = if (listening) reached else current
+            // Where the verse's words tell each other where their letters are: the light passes from
+            // one word to the next by it, and a letter is linked to the one it runs into in the next word.
+            val board = remember { LightBoard() }
+            // For each word, the letters of the word before that run into its first, and when they are uttered.
+            val arriving = remember(verse, timings, links) {
+                List(verse.words.size) { w ->
+                    val before = timings.getOrNull(w - 1)
+                    val its = timings.getOrNull(w)
+                    if (before == null || its == null) emptyList() else links.getOrNull(w - 1).orEmpty().filter { it.word == 1 }.map { link ->
+                        val spelt = verse.words[w - 1].arabic
+                        // A merged letter that is given no time of its own is passed as this word begins.
+                        Arriving(link, before.heldOver(link.from, link.to, its.startMs) ?: (its.startMs..its.startMs), sign = (link.from until minOf(link.to, spelt.length)).all { spelt[it].isMark() })
+                    }
+                }
+            }
+            // How long a count lasts as this verse is recited: a long vowel's crests go by it.
+            val countMs = remember(timings, rules) {
+                if (rules.isEmpty()) Walk.USUAL_COUNT_MS
+                else Walk.countMs(timings.mapIndexed { w, timing -> timing.sounds(timings.getOrNull(w + 1)?.startMs ?: Int.MAX_VALUE) }, rules)
+            }
+            // The recitation is in this verse, or has only just left it: what its letters let go is let finish.
+            val reciting = current >= 0 && !listening
+            var lingering by remember { mutableStateOf(false) }
+            LaunchedEffect(reciting) {
+                if (reciting) lingering = true else if (lingering) { delay(LINGER_MS); lingering = false }
+            }
             val tile: @Composable (Int, PhraseRows?, Int) -> Unit = { w, phrase, place ->
                     val word = verse.words[w]
                     val result = byWord[w]?.takeIf { !listening }
                     WordTile(
                         word = word,
+                        index = w,
+                        board = board,
+                        links = links.getOrNull(w).orEmpty(),
+                        arriving = arriving.getOrNull(w).orEmpty(),
+                        countMs = countMs,
+                        reciting = reciting || lingering,
                         // The word being recited goes by this saying of it, which may be a second one.
                         // The reader's own word has no timing: its block is lit, not its letters.
                         timing = if (listening) null else if (w == current && now != null) now else timings.getOrNull(w),
@@ -1653,8 +1694,11 @@ private val RULE_MARGIN = 3.dp
 
 private enum class WordState { RESTING, RECITED, CURRENT }
 
-/** How long the light takes to pass from one letter to the next, in ms. */
-private const val GLIDE_MS = 130f
+/** How long after the recitation has left a verse its letters' rings and waves are let finish, in ms. */
+private const val LINGER_MS = 900L
+
+/** How far over a letter's baseline the middle of its light is. */
+private val LIGHT_UP = 8.dp
 
 /** How far the glow of a word that has been recited spreads from its letters, at the usual size of text. */
 private val GLOW = 9.dp
@@ -1716,37 +1760,8 @@ private fun DrawScope.wave(path: Path, color: Color, strength: Float, filled: Fl
     }
 }
 
-/**
- * The pool of light behind the letter being uttered. A letter under a rule of recitation
- * gets the rule's motion: sound held through the nose hums, a long vowel spreads for as
- * long as it is held, an echoing letter lets a ring go as it ends, and a letter that isn't
- * sounded gets no pool at all. Only the pool moves: the letter itself never changes size.
- */
-private fun DrawScope.pool(family: Family?, color: Color, center: Offset, uttered: Uttered, lit: Float) {
-    val radius = 24.dp.toPx()
-    when (family) {
-        Family.QUIET -> {}
-        Family.NASAL -> {
-            val hum = sin(uttered.sinceMs / 1000f * 2f * PI.toFloat() * 1.7f) * 0.5f + 0.5f
-            spot(color.copy(alpha = (0.2f + 0.22f * hum) * lit), center, radius * (0.9f + 0.2f * hum), flatten = 0.95f)
-        }
-        Family.MADD_LAZIM, Family.MADD_WAJIB, Family.MADD_JAIZ, Family.MADD_TABII ->
-            spot(color.copy(alpha = 0.3f * lit), center, radius, flatten = 0.95f, widen = 1f + 1.6f * uttered.fraction)
-        // A full-mouthed letter: a fuller, rounder light.
-        Family.HEAVY -> spot(color.copy(alpha = 0.34f * lit), center, radius * 1.25f, flatten = 1.1f)
-        Family.ECHO -> {
-            spot(color.copy(alpha = 0.26f * lit), center, radius, flatten = 0.95f)
-            val out = (uttered.fraction - 0.5f) / 0.5f
-            if (out > 0f && out < 1f) {
-                drawCircle(color.copy(alpha = (1f - out) * 0.8f * lit), radius = 8.dp.toPx() + 22.dp.toPx() * out, center = center, style = Stroke(2.dp.toPx()))
-            }
-        }
-        null -> spot(color.copy(alpha = 0.26f * lit), center, radius, flatten = 0.95f)
-    }
-}
-
 /** A soft round light that fades to nothing at its edge, squashed to [flatten] of its height and stretched to [widen] times its width. */
-private fun DrawScope.spot(color: Color, center: Offset, radius: Float, flatten: Float, widen: Float = 1f) {
+internal fun DrawScope.spot(color: Color, center: Offset, radius: Float, flatten: Float, widen: Float = 1f) {
     scale(scaleX = widen, scaleY = flatten, pivot = center) {
         drawCircle(Brush.radialGradient(listOf(color, Color.Transparent), center = center, radius = radius), radius = radius, center = center)
     }
@@ -1756,6 +1771,16 @@ private fun DrawScope.spot(color: Color, center: Offset, radius: Float, flatten:
 @Composable
 private fun WordTile(
     word: Word,
+    /** The word's place in its verse, and where the verse's words tell each other where their letters are. */
+    index: Int,
+    board: LightBoard,
+    /** Its letters that run into the one after them, and the letters of the word before that run into its first. */
+    links: List<Link>,
+    arriving: List<Arriving>,
+    /** How long a count lasts in the verse, in ms. */
+    countMs: Int,
+    /** The recitation is in the word's verse, or has only just left it. */
+    reciting: Boolean,
     timing: WordTiming?,
     state: WordState,
     position: () -> Int,
@@ -1787,6 +1812,7 @@ private fun WordTile(
 ) {
     val colors = MaterialTheme.colorScheme
     val water = remember { Path() }
+    val strand = remember { Path() }
     var left by remember { mutableFloatStateOf(0f) }
     val spelt = word.shownIn(hand.script)
     // The signs for pausing are taken off the word and written after it, where they can be read (see PauseSign).
@@ -1896,15 +1922,42 @@ private fun WordTile(
             if (spelling.exact) Typefaces.of(context, hand.script)?.let { Repaint(written, it, letterSize) } else null
         }
         val coloured = if (repaint != null) rules else emptyList()
+        val lettering = remember(written, spelling, repaint) { Letters(written, word.arabic.length, spelling, repaint) }
+        // The word's sounds, each with the letters it is written by and when it is said; and the way the
+        // light goes among them, standing only on the ones that are said.
+        val sounds = remember(timing, endMs) { timing?.sounds(endMs).orEmpty() }
+        val walk = remember(sounds, rules, word) { if (sounds.isEmpty()) null else Walk(sounds, BooleanArray(sounds.size) { unsaid(word.arabic, sounds[it], rules) }) }
+        // What else moves with the recitation: a wave between a letter and the one it runs into, a hum, a
+        // long vowel's crests, an echo's rings. Only where each letter can be found exactly.
+        val effects = remember(sounds, coloured, links, arriving, countMs, repaint != null) {
+            if (repaint == null) Effects.NONE else Effects.of(sounds, coloured, links, arriving, countMs)
+        }
+        // The recitation is where one of them shows: the word is drawn afresh as it goes, the word being recited or not.
+        val busy by remember(effects, reciting) { derivedStateOf { reciting && effects.window?.let { position() in it } == true } }
+        fun familyOf(sound: Sounded?): Family? = if (sound == null) null else coloured.firstOrNull { it.from < sound.to && sound.from < it.to }?.rule?.family
+        fun lightOf(family: Family?): Color = family?.let(tajweed::light) ?: amber
+        val place = remember(board, index) { board.of(index) }
+        DisposableEffect(board, index) { onDispose { board.forget(index, place) } }
+        SideEffect {
+            place.lettering = lettering
+            place.leaving = walk?.leaving
+            place.entering = walk?.entering
+            place.leavingLight = walk?.leaving?.let { lightOf(familyOf(it.sound)) }
+            place.enteringLight = walk?.entering?.let { lightOf(familyOf(it.sound)) }
+            place.leavingWide = familyOf(walk?.leaving?.sound).long
+        }
         Row(verticalAlignment = Alignment.Top) {
         Text(
             written, fontFamily = hand.font, fontSize = hand.size * textScale, lineHeight = hand.line * textScale, color = colors.onSurface,
             style = if (glowing > 0f) LocalTextStyle.current.copy(shadow = Shadow(aura.copy(alpha = glowing), Offset.Zero, halo)) else LocalTextStyle.current,
-            onTextLayout = { layout = it },
-            modifier = if (coloured.isEmpty() && pointed.isEmpty() && (lit == 0f || timing == null)) Modifier else Modifier.drawWithContent {
+            onTextLayout = { layout = it; place.placed = it },
+            modifier = Modifier.onPlaced { place.coords = it }.then(
+                if (coloured.isEmpty() && pointed.isEmpty() && ((lit == 0f && !isCurrent) || walk == null) && effects.none) Modifier else Modifier.drawWithContent {
                 val placed = layout
-                val uttered = if (lit > 0f && timing != null) timing.utteredAt(position(), endMs) else null
-                if (placed == null || (repaint == null && uttered == null && pointed.isEmpty())) {
+                val moving = busy
+                val lighting = (lit > 0f || isCurrent) && walk != null
+                val ms = if (lighting || moving) position() else null
+                if (placed == null || (repaint == null && !lighting && pointed.isEmpty())) {
                     drawContent()
                     return@drawWithContent
                 }
@@ -1912,57 +1965,114 @@ private fun WordTile(
                 val baseline = placed.firstBaseline
                 val room = 12.dp.toPx()
                 val box = android.graphics.RectF(-room, -room, size.width + room, size.height + room)
-                // Where characters of the shown word lie across it, as the whole letters they belong
-                // to: a vowel sign lights the letter it sits on.
-                fun letters(from: Int, to: Int): IntRange {
-                    var first = from.coerceIn(0, written.length)
-                    while (first > 0 && first < written.length && written[first].isMark()) first--
-                    var end = to.coerceIn(first, written.length)
-                    while (end < written.length && written[end].isMark()) end++
-                    if (end == first && end < written.length) end++
-                    return first until end
-                }
-                fun across(range: IntRange): Pair<Float, Float> {
-                    val end = range.last + 1
-                    if (repaint != null) return (edge - repaint.reach(end)) to (edge - repaint.reach(range.first))
-                    val a = placed.getHorizontalPosition(range.first, usePrimaryDirection = true)
-                    val b = placed.getHorizontalPosition(end, usePrimaryDirection = true)
-                    return minOf(a, b) to maxOf(a, b)
-                }
-                // Without exact places, the Uthmani place is taken in proportion to the shown word's length.
-                val rough = written.length.toFloat() / word.arabic.length.coerceAtLeast(1)
-                fun shown(index: Int) = if (repaint != null) spelling.at(index) else (index * rough).roundToInt()
+                val rtl = layoutDirection == LayoutDirection.Rtl
 
-                if (uttered == null) {
-                    drawContent()
-                    drawIntoCanvas { canvas ->
-                        for (rule in coloured) {
-                            repaint?.draw(canvas.nativeCanvas, shown(rule.from), shown(rule.to), edge, baseline, box, tajweed.ink(rule.rule.family))
-                        }
+                // The rules' colours, painted over the letters; and the letters of a rule the reader is to go over, a line under them in the rule's colour.
+                fun inks(native: android.graphics.Canvas) {
+                    for (rule in coloured) {
+                        repaint?.draw(native, lettering.shown(rule.from), lettering.shown(rule.to), edge, baseline, box, tajweed.ink(rule.rule.family))
                     }
-                    // The letters of a rule the reader is to go over: a line under them in the rule's colour.
+                }
+                fun pointers() {
                     for (rule in pointed) {
-                        val (left, right) = across(letters(shown(rule.from), shown(rule.to)))
+                        val (left, right) = lettering.across(placed, lettering.letters(lettering.shown(rule.from), lettering.shown(rule.to)))
                         val y = size.height - 2.dp.toPx()
                         drawLine(tajweed.ink(rule.rule.family), Offset(left, y), Offset(maxOf(right, left + 6.dp.toPx()), y), strokeWidth = 3.dp.toPx(), cap = StrokeCap.Round)
                     }
+                }
+                // Behind the letters: the rings a letter with an echo lets go as it ends.
+                fun rings() {
+                    if (ms == null || !moving) return
+                    for (held in effects.rings) {
+                        val at = lettering.middle(placed, held.mark.from, held.mark.to)
+                        echoRings(held, ms, at.copy(y = at.y - LIGHT_UP.toPx()), tajweed.light(Family.ECHO))
+                    }
+                }
+                // Over the letters, hung under them: the wave between a letter and the one it runs into, the hum
+                // of a doubled n or m, and a long vowel's crests. Each is placed by the letters themselves.
+                fun waves() {
+                    if (ms == null || !moving) return
+                    for (tie in effects.ties) {
+                        if (ms !in tie.shows) continue
+                        val to = lettering.middle(placed, tie.link.intoFrom, tie.link.intoTo)
+                        val from = if (tie.fromBefore) board.seenFrom(place.coords, index - 1, tie.link.from, tie.link.to) ?: continue
+                        else lettering.middle(placed, tie.link.from, tie.link.to)
+                        linkWave(strand, tie, ms, from, to, letterSize, size.height, tajweed.light(Family.NASAL), tajweed.light(Family.QUIET), rtl, tight = showMeaning)
+                    }
+                    for (held in effects.hums) hum(strand, held, ms, lettering.middle(placed, held.mark.from, held.mark.to), letterSize, tajweed.light(Family.NASAL), rtl, tight = showMeaning)
+                    for (held in effects.crests) {
+                        crests(strand, held, ms, lettering.middle(placed, held.mark.from, held.mark.to), letterSize, tajweed.light(held.mark.rule.family), rtl, tight = showMeaning)
+                    }
+                }
+
+                // The light passes to and from the words beside this one where they stand in its row, the one
+                // before it only while this is the word being recited (or its first letter is lit early, below).
+                val mine = place.coords
+                var before: Neighbour? = null
+                var beforeAt = Offset.Zero
+                var after: Neighbour? = null
+                var afterAt = Offset.Zero
+                // A letter merged into this word's first without a trace: the light is on that first letter
+                // while the word before is still the one being recited, and the letter is lit by this word.
+                val early = !lighting && moving && effects.early && walk != null && ms != null && ms < sounds.first().startMs
+                if (ms != null && walk != null && (lighting || early)) {
+                    if (isCurrent || early) {
+                        val leaving = board.peek(index - 1)?.leaving
+                        val at = leaving?.let { board.seenFrom(mine, index - 1, it.sound.from, it.sound.to) }
+                        if (at != null && abs(at.y - baseline) < size.height / 2) {
+                            before = leaving
+                            beforeAt = at
+                        }
+                    }
+                    val entering = board.peek(index + 1)?.entering
+                    val at = entering?.let { board.seenFrom(mine, index + 1, it.sound.from, it.sound.to) }
+                    if (at != null && abs(at.y - baseline) < size.height / 2) {
+                        after = entering
+                        afterAt = at
+                    }
+                }
+                val found = if (ms != null && walk != null && (lighting || early)) walk.at(ms, before, after) else null
+                // Once the next word has the light, this one has none of it; and lit early, only the letter the light is coming to.
+                val step = when {
+                    found == null -> null
+                    !isCurrent && found.to == Step.WORD_AFTER -> null
+                    early && found.from != Step.WORD_BEFORE -> null
+                    else -> found
+                }
+
+                if (step == null) {
+                    rings()
+                    drawContent()
+                    drawIntoCanvas { inks(it.nativeCanvas) }
+                    pointers()
+                    waves()
                     return@drawWithContent
                 }
 
-                val from = shown(uttered.from)
-                val to = shown(uttered.to)
+                // The sound the light is on or coming to, and the one it comes from; neither where it is the next word's or the word before's.
+                val target = sounds.getOrNull(step.to)
+                val origin = sounds.getOrNull(step.from)
+                val along = step.walk
+                val from = lettering.shown((target ?: origin)!!.from)
+                val to = lettering.shown((target ?: origin)!!.to)
                 // A stretch that is only signs: the vowel of the letter just uttered.
-                val signs = repaint != null && repaint.signsApart && to > from && (from until to).all { written[it].isMark() }
-                // The rule the stretch falls under gives the light its colour and its motion.
-                val family = coloured.firstOrNull { it.from < uttered.to && uttered.from < it.to }?.rule?.family
-                val glow = family?.let(tajweed::light) ?: amber
-                val now = letters(from, to)
-                val was = if (uttered.before == uttered.from) now else letters(shown(uttered.before), from)
-                val moved = (uttered.sinceMs / GLIDE_MS).coerceIn(0f, 1f).let { it * it * (3 - 2 * it) }
-                val (nowLeft, nowRight) = across(now)
-                val (wasLeft, wasRight) = across(was)
-                var left = wasLeft + (nowLeft - wasLeft) * moved
-                var right = wasRight + (nowRight - wasRight) * moved
+                val signs = target != null && repaint != null && repaint.signsApart && to > from && (from until to).all { written[it].isMark() }
+                // The rule the stretch falls under gives the light its colour and its motion; on the way from one letter to another it turns from the one's colour to the other's.
+                val family = familyOf(target)
+                val toLight = if (target != null) lightOf(family) else board.peek(index + 1)?.enteringLight ?: lightOf(familyOf(origin))
+                val fromLight = when (step.from) {
+                    Step.NOWHERE -> toLight
+                    Step.WORD_BEFORE -> board.peek(index - 1)?.leavingLight ?: toLight
+                    else -> lightOf(familyOf(origin))
+                }
+                // Quickly, in the middle of the way: two colours far apart are grey for as long as they are mixed.
+                val glow = lerp(fromLight, toLight, smooth((along - 0.35f) / 0.3f))
+                val now = lettering.letters(from, to)
+                val was = if (target != null && origin != null) lettering.letters(lettering.shown(origin.from), lettering.shown(origin.to)) else now
+                val (nowLeft, nowRight) = lettering.across(placed, now)
+                val (wasLeft, wasRight) = lettering.across(placed, was)
+                var left = wasLeft + (nowLeft - wasLeft) * along
+                var right = wasRight + (nowRight - wasRight) * along
                 // A hairline of a letter still gets a light wide enough to see.
                 val least = 9.dp.toPx()
                 if (right - left < least) {
@@ -1973,26 +2083,55 @@ private fun WordTile(
                 // Full strength over the body of the letter, easing off across each end, where it joins its neighbours.
                 val ease = ((right - left) * 0.45f).coerceIn(3.dp.toPx(), 10.dp.toPx())
                 val whole = right - left + ease
-                // A soft pool of light behind the letter, moving as its rule asks; then the word; then the letter itself lit up.
-                pool(family, glow, Offset((left + right) / 2, baseline - 8.dp.toPx()), uttered, lit)
+                // A word the light is handed to has it at once and whole: it doesn't come on again.
+                val came = before
+                val handed = came != null && sounds.first().startMs - came.edgeMs <= Walk.BREATH_MS
+                val strength = if ((isCurrent || early) && handed) 1f else lit
+                // One light, that walks: from the letter it was on to the one being said, over the letters
+                // between that aren't said and over the gap between two words, a little higher on a long step.
+                val up = LIGHT_UP.toPx()
+                val here = Offset((nowLeft + nowRight) / 2, baseline - up)
+                val goal = if (target != null) here else Offset(afterAt.x, afterAt.y - up)
+                val start = when {
+                    step.from == Step.NOWHERE -> goal
+                    step.from == Step.WORD_BEFORE -> Offset(beforeAt.x, beforeAt.y - up)
+                    target != null -> Offset((wasLeft + wasRight) / 2, baseline - up)
+                    else -> here
+                }
+                val lift = if (step.far) 6.dp.toPx() else 0f
+                val pool = Offset(start.x + (goal.x - start.x) * along, start.y + (goal.y - start.y) * along - lift * sin(PI.toFloat() * along))
+                // A light that leaves a long vowel is still spread out, and draws itself in on the way.
+                val spread = when (step.from) {
+                    Step.NOWHERE -> false
+                    Step.WORD_BEFORE -> board.peek(index - 1)?.leavingWide == true
+                    else -> familyOf(origin).long
+                }
+                rings()
+                // A soft pool of light behind the letter, moving as its rule asks, with a wake behind it as it
+                // walks; then the word; then the letter itself lit up. Lit early, the pool is the word before's to draw.
+                if (!early) {
+                    wake(step, start, goal, lift, glow, strength)
+                    lightPool(if (target != null) family else null, glow, pool, step.fraction, strength, rtl, carried = if (spread) SPREAD * (1f - along) else 0f)
+                }
                 drawContent()
                 drawIntoCanvas { canvas ->
                     val native = canvas.nativeCanvas
-                    for (rule in coloured) {
-                        repaint?.draw(native, shown(rule.from), shown(rule.to), edge, baseline, box, tajweed.ink(rule.rule.family))
-                    }
+                    inks(native)
                     // The letter is painted once more in the light's colour, exactly over itself: it
                     // isn't laid out again and gets no bloom, so it neither moves nor looks any bigger.
-                    // While its vowel sign is being uttered the letter stays half lit under it.
+                    // While its vowel sign is being uttered the letter stays half lit under it. A letter
+                    // the light is coming to from another word is lit as it arrives, and one it is leaving
+                    // for another word goes out as it leaves.
                     val margin = room
                     canvas.saveLayer(Rect(-margin, -margin, size.width + margin, size.height + margin), Paint())
                     if (repaint != null) {
-                        if (moved < 1f && was != now) repaint.draw(native, was.first, was.last + 1, edge, baseline, box, glow)
+                        if (along < 1f && was != now) repaint.draw(native, was.first, was.last + 1, edge, baseline, box, glow)
                         repaint.draw(native, now.first, now.last + 1, edge, baseline, box, glow)
                     } else {
                         drawText(placed, color = glow)
                     }
-                    val full = lit * if (signs) 0.5f else 1f
+                    val reached = if (target == null) 1f - along else if (step.from == Step.WORD_BEFORE) along else 1f
+                    val full = strength * reached * if (signs) 0.5f else 1f
                     drawRect(
                         Brush.horizontalGradient(
                             0f to Color.Transparent, ease / whole to Color.Black.copy(alpha = full),
@@ -2004,9 +2143,10 @@ private fun WordTile(
                     )
                     canvas.restore()
                     // The vowel sign itself, with a small light of its own round it.
-                    if (signs) repaint?.draw(native, from, to, edge, baseline, box, glow.copy(alpha = lit * moved), glow = 1.6.dp.toPx())
+                    if (signs) repaint?.draw(native, from, to, edge, baseline, box, glow.copy(alpha = strength * along), glow = 1.6.dp.toPx())
                 }
-            },
+                waves()
+            }),
         )
         if (pausing.isNotEmpty()) PauseSign(pausing, hand.size * textScale * PAUSE_SIGN_SCALE, hand.line * textScale, colors.primary)
         }

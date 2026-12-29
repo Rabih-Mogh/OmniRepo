@@ -3358,6 +3358,188 @@ class ScreensTest {
         show("en-night-light-on-a-sign") { Ruled(lam[3] + 40, reading = reading) }
     }
 
+    /**
+     * As [sounded], with every sound given the time a reciter holds it for: a count is 220 ms,
+     * a sound through the nose and an ordinary long vowel two counts, a long vowel before a
+     * hamza four and one before a doubled letter six; any other sound 180 ms.
+     */
+    private fun held(verses: List<Verse>): Timings {
+        val rules = Reading(2, verses).rules
+        var ms = 1000
+        return Timings(
+            verses.mapIndexed { v, verse ->
+                verse.words.mapIndexed { i, word ->
+                    val start = ms
+                    val reached = ArrayList<Int>()
+                    for (phone in Phonemizer.word(word.arabic, verse.words.getOrNull(i + 1)?.arabic)) {
+                        if (phone.optional) continue
+                        val from = reached.getOrNull(reached.size - 2) ?: 0
+                        if (reached.isEmpty() || phone.upTo > from) {
+                            reached += phone.upTo
+                            reached += ms
+                            ms += when (rules[v][i].firstOrNull { it.from < phone.upTo && from < it.to }?.rule?.family) {
+                                Family.NASAL, Family.MADD_TABII -> 440
+                                Family.MADD_WAJIB, Family.MADD_JAIZ -> 880
+                                Family.MADD_LAZIM -> 1320
+                                else -> 180
+                            }
+                        } else {
+                            ms += 180
+                        }
+                    }
+                    WordTiming(start, reached.toIntArray())
+                }
+            },
+            0.9f,
+        )
+    }
+
+    /** The reader with the rules' colours on, at each of [moments] of a recitation of [reading] in turn, each kept as a picture by its name. */
+    private fun moments(reading: Reading, dark: Boolean = false, meanings: Boolean = false, moments: List<Pair<String, Int>>) {
+        var at by mutableIntStateOf(moments.first().second)
+        compose.setContent {
+            CompositionLocalProvider(LocalSurahNames provides surahNames) {
+                RecitationTheme(dark) {
+                    Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+                        ReaderContent(
+                            reading = reading, showMeanings = meanings, playing = true, position = { at }, duration = 74_000,
+                            onBack = {}, onMeanings = {}, onPlayPause = {}, onSeek = {}, tajweed = true,
+                        )
+                    }
+                }
+            }
+        }
+        for ((name, ms) in moments) {
+            at = ms
+            compose.waitForIdle()
+            compose.onRoot().captureRoboImage("build/screens/$name.png")
+        }
+    }
+
+    /** When word [w] of verse [v] begins in [reading], and when its stretch under [rule] does. */
+    private fun starts(reading: Reading, v: Int, w: Int): Int = reading.timings!!.verses[v][w].startMs
+    private fun starts(reading: Reading, v: Int, w: Int, rule: app.recitation.core.Rule): Int = whenUttered(reading, v, w, rule) - 60
+
+    @Test
+    @Config(qualifiers = "en-rUS-w411dp-h891dp-420dpi")
+    fun aLetterIsLinkedToTheOneItRunsInto() {
+        val reading = Reading(2, ruled, track, held(ruled))
+        moments(
+            reading,
+            moments = listOf(
+                // 2:5 "hudan min": the tanween merged into the m through the nose. The wave is drawn across, trembles through the hold, and fades.
+                "light-link-nasal-1-begins" to starts(reading, 0, 3) - 40,
+                "light-link-nasal-2-held" to starts(reading, 0, 3) + 220,
+                "light-link-nasal-3-fading" to starts(reading, 0, 3) + 700,
+                // 2:5 "min rabbihim": the n merged into the r without a trace. Flat, grey and quick, and the light goes over the n.
+                "light-link-plain-1" to starts(reading, 0, 4) + 60,
+                "light-link-plain-2" to starts(reading, 0, 4) + 260,
+                // 2:8 "man yaqulu": the n merged into the y through the nose, held on the n.
+                "light-link-man-yaqulu-1" to starts(reading, 1, 2, app.recitation.core.Rule.IDGHAM_GHUNNAH) + 120,
+                "light-link-man-yaqulu-2" to starts(reading, 1, 2, app.recitation.core.Rule.IDGHAM_GHUNNAH) + 360,
+                // 2:10 "qulubihim marad": an m merged into an m. "maradun fa-zadahum": a tanween hidden before the f. "alimun bima": a tanween turned to an m before the b.
+                "light-link-mim-mim" to starts(reading, 2, 2) + 200,
+                "light-link-ikhfa" to starts(reading, 2, 2, app.recitation.core.Rule.IKHFA) + 260,
+                "light-link-iqlab" to starts(reading, 2, 8, app.recitation.core.Rule.IQLAB) + 260,
+            ),
+        )
+    }
+
+    @Test
+    @Config(qualifiers = "en-rUS-w411dp-h891dp-420dpi")
+    fun theLightWalksAndTheRulesMoveWithIt() {
+        val reading = Reading(2, ruled, track, held(ruled))
+        moments(
+            reading,
+            moments = listOf(
+                // 2:5 "ula'ika": a long vowel before a hamza, four counts: a crest a count, at one count, two and a half, and the end.
+                "light-crests-1" to starts(reading, 0, 0, app.recitation.core.Rule.MADD_MUTTASIL) + 220,
+                "light-crests-2" to starts(reading, 0, 0, app.recitation.core.Rule.MADD_MUTTASIL) + 550,
+                "light-crests-3" to starts(reading, 0, 0, app.recitation.core.Rule.MADD_MUTTASIL) + 860,
+                // 2:8 "wa-mina n-nas": the light passes from one word to the next over the joining alif and the l, with its wake; then the doubled n hums.
+                "light-walk-between-words" to starts(reading, 1, 1) + 70,
+                "light-hum-1" to starts(reading, 1, 1, app.recitation.core.Rule.GHUNNAH) + 150,
+                "light-hum-2" to starts(reading, 1, 1, app.recitation.core.Rule.GHUNNAH) + 380,
+                // 112:3 "lam yalid wa-lam": the d's echo, as the letter ends and a little after.
+                "light-rings-1" to starts(reading, 3, 1, app.recitation.core.Rule.QALQALAH) + 150,
+                "light-rings-2" to starts(reading, 3, 1, app.recitation.core.Rule.QALQALAH) + 320,
+            ),
+        )
+    }
+
+    @Test
+    @Config(qualifiers = "en-rUS-w320dp-h640dp-420dpi")
+    fun aLinkAcrossTheEndOfARowLeavesForTheMarginAndComesInOnTheNextRow() {
+        val reading = Reading(2, ruled, track, held(ruled))
+        moments(
+            reading,
+            moments = listOf(
+                // On a narrow phone 2:5 breaks after "min": the n is at the end of one row and the r it is merged into at the start of the next.
+                "light-link-row-end-1" to starts(reading, 0, 4) - 300,
+                "light-link-row-end-2" to starts(reading, 0, 4) - 100,
+                "light-link-row-end-3" to starts(reading, 0, 4) + 60,
+            ),
+        )
+    }
+
+    /**
+     * The recitation of 2:5 and of 112:3 as a run of pictures, 25 to the second, for making a
+     * film of how the light and the waves move: only when LIGHT_FILM names a folder to put
+     * them in. The phone's own clock goes on 40 ms with each, so what fades, fades as it would.
+     */
+    @Test
+    @Config(qualifiers = "en-rUS-w411dp-h891dp-420dpi")
+    fun theLightAsAFilm() {
+        val folder = System.getenv("LIGHT_FILM")?.let(::File) ?: return
+        val reading = Reading(2, ruled, track, held(ruled))
+        val dark = System.getenv("LIGHT_FILM_DARK") != null
+        val meanings = System.getenv("LIGHT_FILM_MEANINGS") != null
+        val from = starts(reading, 0, 0) - 200
+        var at by mutableIntStateOf(from)
+        compose.mainClock.autoAdvance = false
+        compose.setContent {
+            CompositionLocalProvider(LocalSurahNames provides surahNames) {
+                RecitationTheme(dark) {
+                    Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+                        ReaderContent(
+                            reading = reading, showMeanings = meanings, playing = true, position = { at }, duration = 74_000,
+                            onBack = {}, onMeanings = {}, onPlayPause = {}, onSeek = {}, tajweed = true,
+                        )
+                    }
+                }
+            }
+        }
+        compose.mainClock.advanceTimeBy(2_000)
+        val scenes = listOf("a" to (from..starts(reading, 0, 5) + 300), "b" to (starts(reading, 1, 0) - 200..starts(reading, 1, 5)), "c" to (starts(reading, 2, 1) - 200..starts(reading, 2, 4)), "d" to (starts(reading, 3, 0) - 200..starts(reading, 4, 0) + 400))
+        for ((scene, span) in scenes) {
+            File(folder, scene).mkdirs()
+            at = span.first
+            compose.mainClock.advanceTimeBy(1_500)
+            var n = 0
+            for (ms in span step 40) {
+                at = ms
+                compose.mainClock.advanceTimeBy(40)
+                compose.onRoot().captureRoboImage(File(File(folder, scene), "%04d.png".format(n++)).path)
+            }
+        }
+    }
+
+    @Test
+    @Config(qualifiers = "en-rUS-w411dp-h891dp-night-420dpi")
+    fun theWavesByNightAndOverTheMeanings() {
+        val reading = Reading(2, ruled, track, held(ruled))
+        moments(
+            reading, dark = true, meanings = true,
+            moments = listOf(
+                "night-light-link-nasal" to starts(reading, 0, 3) + 220,
+                "night-light-link-plain" to starts(reading, 0, 4) + 160,
+                "night-light-crests" to starts(reading, 0, 0, app.recitation.core.Rule.MADD_MUTTASIL) + 550,
+                "night-light-hum" to starts(reading, 1, 1, app.recitation.core.Rule.GHUNNAH) + 300,
+                "night-light-rings" to starts(reading, 3, 1, app.recitation.core.Rule.QALQALAH) + 200,
+            ),
+        )
+    }
+
     @Test
     @Config(qualifiers = "en-rUS-w411dp-h891dp-420dpi")
     fun theMenuNamesTheColoursAndLeadsToTheRules() {

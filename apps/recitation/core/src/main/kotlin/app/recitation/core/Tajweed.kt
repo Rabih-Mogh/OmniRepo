@@ -109,6 +109,23 @@ enum class Rule(val family: Family) {
 data class Mark(val from: Int, val to: Int, val rule: Rule)
 
 /**
+ * A letter that runs into the one after it: merged into it, hidden before it, or turned
+ * before it. The characters from [from] up to [to] of its word are the letter (for a
+ * tanween, the sign); the letter it runs into is the characters from [intoFrom] up to
+ * [intoTo] of the same word ([word] 0) or of the next ([word] 1).
+ */
+data class Link(val from: Int, val to: Int, val rule: Rule, val word: Int, val intoFrom: Int, val intoTo: Int) {
+    /** The two are joined by a sound held through the nose. */
+    val nasal: Boolean get() = rule.family == Family.NASAL
+
+    /**
+     * Where the nose sounds: on the letter itself where it is hidden or turned (ikhfa,
+     * iqlab), and on the letter after it where it is merged into that one.
+     */
+    val heldOnItself: Boolean get() = rule == Rule.IKHFA || rule == Rule.IKHFA_SHAFAWI || rule == Rule.IQLAB
+}
+
+/**
  * Works out which rules of recitation apply where, from the Uthmani script: it writes
  * them into its signs (an n with no sukun is merged or hidden, a wavy line over a long
  * vowel means it is drawn out, and so on).
@@ -285,15 +302,44 @@ object Tajweed {
      * The rules at work in each of [words], a surah's words in order, for a reciter who
      * stops after the words [stops] says and runs on everywhere else.
      */
-    fun marks(words: List<String>, stops: BooleanArray): List<List<Mark>> {
+    fun marks(words: List<String>, stops: BooleanArray): List<List<Mark>> = work(words, stops, null)
+
+    /**
+     * The letters of each of [words] that run into the letter after them, for the same way
+     * of reciting as [marks]: an n or a tanween merged, hidden or turned, an m hidden or
+     * merged, and a letter merged into one like it or near it. Each has a mark of its own
+     * in [marks], under the same rule. The l of "al-" before a sun letter is not among
+     * them, nor a letter that is simply not sounded.
+     */
+    fun links(words: List<String>, stops: BooleanArray): List<List<Link>> {
+        val out = List(words.size) { ArrayList<Link>() }
+        work(words, stops, out)
+        return out
+    }
+
+    private val JOINING = setOf(
+        Rule.IKHFA, Rule.IKHFA_SHAFAWI, Rule.IQLAB, Rule.IDGHAM_GHUNNAH, Rule.IDGHAM_SHAFAWI, Rule.IDGHAM_BILA_GHUNNAH,
+        Rule.IDGHAM_MUTAMATHILAYN, Rule.IDGHAM_MUTAJANISAYN, Rule.IDGHAM_MUTAQARIBAYN,
+    )
+
+    private fun work(words: List<String>, stops: BooleanArray, links: List<MutableList<Link>>?): List<List<Mark>> {
         val units = words.map { word -> Phonemizer.units(word).map { Unit(word, it) } }
         val out = List(words.size) { ArrayList<Mark>() }
         fun stopsAfter(w: Int) = w == words.lastIndex || stops.getOrElse(w) { false }
 
-        fun put(w: Int, from: Int, to: Int, rule: Rule) {
-            if (from < to && out[w].none { it.from < to && from < it.to }) out[w] += Mark(from, to, rule)
+        fun put(w: Int, from: Int, to: Int, rule: Rule): Boolean {
+            if (from < to && out[w].none { it.from < to && from < it.to }) {
+                out[w] += Mark(from, to, rule)
+                return true
+            }
+            return false
         }
         fun put(w: Int, u: Unit, rule: Rule) = put(w, u.start, u.end, rule)
+
+        /** The same, for a letter that runs into [into]: where a mark is put, the two are linked. */
+        fun join(w: Int, from: Int, to: Int, rule: Rule, into: Unit, same: Boolean) {
+            if (put(w, from, to, rule) && rule in JOINING) links?.get(w)?.add(Link(from, to, rule, if (same) 0 else 1, into.start, into.own))
+        }
 
         /** The letter alone, leaving a long vowel written small on it to its own rule. */
         fun putLetter(w: Int, u: Unit, rule: Rule) = put(w, u.start, u.own, rule)
@@ -370,7 +416,7 @@ object Tajweed {
                     val rule = next?.let { ofN(it.first, sameWord = false) }
                     if (next != null && rule != null) {
                         val to = if (u.tanweenAt + 1 < u.end && u.text[u.tanweenAt + 1] in SMALL_MEEMS) u.tanweenAt + 2 else u.tanweenAt + 1
-                        put(w, u.tanweenAt, to, rule)
+                        join(w, u.tanweenAt, to, rule, next.first, next.second)
                         if (rule == Rule.IDGHAM_GHUNNAH && !next.second && (next.first.base == 'ي' || next.first.base == 'و')) putLetter(w + 1, next.first, rule)
                     }
                 } else if (u.bare && u.base in CONSONANTS) {
@@ -379,20 +425,20 @@ object Tajweed {
                         val (into, same) = next
                         when (u.base) {
                             'ن' -> ofN(into, same)?.let { rule ->
-                                put(w, u, rule)
+                                join(w, u.start, u.end, rule, into, same)
                                 if (rule == Rule.IDGHAM_GHUNNAH && !same && (into.base == 'ي' || into.base == 'و')) putLetter(w + 1, into, rule)
                             }
                             'م' -> when (into.base) {
-                                'ب' -> put(w, u, Rule.IKHFA_SHAFAWI)
-                                'م' -> put(w, u, Rule.IDGHAM_SHAFAWI)
+                                'ب' -> join(w, u.start, u.end, Rule.IKHFA_SHAFAWI, into, same)
+                                'م' -> join(w, u.start, u.end, Rule.IDGHAM_SHAFAWI, into, same)
                             }
                             // Any other bare letter is merged whole into the doubled letter after it: the l of
                             // "al-" before a sun letter, "qad tabayyana". Not in the name of Allah, whose two
                             // l's are written and read as the name's own.
                             else -> if (into.shadda && !(same && name == k + 1)) {
                                 val pair = setOf(u.base, into.base)
-                                put(
-                                    w, u,
+                                join(
+                                    w, u.start, u.end,
                                     when {
                                         u.base == 'ل' && same -> Rule.LAM_SHAMSIYYAH
                                         u.base == into.base -> Rule.IDGHAM_MUTAMATHILAYN
@@ -400,6 +446,7 @@ object Tajweed {
                                         CLOSE_BY.any { it.containsAll(pair) } -> Rule.IDGHAM_MUTAQARIBAYN
                                         else -> Rule.SILENT
                                     },
+                                    into, same,
                                 )
                             }
                         }

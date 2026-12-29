@@ -8,7 +8,7 @@ Every surah can be opened and read, each word with its meaning underneath. Give 
 YouTube playlist of a recitation and it downloads the sound only, works out when each word
 is recited, and plays along: the block of the word being recited is filled and
 is kept at the middle of the page, and the letter being uttered is lit in amber,
-the light gliding from letter to letter.
+the light walking from letter to letter and across from one word to the next.
 
 The app is in English and Arabic, following the phone's language. It is made for readers
 whose first language is Arabic and whose second is English, so wherever the two stand
@@ -729,19 +729,43 @@ Eight colours, as in the mushafs printed with the rules in colour:
 
 | Colour | Family | Rules | The light, while it is recited |
 |---|---|---|---|
-| Green | الغُنَّة, 2 counts | النون والميم المشدَّدتان, الإخفاء الحقيقي, الإخفاء الشفوي, الإقلاب, الإدغام بغُنَّة, الإدغام الشفوي | Hums: it swells and fades for as long as the sound is held |
-| Deep red | المدّ اللازم, 6 counts | A long vowel before a doubled or stopped letter; the letters some surahs open with | Spreads sideways for as long as the vowel is held |
+| Green | الغُنَّة, 2 counts | النون والميم المشدَّدتان, الإخفاء الحقيقي, الإخفاء الشفوي, الإقلاب, الإدغام بغُنَّة, الإدغام الشفوي | Hums: a small green wave trembles under the letter for as long as the sound is held; where the n or m runs into the next letter, the wave is hung from it to that letter |
+| Deep red | المدّ اللازم, 6 counts | A long vowel before a doubled or stopped letter; the letters some surahs open with | Spreads sideways for as long as the vowel is held; held past two counts, a crest rises under it for each count |
 | Orange-red | المدّ الواجب, 4 or 5 counts | المدّ الواجب المتّصل | The same |
 | Purple | المدّ الجائز, 2, 4 or 6 counts | المدّ الجائز المنفصل, مدّ الصِّلة الكبرى, المدّ العارض للسكون, مدّ اللِّين | The same |
 | Brown | المدّ الطبيعي, 2 counts | المدّ الطبيعي where it is written with a small letter, مدّ الصِّلة الصغرى, مدّ العِوَض | The same |
-| Light blue | القلقلة | The echo on a stopped ق ط ب ج د | Lets a ring go as the letter ends |
+| Light blue | القلقلة | The echo on a stopped ق ط ب ج د | Lets a ring go as the letter ends, and a fainter one just after it |
 | Dark blue | التفخيم | تفخيم الراء, تفخيم لام لفظ الجلالة | A fuller, rounder light |
-| Grey | الإدغام وما لا يُلفَظ | الإدغام بغير غُنَّة, إدغام المتماثلَين, المتجانسَين and المتقاربَين, اللام الشمسية, همزة الوصل, ما لا يُلفَظ | A grey touch and no pool of light |
+| Grey | الإدغام وما لا يُلفَظ | الإدغام بغير غُنَّة, إدغام المتماثلَين, المتجانسَين and المتقاربَين, اللام الشمسية, همزة الوصل, ما لا يُلفَظ | No pool of light: the light goes over it without stopping; a letter merged into the next has a grey wave hung from it to that letter |
 
 A letter under no rule is lit in amber. Letters read plainly (الإظهار), a light
 r, and ordinary long vowels written as full letters keep the text's colour. Not marked:
 the heavy letters that are always heavy (خ ص ض غ ط ق ظ), and the few one-off readings
 (saktah, imalah, ishmam, tashil).
+
+How the light moves, since 1.171 (`core/Light.kt`, `ui/LetterLight.kt`):
+
+- **One light, walking.** The light stands only on a letter that is said. It walks from
+  one said letter to the next, over the letters between that aren't said and over the gap
+  between two words, lifting a little on a far step and leaving a short wake of fading
+  spots behind it; its colour changes in the middle of the step. The letter itself never
+  changes size. (Until 1.170 the light faded out on one word and in on the next.)
+- **A wave between two letters.** Where a letter runs into the next one (an n or a tanween
+  merged or hidden, a letter merged into its like or its near neighbour), a wave of a few
+  strands in a ribbon is hung in a curve from that letter to the letter it runs into, placed
+  by where the two letters are drawn. It is green and trembles while the nose sounds, and
+  grey, flat and quick where nothing is sounded. Where the two letters are on different
+  rows, half a curve dies away toward the margin and half a curve comes in on the next row.
+- **A hum, crests and rings.** A doubled n or m hums in a small curve under itself; a long
+  vowel held past two counts has one crest a count under it, a single line so they can be
+  counted; a stopped q, t, b, j or d lets two rings go. Waves and rings are left to finish
+  after the recitation has gone on.
+- **Where they show.** With **Tajweed colours** on. With the colours off only the walking
+  light shows. With the words' meanings shown the waves are drawn closer to the letters so
+  they stay clear of the meanings.
+- **Not yet.** Not seen on a phone. Only the grey wave has been pictured across the end of
+  a row. In a passage said again, a wave from the word before starts at a moment that is
+  estimated.
 
 - **Where the rules come from.** There is no list of every place a rule applies behind
   the colours: `core/Tajweed.kt` works them out from the Uthmani script, which writes the
